@@ -1,0 +1,12 @@
+[package]
+name = "kumbia-render"
+description = "Plan de composición, bucle de fotogramas y tubería hacia FFmpeg."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+kumbia-core = { path = "../kumbia-core" }
+kumbia-paint = { path = "../kumbia-paint" }
+thiserror.workspace = true

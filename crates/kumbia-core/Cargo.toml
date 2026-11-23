@@ -1,0 +1,12 @@
+[package]
+name = "kumbia-core"
+description = "Modelo de proyecto, letra sincronizada y contrato de plantillas. Sin IO."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

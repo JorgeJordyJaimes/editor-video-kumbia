@@ -1,0 +1,62 @@
+# Kumbia Studio
+
+Motor de video con plantillas para el canal **Kumbia Sound**: temas con letra en 16:9, shorts verticales y rockolas largas.
+
+No es un editor de video. Es un **renderizador de plantillas**: canción + letra sincronizada + plantilla → video terminado, en pocos pasos y siempre con la misma identidad visual.
+
+## Estado
+
+**Fase 1 — motor y dos plantillas.** Ver [plan de implementación](docs/plan-implementacion.md).
+
+| Documento | Qué contiene |
+|---|---|
+| [docs/requerimientos.md](docs/requerimientos.md) | 45 funcionales + 16 no funcionales, prioridades y hallazgos |
+| [docs/diseno-tecnico.md](docs/diseno-tecnico.md) | Pipeline de render, modelo de datos, determinismo |
+| [docs/plan-implementacion.md](docs/plan-implementacion.md) | Nueve pasos verificables y criterios de cierre |
+| [docs/estilo-chicha.md](docs/estilo-chicha.md) | Identidad visual: paleta, tipografía, elementos |
+| [docs/arquitectura.md](docs/arquitectura.md) | Estructura del repositorio y reglas de dependencia |
+
+## Arquitectura en una línea
+
+Un **núcleo de datos** puro, una **capa de pintura** que rasteriza SVG, un **motor de fotogramas** que compone y entrega a FFmpeg, y una **UI** que solo orquesta. Sin dependencias circulares, sin IO en el núcleo.
+
+```
+kumbia-core ← kumbia-paint ← kumbia-render ← apps/desktop
+      ↑
+kumbia-tags
+```
+
+## Estructura
+
+```
+crates/
+  kumbia-core/     modelo de proyecto, letra, timing, plantillas (sin IO)
+  kumbia-tags/     lectura/escritura de tags de audio
+  kumbia-paint/    SVG → raster, texto, composición de capas
+  kumbia-render/   bucle de fotogramas, tubería a FFmpeg
+  kumbia-cli/      binario de consola para pruebas y spikes
+apps/
+  desktop/         app Tauri (TypeScript + Rust) — fase 1, paso 6
+templates/         contratos de plantilla (T1, T3)
+assets/            set visual chicha
+docs/              especificación
+referencias/       capturas de referencia (no versionadas)
+```
+
+## Requisitos
+
+- Rust 1.80+
+- Node 20+
+- FFmpeg en el `PATH`
+- Windows 11 x64 (único objetivo soportado)
+
+## Primeros pasos
+
+```powershell
+cargo test --workspace
+cargo run -p kumbia-cli -- --help
+```
+
+## Licencia
+
+Propietario. Repositorio privado, uso personal.

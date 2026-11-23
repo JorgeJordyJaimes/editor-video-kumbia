@@ -1,0 +1,39 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Tauri
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+
+# Proyectos y medios del usuario (nunca versionar)
+/media/
+/cache/
+/out/
+*.mp4
+*.mkv
+*.mov
+*.mp3
+*.flac
+*.m4a
+*.wav
+
+# Referencias: capturas de terceros, solo locales
+/referencias/*
+!/referencias/README.md
+
+# Entorno
+.env
+.env.*
+!.env.example
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log

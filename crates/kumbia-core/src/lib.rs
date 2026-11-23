@@ -1,0 +1,32 @@
+//! Núcleo del dominio de Kumbia Studio.
+//!
+//! Reglas de esta caja:
+//!
+//! - **Sin IO.** No abre archivos, no lanza procesos, no toca la red. Todo lo que
+//!   entra y sale son valores. Eso la hace testeable sin fixtures y reutilizable
+//!   por el CLI, el motor y la UI.
+//! - **Sin dependencias de presentación.** No sabe qué es un píxel, un SVG ni un
+//!   fotograma.
+//! - **Determinista.** Mismas entradas, mismas salidas, sin relojes ni aleatoriedad.
+//!
+//! Lo que sí vive acá: el [modelo de proyecto](Project), el [documento de
+//! letra](LyricDoc) con su regla de activación, y el [contrato de
+//! plantilla](Template) que el resto del sistema obedece.
+
+pub mod lyrics;
+pub mod project;
+pub mod template;
+
+pub use lyrics::{Cue, CueKind, LyricDoc, Stanza};
+pub use project::{AudioRef, Meta, PieceKind, Project, RenderSpec, TemplateRef};
+pub use template::{Format, ParamSpec, Region, SafeArea, Template};
+
+/// Versión del esquema de proyecto que este código entiende.
+///
+/// Se incrementa cuando un cambio deja de ser compatible hacia atrás. El
+/// cargador debe rechazar versiones futuras con un error legible antes que
+/// intentar adivinar.
+pub const PROJECT_SCHEMA: u32 = 1;
+
+/// Versión del esquema de plantilla.
+pub const TEMPLATE_SCHEMA: u32 = 1;

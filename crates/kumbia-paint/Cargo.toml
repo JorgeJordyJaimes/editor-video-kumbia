@@ -1,0 +1,11 @@
+[package]
+name = "kumbia-paint"
+description = "Rasterizado de SVG, texto y composición de capas con alfa."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+kumbia-core = { path = "../kumbia-core" }
+thiserror.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "kumbia-tags"
+description = "Lectura y escritura de letra sincronizada en tags de audio (ID3, Vorbis, MP4)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+kumbia-core = { path = "../kumbia-core" }
+thiserror.workspace = true

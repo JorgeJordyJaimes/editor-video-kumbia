@@ -1,0 +1,303 @@
+//! Contrato de plantilla.
+//!
+//! Una plantilla es **un manifiesto y un set de capas**, no código. Declara
+//! regiones en coordenadas normalizadas (0–1), de modo que 16:9 y 9:16 sean el
+//! mismo motor con otro mapa.
+//!
+//! Dos reglas de diseño que este tipo hace cumplir:
+//!
+//! - **Parámetros cerrados.** Solo se puede tocar lo que el manifiesto declara.
+//!   Lo demás es identidad y no se negocia por video.
+//! - **Plantillas de solo lectura.** Su `checksum` permite detectar ediciones: el
+//!   colaborador no puede romper la identidad del canal sin que se note.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use crate::TEMPLATE_SCHEMA;
+
+/// Rectángulo en coordenadas normalizadas. `(0,0)` es la esquina superior
+/// izquierda; `(1,1)` la inferior derecha.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Region {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl Region {
+    /// Comprueba que la región esté dentro del cuadro y tenga área positiva.
+    pub fn is_valid(&self) -> bool {
+        self.w > 0.0
+            && self.h > 0.0
+            && self.x >= 0.0
+            && self.y >= 0.0
+            && self.x + self.w <= 1.0001
+            && self.y + self.h <= 1.0001
+    }
+
+    /// Convierte la región a píxeles para un tamaño de cuadro dado.
+    pub fn to_pixels(&self, width: u32, height: u32) -> (f32, f32, f32, f32) {
+        let w = self.w * width as f32;
+        let h = self.h * height as f32;
+        (self.x * width as f32, self.y * height as f32, w, h)
+    }
+}
+
+/// Margen que ninguna interfaz externa debe tapar (barras de YouTube, overscan
+/// de televisores, botones de Shorts).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SafeArea {
+    #[serde(default)]
+    pub top: f32,
+    #[serde(default)]
+    pub right: f32,
+    #[serde(default)]
+    pub bottom: f32,
+    #[serde(default)]
+    pub left: f32,
+}
+
+impl Default for SafeArea {
+    fn default() -> Self {
+        Self {
+            top: 0.0,
+            right: 0.0,
+            bottom: 0.0,
+            left: 0.0,
+        }
+    }
+}
+
+impl SafeArea {
+    /// Zona segura de un televisor: el 6 % inferior puede quedar recortado.
+    pub fn tv() -> Self {
+        Self {
+            bottom: 0.06,
+            ..Self::default()
+        }
+    }
+
+    /// Zona segura de YouTube Shorts.
+    pub fn shorts() -> Self {
+        Self {
+            bottom: 0.15,
+            right: 0.10,
+            ..Self::default()
+        }
+    }
+}
+
+/// Resolución y tasas admitidas por la plantilla.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Format {
+    pub width: u32,
+    pub height: u32,
+    /// Tasas de fotogramas soportadas, en orden de preferencia.
+    pub fps: Vec<u32>,
+}
+
+/// Tipo de valor de un parámetro expuesto.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ParamKind {
+    Bool,
+    /// Conjunto cerrado de opciones.
+    Choice {
+        options: Vec<String>,
+    },
+    /// Número dentro de un rango.
+    Number {
+        min: f32,
+        max: f32,
+    },
+}
+
+/// Un parámetro que el usuario puede cambiar sin romper la identidad.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ParamSpec {
+    pub kind: ParamKind,
+    pub default: serde_json::Value,
+    /// Etiqueta visible en la UI.
+    pub label: String,
+}
+
+/// Manifiesto completo de una plantilla.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Template {
+    pub schema: u32,
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    /// Huella del contenido del paquete. Vacío durante el desarrollo.
+    #[serde(default)]
+    pub checksum: String,
+    pub format: Format,
+    /// Regiones por nombre: `artwork`, `lyric`, `index`, `runway`, `progress`,
+    /// `ficha`, `wordmark`, `title`.
+    pub regions: BTreeMap<String, Region>,
+    #[serde(default)]
+    pub params: BTreeMap<String, ParamSpec>,
+    #[serde(default)]
+    pub safe_area: SafeArea,
+    /// Familias tipográficas empaquetadas, nunca del sistema.
+    #[serde(default)]
+    pub fonts: Vec<String>,
+}
+
+impl Template {
+    /// Devuelve una región por nombre.
+    pub fn region(&self, name: &str) -> Option<&Region> {
+        self.regions.get(name)
+    }
+
+    /// Comprueba coherencia básica del manifiesto.
+    pub fn validate(&self) -> Result<(), TemplateError> {
+        if self.schema > TEMPLATE_SCHEMA {
+            return Err(TemplateError::SchemaTooNew);
+        }
+        if self.id.trim().is_empty() {
+            return Err(TemplateError::MissingId);
+        }
+        if self.format.width == 0 || self.format.height == 0 || self.format.fps.is_empty() {
+            return Err(TemplateError::InvalidFormat);
+        }
+        for (name, region) in &self.regions {
+            if !region.is_valid() {
+                return Err(TemplateError::InvalidRegion(name.clone()));
+            }
+        }
+        if self.region("lyric").is_none() {
+            return Err(TemplateError::MissingRegion("lyric".into()));
+        }
+        Ok(())
+    }
+
+    /// Valor por defecto de un parámetro, o `None` si no está declarado.
+    pub fn param_default(&self, name: &str) -> Option<&serde_json::Value> {
+        self.params.get(name).map(|spec| &spec.default)
+    }
+}
+
+/// Errores de validación de plantilla.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum TemplateError {
+    #[error("la plantilla usa un esquema más nuevo que el soportado")]
+    SchemaTooNew,
+    #[error("la plantilla no declara identificador")]
+    MissingId,
+    #[error("la plantilla declara un formato inválido")]
+    InvalidFormat,
+    #[error("la región «{0}» se sale del cuadro o no tiene área")]
+    InvalidRegion(String),
+    #[error("falta la región obligatoria «{0}»")]
+    MissingRegion(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn manifest() -> Template {
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            "lyric".to_string(),
+            Region {
+                x: 0.42,
+                y: 0.18,
+                w: 0.50,
+                h: 0.44,
+            },
+        );
+        regions.insert(
+            "artwork".to_string(),
+            Region {
+                x: 0.06,
+                y: 0.16,
+                w: 0.30,
+                h: 0.53,
+            },
+        );
+        Template {
+            schema: TEMPLATE_SCHEMA,
+            id: "T1".into(),
+            name: "Reproductor 16:9".into(),
+            version: "0.1.0".into(),
+            checksum: String::new(),
+            format: Format {
+                width: 1920,
+                height: 1080,
+                fps: vec![30, 60],
+            },
+            regions,
+            params: BTreeMap::new(),
+            safe_area: SafeArea::tv(),
+            fonts: vec!["display".into(), "lyric".into()],
+        }
+    }
+
+    #[test]
+    fn manifiesto_valido_pasa() {
+        assert!(manifest().validate().is_ok());
+    }
+
+    #[test]
+    fn sin_region_de_letra_falla() {
+        let mut t = manifest();
+        t.regions.remove("lyric");
+        assert_eq!(
+            t.validate(),
+            Err(TemplateError::MissingRegion("lyric".into()))
+        );
+    }
+
+    #[test]
+    fn region_fuera_de_cuadro_falla() {
+        let mut t = manifest();
+        t.regions.insert(
+            "wordmark".into(),
+            Region {
+                x: 0.9,
+                y: 0.0,
+                w: 0.2,
+                h: 0.1,
+            },
+        );
+        assert_eq!(
+            t.validate(),
+            Err(TemplateError::InvalidRegion("wordmark".into()))
+        );
+    }
+
+    #[test]
+    fn region_a_pixeles() {
+        let r = Region {
+            x: 0.5,
+            y: 0.5,
+            w: 0.25,
+            h: 0.25,
+        };
+        let (x, y, w, h) = r.to_pixels(1920, 1080);
+        assert_eq!((x, y, w, h), (960.0, 540.0, 480.0, 270.0));
+    }
+
+    #[test]
+    fn parametro_por_defecto() {
+        let mut t = manifest();
+        t.params.insert(
+            "background".into(),
+            ParamSpec {
+                kind: ParamKind::Choice {
+                    options: vec!["static".into(), "drift".into()],
+                },
+                default: json!("drift"),
+                label: "Fondo".into(),
+            },
+        );
+        assert_eq!(t.param_default("background"), Some(&json!("drift")));
+        assert_eq!(t.param_default("nope"), None);
+    }
+}
