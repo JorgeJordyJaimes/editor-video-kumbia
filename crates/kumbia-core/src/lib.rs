@@ -13,6 +13,7 @@
 //! letra](LyricDoc) con su regla de activación, y el [contrato de
 //! plantilla](Template) que el resto del sistema obedece.
 
+pub mod lrc;
 pub mod lyrics;
 pub mod project;
 pub mod template;

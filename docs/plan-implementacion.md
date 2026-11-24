@@ -56,6 +56,12 @@ Sin video todavía. Todo testeable en consola.
 
 **Verificación:** el fotograma del segundo 5 coincide con el esperado (±1 fotograma); el mismo render dos veces da el mismo hash de video.
 
+## Paso 2.5 — Visor mínimo (1–2 días) · *adelantado por decisión del usuario*
+
+Una ventana Tauri con lo justo: abrir un proyecto, ver la previsualización y exportar.
+
+**Por qué existe:** el plan original ponía la primera ventana en el paso 6, y eso deja semanas sin nada que abrir. Un visor de dos días compra motivación y permite probar el motor con las manos, no solo con la consola. No es la UI del paso 6: no tiene edición de metadatos, ni gestión de plantillas, ni atajos.
+
 ## Paso 3 — Motor de letra completo (3–4 días)
 
 - Stack activa + siguiente atenuada.
@@ -128,9 +134,10 @@ Sin video todavía. Todo testeable en consola.
 | Tramo | Días de trabajo enfocado |
 |---|---|
 | Pasos 0–3 (motor sin estilo) | 9–12 |
+| Paso 2.5 (visor mínimo) | 1–2 |
 | Paso 4 (piel chicha) | 5–8 |
 | Pasos 5–8 (layout, UI, vertical, cierre) | 16–21 |
-| **Total fase 1** | **30–41 días** |
+| **Total fase 1** | **31–43 días** |
 
 Es una estimación de orden de magnitud, no un compromiso. La incógnita es el paso 4: el resto es ingeniería previsible; la piel es diseño y ahí el reloj no obedece.
 
