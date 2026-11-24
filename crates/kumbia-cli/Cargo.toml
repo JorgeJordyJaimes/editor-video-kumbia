@@ -13,4 +13,5 @@ path = "src/main.rs"
 [dependencies]
 kumbia-core = { path = "../kumbia-core" }
 kumbia-render = { path = "../kumbia-render" }
+kumbia-tags = { path = "../kumbia-tags" }
 serde_json.workspace = true

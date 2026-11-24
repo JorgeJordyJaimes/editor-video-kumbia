@@ -9,3 +9,4 @@ license.workspace = true
 [dependencies]
 kumbia-core = { path = "../kumbia-core" }
 thiserror.workspace = true
+lofty = "0.22"

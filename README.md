@@ -54,7 +54,10 @@ referencias/       capturas de referencia (no versionadas)
 
 ```powershell
 cargo test --workspace
-cargo run -p kumbia-cli -- --help
+cargo run -p kumbia-cli -- help
+
+# Lee la letra del tag de un MP3 y comprueba que la ida y vuelta no pierde nada
+cargo run -p kumbia-cli -- lyrics "fixtures/cancion.mp3"
 ```
 
 ## Licencia

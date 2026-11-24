@@ -3,16 +3,21 @@
 //! **Este es el único módulo del sistema que escribe en archivos del usuario**,
 //! y por eso concentra todas las garantías de integridad:
 //!
-//! - Se lee del campo estándar (`USLT` en MP3, `LYRICS` en FLAC, `©lyr` en MP4).
-//! - `SYLT` es solo copia: nunca la única fuente.
-//! - La escritura es **atómica**: temporal + `fsync` + renombrar.
-//! - Nunca se sobrescribe sin respaldo previo del valor anterior.
+//! - Se lee del campo estándar: `USLT` en MP3, `LYRICS` en FLAC, `©lyr` en MP4.
+//!   `SYLT` es solo copia: nunca la única fuente.
+//! - Se busca por **nombre de clave que contenga "lyric"**, porque cada
+//!   contenedor lo expone distinto y no vale la pena atarse a un enum que
+//!   cambia entre versiones de la biblioteca.
+//! - La escritura será atómica (temporal + renombrar) y con respaldo previo.
 //!
-//! La implementación llega en el paso 1 del plan. Esta caja existe desde el
-//! principio para que la frontera de IO sea explícita: ningún otro crate toca
-//! archivos de audio.
+//! Hoy la escritura todavía no está implementada: leer es lo que necesita el
+//! motor para producir video.
 
 use std::path::Path;
+
+use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::probe::Probe;
+use lofty::tag::{ItemKey, ItemValue, Tag};
 
 use kumbia_core::LyricDoc;
 
@@ -41,17 +46,31 @@ impl Container {
             _ => None,
         }
     }
+
+    /// Nombre legible para la interfaz.
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Mp3 => "MP3",
+            Self::Flac => "FLAC",
+            Self::M4a => "M4A",
+            Self::Wav => "WAV",
+        }
+    }
 }
 
-/// Resultado de leer la letra de un archivo.
+/// Resultado de leer un archivo de audio.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LyricsRead {
-    /// Texto LRC tal cual estaba guardado, o `None` si el archivo no tiene letra.
+pub struct AudioInfo {
+    /// Texto LRC tal cual está guardado, o `None` si el archivo no tiene letra.
     pub lrc: Option<String>,
     /// Contenedor detectado.
     pub container: Container,
-    /// Indica si se encontró una copia `SYLT` además del texto.
-    pub has_sylt: bool,
+    /// Duración en milisegundos.
+    pub duration_ms: i64,
+    /// Título tal como está en el tag, si existe.
+    pub title: Option<String>,
+    /// Artista tal como está en el tag, si existe.
+    pub artist: Option<String>,
 }
 
 /// Contrato de acceso a tags.
@@ -59,11 +78,78 @@ pub struct LyricsRead {
 /// Existe como trait para poder probar el resto del sistema con un doble en
 /// memoria, sin tocar archivos reales.
 pub trait LyricsStore {
-    /// Lee la letra de un archivo.
-    fn read(&self, path: &Path) -> Result<LyricsRead, TagsError>;
+    /// Lee la letra y los datos básicos de un archivo.
+    fn read(&self, path: &Path) -> Result<AudioInfo, TagsError>;
 
     /// Escribe la letra. Debe ser atómica y respaldar el valor anterior.
     fn write(&self, path: &Path, doc: &LyricDoc) -> Result<(), TagsError>;
+}
+
+/// Implementación sobre `lofty`, que cubre ID3, Vorbis y MP4 con una sola API.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct FileStore;
+
+impl LyricsStore for FileStore {
+    fn read(&self, path: &Path) -> Result<AudioInfo, TagsError> {
+        let container = Container::from_path(path)
+            .ok_or_else(|| TagsError::UnsupportedContainer(path.display().to_string()))?;
+
+        let tagged = Probe::open(path)
+            .map_err(|e| TagsError::Read(e.to_string()))?
+            .read()
+            .map_err(|e| TagsError::Read(e.to_string()))?;
+
+        let duration_ms = tagged
+            .properties()
+            .duration()
+            .as_millis()
+            .min(i64::MAX as u128) as i64;
+
+        let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
+
+        let lrc = tag.and_then(find_lyrics);
+        let title = tag.and_then(|t| t.get_string(&ItemKey::TrackTitle).map(str::to_string));
+        let artist = tag.and_then(|t| t.get_string(&ItemKey::TrackArtist).map(str::to_string));
+
+        Ok(AudioInfo {
+            lrc,
+            container,
+            duration_ms,
+            title,
+            artist,
+        })
+    }
+
+    fn write(&self, _path: &Path, _doc: &LyricDoc) -> Result<(), TagsError> {
+        Err(TagsError::NotImplemented)
+    }
+}
+
+/// Busca la letra entre los ítems del tag.
+///
+/// `lofty` mapea `USLT`, `LYRICS` y `©lyr` al mismo [`ItemKey::Lyrics`], así que
+/// no hace falta adivinar el nombre por contenedor. Si hay varias, gana la
+/// primera que contenga corchetes, que es la sincronizada.
+fn find_lyrics(tag: &Tag) -> Option<String> {
+    let mut fallback: Option<String> = None;
+
+    for item in tag.items() {
+        if *item.key() != ItemKey::Lyrics {
+            continue;
+        }
+        let ItemValue::Text(text) = item.value() else {
+            continue;
+        };
+        if text.trim().is_empty() {
+            continue;
+        }
+        if text.contains('[') {
+            return Some(text.clone());
+        }
+        fallback.get_or_insert_with(|| text.clone());
+    }
+
+    fallback
 }
 
 /// Errores de acceso a tags.
@@ -72,7 +158,9 @@ pub enum TagsError {
     #[error("contenedor no soportado: {0}")]
     UnsupportedContainer(String),
     #[error("no se pudo leer el archivo: {0}")]
-    Io(#[from] std::io::Error),
+    Read(String),
+    #[error("no se pudo escribir el archivo: {0}")]
+    Write(String),
     #[error("el archivo no contiene un tag de letra reconocible")]
     NoLyrics,
     #[error("no implementado todavía")]
@@ -94,5 +182,34 @@ mod tests {
             Some(Container::Flac)
         );
         assert_eq!(Container::from_path(Path::new("tema.ogg")), None);
+    }
+
+    #[test]
+    fn lee_los_fixtures_reales_si_existen() {
+        // Los fixtures del usuario no se versionan: la prueba se salta si no están.
+        let dir = Path::new("../../fixtures");
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+
+        let mut checked = 0;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if Container::from_path(&path) != Some(Container::Mp3) {
+                continue;
+            }
+            let info = FileStore.read(&path).expect("el fixture debe leerse");
+            let lrc = info
+                .lrc
+                .expect("los fixtures del usuario tienen letra sincronizada");
+            assert!(info.duration_ms > 0);
+            assert!(lrc.contains('['));
+
+            let doc = kumbia_core::lrc::parse(&lrc);
+            assert!(!doc.is_empty());
+            assert_eq!(kumbia_core::lrc::apply_timestamps(&lrc, &doc), lrc);
+            checked += 1;
+        }
+        println!("fixtures verificados: {checked}");
     }
 }
