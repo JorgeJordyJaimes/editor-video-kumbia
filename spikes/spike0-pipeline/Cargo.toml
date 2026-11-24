@@ -1,0 +1,13 @@
+[package]
+name = "spike0-pipeline"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Spike desechable del paso 0. NO forma parte del workspace ni del producto:
+# existe para responder una sola pregunta y se borra o se reescribe.
+# Ver docs/plan-implementacion.md, "Paso 0".
+
+[dependencies]
+resvg = "0.45"
+tiny-skia = "0.11"

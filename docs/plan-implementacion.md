@@ -16,7 +16,9 @@
 | G2 | Fuente de la letra | geométrica redonda, peso alto, licencia libre | se puede prototipar con una provisional |
 | G3 | Assets chicha: set fijo vs. generados | **set fijo reutilizable** | usar placeholders hasta el paso 4 |
 
-## Paso 0 — Spike de viabilidad (medio día)
+## Paso 0 — Spike de viabilidad (medio día) — ✅ **HECHO**
+
+Resultado en [`spike0-resultados.md`](spike0-resultados.md): **165 fps, 6 ms por fotograma, rockola de 45 min en ~8 min**. El pipeline elegido se confirma. El código vive en `spikes/spike0-pipeline` (excluido del workspace y del CI).
 
 **Objetivo:** confirmar o desmentir el presupuesto de rendimiento antes de escribir arquitectura.
 
