@@ -19,10 +19,13 @@ COMANDOS:
     info <proyecto.json>     Valida el proyecto y muestra el plan de render
     lyrics <audio>           Lee la letra del tag del audio y verifica la ida y vuelta
     check <archivo.lrc>      Valida un LRC suelto e informa si la ida y vuelta es exacta
+    render <audio> [opciones] Compone un clip de video desde el audio y su letra
+        --from <seg>         Segundo del tema donde empieza el clip (por defecto 0)
+        --seconds <n>        Duración del clip en segundos (por defecto 10)
+        --out <ruta>         Archivo de salida (por defecto out/render.mp4)
+        --template <ruta>    Manifiesto de plantilla (por defecto templates/T1/manifest.json)
     version                  Muestra versiones de esquema
     help                     Muestra esta ayuda
-
-El comando `render` llega con el paso 2 del plan.
 ";
 
 fn main() -> ExitCode {
@@ -46,6 +49,7 @@ fn main() -> ExitCode {
         "info" => cmd_info(args.get(1).map(String::as_str)),
         "lyrics" => cmd_lyrics(args.get(1).map(String::as_str)),
         "check" => cmd_check(args.get(1).map(String::as_str)),
+        "render" => cmd_render(&args[1..]),
         other => {
             eprintln!("error: comando desconocido «{other}»");
             print!("{HELP}");
@@ -158,6 +162,114 @@ fn cmd_check(path: Option<&str>) -> ExitCode {
         println!("ida y vuelta: DIFIERE");
         report_first_difference(&raw, &rewritten);
         ExitCode::FAILURE
+    }
+}
+
+fn cmd_render(args: &[String]) -> ExitCode {
+    let Some(audio) = args.first() else {
+        eprintln!("error: falta la ruta del audio");
+        return ExitCode::from(2);
+    };
+
+    let mut from_s = 0.0f64;
+    let mut seconds = 10.0f64;
+    let mut out = std::path::PathBuf::from("out/render.mp4");
+    let mut template_path = std::path::PathBuf::from("templates/T1/manifest.json");
+
+    let mut i = 1;
+    while i < args.len() {
+        let need = |i: usize| -> Option<&String> { args.get(i + 1) };
+        match args[i].as_str() {
+            "--from" => {
+                from_s = need(i).and_then(|v| v.parse().ok()).unwrap_or(0.0);
+                i += 2;
+            }
+            "--seconds" => {
+                seconds = need(i).and_then(|v| v.parse().ok()).unwrap_or(10.0);
+                i += 2;
+            }
+            "--out" => {
+                out = need(i).map(Into::into).unwrap_or(out);
+                i += 2;
+            }
+            "--template" => {
+                template_path = need(i).map(Into::into).unwrap_or(template_path);
+                i += 2;
+            }
+            other => {
+                eprintln!("error: opción desconocida «{other}»");
+                return ExitCode::from(2);
+            }
+        }
+    }
+
+    let info = match kumbia_tags::FileStore.read(std::path::Path::new(audio)) {
+        Ok(info) => info,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let Some(lrc) = info.lrc.clone() else {
+        eprintln!("error: el audio no tiene letra en el tag");
+        return ExitCode::FAILURE;
+    };
+    let doc = lrc::parse(&lrc);
+
+    let raw_template = match std::fs::read_to_string(&template_path) {
+        Ok(raw) => raw,
+        Err(e) => {
+            eprintln!("error: no se pudo abrir la plantilla: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let template: kumbia_core::Template = match serde_json::from_str(&raw_template) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("error: la plantilla no se pudo leer: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if let Some(parent) = out.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+
+    let from_ms = (from_s * 1000.0) as i64;
+    let job = kumbia_render::RenderJob {
+        audio: std::path::Path::new(audio),
+        lyrics: &doc,
+        template: &template,
+        spec: kumbia_core::RenderSpec::default(),
+        audio_duration_ms: info.duration_ms,
+        from_ms,
+        to_ms: from_ms + (seconds * 1000.0) as i64,
+        out: &out,
+    };
+
+    println!(
+        "renderizando {} s desde {:.2} s · {} versos · plantilla {}",
+        seconds,
+        from_s,
+        doc.len(),
+        template.id
+    );
+
+    match kumbia_render::render(&job) {
+        Ok(stats) => {
+            println!(
+                "listo: {} fotogramas en {:.1} s ({:.1} fps)",
+                stats.frames,
+                stats.elapsed_s,
+                stats.fps()
+            );
+            println!("salida: {}", out.display());
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
     }
 }
 

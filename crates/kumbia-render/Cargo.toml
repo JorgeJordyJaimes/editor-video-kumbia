@@ -10,3 +10,6 @@ license.workspace = true
 kumbia-core = { path = "../kumbia-core" }
 kumbia-paint = { path = "../kumbia-paint" }
 thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

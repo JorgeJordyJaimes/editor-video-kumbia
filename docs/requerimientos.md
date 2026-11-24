@@ -83,6 +83,8 @@
 | RF-31 | **Espectro de barras**: opcional en formatos cortos, **descartado en rockola**. | confirmado |
 | RF-32 | Progreso **anclado al visual principal**: bajo el panel 1 en R-A, bajo el artista en R-B, arco en R-C. | propuesto |
 | RF-33 | Zona segura TV ~6% inferior; zona segura Shorts ~15% inferior y ~10% derecha. | confirmado |
+| RF-42 | **Pasajes sin letra**, deducidos de los datos (nunca escritos al LRC): hueco normal → nada; hueco de 8–25 s → **nota que late al BPM**; cola final → nota, y en los últimos 8 s **wordmark grande al centro**. | confirmado |
+| RF-43 | **Las decisiones de presentación no contaminan el archivo.** El LRC dice qué se canta y cuándo; el render decide qué se dibuja en los silencios. | principio |
 
 ### 3.6 Rockola
 

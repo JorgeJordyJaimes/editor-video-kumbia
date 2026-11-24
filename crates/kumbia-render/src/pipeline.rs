@@ -1,0 +1,148 @@
+//! Tubería de exportación: fotogramas → FFmpeg → MP4.
+
+use std::io::Write;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::Instant;
+
+use kumbia_core::{LyricDoc, RenderSpec, Template};
+use kumbia_paint::Fonts;
+
+use crate::renderer::Renderer;
+use crate::RenderError;
+
+/// Todo lo necesario para producir un archivo de video.
+pub struct RenderJob<'a> {
+    pub audio: &'a Path,
+    pub lyrics: &'a LyricDoc,
+    pub template: &'a Template,
+    pub spec: RenderSpec,
+    /// Duración total del audio. La barra de progreso se mide contra esto.
+    pub audio_duration_ms: i64,
+    /// Inicio del clip, en milisegundos.
+    pub from_ms: i64,
+    /// Fin del clip, en milisegundos.
+    pub to_ms: i64,
+    pub out: &'a Path,
+}
+
+/// Resultado de una exportación.
+#[derive(Debug, Clone, Copy)]
+pub struct RenderStats {
+    pub frames: u64,
+    pub elapsed_s: f64,
+}
+
+impl RenderStats {
+    /// Fotogramas por segundo de render.
+    pub fn fps(&self) -> f64 {
+        if self.elapsed_s <= 0.0 {
+            return 0.0;
+        }
+        self.frames as f64 / self.elapsed_s
+    }
+}
+
+/// Compone y exporta el rango pedido.
+pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
+    if job.to_ms <= job.from_ms {
+        return Err(RenderError::InvalidRange {
+            from: job.from_ms,
+            to: job.to_ms,
+        });
+    }
+    if !job.audio.exists() {
+        return Err(RenderError::AudioMissing(job.audio.display().to_string()));
+    }
+
+    let fps = job.spec.fps.max(1);
+    let frames = ((job.to_ms - job.from_ms) as i128 * fps as i128 / 1000) as u64;
+    if frames == 0 {
+        return Err(RenderError::InvalidRange {
+            from: job.from_ms,
+            to: job.to_ms,
+        });
+    }
+
+    let mut renderer = Renderer::new(
+        Fonts::system(),
+        job.spec.clone(),
+        job.template,
+        job.lyrics,
+        job.audio_duration_ms,
+    )?;
+
+    let from_s = job.from_ms as f64 / 1000.0;
+    let dur_s = (job.to_ms - job.from_ms) as f64 / 1000.0;
+
+    let mut child = Command::new("ffmpeg")
+        .args([
+            "-hide_banner".to_string(),
+            "-loglevel".to_string(),
+            "error".to_string(),
+            "-y".to_string(),
+            "-f".to_string(),
+            "rawvideo".to_string(),
+            "-pix_fmt".to_string(),
+            "rgba".to_string(),
+            "-s".to_string(),
+            format!("{}x{}", job.spec.width, job.spec.height),
+            "-r".to_string(),
+            fps.to_string(),
+            "-i".to_string(),
+            "-".to_string(),
+            "-ss".to_string(),
+            format!("{from_s:.3}"),
+            "-t".to_string(),
+            format!("{dur_s:.3}"),
+            "-i".to_string(),
+            job.audio.display().to_string(),
+            "-c:v".to_string(),
+            "libx264".to_string(),
+            "-preset".to_string(),
+            "veryfast".to_string(),
+            "-crf".to_string(),
+            job.spec.crf.to_string(),
+            "-pix_fmt".to_string(),
+            "yuv420p".to_string(),
+            "-movflags".to_string(),
+            "+faststart".to_string(),
+            "-c:a".to_string(),
+            "aac".to_string(),
+            "-b:a".to_string(),
+            "192k".to_string(),
+            "-shortest".to_string(),
+            job.out.display().to_string(),
+        ])
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|_| RenderError::FfmpegMissing)?;
+
+    let mut stdin = child.stdin.take().ok_or(RenderError::FfmpegMissing)?;
+    let start = Instant::now();
+
+    for i in 0..frames {
+        let t = job.from_ms + (i as i128 * 1000 / fps as i128) as i64;
+        let raster = renderer.compose(t);
+        if stdin.write_all(raster.data()).is_err() {
+            break;
+        }
+    }
+
+    drop(stdin);
+    let output = child
+        .wait_with_output()
+        .map_err(|e| RenderError::FfmpegFailed(e.to_string()))?;
+
+    if !output.status.success() {
+        return Err(RenderError::FfmpegFailed(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ));
+    }
+
+    Ok(RenderStats {
+        frames,
+        elapsed_s: start.elapsed().as_secs_f64(),
+    })
+}

@@ -15,6 +15,12 @@
 use kumbia_core::{Project, RenderSpec};
 use thiserror::Error;
 
+pub mod pipeline;
+pub mod renderer;
+
+pub use pipeline::{render, RenderJob, RenderStats};
+pub use renderer::Renderer;
+
 /// Plan inmutable que describe cómo se dibuja un proyecto.
 ///
 /// Se calcula una vez. Si cambia el proyecto o la plantilla, se recalcula. El
@@ -74,6 +80,12 @@ impl RenderPlan {
 pub enum RenderError {
     #[error("proyecto inválido: {0}")]
     InvalidProject(String),
+    #[error("plantilla inválida: {0}")]
+    InvalidTemplate(String),
+    #[error("rango inválido: {from} → {to} ms")]
+    InvalidRange { from: i64, to: i64 },
+    #[error("no se encontró el audio: {0}")]
+    AudioMissing(String),
     #[error("FFmpeg no está disponible en el sistema")]
     FfmpegMissing,
     #[error("FFmpeg terminó con error: {0}")]
@@ -126,8 +138,8 @@ mod tests {
     fn el_buffer_de_salida_tiene_el_tamano_pedido() {
         let plan = RenderPlan::from_project(&project()).unwrap();
         let raster = plan.frame_raster();
-        assert_eq!(raster.width, 1920);
-        assert_eq!(raster.height, 1080);
-        assert!(raster.is_consistent());
+        assert_eq!(raster.width(), 1920);
+        assert_eq!(raster.height(), 1080);
+        assert_eq!(raster.data().len(), 1920 * 1080 * 4);
     }
 }

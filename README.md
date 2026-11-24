@@ -58,6 +58,9 @@ cargo run -p kumbia-cli -- help
 
 # Lee la letra del tag de un MP3 y comprueba que la ida y vuelta no pierde nada
 cargo run -p kumbia-cli -- lyrics "fixtures/cancion.mp3"
+
+# Compone un clip de 8 segundos desde el segundo 26, con la letra del tag
+cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --seconds 8
 ```
 
 ## Licencia

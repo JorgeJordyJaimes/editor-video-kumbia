@@ -46,7 +46,7 @@ Sin video todavía. Todo testeable en consola.
 
 **Riesgo:** el parcheo in situ es más código que re-serializar, pero es la única forma de garantizar cero pérdida.
 
-## Paso 2 — Un fotograma, después un segundo (3–4 días)
+## Paso 2 — Un fotograma, después un segundo (3–4 días) — ✅ **HECHO**
 
 - `paint`: SVG → bitmap con `resvg`; blit con alfa; transformaciones.
 - `render`: bucle de fotogramas, un hilo, tubería a FFmpeg.
@@ -66,6 +66,10 @@ Una ventana Tauri con lo justo: abrir un proyecto, ver la previsualización y ex
 
 - Stack activa + siguiente atenuada.
 - Entrada: fundido + 12 px en 200 ms; la anterior sube y se desvanece.
+- **Pasajes sin letra (RF-42):** máquina de estados verso activo / hueco / cola.
+  - Hueco 8–25 s: nota que late al BPM (seno determinista, escala 1.0 ↔ 1.06).
+  - Cola final: nota hasta 8 s antes del final, luego wordmark grande al centro.
+  - El wordmark de esquina se apaga durante el cierre: un dato, una vez.
 - Instrumentales (`♪`) y versos sin tiempo.
 - Paralelismo con anillo de buffers en orden.
 
