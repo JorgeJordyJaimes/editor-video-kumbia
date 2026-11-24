@@ -16,6 +16,7 @@ apps/desktop/src-tauri/gen/
 /media/
 /cache/
 /out/
+/fixtures/
 *.mp4
 *.mkv
 *.mov
