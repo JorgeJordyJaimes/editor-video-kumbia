@@ -150,6 +150,38 @@ impl Raster {
         );
     }
 
+    /// Estampa una capa escalada y centrada en un punto.
+    ///
+    /// Se usa para el latido de la nota y para el cierre del canal: escalar en
+    /// el momento evita tener que pre-rasterizar decenas de tamaños.
+    pub fn draw_centered(
+        &mut self,
+        src: &Raster,
+        center_x: f32,
+        center_y: f32,
+        scale: f32,
+        opacity: f32,
+    ) {
+        if opacity <= 0.0 || scale <= 0.0 {
+            return;
+        }
+        let w = src.width() as f32 * scale;
+        let h = src.height() as f32 * scale;
+        let transform = Transform::from_scale(scale, scale)
+            .post_translate(center_x - w / 2.0, center_y - h / 2.0);
+        self.pixmap.draw_pixmap(
+            0,
+            0,
+            src.pixmap.as_ref(),
+            &PixmapPaint {
+                opacity: opacity.clamp(0.0, 1.0),
+                ..PixmapPaint::default()
+            },
+            transform,
+            None,
+        );
+    }
+
     /// Recorta una subregión. Devuelve `None` si queda fuera del búfer.
     pub fn crop(&self, x: i32, y: i32, w: u32, h: u32) -> Option<Raster> {
         if x < 0 || y < 0 || w == 0 || h == 0 {

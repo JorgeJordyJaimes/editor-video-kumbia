@@ -23,6 +23,8 @@ pub struct RenderJob<'a> {
     pub from_ms: i64,
     /// Fin del clip, en milisegundos.
     pub to_ms: i64,
+    /// BPM del tema, para el latido de la nota.
+    pub bpm: Option<u32>,
     pub out: &'a Path,
 }
 
@@ -70,7 +72,8 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         job.template,
         job.lyrics,
         job.audio_duration_ms,
-    )?;
+    )?
+    .with_bpm(job.bpm);
 
     let from_s = job.from_ms as f64 / 1000.0;
     let dur_s = (job.to_ms - job.from_ms) as f64 / 1000.0;

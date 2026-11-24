@@ -244,6 +244,7 @@ fn cmd_render(args: &[String]) -> ExitCode {
         audio_duration_ms: info.duration_ms,
         from_ms,
         to_ms: from_ms + (seconds * 1000.0) as i64,
+        bpm: info.bpm,
         out: &out,
     };
 

@@ -17,6 +17,7 @@ pub mod lrc;
 pub mod lyrics;
 pub mod project;
 pub mod template;
+pub mod timeline;
 
 pub use lyrics::{Cue, CueKind, LyricDoc, Stanza};
 pub use project::{AudioRef, Meta, PieceKind, Project, RenderSpec, TemplateRef};

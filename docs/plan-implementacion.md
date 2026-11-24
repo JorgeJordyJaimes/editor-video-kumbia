@@ -62,7 +62,7 @@ Una ventana Tauri con lo justo: abrir un proyecto, ver la previsualización y ex
 
 **Por qué existe:** el plan original ponía la primera ventana en el paso 6, y eso deja semanas sin nada que abrir. Un visor de dos días compra motivación y permite probar el motor con las manos, no solo con la consola. No es la UI del paso 6: no tiene edición de metadatos, ni gestión de plantillas, ni atajos.
 
-## Paso 3 — Motor de letra completo (3–4 días)
+## Paso 3 — Motor de letra completo (3–4 días) — ✅ **HECHO**
 
 - Stack activa + siguiente atenuada.
 - Entrada: fundido + 12 px en 200 ms; la anterior sube y se desvanece.
@@ -76,6 +76,8 @@ Una ventana Tauri con lo justo: abrir un proyecto, ver la previsualización y ex
 **Entregable:** un tema completo de 3–5 minutos con letra sincronizada, fondo provisional y sin estilo chicha.
 
 **Verificación:** reproducción junto al karaoke de KumbiaTag; la línea activa coincide en todo el tema, sin desfase acumulado.
+
+> **Nota de alcance:** el paralelismo con anillo de buffers **no se implementó**. El motor rinde 87 fps en un núcleo, muy por encima del presupuesto (17 min por rockola de 45). Se añadirá solo si una medición futura lo exige; hoy sería complejidad sin problema que resolver.
 
 ## Paso 4 — Piel chicha (5–8 días · **la incógnita del proyecto**)
 

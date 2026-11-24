@@ -1,0 +1,257 @@
+//! Máquina de estados del tiempo reproducido.
+//!
+//! Responde una sola pregunta: **en el instante `t`, qué se muestra**. No sabe
+//! dibujar; devuelve una decisión y el renderizador la obedece.
+//!
+//! Los tres estados salen de datos que ya existen (inicios de verso y duración),
+//! nunca de marcas inventadas:
+//!
+//! - **Activo**: hay un verso cantándose.
+//! - **Hueco**: la música sigue y no hay verso. Si el hueco es largo, entra la
+//!   nota.
+//! - **Cola**: la letra terminó y queda música. En los últimos segundos entra el
+//!   cierre del canal.
+//!
+//! La duración de un verso no está en el archivo. Se estima con la mediana de
+//! los intervalos entre versos: es la misma lógica que usan las estrofas, y por
+//! eso los dos sistemas no se contradicen.
+
+use crate::lyrics::{Cue, LyricDoc};
+
+/// Un hueco más corto que esto nunca muestra la nota: parpadearía.
+pub const NOTE_MIN_GAP_MS: i64 = 8_000;
+
+/// Cuánto dura el cierre del canal al final del tema.
+pub const OUTRO_MS: i64 = 8_000;
+
+/// Factor sobre la mediana para considerar que un intervalo es "largo".
+pub const GAP_FACTOR: f64 = 2.5;
+
+/// Mediana usada cuando no hay suficientes versos para calcularla.
+const FALLBACK_MEDIAN_MS: i64 = 3_000;
+
+/// Qué se muestra en un instante.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Display {
+    /// No hay letra utilizable.
+    Idle,
+    /// Se está cantando este verso.
+    Active(Cue),
+    /// No hay verso, pero la música sigue.
+    Gap {
+        since_ms: i64,
+        until_ms: i64,
+        /// Si el hueco supera el umbral, corresponde la nota.
+        show_note: bool,
+    },
+    /// La letra terminó.
+    Tail {
+        since_ms: i64,
+        /// Verdadero en los últimos segundos: corresponde el cierre del canal.
+        outro: bool,
+    },
+}
+
+impl Display {
+    /// Indica si en este estado la nota musical debe estar en pantalla.
+    pub fn shows_note(&self) -> bool {
+        match self {
+            Self::Gap { show_note, .. } => *show_note,
+            Self::Tail { outro, .. } => !*outro,
+            _ => false,
+        }
+    }
+}
+
+/// Mediana de los intervalos entre inicios de versos sincronizados.
+pub fn median_interval_ms(doc: &LyricDoc) -> Option<i64> {
+    let mut starts: Vec<i64> = doc
+        .stanzas
+        .iter()
+        .flatten()
+        .filter_map(|c| c.start_ms)
+        .collect();
+    if starts.len() < 2 {
+        return None;
+    }
+    starts.sort_unstable();
+    let mut diffs: Vec<i64> = starts.windows(2).map(|w| w[1] - w[0]).collect();
+    diffs.sort_unstable();
+    let mid = diffs.len() / 2;
+    Some(if diffs.len() % 2 == 0 {
+        (diffs[mid - 1] + diffs[mid]) / 2
+    } else {
+        diffs[mid]
+    })
+}
+
+/// Umbral a partir del cual un hueco merece nota.
+pub fn note_threshold_ms(doc: &LyricDoc) -> i64 {
+    let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS) as f64;
+    NOTE_MIN_GAP_MS.max((median * GAP_FACTOR) as i64)
+}
+
+/// Estima cuánto dura un verso: la mediana, recortada por el siguiente verso.
+fn estimated_end(start_ms: i64, next_start_ms: Option<i64>, median_ms: i64) -> i64 {
+    match next_start_ms {
+        Some(next) => (start_ms + median_ms).min(next),
+        None => start_ms + median_ms,
+    }
+}
+
+/// Decide qué se muestra en `t_ms`.
+pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
+    let mut cues: Vec<&Cue> = doc
+        .stanzas
+        .iter()
+        .flatten()
+        .filter(|c| c.start_ms.is_some())
+        .collect();
+
+    if cues.is_empty() {
+        return Display::Idle;
+    }
+    cues.sort_by_key(|c| c.start_ms.unwrap_or(0));
+
+    let limit = t_ms.saturating_add(LyricDoc::ANTICIPATION_MS);
+    let Some(index) = cues
+        .iter()
+        .rposition(|c| c.start_ms.unwrap_or(i64::MAX) <= limit)
+    else {
+        return Display::Gap {
+            since_ms: 0,
+            until_ms: cues[0].start_ms.unwrap_or(0),
+            show_note: false,
+        };
+    };
+
+    let cue = cues[index];
+    let start = cue.start_ms.unwrap_or(0);
+    let next = cues.get(index + 1).map(|c| c.start_ms.unwrap_or(0));
+    let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS);
+    let end = estimated_end(start, next, median);
+    let threshold = note_threshold_ms(doc);
+
+    if t_ms < end {
+        return Display::Active(cue.clone());
+    }
+
+    match next {
+        Some(next_start) => Display::Gap {
+            since_ms: end,
+            until_ms: next_start,
+            show_note: next_start - start > threshold,
+        },
+        None => Display::Tail {
+            since_ms: end,
+            outro: duration_ms > 0 && t_ms >= duration_ms - OUTRO_MS,
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lrc;
+
+    fn doc() -> LyricDoc {
+        // Intervalos de 1 s entre los primeros versos y luego un hueco largo.
+        lrc::parse("[00:10.00] Uno\n[00:11.00] Dos\n[00:12.00] Tres\n[00:30.00] Cuatro\n")
+    }
+
+    fn unsynced() -> LyricDoc {
+        lrc::parse("Sin tiempo uno\nSin tiempo dos\n")
+    }
+
+    #[test]
+    fn sin_letra_es_idle() {
+        assert_eq!(
+            display_at(&LyricDoc::default(), 60_000, 5_000),
+            Display::Idle
+        );
+        assert_eq!(display_at(&unsynced(), 60_000, 5_000), Display::Idle);
+    }
+
+    #[test]
+    fn durante_un_verso_esta_activo() {
+        let d = doc();
+        match display_at(&d, 60_000, 10_000) {
+            Display::Active(c) => assert_eq!(c.text, "Uno"),
+            other => panic!("esperaba activo, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn la_mediana_de_intervalos() {
+        // Intervalos: 1 s, 1 s, 18 s → mediana 1 s.
+        assert_eq!(median_interval_ms(&doc()), Some(1_000));
+        assert_eq!(median_interval_ms(&LyricDoc::default()), None);
+    }
+
+    #[test]
+    fn hueco_largo_pide_nota() {
+        let d = doc();
+        // "Tres" empieza en 12 s y "Cuatro" en 30 s: hueco de 18 s.
+        match display_at(&d, 60_000, 15_000) {
+            Display::Gap {
+                show_note,
+                since_ms,
+                ..
+            } => {
+                assert!(show_note);
+                assert_eq!(since_ms, 13_000);
+            }
+            other => panic!("esperaba hueco, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn hueco_corto_no_pide_nota() {
+        // Mediana de 1 s; el último intervalo es de 5 s: hay hueco, pero sin nota.
+        let d = lrc::parse("[00:10.00] Uno\n[00:11.00] Dos\n[00:12.00] Tres\n[00:17.00] Cuatro\n");
+        match display_at(&d, 60_000, 14_000) {
+            Display::Gap {
+                show_note,
+                since_ms,
+                until_ms,
+            } => {
+                assert!(!show_note);
+                assert_eq!((since_ms, until_ms), (13_000, 17_000));
+            }
+            other => panic!("esperaba hueco, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn la_cola_termina_en_cierre() {
+        let d = doc();
+        // Última línea en 30 s; mediana 1 s → cola desde 31 s.
+        match display_at(&d, 60_000, 40_000) {
+            Display::Tail { since_ms, outro } => {
+                assert_eq!(since_ms, 31_000);
+                assert!(!outro);
+            }
+            other => panic!("esperaba cola, llegó {other:?}"),
+        }
+        match display_at(&d, 60_000, 55_000) {
+            Display::Tail { outro, .. } => assert!(outro),
+            other => panic!("esperaba cierre, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn la_nota_no_aparece_durante_el_cierre() {
+        let d = doc();
+        assert!(display_at(&d, 60_000, 40_000).shows_note());
+        assert!(!display_at(&d, 60_000, 55_000).shows_note());
+    }
+
+    #[test]
+    fn un_solo_verso_tiene_cola() {
+        let d = lrc::parse("[00:10.00] Única\n");
+        match display_at(&d, 60_000, 30_000) {
+            Display::Tail { .. } => {}
+            other => panic!("esperaba cola, llegó {other:?}"),
+        }
+    }
+}

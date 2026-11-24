@@ -67,6 +67,8 @@ pub struct AudioInfo {
     pub container: Container,
     /// Duración en milisegundos.
     pub duration_ms: i64,
+    /// BPM declarado en el tag, si existe. Gobierna el latido de la nota.
+    pub bpm: Option<u32>,
     /// Título tal como está en el tag, si existe.
     pub title: Option<String>,
     /// Artista tal como está en el tag, si existe.
@@ -108,6 +110,7 @@ impl LyricsStore for FileStore {
         let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
 
         let lrc = tag.and_then(find_lyrics);
+        let bpm = tag.and_then(find_bpm);
         let title = tag.and_then(|t| t.get_string(&ItemKey::TrackTitle).map(str::to_string));
         let artist = tag.and_then(|t| t.get_string(&ItemKey::TrackArtist).map(str::to_string));
 
@@ -115,6 +118,7 @@ impl LyricsStore for FileStore {
             lrc,
             container,
             duration_ms,
+            bpm,
             title,
             artist,
         })
@@ -150,6 +154,33 @@ fn find_lyrics(tag: &Tag) -> Option<String> {
     }
 
     fallback
+}
+
+/// Lee el BPM del tag.
+///
+/// `lofty` lo expone como entero o como texto según el contenedor, así que se
+/// prueban ambas formas y se acepta `104` o `104.0`.
+fn find_bpm(tag: &Tag) -> Option<u32> {
+    for item in tag.items() {
+        if *item.key() != ItemKey::IntegerBpm {
+            continue;
+        }
+        let raw = match item.value() {
+            ItemValue::Text(text) => text.clone(),
+            other => format!("{other:?}"),
+        };
+        let digits: String = raw
+            .chars()
+            .skip_while(|c| !c.is_ascii_digit())
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        if let Ok(bpm) = digits.parse::<u32>() {
+            if (20..=300).contains(&bpm) {
+                return Some(bpm);
+            }
+        }
+    }
+    None
 }
 
 /// Errores de acceso a tags.
