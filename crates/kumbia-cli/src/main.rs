@@ -10,7 +10,7 @@ use kumbia_core::{lrc, CueKind, LyricDoc};
 use kumbia_tags::LyricsStore;
 
 const HELP: &str = "\
-kumbia — motor de video de Kumbia Studio
+kumbia — motor de video de Editor de Video Kumbia
 
 USO:
     kumbia <comando> [opciones]

@@ -1,4 +1,4 @@
-//! Núcleo del dominio de Kumbia Studio.
+//! Núcleo del dominio de Editor de Video Kumbia.
 //!
 //! Reglas de esta caja:
 //!

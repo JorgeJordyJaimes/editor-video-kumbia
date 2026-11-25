@@ -1,4 +1,4 @@
-# Kumbia Studio
+# Editor de Video Kumbia
 
 Motor de video con plantillas para el canal **Kumbia Sound**: temas con letra en 16:9, shorts verticales y rockolas largas.
 
