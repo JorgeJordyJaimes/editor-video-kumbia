@@ -230,6 +230,13 @@ fn cmd_render(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let skin = match kumbia_render::Skin::load(&template, &template_path) {
+        Ok(skin) => skin,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
 
     if let Some(parent) = out.parent() {
         let _ = std::fs::create_dir_all(parent);
@@ -245,6 +252,7 @@ fn cmd_render(args: &[String]) -> ExitCode {
         from_ms,
         to_ms: from_ms + (seconds * 1000.0) as i64,
         bpm: info.bpm,
+        skin: &skin,
         out: &out,
     };
 

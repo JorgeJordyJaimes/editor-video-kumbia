@@ -60,8 +60,8 @@ Cada flecha es un tipo distinto. Si dos etapas empiezan a compartir una estructu
 ### Agregar una plantilla
 
 1. Crear `templates/<ID>/manifest.json` con regiones y parámetros.
-2. Agregar capas en `layers/` y fuentes en `fonts/`.
-3. **No se toca código.** Si hace falta código para una plantilla nueva, el contrato está incompleto.
+2. Agregar capas en `layers/` y fuentes en `fonts/`, y declararlas en `skin` con rutas relativas.
+3. **No se toca código.** `Skin::load` resuelve el paquete; si hace falta código para una plantilla nueva, el contrato está incompleto.
 
 ### Agregar un tipo de pieza (rockola, mix)
 
@@ -85,7 +85,7 @@ Cada flecha es un tipo distinto. Si dos etapas empiezan a compartir una estructu
 | Errores | `thiserror` en bibliotecas, mensajes en español para el usuario, en inglés para el log técnico |
 | Idioma del código | Identificadores en inglés; comentarios y documentación en español |
 | Formato | `cargo fmt` obligatorio; `clippy -D warnings` en CI |
-| Commits de assets | Los binarios pesados no entran: van a `assets/` fuera de git o a LFS |
+| Commits de assets | Audio, video y capturas no entran. Las capas y fuentes de una plantilla **sí**: son parte de su contrato y pesan poco. |
 
 ## 6. Estrategia de pruebas
 

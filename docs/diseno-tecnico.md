@@ -177,6 +177,12 @@ Cálculo para 45 min a 1080p30 = **81.000 fotogramas**:
 
 **Riesgo principal:** la tubería de fotogramas. RGBA a 1080p son 8,3 MB por fotograma (250 MB/s a 30 fps). Si satura, se convierte a `yuv420p` en Rust antes de enviar (3,1 MB/fotograma) o se usa memoria compartida.
 
+> **Estado de la validación (2026-11-24).** El presupuesto de esta tabla sigue
+> medido en EQ-D01. Las pruebas de la piel chicha se hicieron en la laptop de
+> desarrollo (Lenovo 82YU, Ryzen 5 7520U, 13,8 GB), que **no** es EQ-D01 ni
+> EQ-C01: sus fps son una cota inferior. Ver [`bitacora.md`](bitacora.md). El
+> cierre de NFR-03 exige volver a medir en las máquinas objetivo.
+
 **Caché:** el fondo precompuesto y las capas rasterizadas se guardan en `cache/<hash>/` sobre NVMe. El HDD externo solo guarda originales.
 
 ## 10. Previsualización

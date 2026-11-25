@@ -70,6 +70,23 @@ Combinando tres ejes salen todas las variantes que necesitas, sin inventar estil
 
 2 × 3 × 3 = 18 combinaciones con una sola identidad. El eje de layout no cambia el estilo; el de fondo y foto no cambian la estructura.
 
+## Implementación actual (2026-11-24)
+
+| Elemento | Dónde vive | Estado |
+|---|---|---|
+| Pizarra, collage, borde, textura, adornos | `templates/T1/layers/board.svg` | Base; afinar contra referencias |
+| Wordmark de esquina y cierre | `templates/T1/layers/wordmark.png` | **Logo oficial** con alfa |
+| Etiqueta `LETRA` | `templates/T1/layers/sticker-letra.svg` | Base |
+| Nota instrumental | `templates/T1/layers/note.svg` | Base, doble con desplazamiento |
+| Rol display | `templates/T1/fonts/Bungee-Regular.ttf` (OFL) | Empaquetada |
+| Rol letra | `templates/T1/fonts/Sniglet-ExtraBold.ttf` (OFL) | Empaquetada |
+| Degradado, contorno, sombra, baseline irregular | `crates/kumbia-render/src/renderer.rs` | Activo |
+| Trazo de pincel bajo la línea activa | generado en `renderer.rs` | Activo; aprobación visual pendiente |
+
+El título, el artista y la ficha todavía no se dibujan: dependen del layout del
+paso 5. La selección de assets ya vive en el `skin` del manifiesto de la
+plantilla; el renderizador no conoce nombres de archivo.
+
 ## Requisitos derivados
 
 - **RF-21** El sistema necesita **dos estilos tipográficos** (display / letra) con la misma familia.

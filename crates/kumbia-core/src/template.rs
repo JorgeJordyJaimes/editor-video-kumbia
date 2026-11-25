@@ -124,6 +124,25 @@ pub struct ParamSpec {
     pub label: String,
 }
 
+/// Assets que una plantilla empaqueta y que el render debe cargar.
+///
+/// Las rutas son **relativas a la carpeta del manifiesto**. Una plantilla sin
+/// `skin` usa el set embebido del motor, que es el de T1.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkinSpec {
+    #[serde(default)]
+    pub board: Option<String>,
+    #[serde(default)]
+    pub wordmark: Option<String>,
+    #[serde(default)]
+    pub sticker: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
+    /// Rol tipográfico → archivo de fuente.
+    #[serde(default)]
+    pub fonts: BTreeMap<String, String>,
+}
+
 /// Manifiesto completo de una plantilla.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Template {
@@ -145,6 +164,9 @@ pub struct Template {
     /// Familias tipográficas empaquetadas, nunca del sistema.
     #[serde(default)]
     pub fonts: Vec<String>,
+    /// Capas que forman la piel de esta plantilla.
+    #[serde(default)]
+    pub skin: SkinSpec,
 }
 
 impl Template {
@@ -236,6 +258,7 @@ mod tests {
             params: BTreeMap::new(),
             safe_area: SafeArea::tv(),
             fonts: vec!["display".into(), "lyric".into()],
+            skin: SkinSpec::default(),
         }
     }
 

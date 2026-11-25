@@ -1,0 +1,116 @@
+# Bitácora de desarrollo — Kumbia Studio
+
+> Registro cronológico de decisiones, mediciones y verificaciones. No sustituye la
+> especificación: `docs/diseno-tecnico.md` dice cómo debe funcionar; esto dice qué
+> se hizo y qué se midió.
+
+## Equipo de desarrollo actual — EQ-LAP
+
+Las mediciones de esta bitácora se tomaron en la **laptop de desarrollo**, no en
+las máquinas objetivo del proyecto:
+
+| Dato | Valor |
+|---|---|
+| Equipo | Lenovo 82YU |
+| CPU | AMD Ryzen 5 7520U — 4 núcleos / 8 hilos |
+| RAM | 13,8 GB útiles |
+| GPU | AMD Radeon 610M (2 GB) |
+| Sistema | Windows 11 Pro, build 26300 |
+| Almacenamiento | SSD, ~376 GB libres |
+
+**Regla de lectura:** cualquier fps medido en EQ-LAP es una referencia de
+desarrollo o una cota inferior, **no** una validación de NFR-03. El presupuesto de
+30 minutos para una rockola se cierra en EQ-D01 y EQ-C01, como dice
+`docs/diseno-tecnico.md`. Si una cifra de la laptop baja, no se concluye que el
+pipeline empeoró: se compara contra otra medición en la misma laptop.
+
+## Herramientas instaladas
+
+| Herramienta | Versión / estado |
+|---|---|
+| Rust | 1.100 stable, target MSVC, con rustfmt y clippy |
+| Visual Studio Build Tools 2022 | Instalado para el linker `link.exe` (faltaba) |
+| FFmpeg | 9.1 full build — en el PATH de usuario |
+| Node / npm | 26.13 / 11.20 — todavía no se usan: la app Tauri no existe |
+
+---
+
+## 2026-11-24 — Preparación del entorno
+
+- Repositorio clonado en `C:\Users\CACTU\Downloads\Proyectos\editor-video-kumbia`.
+- `cargo test --workspace`: 52 pruebas, todas pasan.
+- `cargo fmt --check` y `cargo clippy -D warnings`: limpios.
+- Primer render de punta a punta con un MP3 sintético: 8 s, 1080p30, H.264 + AAC.
+- No hay dependencias de Node que instalar: `apps/desktop` todavía no se scaffoldea.
+
+## 2026-11-24 — Bug: el verso anterior se duplicaba
+
+- **Síntoma:** con una línea activa, arriba aparecía la misma línea en vez de la
+  anterior.
+- **Causa:** `previous_of()` consultaba `active_at(start - 1)`, pero `active_at`
+  suma 150 ms de anticipación y volvía a encontrar el verso que empezaba.
+- **Corrección:** retroceder `start - ANTICIPATION_MS - 1`.
+- **Prueba:** `el_anterior_no_duplica_el_activo`.
+
+## 2026-11-24 — Paso 4 cerrado: piel chicha
+
+**Assets empaquetados**
+
+- `templates/T1/layers/board.svg`: pizarra, collage de papeles rotos, borde
+  pintado, textura de tiza y adornos; se adapta al tamaño de salida.
+- `templates/T1/layers/wordmark.png`: **logo oficial de Kumbia Sound** con alfa,
+  tomado de `WEB Kumbia Sound/public/branding/logo-circular.png`.
+- `templates/T1/layers/sticker-letra.svg`: etiqueta rasgada `LETRA`.
+- `templates/T1/layers/note.svg`: nota doble con desplazamiento de impresión.
+- `templates/T1/fonts/`: Bungee y Sniglet ExtraBold con sus licencias OFL.
+
+**Plantilla dueña de su piel**
+
+- El manifiesto de T1 declara `skin` con capas y fuentes.
+- `Skin::load` resuelve las rutas relativas a la carpeta de la plantilla.
+- `renderer.rs` ya no contiene nombres de archivo ni assets embebidos: una
+  plantilla nueva se agrega copiando su carpeta.
+- T3, sin `skin` propio, usa el set de T1 como respaldo provisional hasta el
+  paso 7.
+
+**Tipografía y composición**
+
+- Bungee (display) y Sniglet ExtraBold (letra), ambas OFL, cargadas desde la piel
+  con `Fonts::from_data`; nunca del sistema.
+- Línea activa: degradado, contorno, sombra magenta, baseline y tamaño
+  irregulares por palabra, rotación por glifo y trazo de pincel.
+- Vecinas: planas, con contorno fino.
+- Logo oficial en la esquina y en el cierre; `LETRA` se apaga durante el cierre.
+
+**Rendimiento en EQ-LAP**
+
+| Versión | Clip | FPS | Extrapolación 45 min (81.000 fotogramas) |
+|---|---|---|---|
+| Piel v1, fondo compuesto con alfa | 8 s | 35,5 | ~38 min |
+| Piel v1 + `Raster::copy_from` | 8 s | 86,9–96,5 | ~14–16 min |
+| Paso 4 final, logo oficial | 30 s | 105,4 | ~12,8 min |
+
+La mejora viene de copiar el fondo opaco con `memcpy` en vez de componerlo con
+alfa cada fotograma. En la laptop, el presupuesto de 30 min se cumple con
+holgura; **falta confirmarlo en EQ-D01/EQ-C01**.
+
+**Verificación**
+
+- 62 pruebas pasan (core 36, paint 10, render 14, tags 2).
+- `cargo fmt` y `cargo clippy -D warnings` limpios.
+- Render revisado en tres momentos: línea activa con vecinas, hueco instrumental
+  con nota y cierre con el logo.
+- Legibilidad objetiva: 124 px de emé en la línea activa (11,5 % de la altura).
+  En un TV de 55" a 3 m supera el 5 % recomendado para subtítulos.
+
+## Estado del paso 4
+
+✅ Cerrado en código, assets y verificación automática. Lo que queda es
+aceptación humana y material externo, no implementación:
+
+1. **Aprobación visual en televisor.** La comprobación de tamaño ya pasa; falta
+   la mirada a 3 m.
+2. **Capturas E1–E4.** `referencias/` sigue sin las imágenes; el ajuste se hizo
+   contra las descripciones de `estilo-chicha.md`.
+3. **Piel vertical de T3.** Es alcance del paso 7; el set actual es 16:9 y no se
+   estira.

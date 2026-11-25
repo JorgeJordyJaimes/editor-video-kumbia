@@ -11,8 +11,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use kumbia_core::timeline::{display_at, Display, OUTRO_MS};
-use kumbia_core::{LyricDoc, Region, RenderSpec, Template};
-use kumbia_paint::{rasterize, rasterize_scaled, Fonts, Raster};
+use kumbia_core::{Cue, LyricDoc, Region, RenderSpec, Template};
+use kumbia_paint::{rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
+
+use crate::Skin;
 
 use crate::RenderError;
 
@@ -37,14 +39,14 @@ pub const ENTRY_MS: i64 = 200;
 /// Desplazamiento vertical de la animación de entrada, en píxeles.
 const ENTRY_SHIFT: f32 = 12.0;
 
-/// Paleta provisoria de la fase 1. La definitiva sale de `docs/estilo-chicha.md`
-/// y de los assets, en el paso 4.
+/// Paleta de `docs/estilo-chicha.md`.
 const BG: [u8; 4] = [0x14, 0x14, 0x14, 0xFF];
 const BOARD: [u8; 4] = [0x1B, 0x1B, 0x1B, 0xFF];
 const LIME: [u8; 4] = [0xC6, 0xF2, 0x4B, 0xFF];
-
-/// Nombre que se dibuja en el cierre mientras no exista el logo definitivo.
-const WORDMARK_PLACEHOLDER: &str = "KUMBIA SOUND";
+const INK: &str = "#08211F";
+const MAGENTA: &str = "#E8326E";
+const YELLOW: &str = "#F5E663";
+const ORANGE: &str = "#FF7A29";
 
 /// Componedor de fotogramas de un proyecto.
 pub struct Renderer<'a> {
@@ -55,12 +57,18 @@ pub struct Renderer<'a> {
     bpm: Option<u32>,
     lyric: Pixels,
     progress: Pixels,
-    /// Fondo ya compuesto: pizarra y marco.
+    /// Fondo ya compuesto: pizarra, collage y marco.
     board: Raster,
     canvas: Raster,
     /// Caché de piezas rasterizadas, por clave.
     cache: HashMap<String, Arc<Raster>>,
     note: Option<Arc<Raster>>,
+    /// Wordmark de esquina, al tamaño de su región.
+    wordmark: Option<(Raster, Pixels)>,
+    /// Etiqueta LETRA, derivada de la región de letra.
+    sticker: Option<(Raster, Pixels)>,
+    /// Wordmark grande del cierre.
+    outro_wordmark: Option<Raster>,
 }
 
 impl<'a> Renderer<'a> {
@@ -71,6 +79,7 @@ impl<'a> Renderer<'a> {
         template: &Template,
         doc: &'a LyricDoc,
         duration_ms: i64,
+        skin: &Skin,
     ) -> Result<Self, RenderError> {
         template
             .validate()
@@ -85,6 +94,9 @@ impl<'a> Renderer<'a> {
 
         let lyric = Pixels::from_region(lyric, spec.width, spec.height);
         let progress = Pixels::from_region(progress, spec.width, spec.height);
+        let wordmark = template
+            .region("wordmark")
+            .map(|r| Pixels::from_region(r, spec.width, spec.height));
 
         let mut renderer = Self {
             fonts,
@@ -98,9 +110,27 @@ impl<'a> Renderer<'a> {
             canvas: Raster::new(spec.width, spec.height),
             cache: HashMap::new(),
             note: None,
+            wordmark: None,
+            sticker: None,
+            outro_wordmark: None,
         };
-        renderer.board = renderer.build_board();
-        renderer.note = renderer.render_note().map(Arc::new);
+        renderer.board = renderer.build_board(skin);
+        renderer.note = renderer.render_note(skin).map(Arc::new);
+        renderer.sticker = renderer.build_sticker(skin);
+
+        let brand = skin
+            .wordmark_png
+            .as_deref()
+            .map(Raster::from_png)
+            .transpose()
+            .map_err(|e| RenderError::Asset(format!("wordmark: {e}")))?;
+        renderer.wordmark = match (brand.as_ref(), wordmark) {
+            (Some(base), Some(rect)) => renderer.build_wordmark(base, rect),
+            _ => None,
+        };
+        renderer.outro_wordmark = brand
+            .as_ref()
+            .and_then(|base| renderer.build_outro_wordmark(base));
         Ok(renderer)
     }
 
@@ -112,9 +142,10 @@ impl<'a> Renderer<'a> {
 
     /// Compone el fotograma del instante `t_ms` y lo deja en el lienzo.
     pub fn compose(&mut self, t_ms: i64) -> &Raster {
-        self.canvas.draw(&self.board, 0, 0, 1.0);
+        self.canvas.copy_from(&self.board);
 
         let display = display_at(self.doc, self.duration_ms, t_ms);
+        let outro = matches!(&display, Display::Tail { outro: true, .. });
 
         match display {
             Display::Idle => {}
@@ -153,6 +184,10 @@ impl<'a> Renderer<'a> {
         }
 
         self.draw_progress(t_ms);
+        if !outro {
+            self.draw_sticker();
+            self.draw_corner_wordmark();
+        }
         &self.canvas
     }
 
@@ -182,6 +217,20 @@ impl<'a> Renderer<'a> {
         );
     }
 
+    fn draw_sticker(&mut self) {
+        let Some((art, rect)) = self.sticker.clone() else {
+            return;
+        };
+        self.canvas.draw(&art, rect.x as i32, rect.y as i32, 0.96);
+    }
+
+    fn draw_corner_wordmark(&mut self) {
+        let Some((art, rect)) = self.wordmark.clone() else {
+            return;
+        };
+        self.canvas.draw(&art, rect.x as i32, rect.y as i32, 0.92);
+    }
+
     fn draw_active(&mut self, text: &str, since_ms: i64) {
         let p = (since_ms as f32 / ENTRY_MS as f32).clamp(0.0, 1.0);
         let offset = ((1.0 - p) * (1.0 - (1.0 - p)) * 4.0 * ENTRY_SHIFT) as i32;
@@ -192,6 +241,17 @@ impl<'a> Renderer<'a> {
             let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
             let y = (lyric.y + lyric.h * 0.18) as i32 - offset;
             self.canvas.draw(&art, x, y, p);
+
+            // Trazo pintado bajo la línea activa: aparece con ella y ancla la
+            // lectura sin competir con las vecinas.
+            if p > 0.15 {
+                let brush_width = (art.width() as f32 * 0.88).round() as u32;
+                if let Some(brush) = self.underline_art(brush_width, size) {
+                    let bx = x + (art.width() as i32 - brush.width() as i32) / 2;
+                    let by = y + art.height() as i32 + (size * 0.005) as i32;
+                    self.canvas.draw(&brush, bx, by, p * 0.7);
+                }
+            }
         }
     }
 
@@ -267,19 +327,33 @@ impl<'a> Renderer<'a> {
             self.canvas.draw_centered(&note, cx, cy, scale, 1.0 - eased);
         }
 
-        let size = self.active_size() * 0.85;
-        if let Some(art) = self.line_art(WORDMARK_PLACEHOLDER, Variant::Active, size) {
-            let cx = self.lyric.x + self.lyric.w / 2.0;
-            let cy = self.lyric.y + self.lyric.h * 0.42;
-            let scale = 0.92 + 0.08 * eased;
-            self.canvas.draw_centered(&art, cx, cy, scale, eased);
-        }
+        let Some(art) = self.outro_wordmark.clone() else {
+            return;
+        };
+        let cx = self.lyric.x + self.lyric.w / 2.0;
+        let cy = self.lyric.y + self.lyric.h * 0.42;
+        let scale = 0.92 + 0.08 * eased;
+        self.canvas.draw_centered(&art, cx, cy, scale, eased);
     }
 
     // --- preparación -----------------------------------------------------------
 
-    /// Prepara el fondo: pizarra oscura y marco pintado.
-    fn build_board(&self) -> Raster {
+    /// Prepara el fondo: collage, pizarra y borde pintado.
+    ///
+    /// El asset viaja embebido y se adapta al tamaño de salida. Si el SVG no se
+    /// pudiera interpretar, cae a un fondo plano para no romper el render.
+    fn build_board(&self, skin: &Skin) -> Raster {
+        rasterize_sized(
+            &self.fonts,
+            &skin.board_svg,
+            self.spec.width,
+            self.spec.height,
+        )
+        .unwrap_or_else(|_| self.fallback_board())
+    }
+
+    /// Fondo mínimo de emergencia.
+    fn fallback_board(&self) -> Raster {
         let mut board = Raster::new(self.spec.width, self.spec.height);
         board.fill(BG);
 
@@ -296,26 +370,86 @@ impl<'a> Renderer<'a> {
         board
     }
 
+    /// Rasteriza un asset al rectángulo de su región.
+    fn region_asset(&self, svg: &str, rect: Pixels) -> Option<(Raster, Pixels)> {
+        let art = rasterize_sized(
+            &self.fonts,
+            svg,
+            rect.w.round().max(1.0) as u32,
+            rect.h.round().max(1.0) as u32,
+        )
+        .ok()?;
+        Some((art, rect))
+    }
+
+    /// Etiqueta LETRA: se ancla arriba de la región de letra.
+    fn build_sticker(&self, skin: &Skin) -> Option<(Raster, Pixels)> {
+        let svg = skin.sticker_svg.as_deref()?;
+        let w = (self.spec.width as f32 * 0.135).max(96.0);
+        let h = w * 120.0 / 460.0;
+        let rect = Pixels {
+            x: self.lyric.x,
+            y: (self.lyric.y - h - self.spec.height as f32 * 0.012).max(0.0),
+            w,
+            h,
+        };
+        self.region_asset(svg, rect)
+    }
+
+    /// Logo de marca en la esquina, alineado a la derecha de su región.
+    fn build_wordmark(&self, base: &Raster, rect: Pixels) -> Option<(Raster, Pixels)> {
+        let h = (self.spec.height as f32 * 0.115).round().max(24.0);
+        let w = (h * base.width() as f32 / base.height() as f32)
+            .round()
+            .max(24.0);
+        let art = base.resized(w as u32, h as u32);
+
+        let x = rect.x + rect.w - art.width() as f32;
+        let y = rect.y;
+        Some((art, Pixels { x, y, w, h }))
+    }
+
+    /// Logo grande que entra en el cierre.
+    fn build_outro_wordmark(&self, base: &Raster) -> Option<Raster> {
+        let w = (self.lyric.w * 0.52).round().max(64.0);
+        let h = (w * base.height() as f32 / base.width() as f32)
+            .round()
+            .max(64.0);
+        Some(base.resized(w as u32, h as u32))
+    }
+
     fn active_size(&self) -> f32 {
         self.spec.height as f32 * 0.115
     }
 
     /// Verso anterior al activo, para dejarlo de contexto arriba.
-    fn previous_of(&self, cue: &kumbia_core::Cue) -> Option<kumbia_core::Cue> {
+    ///
+    /// Hay que retroceder **más** que la anticipación visual: si se consulta
+    /// `start - 1`, `active_at` todavía encuentra el verso que empieza en
+    /// `start` por los 150 ms de anticipación y se dibuja la línea activa dos
+    /// veces.
+    fn previous_of(&self, cue: &Cue) -> Option<Cue> {
         let start = cue.start_ms?;
-        self.doc.active_at(start - 1).cloned()
+        let before = start - LyricDoc::ANTICIPATION_MS - 1;
+        self.doc.active_at(before).cloned()
     }
 
     /// Rasteriza la nota una sola vez.
-    fn render_note(&self) -> Option<Raster> {
-        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="220" height="264">
-  <g fill="#F4EFE2" stroke="#08211F" stroke-width="7" stroke-linejoin="round">
-    <ellipse cx="60" cy="200" rx="48" ry="33" transform="rotate(-18 60 200)"/>
-    <rect x="100" y="36" width="20" height="166" rx="6"/>
-    <path d="M120 36 C 158 62, 178 96, 170 126 C 172 92, 150 66, 120 54 Z"/>
-  </g>
-</svg>"##;
+    fn render_note(&self, skin: &Skin) -> Option<Raster> {
+        let svg = skin.note_svg.as_deref()?;
         rasterize(&self.fonts, svg).ok()
+    }
+
+    /// Trazo de pincel del ancho de una línea, cacheado por ancho.
+    fn underline_art(&mut self, width: u32, size: f32) -> Option<Arc<Raster>> {
+        let height = (size * 0.14).round().max(5.0) as u32;
+        let key = format!("u|{width}|{height}");
+        if !self.cache.contains_key(&key) {
+            let svg = underline_svg(width, height);
+            let art = Arc::new(rasterize(&self.fonts, &svg).ok()?);
+            self.cache.insert(key.clone(), art);
+        }
+        self.cache.get(&key).cloned()
     }
 
     fn line_art(&mut self, text: &str, variant: Variant, size: f32) -> Option<Arc<Raster>> {
@@ -369,53 +503,159 @@ enum Variant {
 
 /// SVG de una línea de letra.
 fn line_svg(text: &str, size: f32, variant: Variant) -> String {
-    let text = escape_xml(text);
-    let width = 4000.0;
-    let height = size * 1.8;
-    let baseline = size * 1.32;
+    let escaped = escape_xml(text);
+    let width = 6000.0;
+    let height = size * 2.1;
+    let baseline = size * 1.45;
     let center = width / 2.0;
 
     match variant {
-        Variant::Active => format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+        // Rol A: degradado, contorno grueso, sombra dura y baseline irregular.
+        Variant::Active => {
+            let spans = word_spans(text, size);
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#FFF6E5"/>
-      <stop offset="38%" stop-color="#F5E663"/>
-      <stop offset="70%" stop-color="#E8326E"/>
-      <stop offset="100%" stop-color="#FF7A29"/>
+      <stop offset="34%" stop-color="{yellow}"/>
+      <stop offset="68%" stop-color="{magenta}"/>
+      <stop offset="100%" stop-color="{orange}"/>
     </linearGradient>
   </defs>
-  <text x="{sx}" y="{sy}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif"
-        font-size="{size}" font-weight="900" letter-spacing="1" fill="#08211F">{text}</text>
-  <text x="{x}" y="{y}" text-anchor="middle" font-family="Arial Black, Impact, sans-serif"
-        font-size="{size}" font-weight="900" letter-spacing="1"
-        fill="url(#g)" stroke="#08211F" stroke-width="{stroke}" stroke-linejoin="round"
-        paint-order="stroke">{text}</text>
+  <g transform="rotate(-1.2 {x} {y})">
+    <text x="{sx}" y="{sy}" text-anchor="middle" font-family="Sniglet" font-weight="800"
+          font-size="{size}" letter-spacing="-1" fill="{magenta}" opacity="0.85">{spans}</text>
+    <text x="{x}" y="{y}" text-anchor="middle" font-family="Sniglet" font-weight="800"
+          font-size="{size}" letter-spacing="-1"
+          fill="url(#g)" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
+          paint-order="stroke">{spans}</text>
+  </g>
 </svg>"##,
-            sx = center + size * 0.08,
-            sy = baseline + size * 0.08,
-            x = center,
-            y = baseline,
-            stroke = size * 0.12,
-            size = size,
-            text = text,
-            width = width,
-            height = height,
-        ),
+                sx = center + size * 0.075,
+                sy = baseline + size * 0.085,
+                x = center,
+                y = baseline,
+                stroke = size * 0.125,
+                size = size,
+                spans = spans,
+                width = width,
+                height = height,
+                ink = INK,
+                yellow = YELLOW,
+                magenta = MAGENTA,
+                orange = ORANGE,
+            )
+        }
+        // Rol B: misma familia, plana y atenuada, sin rotación ni degradado.
         Variant::Next => format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
-  <text x="{x}" y="{y}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif"
-        font-size="{size}" font-weight="700" fill="#D8D8D8">{text}</text>
+  <text x="{x}" y="{y}" text-anchor="middle" font-family="Sniglet" font-weight="800"
+        font-size="{size}" letter-spacing="-1" fill="#D6D6D6"
+        stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
+        paint-order="stroke">{text}</text>
 </svg>"##,
             x = center,
             y = baseline,
+            stroke = size * 0.028,
             size = size,
-            text = text,
+            text = escaped,
             width = width,
             height = height,
+            ink = INK,
         ),
     }
+}
+
+/// Trazo de pincel que subraya la línea activa.
+fn underline_svg(width: u32, height: u32) -> String {
+    let w = width.max(2) as f32;
+    let h = height.max(2) as f32;
+    let mid = h * 0.52;
+    let d = format!(
+        "M 6 {mid} C {c1x} {c1y}, {c2x} {c2y}, {mx} {mid} S {c3x} {c3y}, {end} {mid}",
+        c1x = w * 0.18,
+        c1y = h * 0.16,
+        c2x = w * 0.30,
+        c2y = h * 0.92,
+        mx = w * 0.48,
+        c3x = w * 0.74,
+        c3y = h * 0.18,
+        end = w - 6.0,
+    );
+    format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+  <path d="{d}" fill="none" stroke="{magenta}" stroke-width="{stroke}"
+        stroke-linecap="round" opacity="0.95"/>
+  <path d="{d}" fill="none" stroke="{orange}" stroke-width="{thin}"
+        stroke-linecap="round" opacity="0.42" transform="translate(0 -1)"/>
+</svg>"##,
+        width = width,
+        height = height,
+        stroke = h * 0.58,
+        thin = h * 0.12,
+        magenta = MAGENTA,
+        orange = ORANGE,
+    )
+}
+
+/// Convierte la línea en palabras con baseline y tamaño ligeramente irregulares.
+///
+/// Se apoya en el flujo natural de `<tspan>`: cada palabra continúa donde
+/// terminó la anterior, así que no hace falta medir anchos. El `dy` es relativo
+/// al desplazamiento previo y se compensa para que la línea no derive.
+fn word_spans(text: &str, size: f32) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mut out = String::new();
+    let mut previous_offset = 0.0f32;
+
+    for (index, word) in words.iter().enumerate() {
+        let seed = (word.chars().next().unwrap_or('a') as u32)
+            .wrapping_mul(37)
+            .wrapping_add(index as u32 * 101);
+
+        // ±3 % de la altura: suficiente para que la línea respire, no para
+        // convertirla en una escalera.
+        let offset = (((seed >> 3) % 7) as f32 - 3.0) * (size * 0.010);
+        let dy = offset - previous_offset;
+        previous_offset = offset;
+
+        let scale = 0.97 + (((seed >> 7) % 3) as f32) * 0.02;
+        let content = if index + 1 < words.len() {
+            format!("{} ", escape_xml(word))
+        } else {
+            escape_xml(word)
+        };
+        let rotate = glyph_rotations(&content);
+
+        out.push_str(&format!(
+            r##"<tspan dy="{dy:.2}" font-size="{font:.1}" rotate="{rotate}">{content}</tspan>"##,
+            font = size * scale,
+        ));
+    }
+
+    out
+}
+
+/// Lista de rotaciones por carácter para la línea activa.
+///
+/// Es determinista y deriva del propio texto: la misma letra se dibuja igual en
+/// cada fotograma, pero la línea deja de ser una regla perfecta.
+fn glyph_rotations(text: &str) -> String {
+    let mut out = String::new();
+    for (index, ch) in text.chars().enumerate() {
+        if index > 0 {
+            out.push(' ');
+        }
+        let angle = if ch.is_whitespace() {
+            0.0
+        } else {
+            let seed = (ch as u32).wrapping_mul(37).wrapping_add(index as u32 * 19);
+            ((seed % 9) as f32 - 4.0) * 0.65
+        };
+        out.push_str(&format!("{angle:.1}"));
+    }
+    out
 }
 
 fn escape_xml(text: &str) -> String {
@@ -440,17 +680,24 @@ mod tests {
         lrc::parse("[00:01.00] Primera línea\n[00:03.00] Segunda línea\n")
     }
 
+    fn build(doc: &LyricDoc, duration_ms: i64) -> Renderer<'_> {
+        let skin = Skin::embedded();
+        let template = template();
+        Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            doc,
+            duration_ms,
+            &skin,
+        )
+        .expect("el compositor debe construirse")
+    }
+
     #[test]
     fn el_progreso_va_de_cero_a_uno() {
         let doc = doc();
-        let mut r = Renderer::new(
-            Fonts::system(),
-            RenderSpec::default(),
-            &template(),
-            &doc,
-            10_000,
-        )
-        .unwrap();
+        let mut r = build(&doc, 10_000);
         assert_eq!(r.progress_at(0), 0.0);
         assert!((r.progress_at(5_000) - 0.5).abs() < 1e-6);
         assert_eq!(r.progress_at(20_000), 1.0);
@@ -461,14 +708,7 @@ mod tests {
     #[test]
     fn compone_con_y_sin_letra_activa() {
         let doc = doc();
-        let mut r = Renderer::new(
-            Fonts::system(),
-            RenderSpec::default(),
-            &template(),
-            &doc,
-            10_000,
-        )
-        .unwrap();
+        let mut r = build(&doc, 10_000);
 
         let empty = r.compose(200).data().to_vec();
         let with_text = r.compose(2_000).data().to_vec();
@@ -477,18 +717,60 @@ mod tests {
     }
 
     #[test]
+    fn el_anterior_no_duplica_el_activo() {
+        let doc = lrc::parse("[00:01.00] Uno\n[00:04.00] Dos\n[00:07.00] Tres\n");
+        let renderer = build(&doc, 10_000);
+
+        let active = doc.active_at(5_000).expect("debe haber activo").clone();
+        assert_eq!(active.text, "Dos");
+
+        let previous = renderer.previous_of(&active).expect("debe haber anterior");
+        assert_eq!(previous.text, "Uno");
+    }
+
+    fn has_exact_pixel(raster: &Raster, rgba: [u8; 4]) -> bool {
+        raster.data().chunks_exact(4).any(|pixel| pixel == rgba)
+    }
+
+    #[test]
+    fn la_piel_chicha_esta_cargada() {
+        let doc = doc();
+        let renderer = build(&doc, 10_000);
+
+        assert!(renderer.sticker.is_some(), "falta la etiqueta LETRA");
+        assert!(renderer.wordmark.is_some(), "falta el wordmark de esquina");
+        assert!(
+            renderer.outro_wordmark.is_some(),
+            "falta el wordmark del cierre"
+        );
+
+        for color in [
+            [0xE8, 0x32, 0x6E, 0xFF], // magenta
+            [0x00, 0xB3, 0xA4, 0xFF], // teal
+            [0xC6, 0xF2, 0x4B, 0xFF], // lima
+        ] {
+            assert!(
+                has_exact_pixel(&renderer.board, color),
+                "el fondo no usa el color {color:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn el_mismo_fotograma_da_los_mismos_bytes() {
+        let doc = doc();
+        let mut renderer = build(&doc, 10_000);
+
+        let first = renderer.compose(5_000).data().to_vec();
+        let second = renderer.compose(5_000).data().to_vec();
+        assert_eq!(first, second);
+    }
+
+    #[test]
     fn compone_hueco_y_cierre_sin_panico() {
         let doc =
             lrc::parse("[00:01.00] Uno\n[00:02.00] Dos\n[00:03.00] Tres\n[00:20.00] Cuatro\n");
-        let mut r = Renderer::new(
-            Fonts::system(),
-            RenderSpec::default(),
-            &template(),
-            &doc,
-            40_000,
-        )
-        .unwrap()
-        .with_bpm(Some(104));
+        let mut r = build(&doc, 40_000).with_bpm(Some(104));
 
         // Hueco entre 3 s y 20 s.
         r.compose(10_000);
@@ -506,14 +788,7 @@ mod tests {
     #[test]
     fn la_linea_larga_se_ajusta_al_ancho() {
         let doc = doc();
-        let mut r = Renderer::new(
-            Fonts::system(),
-            RenderSpec::default(),
-            &template(),
-            &doc,
-            10_000,
-        )
-        .unwrap();
+        let mut r = build(&doc, 10_000);
         let art = r
             .line_art(
                 "Cuando por la mañana se oye un lamento muy largo de verdad",

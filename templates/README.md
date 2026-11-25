@@ -6,15 +6,22 @@ Una plantilla es **un manifiesto y un set de capas**, no código. El motor la le
 
 ```
 T1/
-  manifest.json      ← contrato: regiones, parámetros, formato, fuentes
+  manifest.json          ← contrato: regiones, parámetros, formato, skin
   layers/
-    board.svg        pizarra con textura
-    collage.svg      marco de papeles (opcional)
-    stickers/*.svg   LETRA, banda de artista, adornos
+    board.svg            pizarra + collage + borde + textura
+    wordmark.png         logo oficial con alfa
+    sticker-letra.svg    etiqueta LETRA
+    note.svg             nota instrumental
   fonts/
-    display.ttf      rotulación de cartel (títulos, stickers)
-    lyric.ttf        letra legible a 3 m
+    Bungee-Regular.ttf   rol display
+    Sniglet-ExtraBold.ttf rol letra
+    OFL-*.txt            licencias
 ```
+
+El manifiesto declara las capas en `skin`; las rutas son relativas a la carpeta
+de la plantilla. Si una plantilla no declara `skin`, el motor usa el set
+embebido de T1 mientras esa plantilla no tenga piel propia (caso de T3 hasta el
+paso 7).
 
 ## Reglas
 
@@ -23,6 +30,7 @@ T1/
 3. **Parámetros cerrados.** Solo lo declarado en `params` se puede cambiar por video. Todo lo demás es identidad.
 4. **Solo lectura.** `checksum` permite detectar ediciones: el colaborador no puede desviarse del estilo del canal.
 5. **Fuentes empaquetadas.** Nunca del sistema: si la máquina del colaborador tiene otra versión de la fuente, el video cambia.
+6. **Piel autosuficiente.** Una plantilla compartida debe incluir `layers/` y `fonts/`; no se permiten rutas fuera de su carpeta.
 
 ## Zonas seguras
 

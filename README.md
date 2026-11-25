@@ -6,7 +6,7 @@ No es un editor de video. Es un **renderizador de plantillas**: canción + letra
 
 ## Estado
 
-**Fase 1 — motor y dos plantillas.** Ver [plan de implementación](docs/plan-implementacion.md).
+**Fase 1 — pasos 0 a 4 cerrados:** motor, letra, piel chicha y plantilla T1 con su paquete de assets. El siguiente es el layout T1 (paso 5). Ver [plan de implementación](docs/plan-implementacion.md).
 
 | Documento | Qué contiene |
 |---|---|
@@ -15,6 +15,7 @@ No es un editor de video. Es un **renderizador de plantillas**: canción + letra
 | [docs/plan-implementacion.md](docs/plan-implementacion.md) | Nueve pasos verificables y criterios de cierre |
 | [docs/estilo-chicha.md](docs/estilo-chicha.md) | Identidad visual: paleta, tipografía, elementos |
 | [docs/arquitectura.md](docs/arquitectura.md) | Estructura del repositorio y reglas de dependencia |
+| [docs/bitacora.md](docs/bitacora.md) | Qué se hizo, en qué equipo se midió y qué queda abierto |
 
 ## Arquitectura en una línea
 
@@ -38,7 +39,7 @@ crates/
 apps/
   desktop/         app Tauri (TypeScript + Rust) — fase 1, paso 6
 templates/         contratos de plantilla (T1, T3)
-assets/            set visual chicha
+assets/            fuentes de diseño (la piel empaquetada vive en templates/<ID>)
 docs/              especificación
 referencias/       capturas de referencia (no versionadas)
 ```

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="120" viewBox="0 0 460 120">
+  <!-- Etiqueta rasgada "LETRA". -->
+  <g transform="rotate(-3 230 60)">
+    <polygon fill="#E8326E" points="8,18 62,8 118,16 176,6 236,14 296,5 356,15 414,7 452,20 450,98 404,108 344,99 284,110 224,100 164,110 104,99 44,108 5,96"/>
+    <polygon fill="none" stroke="#08211F" stroke-width="5" points="8,18 62,8 118,16 176,6 236,14 296,5 356,15 414,7 452,20 450,98 404,108 344,99 284,110 224,100 164,110 104,99 44,108 5,96"/>
+    <text x="230" y="82" text-anchor="middle" font-family="Bungee" font-size="62"
+          fill="#F4EFE2" stroke="#08211F" stroke-width="7" stroke-linejoin="round"
+          paint-order="stroke" letter-spacing="4">LETRA</text>
+  </g>
+</svg>

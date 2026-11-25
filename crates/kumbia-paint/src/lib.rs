@@ -15,7 +15,7 @@
 
 use std::sync::Arc;
 
-use resvg::tiny_skia::{Color, Paint, Pixmap, PixmapPaint, Rect, Transform};
+use resvg::tiny_skia::{Color, FilterQuality, Paint, Pixmap, PixmapPaint, Rect, Transform};
 use resvg::usvg;
 use resvg::usvg::fontdb;
 use thiserror::Error;
@@ -28,14 +28,43 @@ pub struct Fonts {
     db: Arc<fontdb::Database>,
 }
 
+/// Fuente display, empaquetada para que el render no dependa del sistema.
+const BUNGEE: &[u8] = include_bytes!("../../../templates/T1/fonts/Bungee-Regular.ttf");
+/// Fuente de la letra, redonda y de peso alto.
+const SNIGLET: &[u8] = include_bytes!("../../../templates/T1/fonts/Sniglet-ExtraBold.ttf");
+
 impl Fonts {
     /// Carga las fuentes del sistema.
     ///
-    /// Provisorio: el producto final empaqueta sus propias fuentes para que el
-    /// render sea idéntico en las tres máquinas.
+    /// Solo para spikes y herramientas de diagnóstico. El producto usa
+    /// [`Fonts::bundled`]: la misma tipografía en todas las máquinas es
+    /// condición del determinismo.
     pub fn system() -> Self {
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
+        Self { db: Arc::new(db) }
+    }
+
+    /// Carga las fuentes que viajan con el binario.
+    ///
+    /// No toca el sistema de archivos ni el registro de fuentes del sistema:
+    /// el look es el mismo en cualquier máquina, incluso si el usuario no tiene
+    /// instalada la familia.
+    pub fn bundled() -> Self {
+        Self::from_data(&[BUNGEE, SNIGLET])
+    }
+
+    /// Carga un conjunto de fuentes desde bytes.
+    ///
+    /// Lo usa la piel de cada plantilla: las fuentes viajan con el paquete y
+    /// nunca se resuelven contra el sistema.
+    pub fn from_data(fonts: &[&[u8]]) -> Self {
+        let mut db = fontdb::Database::new();
+        for data in fonts {
+            if !data.is_empty() {
+                db.load_font_data(data.to_vec());
+            }
+        }
         Self { db: Arc::new(db) }
     }
 
@@ -91,6 +120,34 @@ impl Raster {
         }
     }
 
+    /// Decodifica un PNG con alfa.
+    pub fn from_png(bytes: &[u8]) -> Result<Self, PaintError> {
+        let pixmap = Pixmap::decode_png(bytes).map_err(|e| PaintError::Image(e.to_string()))?;
+        Ok(Self { pixmap })
+    }
+
+    /// Reescala el búfer al tamaño pedido.
+    ///
+    /// Se usa una sola vez al preparar la piel; el bucle de fotogramas nunca
+    /// escala una imagen en caliente.
+    pub fn resized(&self, width: u32, height: u32) -> Raster {
+        let mut out = Raster::new(width, height);
+        let sx = width as f32 / self.width() as f32;
+        let sy = height as f32 / self.height() as f32;
+        out.pixmap.draw_pixmap(
+            0,
+            0,
+            self.pixmap.as_ref(),
+            &PixmapPaint {
+                quality: FilterQuality::Bicubic,
+                ..PixmapPaint::default()
+            },
+            Transform::from_scale(sx, sy),
+            None,
+        );
+        out
+    }
+
     pub fn width(&self) -> u32 {
         self.pixmap.width()
     }
@@ -112,6 +169,17 @@ impl Raster {
     /// Rellena todo el búfer con un color opaco.
     pub fn fill(&mut self, rgba: [u8; 4]) {
         self.pixmap.fill(color(rgba));
+    }
+
+    /// Copia otro búfer completo, sin mezcla.
+    ///
+    /// Es el caso del fondo: ya está compuesto y es opaco, así que cada
+    /// fotograma empieza con una copia de memoria en vez de una composición
+    /// alfa sobre ocho megabytes. La diferencia se nota en equipos lentos.
+    pub fn copy_from(&mut self, src: &Raster) {
+        if self.width() == src.width() && self.height() == src.height() {
+            self.pixmap.data_mut().copy_from_slice(src.pixmap.data());
+        }
     }
 
     /// Dibuja un rectángulo.
@@ -245,6 +313,32 @@ pub fn rasterize_scaled(fonts: &Fonts, svg: &str, scale: f32) -> Result<Raster, 
     rasterize_with(fonts, svg, Transform::from_scale(scale, scale), None)
 }
 
+/// Rasteriza un SVG al tamaño exacto pedido.
+///
+/// Se usa para las capas de fondo: el manifiesto de la plantilla declara
+/// regiones normalizadas y el asset se adapta al tamaño de salida sin tocar el
+/// código del renderizador.
+pub fn rasterize_sized(
+    fonts: &Fonts,
+    svg: &str,
+    width: u32,
+    height: u32,
+) -> Result<Raster, PaintError> {
+    let tree =
+        usvg::Tree::from_str(svg, &fonts.options()).map_err(|e| PaintError::Svg(e.to_string()))?;
+    let natural = tree.size();
+    let sx = width as f32 / natural.width().max(1.0);
+    let sy = height as f32 / natural.height().max(1.0);
+
+    let mut raster = Raster::new(width.max(1), height.max(1));
+    resvg::render(
+        &tree,
+        Transform::from_scale(sx, sy),
+        &mut raster.pixmap.as_mut(),
+    );
+    Ok(raster)
+}
+
 fn rasterize_with(
     fonts: &Fonts,
     svg: &str,
@@ -275,6 +369,8 @@ pub enum PaintError {
     Svg(String),
     #[error("la fuente no se pudo cargar: {0}")]
     Font(String),
+    #[error("la imagen no se pudo decodificar: {0}")]
+    Image(String),
 }
 
 #[cfg(test)]
@@ -282,7 +378,7 @@ mod tests {
     use super::*;
 
     fn fonts() -> Fonts {
-        Fonts::system()
+        Fonts::bundled()
     }
 
     #[test]
@@ -300,6 +396,33 @@ mod tests {
         r.fill_rect(10.0, 10.0, 20.0, 20.0, [255, 0, 0, 255]);
         let (x, y, w, h) = r.ink_bbox().expect("debe haber tinta");
         assert_eq!((x, y, w, h), (10, 10, 20, 20));
+    }
+
+    #[test]
+    fn decodifica_y_reescala_un_png() {
+        let bytes = include_bytes!("../../../templates/T1/layers/wordmark.png");
+        let logo = Raster::from_png(bytes).expect("el PNG debe decodificar");
+        assert!(logo.width() > 100);
+        assert!(logo.height() > 100);
+
+        let small = logo.resized(64, 62);
+        assert_eq!((small.width(), small.height()), (64, 62));
+        assert!(small.ink_bbox().is_some());
+        assert!(Raster::from_png(b"no es un png").is_err());
+    }
+
+    #[test]
+    fn copia_un_buffer_completo() {
+        let mut src = Raster::new(8, 4);
+        src.fill([0xE8, 0x32, 0x6E, 0xFF]);
+        let mut dst = Raster::new(8, 4);
+        dst.copy_from(&src);
+        assert_eq!(dst.data(), src.data());
+
+        // Un tamaño distinto no debe corromper el destino.
+        let mut other = Raster::new(2, 2);
+        other.copy_from(&src);
+        assert_eq!((other.width(), other.height()), (2, 2));
     }
 
     #[test]
@@ -327,6 +450,25 @@ mod tests {
             <rect width="200" height="100" fill="#C6F24B"/></svg>"##;
         let r = rasterize_scaled(&fonts(), svg, 2.0).expect("debe escalar");
         assert_eq!((r.width(), r.height()), (400, 200));
+    }
+
+    #[test]
+    fn las_fuentes_empaquetadas_rasterizan_texto() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200">
+            <text x="20" y="140" font-family="Sniglet" font-size="100" font-weight="800"
+                  fill="#F4EFE2">Kumbia</text></svg>"##;
+        let r = rasterize(&fonts(), svg).expect("el texto debe rasterizarse");
+        let (_, _, w, h) = r.ink_bbox().expect("debe haber tinta");
+        assert!(w > 200, "la fuente debe medir, llegó {w}");
+        assert!(h > 50, "la fuente debe tener altura, llegó {h}");
+    }
+
+    #[test]
+    fn rasteriza_a_un_tamano_exacto() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">
+            <rect width="200" height="100" fill="#E8326E"/></svg>"##;
+        let r = rasterize_sized(&fonts(), svg, 640, 360).expect("debe adaptarse");
+        assert_eq!((r.width(), r.height()), (640, 360));
     }
 
     #[test]

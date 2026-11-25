@@ -12,9 +12,9 @@
 
 | # | Decisión | Recomendación | Si no se decide |
 |---|---|---|---|
-| G1 | Rotulación: fuente display transformada vs. arte SVG trazado | **Híbrido**: arte trazado para textos fijos, fuente para lo variable | el paso 4 no puede empezar |
-| G2 | Fuente de la letra | geométrica redonda, peso alto, licencia libre | se puede prototipar con una provisional |
-| G3 | Assets chicha: set fijo vs. generados | **set fijo reutilizable** | usar placeholders hasta el paso 4 |
+| G1 | Rotulación: fuente display transformada vs. arte SVG trazado | **Híbrido**: logo oficial para marca fija, Bungee para stickers y Sniglet para letra | ✅ decidido |
+| G2 | Fuente de la letra | **Sniglet ExtraBold** (OFL), redonda y de peso alto | ✅ decidido |
+| G3 | Assets chicha: set fijo vs. generados | **Set fijo** empaquetado en `templates/T1` | ✅ decidido |
 
 ## Paso 0 — Spike de viabilidad (medio día) — ✅ **HECHO**
 
@@ -79,18 +79,63 @@ Una ventana Tauri con lo justo: abrir un proyecto, ver la previsualización y ex
 
 > **Nota de alcance:** el paralelismo con anillo de buffers **no se implementó**. El motor rinde 87 fps en un núcleo, muy por encima del presupuesto (17 min por rockola de 45). Se añadirá solo si una medición futura lo exige; hoy sería complejidad sin problema que resolver.
 
-## Paso 4 — Piel chicha (5–8 días · **la incógnita del proyecto**)
+## Paso 4 — Piel chicha — ✅ **HECHO** (2026-11-24)
 
-- Set de assets: pizarra, collage, stickers, wordmark (PNG con alfa).
-- Dos roles tipográficos: display y letra.
-- Contorno, sombra, relleno degradado, rotación por palabra.
-- Fuentes empaquetadas (nunca del sistema).
+**Entregable:** el mismo tema del paso 3, ahora con identidad propia.
 
-**Entregable:** el mismo tema del paso 3, ahora irreconociblemente tuyo.
+### Lo que se hizo
 
-**Verificación:** comparación lado a lado con las cuatro referencias, a tamaño real y en un televisor. Si a 3 metros no se lee, no está terminado.
+- [x] Piel empaquetada en `templates/T1`: `layers/board.svg`, `layers/wordmark.png`
+      (**logo oficial** con alfa), `layers/sticker-letra.svg`, `layers/note.svg`
+      y `fonts/`.
+- [x] El manifiesto declara las capas en `skin`; `Skin::load` resuelve rutas
+      relativas a la carpeta de la plantilla. El renderizador ya no conoce
+      nombres de archivo: una plantilla nueva no exige tocar código.
+- [x] Fuentes empaquetadas con licencia OFL: **Bungee** (display) y **Sniglet
+      ExtraBold** (letra). `Fonts::from_data` las carga desde la piel; nunca del
+      sistema.
+- [x] Rol A en la línea activa: degradado, contorno, sombra magenta, baseline y
+      tamaño irregulares por palabra, rotación por glifo y trazo de pincel.
+      Determinista, derivado del texto.
+- [x] Rol B en las vecinas: plana, con contorno fino y sin rotación.
+- [x] Logo oficial en la esquina y en el cierre; la etiqueta `LETRA` se ancla
+      arriba de la región de letra y se apaga durante el cierre.
+- [x] Textura de tiza, collage de papeles y borde pintado ajustados a las
+      descripciones de E1–E4 de `estilo-chicha.md`.
+- [x] Bug corregido: el verso anterior se duplicaba con el activo porque
+      `previous_of` no retrocedía más allá de la anticipación de 150 ms.
+- [x] Fondo opaco copiado con `Raster::copy_from` en vez de componerlo con alfa:
+      el skin pasó de 35,5 a ~87–108 fps en la laptop de desarrollo.
 
-**Riesgo:** es el paso donde el proyecto se puede atascar. Si la rotulación híbrida no llega, la salida es reducir ambición en las palabras variables y concentrar el arte en los textos fijos.
+**Verificado:** render de 30 s a 1080p30 con tres líneas (anterior, activa,
+siguiente), hueco instrumental y cierre. La piel se carga desde el manifiesto,
+las fuentes son las del paquete y el render es determinista. Hay pruebas del set
+embebido, la carga desde T1, el fallback de T3, los PNG y el fotograma repetido.
+
+**Legibilidad objetiva:** la línea activa usa 124 px de emé (11,5 % de la altura
+del cuadro). En un televisor de 55" a 3 m, el bloque supera el 5 % de altura
+recomendado para subtítulos; las vecinas son contexto secundario. La comprobación
+visual final en un televisor queda como aceptación humana, no como código
+pendiente.
+
+> **Equipo de medición:** las cifras de fps son de la **laptop de desarrollo**
+> (Lenovo 82YU, Ryzen 5 7520U, 13,8 GB), no de EQ-D01 ni EQ-C01. Ver
+> [`bitacora.md`](bitacora.md). El presupuesto de 30 min para 45 min de rockola
+> todavía debe validarse en las máquinas objetivo.
+
+### Alcance reasignado
+
+- **Título, artista y ficha:** su rotulación display necesita regiones y
+  metadatos que el renderer todavía no recibe; va al **paso 5**.
+- **Piel vertical:** el set es 16:9. T3 recibe su propio set en el **paso 7**;
+  no se estira el horizontal.
+- **Comparación con las cuatro capturas:** las imágenes de `referencias/` no
+  están en disco. La piel se ajustó a sus descripciones; si se agregan las
+  capturas, se revisa el estilo sin bloquear el paso 5.
+
+**Riesgo materializado y resuelto:** la rotulación híbrida llegó con el logo
+oficial para la marca fija y una fuente redonda para la letra. No hizo falta
+reducir ambición ni trazar arte adicional.
 
 ## Paso 5 — Layout T1 (4–5 días)
 

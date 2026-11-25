@@ -17,9 +17,11 @@ use thiserror::Error;
 
 pub mod pipeline;
 pub mod renderer;
+pub mod skin;
 
 pub use pipeline::{render, RenderJob, RenderStats};
 pub use renderer::Renderer;
+pub use skin::Skin;
 
 /// Plan inmutable que describe cómo se dibuja un proyecto.
 ///
@@ -86,6 +88,8 @@ pub enum RenderError {
     InvalidRange { from: i64, to: i64 },
     #[error("no se encontró el audio: {0}")]
     AudioMissing(String),
+    #[error("no se pudo cargar la piel de la plantilla: {0}")]
+    Asset(String),
     #[error("FFmpeg no está disponible en el sistema")]
     FfmpegMissing,
     #[error("FFmpeg terminó con error: {0}")]

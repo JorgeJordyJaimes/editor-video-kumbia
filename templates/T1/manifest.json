@@ -30,5 +30,15 @@
     }
   },
   "safe_area": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
-  "fonts": ["display", "lyric"]
+  "fonts": ["display", "lyric"],
+  "skin": {
+    "board": "layers/board.svg",
+    "wordmark": "layers/wordmark.png",
+    "sticker": "layers/sticker-letra.svg",
+    "note": "layers/note.svg",
+    "fonts": {
+      "display": "fonts/Bungee-Regular.ttf",
+      "lyric": "fonts/Sniglet-ExtraBold.ttf"
+    }
+  }
 }

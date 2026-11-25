@@ -6,10 +6,9 @@ use std::process::{Command, Stdio};
 use std::time::Instant;
 
 use kumbia_core::{LyricDoc, RenderSpec, Template};
-use kumbia_paint::Fonts;
 
 use crate::renderer::Renderer;
-use crate::RenderError;
+use crate::{RenderError, Skin};
 
 /// Todo lo necesario para producir un archivo de video.
 pub struct RenderJob<'a> {
@@ -25,6 +24,8 @@ pub struct RenderJob<'a> {
     pub to_ms: i64,
     /// BPM del tema, para el latido de la nota.
     pub bpm: Option<u32>,
+    /// Capas y fuentes de la plantilla.
+    pub skin: &'a Skin,
     pub out: &'a Path,
 }
 
@@ -67,11 +68,12 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     }
 
     let mut renderer = Renderer::new(
-        Fonts::system(),
+        job.skin.fonts(),
         job.spec.clone(),
         job.template,
         job.lyrics,
         job.audio_duration_ms,
+        job.skin,
     )?
     .with_bpm(job.bpm);
 

@@ -16,6 +16,12 @@ Es exactamente la arquitectura de `docs/diseno-tecnico.md`, en miniatura.
 
 ## Números
 
+> **Nota de medición (2026-11-24).** Estas cifras se tomaron en **EQ-D01**. Las
+> mediciones posteriores de la piel chicha se hicieron en la **laptop de
+> desarrollo** (Lenovo 82YU, Ryzen 5 7520U, 13,8 GB), que no es EQ-D01 ni EQ-C01.
+> Ver [`bitacora.md`](bitacora.md). No comparar fps entre equipos: la laptop es
+> una cota inferior, no una validación del presupuesto.
+
 | Medición | Valor |
 |---|---|
 | Salida | 1920×1080 @ 30 fps, 60 s |
@@ -68,3 +74,19 @@ Presupuesto aprobado: **≤30 min**. Se cumple con holgura incluso duplicando po
 - Las fuentes deben cargarse **una vez** al inicio: la primera carga costó 402 ms, las siguientes 21 ms.
 - El rasterizado de capas es despreciable frente al bucle: la caché por hash del diseño es correcta.
 - El cuello de botella es la **codificación**, no la composición. Si algún día hace falta más velocidad, se ataca el encoder (preset, hilo, hardware), no el dibujo.
+
+## Mediciones posteriores en la laptop (EQ-LAP)
+
+No son parte del spike ni validan NFR-03. Sirven para detectar regresiones
+mientras se desarrolla fuera de EQ-D01.
+
+| Fecha | Cambio | Clip | FPS en EQ-LAP |
+|---|---|---|---|
+| 2026-11-24 | Sin piel, fondo plano | 8 s | 52,5 |
+| 2026-11-24 | Piel chicha v1 (fondo compuesto con alfa) | 8 s | 35,5 |
+| 2026-11-24 | Piel chicha v1 + copia directa del fondo | 8–30 s | 86,9-96,5 |
+| 2026-11-24 | Paso 4 final con logo oficial | 30 s | 105,4 |
+
+Lectura: el fondo opaco debe copiarse con `memcpy` (`Raster::copy_from`), no
+componerse con alfa. En la laptop, 81.000 fotogramas quedan en ~13-16 min; el
+número definitivo se toma en EQ-D01 y EQ-C01.

@@ -1,0 +1,161 @@
+//! Piel de una plantilla: capas y fuentes que viajan con el manifiesto.
+//!
+//! El motor no conoce nombres de archivo. La plantilla declara su `skin` y este
+//! módulo lo carga; una plantilla nueva se agrega copiando su carpeta, sin tocar
+//! el renderizador. Las rutas del manifiesto son relativas a su propia carpeta.
+//!
+//! El set de T1 queda embebido como respaldo para las plantillas que todavía no
+//! tienen piel propia (T3, hasta el paso 7) y para las pruebas.
+
+use std::path::Path;
+
+use kumbia_core::Template;
+use kumbia_paint::Fonts;
+
+use crate::RenderError;
+
+const DEFAULT_BOARD: &str = include_str!("../../../templates/T1/layers/board.svg");
+const DEFAULT_STICKER: &str = include_str!("../../../templates/T1/layers/sticker-letra.svg");
+const DEFAULT_NOTE: &str = include_str!("../../../templates/T1/layers/note.svg");
+const DEFAULT_WORDMARK: &[u8] = include_bytes!("../../../templates/T1/layers/wordmark.png");
+const DEFAULT_DISPLAY_FONT: &[u8] =
+    include_bytes!("../../../templates/T1/fonts/Bungee-Regular.ttf");
+const DEFAULT_LYRIC_FONT: &[u8] =
+    include_bytes!("../../../templates/T1/fonts/Sniglet-ExtraBold.ttf");
+
+/// Capas y fuentes ya cargadas, listas para el compositor.
+#[derive(Debug, Clone)]
+pub struct Skin {
+    pub board_svg: String,
+    pub wordmark_png: Option<Vec<u8>>,
+    pub sticker_svg: Option<String>,
+    pub note_svg: Option<String>,
+    /// Fuente del rol display (wordmark, stickers).
+    pub display_font: Vec<u8>,
+    /// Fuente del rol letra.
+    pub lyric_font: Vec<u8>,
+}
+
+impl Skin {
+    /// Set por defecto: el de T1, embebido en el binario.
+    pub fn embedded() -> Self {
+        Self {
+            board_svg: DEFAULT_BOARD.to_string(),
+            wordmark_png: Some(DEFAULT_WORDMARK.to_vec()),
+            sticker_svg: Some(DEFAULT_STICKER.to_string()),
+            note_svg: Some(DEFAULT_NOTE.to_string()),
+            display_font: DEFAULT_DISPLAY_FONT.to_vec(),
+            lyric_font: DEFAULT_LYRIC_FONT.to_vec(),
+        }
+    }
+
+    /// Carga la piel declarada por la plantilla.
+    ///
+    /// Si el manifiesto no declara ninguna capa, se usa [`Skin::embedded`]. Si
+    /// declara una ruta y el archivo falta, es un error: una plantilla a medio
+    /// empaquetar no debe renderizar en silencio con otra identidad.
+    pub fn load(template: &Template, manifest_path: &Path) -> Result<Self, RenderError> {
+        let mut skin = Self::embedded();
+        let declared = &template.skin;
+
+        let empty = declared.board.is_none()
+            && declared.wordmark.is_none()
+            && declared.sticker.is_none()
+            && declared.note.is_none()
+            && declared.fonts.is_empty();
+        if empty {
+            return Ok(skin);
+        }
+
+        let base = manifest_path.parent().unwrap_or_else(|| Path::new("."));
+
+        if let Some(path) = &declared.board {
+            skin.board_svg = read_text(base, path)?;
+        }
+        if let Some(path) = &declared.wordmark {
+            skin.wordmark_png = Some(read_bytes(base, path)?);
+        }
+        if let Some(path) = &declared.sticker {
+            skin.sticker_svg = Some(read_text(base, path)?);
+        }
+        if let Some(path) = &declared.note {
+            skin.note_svg = Some(read_text(base, path)?);
+        }
+        if let Some(path) = declared.fonts.get("display") {
+            skin.display_font = read_bytes(base, path)?;
+        }
+        if let Some(path) = declared.fonts.get("lyric") {
+            skin.lyric_font = read_bytes(base, path)?;
+        }
+
+        Ok(skin)
+    }
+
+    /// Construye la colección de fuentes de esta piel.
+    pub fn fonts(&self) -> Fonts {
+        Fonts::from_data(&[&self.display_font, &self.lyric_font])
+    }
+}
+
+fn read_bytes(base: &Path, relative: &str) -> Result<Vec<u8>, RenderError> {
+    let path = base.join(relative);
+    std::fs::read(&path).map_err(|e| RenderError::Asset(format!("{}: {e}", path.display())))
+}
+
+fn read_text(base: &Path, relative: &str) -> Result<String, RenderError> {
+    let path = base.join(relative);
+    std::fs::read_to_string(&path)
+        .map_err(|e| RenderError::Asset(format!("{}: {e}", path.display())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn manifest_path(name: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../templates")
+            .join(name)
+            .join("manifest.json")
+    }
+
+    fn load(name: &str) -> Skin {
+        let path = manifest_path(name);
+        let raw = std::fs::read_to_string(&path).expect("el manifiesto debe existir");
+        let template: Template = serde_json::from_str(&raw).expect("el manifiesto debe ser válido");
+        Skin::load(&template, &path).expect("la piel debe cargar")
+    }
+
+    #[test]
+    fn el_set_embebido_esta_completo() {
+        let skin = Skin::embedded();
+        assert!(skin.board_svg.contains("pizarra"));
+        assert!(skin.wordmark_png.as_ref().is_some_and(|p| !p.is_empty()));
+        assert!(skin.sticker_svg.is_some());
+        assert!(skin.note_svg.is_some());
+        assert!(!skin.display_font.is_empty());
+        assert!(!skin.lyric_font.is_empty());
+    }
+
+    #[test]
+    fn carga_la_piel_declarada_por_t1() {
+        let skin = load("T1");
+        assert!(skin.board_svg.contains("Collage de papeles"));
+        let png = skin.wordmark_png.expect("T1 declara wordmark");
+        assert_eq!(&png[..4], b"\x89PNG");
+        assert!(skin.display_font.len() > 1000);
+        assert!(skin.lyric_font.len() > 1000);
+    }
+
+    #[test]
+    fn una_plantilla_sin_skin_usa_el_set_embebido() {
+        let skin = load("T3");
+        assert_eq!(skin.board_svg, DEFAULT_BOARD);
+        assert_eq!(
+            skin.wordmark_png.as_deref(),
+            Some(DEFAULT_WORDMARK),
+            "T3 hereda el set provisional hasta el paso 7"
+        );
+    }
+}
