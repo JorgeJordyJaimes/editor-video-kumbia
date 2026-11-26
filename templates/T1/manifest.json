@@ -13,10 +13,10 @@
     "wordmark": { "x": 0.80, "y": 0.05, "w": 0.14, "h": 0.06 }
   },
   "params": {
-    "background": {
-      "kind": { "type": "choice", "options": ["static", "drift"] },
-      "default": "drift",
-      "label": "Fondo"
+    "artwork": {
+      "kind": { "type": "choice", "options": ["still", "breathe"] },
+      "default": "breathe",
+      "label": "Portada"
     },
     "ficha": {
       "kind": { "type": "choice", "options": ["full", "minimal", "hidden"] },
@@ -29,7 +29,7 @@
       "label": "Espectro"
     }
   },
-  "safe_area": { "top": 0, "right": 0, "bottom": 0, "left": 0 },
+  "safe_area": { "top": 0, "right": 0, "bottom": 0.06, "left": 0 },
   "fonts": ["display", "lyric"],
   "skin": {
     "board": "layers/board.svg",

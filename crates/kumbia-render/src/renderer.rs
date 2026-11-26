@@ -78,6 +78,34 @@ pub struct Renderer<'a> {
     ficha_region: Option<Pixels>,
     /// Picos normalizados del audio para dibujar la onda.
     waveform: Vec<f32>,
+    /// Nivel de detalle de la ficha.
+    ficha_level: FichaLevel,
+    /// Si la portada respira con un zoom lentísimo.
+    breathe: bool,
+    /// Búfer reutilizable para encuadrar la portada sin asignar por fotograma.
+    scratch: Option<Raster>,
+}
+
+/// Cuánta información lleva la ficha.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FichaLevel {
+    /// Artista, álbum, sello · catálogo, año · BPM.
+    Full,
+    /// Artista y año · BPM.
+    Minimal,
+    /// Nada.
+    Hidden,
+}
+
+impl FichaLevel {
+    /// Interpreta el valor del parámetro de plantilla.
+    pub fn parse(value: Option<&str>) -> Self {
+        match value {
+            Some("minimal") => Self::Minimal,
+            Some("hidden") => Self::Hidden,
+            _ => Self::Full,
+        }
+    }
 }
 
 impl<'a> Renderer<'a> {
@@ -133,6 +161,9 @@ impl<'a> Renderer<'a> {
             artwork_region,
             ficha_region,
             waveform: Vec::new(),
+            ficha_level: FichaLevel::Full,
+            breathe: false,
+            scratch: None,
         };
         renderer.board = renderer.build_board(skin);
         renderer.note = renderer.render_note(skin).map(Arc::new);
@@ -169,12 +200,23 @@ impl<'a> Renderer<'a> {
             self.artwork = self
                 .build_artwork(artwork, region)
                 .map(|r| (Arc::new(r), region));
+            self.scratch = Some(Raster::new(region.w as u32, region.h as u32));
         }
         if let Some(region) = self.ficha_region {
             self.ficha = self
                 .build_ficha(meta, region)
                 .map(|r| (Arc::new(r), region));
         }
+        self
+    }
+
+    /// Ajusta el nivel de ficha y el movimiento de la portada.
+    ///
+    /// Debe llamarse **antes** de [`Renderer::with_media`], que es quien
+    /// rasteriza la ficha.
+    pub fn with_options(mut self, ficha: FichaLevel, breathe: bool) -> Self {
+        self.ficha_level = ficha;
+        self.breathe = breathe;
         self
     }
 
@@ -200,19 +242,20 @@ impl<'a> Renderer<'a> {
 
     /// Rasteriza la ficha documental, omitiendo lo que no existe.
     fn build_ficha(&self, meta: &Meta, region: Pixels) -> Option<Raster> {
-        let lines = ficha_lines(meta);
-        if lines.is_empty() {
+        let rows = ficha_rows(meta, self.ficha_level);
+        if rows.is_empty() {
             return None;
         }
 
-        let size = (region.h * 0.17).clamp(18.0, 34.0);
+        let n = rows.len() as f32;
+        let size = (region.h / (n * 1.55 + 0.3)).clamp(15.0, 34.0);
         let step = size * 1.55;
         let mut body = String::new();
-        for (i, line) in lines.iter().enumerate() {
+        for (i, (line, color)) in rows.iter().enumerate() {
             let y = size * 1.15 + step * i as f32;
             body.push_str(&format!(
                 "<text x=\"0\" y=\"{y}\" font-family=\"Sniglet\" font-weight=\"800\" \
-                 font-size=\"{size}\" letter-spacing=\"0.5\" fill=\"#C9C3B4\">{}</text>\n",
+                 font-size=\"{size}\" letter-spacing=\"0.5\" fill=\"{color}\">{}</text>\n",
                 escape_xml(line)
             ));
         }
@@ -227,7 +270,7 @@ impl<'a> Renderer<'a> {
     /// Compone el fotograma del instante `t_ms` y lo deja en el lienzo.
     pub fn compose(&mut self, t_ms: i64) -> &Raster {
         self.canvas.copy_from(&self.board);
-        self.draw_media();
+        self.draw_media(t_ms);
 
         let display = display_at(self.doc, self.duration_ms, t_ms);
         let outro = matches!(&display, Display::Tail { outro: true, .. });
@@ -284,7 +327,7 @@ impl<'a> Renderer<'a> {
     // --- capas -----------------------------------------------------------------
 
     /// Dibuja la portada con su borde y la ficha documental.
-    fn draw_media(&mut self) {
+    fn draw_media(&mut self, t_ms: i64) {
         if let Some((art, rect)) = self.artwork.clone() {
             let pad = 6.0;
             self.canvas.fill_rect(
@@ -294,7 +337,21 @@ impl<'a> Renderer<'a> {
                 rect.h + pad * 2.0,
                 [0xF4, 0xEF, 0xE2, 0xFF],
             );
-            self.canvas.draw(&art, rect.x as i32, rect.y as i32, 1.0);
+
+            if self.breathe {
+                // Zoom lentísimo dentro de la región: el encuadre se recompone
+                // en un búfer propio para no invadir el borde.
+                let p = self.progress_at(t_ms);
+                let scale = 1.0 + 0.05 * p;
+                if let Some(scratch) = self.scratch.as_mut() {
+                    scratch.fill([0, 0, 0, 0]);
+                    scratch.draw_centered(&art, rect.w / 2.0, rect.h / 2.0, scale, 1.0);
+                    let layer = Arc::new(scratch.clone());
+                    self.canvas.draw(&layer, rect.x as i32, rect.y as i32, 1.0);
+                }
+            } else {
+                self.canvas.draw(&art, rect.x as i32, rect.y as i32, 1.0);
+            }
         }
         if let Some((ficha, rect)) = self.ficha.clone() {
             self.canvas.draw(&ficha, rect.x as i32, rect.y as i32, 1.0);
@@ -305,46 +362,46 @@ impl<'a> Renderer<'a> {
         let p = self.progress_at(t_ms);
         let region = self.progress;
 
+        // Los tiempos van a los costados, dentro de la barra: así la ficha tiene
+        // aire arriba y no se pisan.
+        let inset = 96.0;
+        let wave_x = region.x + inset;
+        let wave_w = (region.w - inset * 2.0).max(10.0);
+
         if self.waveform.is_empty() {
-            self.canvas.fill_rect(
-                region.x,
-                region.y,
-                region.w,
-                region.h,
-                [0x2A, 0x2A, 0x2A, 0xFF],
-            );
             self.canvas
-                .fill_rect(region.x, region.y, region.w * p, region.h, LIME);
-            return;
-        }
+                .fill_rect(wave_x, region.y, wave_w, region.h, [0x2A, 0x2A, 0x2A, 0xFF]);
+            self.canvas
+                .fill_rect(wave_x, region.y, wave_w * p, region.h, LIME);
+        } else {
+            let n = self.waveform.len();
+            let pitch = wave_w / n as f32;
+            let bar = (pitch * 0.55).max(1.5);
 
-        let n = self.waveform.len();
-        let pitch = region.w / n as f32;
-        let bar = (pitch * 0.55).max(1.5);
-
-        for (i, value) in self.waveform.iter().enumerate() {
-            let played = (i as f32 / n as f32) <= p;
-            let h = (value * region.h).max(1.5);
-            let x = region.x + i as f32 * pitch;
-            let y = region.y + (region.h - h) / 2.0;
-            let color = if played {
-                LIME
-            } else {
-                [0x55, 0x55, 0x50, 0xFF]
-            };
-            self.canvas.fill_rect(x, y, bar, h, color);
+            for (i, value) in self.waveform.iter().enumerate() {
+                let played = (i as f32 / n as f32) <= p;
+                let h = (value * region.h).max(1.5);
+                let x = wave_x + i as f32 * pitch;
+                let y = region.y + (region.h - h) / 2.0;
+                let color = if played {
+                    LIME
+                } else {
+                    [0x55, 0x55, 0x50, 0xFF]
+                };
+                self.canvas.fill_rect(x, y, bar, h, color);
+            }
         }
 
         let elapsed = clock(t_ms.max(0));
         let total = clock(self.duration_ms);
         if let Some(art) = self.small_text(&elapsed) {
-            let y = (region.y - art.height() as f32 - 4.0) as i32;
-            self.canvas.draw(&art, region.x as i32, y, 0.85);
+            let y = region.y + (region.h - art.height() as f32) / 2.0;
+            self.canvas.draw(&art, region.x as i32, y as i32, 0.9);
         }
         if let Some(art) = self.small_text(&total) {
             let x = (region.x + region.w - art.width() as f32) as i32;
-            let y = (region.y - art.height() as f32 - 4.0) as i32;
-            self.canvas.draw(&art, x, y, 0.85);
+            let y = region.y + (region.h - art.height() as f32) / 2.0;
+            self.canvas.draw(&art, x, y as i32, 0.9);
         }
     }
 
@@ -821,37 +878,32 @@ fn escape_xml(text: &str) -> String {
 ///
 /// Nunca deja un rótulo vacío: si no queda nada, devuelve una lista vacía y la
 /// plantilla no dibuja la ficha.
-fn ficha_lines(meta: &Meta) -> Vec<String> {
-    let mut lines = Vec::new();
-
-    if let Some(album) = meta
-        .album
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        lines.push(album.to_uppercase());
+fn ficha_rows(meta: &Meta, level: FichaLevel) -> Vec<(String, &'static str)> {
+    if level == FichaLevel::Hidden {
+        return Vec::new();
     }
 
-    let mut middle = Vec::new();
-    if let Some(label) = meta
-        .label
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        middle.push(label.to_string());
+    let mut rows: Vec<(String, &'static str)> = Vec::new();
+
+    if let Some(artist) = clean(&meta.artist) {
+        rows.push((artist.to_uppercase(), "#C6F24B"));
     }
-    if let Some(catalog) = meta
-        .catalog
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        middle.push(catalog.to_string());
-    }
-    if !middle.is_empty() {
-        lines.push(middle.join(" · "));
+
+    if level == FichaLevel::Full {
+        if let Some(album) = clean(&meta.album) {
+            rows.push((album.to_uppercase(), "#F4EFE2"));
+        }
+
+        let mut middle = Vec::new();
+        if let Some(label) = clean(&meta.label) {
+            middle.push(label.to_string());
+        }
+        if let Some(catalog) = clean(&meta.catalog) {
+            middle.push(catalog.to_string());
+        }
+        if !middle.is_empty() {
+            rows.push((middle.join(" · "), "#C9C3B4"));
+        }
     }
 
     let mut bottom = Vec::new();
@@ -862,10 +914,15 @@ fn ficha_lines(meta: &Meta) -> Vec<String> {
         bottom.push(format!("{bpm} BPM"));
     }
     if !bottom.is_empty() {
-        lines.push(bottom.join(" · "));
+        rows.push((bottom.join(" · "), "#C9C3B4"));
     }
 
-    lines
+    rows
+}
+
+/// Texto limpio de un campo opcional, o `None` si está vacío.
+fn clean(value: &Option<String>) -> Option<&str> {
+    value.as_deref().map(str::trim).filter(|s| !s.is_empty())
 }
 
 /// Formatea milisegundos como `m:ss`.
@@ -990,6 +1047,63 @@ mod tests {
     #[test]
     fn escapa_xml() {
         assert_eq!(escape_xml("A & B < C"), "A &amp; B &lt; C");
+    }
+
+    fn meta_completa() -> Meta {
+        Meta {
+            artist: Some("Grupo Celeste".into()),
+            album: Some("Sentimientos".into()),
+            year: Some(1982),
+            label: Some("Infopesa".into()),
+            catalog: Some("INF-208304".into()),
+            bpm: Some(107),
+        }
+    }
+
+    #[test]
+    fn la_ficha_completa_lleva_cuatro_filas() {
+        let rows = ficha_rows(&meta_completa(), FichaLevel::Full);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[0].0, "GRUPO CELESTE");
+        assert_eq!(rows[1].0, "SENTIMIENTOS");
+        assert_eq!(rows[2].0, "Infopesa · INF-208304");
+        assert_eq!(rows[3].0, "1982 · 107 BPM");
+    }
+
+    #[test]
+    fn la_ficha_minimal_solo_lleva_artista_y_anio() {
+        let rows = ficha_rows(&meta_completa(), FichaLevel::Minimal);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1].0, "1982 · 107 BPM");
+    }
+
+    #[test]
+    fn la_ficha_oculta_no_dibuja_nada() {
+        assert!(ficha_rows(&meta_completa(), FichaLevel::Hidden).is_empty());
+    }
+
+    #[test]
+    fn la_ficha_omite_los_campos_vacios() {
+        let meta = Meta {
+            artist: Some("  ".into()),
+            ..Meta::default()
+        };
+        assert!(ficha_rows(&meta, FichaLevel::Full).is_empty());
+
+        let meta = Meta {
+            artist: Some("Solista".into()),
+            ..Meta::default()
+        };
+        let rows = ficha_rows(&meta, FichaLevel::Full);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].0, "SOLISTA");
+    }
+
+    #[test]
+    fn el_reloj_formatea_minutos_y_segundos() {
+        assert_eq!(clock(0), "0:00");
+        assert_eq!(clock(65_000), "1:05");
+        assert_eq!(clock(217_860), "3:37");
     }
 
     #[test]

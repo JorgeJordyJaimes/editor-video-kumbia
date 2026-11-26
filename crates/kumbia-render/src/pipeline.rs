@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 
-use crate::renderer::Renderer;
+use crate::renderer::{FichaLevel, Renderer};
 use crate::{RenderError, Skin};
 
 /// Todo lo necesario para producir un archivo de video.
@@ -71,6 +71,14 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         });
     }
 
+    let ficha = FichaLevel::parse(job.template.param_default("ficha").and_then(|v| v.as_str()));
+    let breathe = matches!(
+        job.template
+            .param_default("artwork")
+            .and_then(|v| v.as_str()),
+        Some("breathe")
+    );
+
     let mut renderer = Renderer::new(
         job.skin.fonts(),
         job.spec.clone(),
@@ -80,6 +88,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         job.skin,
     )?
     .with_bpm(job.bpm)
+    .with_options(ficha, breathe)
     .with_media(job.meta, job.artwork);
 
     // La onda se analiza una sola vez por render, no por fotograma.

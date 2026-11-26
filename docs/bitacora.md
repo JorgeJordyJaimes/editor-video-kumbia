@@ -164,3 +164,25 @@ aceptación humana y material externo, no implementación:
    manifiesto pero el motor todavía no lo mueve.
 2. **Nivel de ficha** (`full / minimal / hidden`): hoy siempre se dibuja completa.
 3. **Aprobación visual** en televisor, igual que el paso 4.
+
+## 2026-11-25 — Cierre del paso 5: decisiones tomadas
+
+- **La deriva del fondo no se implementa.** El parámetro desaparece: mover la
+  pizarra revela el borde del collage, obliga a recomponer el fondo por
+  fotograma y contradice la regla de que el movimiento debe *performar*. El
+  cuadro no está muerto — la letra late, la nota respira y la onda avanza.
+- **La portada respira en su lugar** (`artwork: breathe`): zoom de 1,0 a 1,05 a
+  lo largo del tema, dentro de su región para no invadir el borde.
+- **Ficha en tres niveles**: `full` (artista, álbum, sello · catálogo,
+  año · BPM), `minimal` (artista, año · BPM) y `hidden`. El artista entra en
+  lima como primera fila: era el único dato que no aparecía en pantalla.
+- **Tiempos dentro de la barra**, a los costados de la onda. Antes iban encima y
+  se pisaban con la cuarta fila de la ficha.
+- Zona segura de TV declarada en el manifiesto (`bottom: 0.06`).
+
+Verificado en fotograma con audio real: 110 fps, 68 pruebas en verde.
+
+## Estado final del paso 5
+
+✅ Cerrado por completo. Solo queda la **aprobación visual en televisor**, que
+es una mirada humana, no una tarea de código.
