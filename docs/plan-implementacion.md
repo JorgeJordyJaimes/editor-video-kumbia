@@ -156,7 +156,7 @@ reducir ambición ni trazar arte adicional.
 **Entregable:** el flujo completo en cinco acciones o menos.
 **Verificación:** cronometrar el caso feliz de punta a punta. Si pasa de cinco acciones, se recorta.
 
-## Paso 7 — T3 vertical y fragmento (3–4 días)
+## Paso 7 — T3 vertical y fragmento (3–4 días) — ✅ **HECHO**
 
 - Regiones 9:16: imagen arriba, letra abajo, barra compacta.
 - Selección de fragmento sobre la onda con previsualización vertical inmediata.

@@ -20,7 +20,7 @@
 
     <main class="workspace">
       <section class="preview-pane">
-        <div class="preview-frame">
+        <div id="frame" class="preview-frame">
           <img id="preview" alt="Previsualización del fotograma" />
           <p id="empty" class="empty">Abre una canción para empezar</p>
         </div>
@@ -80,6 +80,13 @@
           <select id="p-artwork">
             <option value="breathe">Con respiración</option>
             <option value="still">Quieta</option>
+          </select>
+        </label>
+        <label>
+          Formato
+          <select id="p-format">
+            <option value="landscape">16:9 — horizontal</option>
+            <option value="vertical">9:16 — vertical</option>
           </select>
         </label>
         <label>

@@ -73,9 +73,12 @@ pub struct Renderer {
     artwork: Option<(Arc<Raster>, Pixels)>,
     /// Ficha documental ya rasterizada.
     ficha: Option<(Arc<Raster>, Pixels)>,
+    /// Título y artista, ya rasterizados.
+    title: Option<(Arc<Raster>, Pixels)>,
     /// Regiones reservadas para los medios.
     artwork_region: Option<Pixels>,
     ficha_region: Option<Pixels>,
+    title_region: Option<Pixels>,
     /// Picos normalizados del audio para dibujar la onda.
     waveform: Vec<f32>,
     /// Nivel de detalle de la ficha.
@@ -140,6 +143,9 @@ impl Renderer {
         let ficha_region = template
             .region("ficha")
             .map(|r| Pixels::from_region(r, spec.width, spec.height));
+        let title_region = template
+            .region("title")
+            .map(|r| Pixels::from_region(r, spec.width, spec.height));
 
         let mut renderer = Self {
             fonts,
@@ -158,8 +164,10 @@ impl Renderer {
             outro_wordmark: None,
             artwork: None,
             ficha: None,
+            title: None,
             artwork_region,
             ficha_region,
+            title_region,
             waveform: Vec::new(),
             ficha_level: FichaLevel::Full,
             breathe: false,
@@ -207,6 +215,11 @@ impl Renderer {
                 .build_ficha(meta, region)
                 .map(|r| (Arc::new(r), region));
         }
+        if let Some(region) = self.title_region {
+            self.title = self
+                .build_title(meta, region)
+                .map(|r| (Arc::new(r), region));
+        }
         self
     }
 
@@ -238,6 +251,65 @@ impl Renderer {
         );
         layer.draw_centered(&image, region.w / 2.0, region.h / 2.0, scale, 1.0);
         Some(layer)
+    }
+
+    /// Rasteriza el título y el artista del formato vertical.
+    fn build_title(&self, meta: &Meta, region: Pixels) -> Option<Raster> {
+        let title = clean(&meta.title)?.to_uppercase();
+        let artist = clean(&meta.artist).unwrap_or_default();
+        let size = (region.h * 0.62).clamp(10.0, 190.0);
+        let width = 4000.0;
+        let height = size * 2.4;
+
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+  <defs>
+    <linearGradient id="t" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF6E5"/>
+      <stop offset="45%" stop-color="#F5E663"/>
+      <stop offset="100%" stop-color="#FF7A29"/>
+    </linearGradient>
+  </defs>
+  <text x="{cx}" y="{y1}" text-anchor="middle" font-family="Bungee" font-size="{size}"
+        fill="url(#t)" stroke="#08211F" stroke-width="{stroke}" stroke-linejoin="round"
+        paint-order="stroke">{title}</text>
+  <text x="{cx}" y="{y2}" text-anchor="middle" font-family="Sniglet" font-weight="800"
+        font-size="{small}" fill="#C9C3B4">{artist}</text>
+</svg>"##,
+            cx = width / 2.0,
+            y1 = size * 1.05,
+            y2 = size * 1.55,
+            size = size,
+            small = size * 0.38,
+            stroke = size * 0.09,
+            title = escape_xml(&title),
+            artist = escape_xml(artist),
+            width = width,
+            height = height,
+        );
+
+        self.fit_art(&svg, region.w)
+    }
+
+    /// Rasteriza un SVG y lo ajusta al ancho disponible.
+    fn fit_art(&self, svg: &str, max_w: f32) -> Option<Raster> {
+        let first = rasterize(&self.fonts, svg).ok()?;
+        let (_, _, w, _) = first.ink_bbox()?;
+
+        let scale = if w as f32 > max_w {
+            max_w / w as f32
+        } else {
+            1.0
+        };
+
+        let full = if (scale - 1.0).abs() > f32::EPSILON {
+            rasterize_scaled(&self.fonts, svg, scale).ok()?
+        } else {
+            first
+        };
+
+        let (bx, by, bw, bh) = full.ink_bbox()?;
+        full.crop(bx as i32, by as i32, bw, bh)
     }
 
     /// Rasteriza la ficha documental, omitiendo lo que no existe.
@@ -313,7 +385,11 @@ impl Renderer {
 
         self.draw_progress(t_ms);
         if !outro {
-            self.draw_sticker();
+            // En vertical el sticker choca con la barra y no aporta: la pieza ya
+            // se entiende como video con letra.
+            if self.spec.width >= self.spec.height {
+                self.draw_sticker();
+            }
             self.draw_corner_wordmark();
         }
         &self.canvas
@@ -355,6 +431,10 @@ impl Renderer {
         }
         if let Some((ficha, rect)) = self.ficha.clone() {
             self.canvas.draw(&ficha, rect.x as i32, rect.y as i32, 1.0);
+        }
+        if let Some((title, rect)) = self.title.clone() {
+            let x = (rect.x + (rect.w - title.width() as f32) / 2.0) as i32;
+            self.canvas.draw(&title, x, rect.y as i32, 1.0);
         }
     }
 
@@ -606,12 +686,17 @@ impl Renderer {
 
     /// Logo de marca en la esquina, alineado a la derecha de su región.
     fn build_wordmark(&self, base: &Raster, rect: Pixels) -> Option<(Raster, Pixels)> {
-        let h = (self.spec.height as f32 * 0.115).round().max(24.0);
-        let w = (h * base.width() as f32 / base.height() as f32)
-            .round()
-            .max(24.0);
-        let art = base.resized(w as u32, h as u32);
+        // El logo se ajusta a su región: si la plantilla declara un hueco chico,
+        // el logo no lo desborda. Así una plantilla nueva no puede romper el cuadro.
+        let ratio = base.width() as f32 / base.height() as f32;
+        let mut h = (self.spec.height as f32 * 0.115).min(rect.h).max(24.0);
+        let mut w = h * ratio;
+        if w > rect.w {
+            w = rect.w.max(24.0);
+            h = w / ratio;
+        }
 
+        let art = base.resized(w.round() as u32, h.round() as u32);
         let x = rect.x + rect.w - art.width() as f32;
         let y = rect.y;
         Some((art, Pixels { x, y, w, h }))
@@ -1051,6 +1136,7 @@ mod tests {
 
     fn meta_completa() -> Meta {
         Meta {
+            title: Some("Los obreros".into()),
             artist: Some("Grupo Celeste".into()),
             album: Some("Sentimientos".into()),
             year: Some(1982),

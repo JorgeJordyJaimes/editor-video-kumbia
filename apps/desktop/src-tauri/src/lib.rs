@@ -16,16 +16,12 @@ use tauri::{Emitter, State};
 use kumbia_core::lrc;
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 use kumbia_render::{FichaLevel, Renderer, Skin};
-use kumbia_tags::{LyricsStore, AudioInfo};
+use kumbia_tags::{AudioInfo, LyricsStore};
 
 /// La plantilla viaja dentro del binario: una ventana mínima no puede depender
 /// de que exista una carpeta `templates/` al lado del ejecutable.
 const TEMPLATE_T1: &str = include_str!("../../../../templates/T1/manifest.json");
-
-/// Resolución de la previsualización. Media del ancho final, suficiente para
-/// juzgar composición y legibilidad sin pagar el coste del fotograma completo.
-const PREVIEW_W: u32 = 800;
-const PREVIEW_H: u32 = 450;
+const TEMPLATE_T3: &str = include_str!("../../../../templates/T3/manifest.json");
 
 /// Estado compartido de la ventana.
 #[derive(Default)]
@@ -53,6 +49,13 @@ struct Params {
     ficha: String,
     /// `still` o `breathe`.
     artwork: String,
+    /// `landscape` (16:9) o `vertical` (9:16).
+    #[serde(default = "default_format")]
+    format: String,
+}
+
+fn default_format() -> String {
+    "landscape".into()
 }
 
 impl Default for Params {
@@ -60,6 +63,7 @@ impl Default for Params {
         Self {
             ficha: "full".into(),
             artwork: "breathe".into(),
+            format: default_format(),
         }
     }
 }
@@ -126,32 +130,49 @@ fn load_project(audio: &str, info: &AudioInfo) -> ProjectFile {
     serde_json::from_str(&raw).unwrap_or(fallback)
 }
 
-fn parse_template() -> Result<Template, String> {
-    serde_json::from_str(TEMPLATE_T1).map_err(|e| format!("plantilla inválida: {e}"))
+fn parse_template(format: &str) -> Result<Template, String> {
+    let raw = if format == "vertical" {
+        TEMPLATE_T3
+    } else {
+        TEMPLATE_T1
+    };
+    serde_json::from_str(raw).map_err(|e| format!("plantilla inválida: {e}"))
+}
+
+/// Resolución de trabajo según el formato y si es previsualización.
+fn spec_for(format: &str, preview: bool, fps: u32) -> RenderSpec {
+    let (width, height) = match (format, preview) {
+        ("vertical", true) => (450, 800),
+        ("vertical", false) => (1080, 1920),
+        (_, true) => (800, 450),
+        (_, false) => (1920, 1080),
+    };
+    RenderSpec {
+        width,
+        height,
+        fps: if preview { 30 } else { fps },
+        crf: 20,
+    }
 }
 
 fn build_preview(
     doc: &LyricDoc,
     template: &Template,
-    duration_ms: i64,
-    bpm: Option<u32>,
+    info: &AudioInfo,
+    audio: &str,
     params: &Params,
     meta: &Meta,
-    artwork: Option<&[u8]>,
-    audio: &str,
 ) -> Result<Renderer, String> {
-    let spec = RenderSpec {
-        width: PREVIEW_W,
-        height: PREVIEW_H,
-        fps: 30,
-        crf: 20,
-    };
+    let spec = spec_for(&params.format, true, 30);
     let skin = Skin::embedded();
-    let mut renderer = Renderer::new(skin.fonts(), spec, template, doc, duration_ms, &skin)
+    let mut renderer = Renderer::new(skin.fonts(), spec, template, doc, info.duration_ms, &skin)
         .map_err(|e| e.to_string())?
-        .with_bpm(bpm)
-        .with_options(FichaLevel::parse(Some(&params.ficha)), params.artwork == "breathe")
-        .with_media(meta, artwork);
+        .with_bpm(info.bpm)
+        .with_options(
+            FichaLevel::parse(Some(&params.ficha)),
+            params.artwork == "breathe",
+        )
+        .with_media(meta, info.artwork.as_deref());
 
     if let Ok(peaks) = kumbia_render::waveform::analyze(std::path::Path::new(audio), 220) {
         renderer = renderer.with_waveform(peaks);
@@ -167,8 +188,8 @@ fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectView, S
 
     let text = info.lrc.clone().unwrap_or_default();
     let doc = lrc::parse(&text);
-    let template = parse_template()?;
     let saved = load_project(&path, &info);
+    let template = parse_template(&saved.params.format)?;
 
     let marks_ms = doc
         .stanzas
@@ -180,12 +201,10 @@ fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectView, S
     let preview = build_preview(
         &doc,
         &template,
-        info.duration_ms,
-        info.bpm,
+        &info,
+        &path,
         &saved.params,
         &saved.meta,
-        info.artwork.as_deref(),
-        &path,
     )?;
 
     let view = ProjectView {
@@ -194,7 +213,12 @@ fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectView, S
         duration_ms: info.duration_ms,
         has_lyrics: info.lrc.is_some(),
         verses: doc.len(),
-        synced: doc.stanzas.iter().flatten().filter(|c| c.is_synced()).count(),
+        synced: doc
+            .stanzas
+            .iter()
+            .flatten()
+            .filter(|c| c.is_synced())
+            .count(),
         stanzas: doc.stanzas.len(),
         first_line: doc
             .stanzas
@@ -252,15 +276,15 @@ fn apply_params(
     let mut slot = state.session.lock().map_err(|e| e.to_string())?;
     let session = slot.as_mut().ok_or("no hay canción abierta")?;
 
+    session.template = parse_template(&params.format)?;
+
     session.preview = build_preview(
         &session.doc,
         &session.template,
-        session.info.duration_ms,
-        session.info.bpm,
+        &session.info,
+        &session.audio,
         &params,
         &meta,
-        session.info.artwork.as_deref(),
-        &session.audio,
     )?;
 
     session.params = params.clone();
@@ -321,12 +345,7 @@ async fn export_clip(
     let out_clone = out.clone();
     let handle = tauri::async_runtime::spawn_blocking(move || -> Result<ClipSummary, String> {
         let skin = Skin::embedded();
-        let spec = RenderSpec {
-            width: 1920,
-            height: 1080,
-            fps,
-            crf: 20,
-        };
+        let spec = spec_for(&params.format, false, fps);
 
         let from_ms = (from_s * 1000.0) as i64;
         let job = kumbia_render::RenderJob {

@@ -150,12 +150,29 @@ mod tests {
 
     #[test]
     fn una_plantilla_sin_skin_usa_el_set_embebido() {
-        let skin = load("T3");
+        // Una plantilla sin bloque `skin` hereda el set por defecto.
+        let template: Template = serde_json::from_str(
+            r#"{"schema":1,"id":"TX","name":"sin piel","version":"0","format":{"width":1920,"height":1080,"fps":[30]},"regions":{"lyric":{"x":0.0,"y":0.0,"w":1.0,"h":1.0}}}"#,
+        )
+        .expect("manifiesto mínimo válido");
+        let skin = Skin::load(&template, Path::new(".")).expect("la piel debe cargar");
         assert_eq!(skin.board_svg, DEFAULT_BOARD);
         assert_eq!(
             skin.wordmark_png.as_deref(),
             Some(DEFAULT_WORDMARK),
-            "T3 hereda el set provisional hasta el paso 7"
+            "sin piel propia se usa el set embebido"
+        );
+    }
+
+    #[test]
+    fn t3_carga_su_propia_piel_vertical() {
+        let path = manifest_path("T3");
+        let raw = std::fs::read_to_string(&path).expect("el manifiesto debe existir");
+        let template: Template = serde_json::from_str(&raw).expect("manifiesto válido");
+        let skin = Skin::load(&template, &path).expect("la piel vertical debe cargar");
+        assert!(
+            skin.board_svg.contains("height=\"1920\""),
+            "T3 debe usar su pizarra vertical, no la horizontal"
         );
     }
 }

@@ -247,3 +247,27 @@ nuestro código conserva las suyas. Efecto secundario bienvenido: la
 previsualización en desarrollo deja de ser cien veces más lenta.
 
 **Verificación:** `kumbia preview` en debug compone y escribe el PNG (264 KB).
+
+---
+
+## 2026-11-25 — Paso 7 cerrado: formato vertical
+
+- **Piel propia de T3:** pizarra vertical 1080×1920 con collage en los bordes,
+  marco lima y adornos. Reutiliza logo, sticker, nota y fuentes de T1 por ruta
+  relativa (`../T1/...`), sin duplicar binarios.
+- **Título y artista:** el formato vertical muestra el nombre del tema, algo que
+  hasta ahora no aparecía en pantalla. `Meta` gana el campo `title`.
+- **Regiones ajustadas a la zona segura de Shorts** (derecha 10 %, abajo 15 %).
+- **El sticker `LETRA` se omite en vertical:** chocaba con la barra y no aporta.
+- **El logo se ajusta a su región.** Antes se dimensionaba con la altura del
+  cuadro y desbordaba cualquier plantilla con un hueco chico.
+- **Selector de formato en la ventana:** 16:9 (T1) o 9:16 (T3), con
+  previsualización a 450×800 y exportación a 1080×1920.
+
+**Verificación:** vertical a 1080×1920 en **95 fps**; previsualización a 450×800
+en **275 fps**. 69 pruebas en verde.
+
+## Estado del paso 7
+
+✅ Cerrado. Queda el **paso 8**: instalador, manejo de errores y prueba en las
+tres máquinas.

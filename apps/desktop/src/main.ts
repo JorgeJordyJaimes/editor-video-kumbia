@@ -12,7 +12,7 @@ type Meta = {
   bpm: number | null;
 };
 
-type Params = { ficha: string; artwork: string };
+type Params = { ficha: string; artwork: string; format: string };
 
 type ProjectView = {
   path: string;
@@ -65,6 +65,8 @@ const el = {
   pFicha: $<HTMLSelectElement>("p-ficha"),
   pArtwork: $<HTMLSelectElement>("p-artwork"),
   pFps: $<HTMLSelectElement>("p-fps"),
+  pFormat: $<HTMLSelectElement>("p-format"),
+  frame: $<HTMLDivElement>("frame"),
 };
 
 let project: ProjectView | null = null;
@@ -84,6 +86,11 @@ const kb = (bytes: number) =>
 function setStatus(text: string, kind: "info" | "error" | "ok" = "info") {
   el.status.textContent = text;
   el.status.dataset.kind = kind;
+}
+
+/** Ajusta la proporción del marco de previsualización al formato elegido. */
+function updateAspect() {
+  el.frame.classList.toggle("vertical", el.pFormat.value === "vertical");
 }
 
 function fillMeta(meta: Meta) {
@@ -130,7 +137,7 @@ function scheduleSave() {
     saving = null;
     try {
       await invoke("apply_params", {
-        params: { ficha: el.pFicha.value, artwork: el.pArtwork.value },
+        params: { ficha: el.pFicha.value, artwork: el.pArtwork.value, format: el.pFormat.value },
         meta: readMeta(),
         fps: Number(el.pFps.value),
       });
@@ -164,6 +171,8 @@ el.pick.addEventListener("click", async () => {
     el.pFicha.value = view.params.ficha;
     el.pArtwork.value = view.params.artwork;
     el.pFps.value = String(view.fps);
+    el.pFormat.value = view.params.format;
+    updateAspect();
 
     el.scrub.max = String(view.duration_ms);
     el.scrub.disabled = false;
@@ -199,7 +208,7 @@ el.scrub.addEventListener("input", () => {
   window.requestAnimationFrame(() => requestFrame(t));
 });
 
-[el.mArtist, el.mAlbum, el.mYear, el.mBpm, el.mLabel, el.mCatalog, el.pFicha, el.pArtwork, el.pFps].forEach(
+[el.mArtist, el.mAlbum, el.mYear, el.mBpm, el.mLabel, el.mCatalog, el.pFicha, el.pArtwork, el.pFps, el.pFormat].forEach(
   (input) => input.addEventListener("change", scheduleSave),
 );
 

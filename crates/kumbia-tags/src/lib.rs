@@ -89,6 +89,7 @@ impl AudioInfo {
     /// Metadatos documentales para la ficha del video.
     pub fn meta(&self) -> kumbia_core::Meta {
         kumbia_core::Meta {
+            title: self.title.clone(),
             artist: self.artist.clone(),
             album: self.album.clone(),
             year: self.year,

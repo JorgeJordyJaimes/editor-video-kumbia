@@ -83,6 +83,13 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.preview-frame.vertical {
+  aspect-ratio: 9 / 16;
+  max-width: 400px;
 }
 
 .preview-frame img {

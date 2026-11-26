@@ -34,6 +34,8 @@ pub struct AudioRef {
 /// incompleta y la plantilla debe reacomodarse sin dejar huecos.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Meta {
+    /// Título de la canción. Es el dato principal del formato vertical.
+    pub title: Option<String>,
     pub artist: Option<String>,
     pub album: Option<String>,
     pub year: Option<i32>,
@@ -45,7 +47,8 @@ pub struct Meta {
 impl Meta {
     /// Indica si no hay ningún dato que mostrar.
     pub fn is_empty(&self) -> bool {
-        self.artist.is_none()
+        self.title.is_none()
+            && self.artist.is_none()
             && self.album.is_none()
             && self.year.is_none()
             && self.label.is_none()
