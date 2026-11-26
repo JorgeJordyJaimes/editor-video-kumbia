@@ -80,6 +80,7 @@ let frameRequest = 0;
 let inFlight = false;
 let exporting = false;
 let playing = false;
+let lastFrameUrl: string | null = null;
 let ffmpegOk = true;
 
 const mmss = (ms: number) => {
@@ -100,7 +101,11 @@ function setStatus(text: string, kind: "info" | "error" | "ok" = "info") {
 /** Ancho real de la previsualización en píxeles de pantalla. */
 function previewWidth(): number {
   const dpr = window.devicePixelRatio || 1;
-  return Math.min(1600, Math.max(400, Math.round(el.frame.clientWidth * dpr)));
+  const full = Math.round(el.frame.clientWidth * dpr);
+  // Al reproducir se baja la resolución: el movimiento fluido importa más que
+  // el detalle fino, y al pausar vuelve la nitidez completa.
+  const cap = playing ? 960 : 1600;
+  return Math.min(cap, Math.max(400, full));
 }
 
 /** Pide el fotograma del cabezal. Descarta respuestas viejas y no acumula. */
@@ -109,12 +114,25 @@ async function requestFrame(t: number) {
   inFlight = true;
   const token = ++frameRequest;
   try {
-    const url = await invoke<string>("preview_frame", {
+    // Llegan bytes PNG crudos, no una URL base64: menos peso por fotograma.
+    const bytes = await invoke<ArrayBuffer>("preview_frame", {
       tMs: Math.round(t),
       width: previewWidth(),
     });
     if (token === frameRequest) {
-      el.preview.src = url;
+      if (typeof bytes === "string") {
+        // Compatibilidad: si el backend devolviera una data URL.
+        el.preview.src = bytes;
+      } else {
+        const data =
+          bytes instanceof ArrayBuffer
+            ? bytes
+            : new Uint8Array(bytes as unknown as number[]);
+        const url = URL.createObjectURL(new Blob([data], { type: "image/png" }));
+        el.preview.src = url;
+        if (lastFrameUrl) URL.revokeObjectURL(lastFrameUrl);
+        lastFrameUrl = url;
+      }
       el.empty.classList.add("hidden");
     }
   } catch (e) {
@@ -175,11 +193,25 @@ function fillMeta(meta: Meta) {
 
 // --- reproducción ---------------------------------------------------------
 
+// Reloj de respaldo: si el audio no puede sonar (por ejemplo, un formato que el
+// webview no decodifica), la animación igual avanza a velocidad real.
+let clockBaseMs = 0;
+let clockStart = 0;
+
+function currentTimeMs(): number {
+  if (!audio.paused && !audio.ended && audio.readyState >= 2) {
+    return audio.currentTime * 1000;
+  }
+  return clockBaseMs + (performance.now() - clockStart);
+}
+
 function stopPlayback() {
   playing = false;
   audio.pause();
   el.play.textContent = "▶";
   el.play.title = "Reproducir (espacio)";
+  // Al pausar se recupera la resolución completa.
+  void requestFrame(Number(el.scrub.value));
 }
 
 function startPlayback() {
@@ -187,24 +219,32 @@ function startPlayback() {
   if (Number(el.scrub.value) >= project.duration_ms - 100) {
     el.scrub.value = "0";
   }
-  audio.currentTime = Number(el.scrub.value) / 1000;
+
+  clockBaseMs = Number(el.scrub.value);
+  clockStart = performance.now();
+  audio.currentTime = clockBaseMs / 1000;
   playing = true;
   el.play.textContent = "❚❚";
   el.play.title = "Pausar (espacio)";
 
   audio.play().catch(() => {
-    // Sin audio disponible, la animación igual avanza con el reloj.
+    // Sin audio disponible, el reloj de respaldo mantiene la animación.
   });
 
   const loop = () => {
     if (!playing) return;
-    const t = audio.paused ? Number(el.scrub.value) + 33 : audio.currentTime * 1000;
-    if (!audio.paused) {
-      el.scrub.value = String(Math.round(t));
-      el.time.textContent = mmss(t);
+    let t = currentTimeMs();
+
+    if (project && t >= project.duration_ms) {
+      t = project.duration_ms;
+      stopPlayback();
     }
+
+    el.scrub.value = String(Math.round(t));
+    el.time.textContent = mmss(t);
     void requestFrame(t);
-    window.requestAnimationFrame(loop);
+
+    if (playing) window.requestAnimationFrame(loop);
   };
   window.requestAnimationFrame(loop);
 }
@@ -279,9 +319,14 @@ el.pick.addEventListener("click", async () => {
 });
 
 el.scrub.addEventListener("input", () => {
-  stopPlayback();
   const t = Number(el.scrub.value);
   updateTime(t);
+  // Buscar en la pista no corta la reproducción: el audio salta y sigue.
+  if (playing) {
+    clockBaseMs = t;
+    clockStart = performance.now();
+    if (!audio.paused) audio.currentTime = t / 1000;
+  }
   void requestFrame(t);
 });
 
@@ -368,8 +413,18 @@ listen<{ done: number; total: number }>("export-progress", (event) => {
 
 window.addEventListener("keydown", (event) => {
   if (event.code !== "Space" || !project) return;
-  const tag = (event.target as HTMLElement)?.tagName;
-  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+
+  const target = event.target as HTMLElement | null;
+  const tag = target?.tagName ?? "";
+  const type = (target as HTMLInputElement | null)?.type ?? "";
+  // Solo se ignora mientras se escribe en un campo; en la barra de tiempo
+  // —un input de tipo range— la barra espaciadora debe reproducir.
+  const typing =
+    tag === "TEXTAREA" ||
+    tag === "SELECT" ||
+    (tag === "INPUT" && type !== "range");
+  if (typing) return;
+
   event.preventDefault();
   if (playing) stopPlayback();
   else startPlayback();

@@ -330,6 +330,27 @@ EQ-C01**, que es la máquina más débil y la única sin medir.
 ficha nueva se revisó en fotograma: `GRUPO CELESTE / LOS OBREROS / SENTIMIENTOS /
 Infopesa · 1982`.
 
+## 2026-11-26 — Ronda 2: precisión de la nota y fluidez
+
+1. **La nota salía mientras se cantaba.** La duración de un verso se estimaba
+   solo con la mediana de intervalos, que subestima las frases largas. Ahora se
+   combina con el largo del texto (≈170 ms por carácter) y se recorta medio
+   segundo antes del verso siguiente: la nota entra **después**, nunca antes.
+2. **La barra espaciadora no pausaba.** El foco quedaba en la barra de tiempo
+   (un `input` de tipo `range`) y el manejador ignoraba todos los `input`. Ahora
+   solo se ignora mientras se escribe en un campo de texto o número.
+3. **Buscar en la pista detenía la reproducción.** El `input` del deslizador
+   llamaba a `stopPlayback`. Ahora salta el audio y sigue sonando.
+4. **La animación se veía tosca.** Dos causas: los fotogramas viajaban como
+   base64 (un tercio más de peso y una decodificación por fotograma) y se
+   componían a 1600 px también durante la reproducción. Ahora viajan como bytes
+   crudos (`tauri::ipc::Response`) y al reproducir se baja a 960 px; al pausar
+   vuelve la resolución completa. Además hay un reloj de respaldo para que la
+   animación avance aunque el audio no pueda decodificarse.
+
+**Verificación:** 70 pruebas en verde, clippy limpio, la ventana levanta desde la
+raíz con `npm run dev`.
+
 ## Estado de la fase 1✅ Código, assets, instalador y documentación. Queda lo que requiere manos y
 máquinas:
 

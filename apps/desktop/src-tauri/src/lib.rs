@@ -271,9 +271,7 @@ fn preview_frame(
     t_ms: i64,
     width: Option<u32>,
     state: State<'_, AppState>,
-) -> Result<String, String> {
-    use base64::Engine;
-
+) -> Result<tauri::ipc::Response, String> {
     let mut slot = state.session.lock().map_err(|e| e.to_string())?;
     let session = slot.as_mut().ok_or("no hay canción abierta")?;
 
@@ -302,8 +300,9 @@ fn preview_frame(
         .encode_png()
         .map_err(|e| format!("no se pudo codificar el fotograma: {e}"))?;
 
-    let b64 = base64::engine::general_purpose::STANDARD.encode(png);
-    Ok(format!("data:image/png;base64,{b64}"))
+    // Se devuelven los bytes crudos: la base64 suma un tercio de tamaño y una
+    // decodificación en cada fotograma, y eso se nota al reproducir.
+    Ok(tauri::ipc::Response::new(png))
 }
 
 /// Reconstruye la previsualización con parámetros nuevos y guarda el proyecto.

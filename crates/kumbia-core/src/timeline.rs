@@ -91,11 +91,25 @@ pub fn note_threshold_ms(doc: &LyricDoc) -> i64 {
     NOTE_MIN_GAP_MS.max((median * GAP_FACTOR) as i64)
 }
 
-/// Estima cuánto dura un verso: la mediana, recortada por el siguiente verso.
-fn estimated_end(start_ms: i64, next_start_ms: Option<i64>, median_ms: i64) -> i64 {
+/// Estima cuánto dura un verso.
+///
+/// No hay dato de fin en el archivo, así que se combinan dos señales:
+///
+/// - la mediana de los intervalos, que representa el ritmo de la canción;
+/// - el largo del texto, porque una frase de 40 caracteres no se canta en el
+///   mismo tiempo que una de cuatro.
+///
+/// Se recorta contra el verso siguiente con medio segundo de margen: la nota
+/// debe entrar **después** de que la frase termina, nunca antes.
+fn estimated_end(start_ms: i64, next_start_ms: Option<i64>, median_ms: i64, chars: usize) -> i64 {
+    let by_text = (chars as i64 * 170).max(800);
+    let len = median_ms.max(by_text);
+
     match next_start_ms {
-        Some(next) => (start_ms + median_ms).min(next),
-        None => start_ms + median_ms,
+        // Intervalos muy cortos: el verso dura hasta el siguiente.
+        Some(next) if next - start_ms < 900 => next,
+        Some(next) => (start_ms + len).min(next - 500),
+        None => start_ms + len,
     }
 }
 
@@ -129,7 +143,7 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
     let start = cue.start_ms.unwrap_or(0);
     let next = cues.get(index + 1).map(|c| c.start_ms.unwrap_or(0));
     let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS);
-    let end = estimated_end(start, next, median);
+    let end = estimated_end(start, next, median, cue.text.chars().count());
     let threshold = note_threshold_ms(doc);
 
     if t_ms < end {
@@ -225,10 +239,10 @@ mod tests {
     #[test]
     fn la_cola_termina_en_cierre() {
         let d = doc();
-        // Última línea en 30 s; mediana 1 s → cola desde 31 s.
+        // Última línea en 30 s; el texto manda y la estimación da ~31,02 s.
         match display_at(&d, 60_000, 40_000) {
             Display::Tail { since_ms, outro } => {
-                assert_eq!(since_ms, 31_000);
+                assert!((31_000..=31_100).contains(&since_ms));
                 assert!(!outro);
             }
             other => panic!("esperaba cola, llegó {other:?}"),
@@ -236,6 +250,23 @@ mod tests {
         match display_at(&d, 60_000, 55_000) {
             Display::Tail { outro, .. } => assert!(outro),
             other => panic!("esperaba cierre, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn una_frase_larga_no_deja_paso_a_la_nota_antes_de_tiempo() {
+        // Mediana de 3 s, pero la frase tiene 50 caracteres: se canta más tiempo.
+        let d = lrc::parse(
+            "[00:00.00] a\n[00:03.00] b\n[00:06.00] c\n\
+             [00:09.00] Esta es una frase larga que se canta despacio\n[00:40.00] d\n",
+        );
+
+        // A los 12 s todavía se está cantando: antes entraba la nota aquí.
+        assert!(matches!(display_at(&d, 60_000, 12_000), Display::Active(_)));
+        // A los 18 s ya terminó y empieza el hueco.
+        match display_at(&d, 60_000, 18_000) {
+            Display::Gap { show_note, .. } => assert!(show_note),
+            other => panic!("esperaba hueco, llegó {other:?}"),
         }
     }
 
