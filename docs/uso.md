@@ -19,6 +19,16 @@ Una aplicación de escritorio que convierte **una canción con su letra sincroni
 
 Si falta FFmpeg, se puede abrir y previsualizar igual, pero no exportar. Se instala con `winget install Gyan.FFmpeg` y hay que reiniciar la aplicación.
 
+## Cómo se arranca
+
+Con el instalador, desde el menú Inicio. Desde el código, **en la raíz del repositorio**:
+
+```powershell
+npm run dev
+```
+
+Si lo ejecutas dentro de `apps/desktop` también funciona, pero **desde la raíz del repositorio no hay `package.json` para la app**: los atajos están en el `package.json` de la raíz y apuntan a `apps/desktop`.
+
 ## El flujo normal
 
 1. **Elegir canción…** — abre el diálogo y lee el archivo.

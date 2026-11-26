@@ -56,12 +56,17 @@ referencias/       capturas de referencia (no versionadas)
 
 **Con el instalador** (uso normal): ejecuta `Editor de Video Kumbia_0.1.0_x64-setup.exe` y abre la aplicación desde el menú Inicio. Requiere FFmpeg en el PATH.
 
-**Desde el código**:
+**Desde el código**, en la raíz del repositorio:
 
 ```powershell
-cd apps/desktop
-npm install
-npm run tauri dev
+npm run app:install     # solo la primera vez
+npm run dev             # abre la aplicación
+```
+
+Para generar un instalador nuevo:
+
+```powershell
+npm run installer
 ```
 
 ```powershell
