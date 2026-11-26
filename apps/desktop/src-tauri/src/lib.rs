@@ -110,6 +110,7 @@ async fn render_clip(
         }
 
         let from_ms = (from_s * 1000.0) as i64;
+        let skin = kumbia_render::Skin::embedded();
         let job = kumbia_render::RenderJob {
             audio: std::path::Path::new(&audio),
             lyrics: &doc,
@@ -119,6 +120,7 @@ async fn render_clip(
             from_ms,
             to_ms: from_ms + (seconds * 1000.0) as i64,
             bpm: info.bpm,
+            skin: &skin,
             out: std::path::Path::new(&out),
         };
 

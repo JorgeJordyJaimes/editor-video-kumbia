@@ -103,6 +103,21 @@ holgura; **falta confirmarlo en EQ-D01/EQ-C01**.
 - Legibilidad objetiva: 124 px de emé en la línea activa (11,5 % de la altura).
   En un TV de 55" a 3 m supera el 5 % recomendado para subtítulos.
 
+## 2026-11-25 — Paso 2.5 integrado: ventana mínima
+
+- `apps/desktop`: Tauri 2 + TypeScript. Ventana **Editor de Video Kumbia** con
+  elegir audio, resumen de la letra (título, artista, duración, BPM, estrofas,
+  versos, sincronizados, última marca), exportar clip y abrir el MP4.
+- Comandos `load_audio` y `render_clip`; la UI no implementa reglas.
+- La plantilla T1 viaja embebida en el binario; la piel se carga con
+  `Skin::embedded()` hasta que exista gestión de plantillas (paso 6).
+- **Rebase sobre el paso 4**: el `RenderJob` ganó el campo `skin`, así que la
+  ventana se ajustó al contrato nuevo. Verificado con `cargo check`.
+- Arranque real comprobado: la ventana levanta con el título correcto y responde.
+- Render con la piel nueva en esta máquina: **139 fps** para un clip de 8 s
+  (240 fotogramas en 1,7 s). Coherente con la mejora por `Raster::copy_from`
+  reportada desde EQ-LAP.
+
 ## Estado del paso 4
 
 ✅ Cerrado en código, assets y verificación automática. Lo que queda es
