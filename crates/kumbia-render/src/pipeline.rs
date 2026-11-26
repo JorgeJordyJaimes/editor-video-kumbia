@@ -3,6 +3,7 @@
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
@@ -30,6 +31,10 @@ pub struct RenderJob<'a> {
     pub artwork: Option<&'a [u8]>,
     /// Capas y fuentes de la plantilla.
     pub skin: &'a Skin,
+    /// Si se activa durante el render, el archivo a medias se borra y se aborta.
+    pub cancel: Option<&'a AtomicBool>,
+    /// Se invoca con (fotogramas hechos, total) para alimentar una barra.
+    pub progress: Option<&'a (dyn Fn(u64, u64) + Sync)>,
     pub out: &'a Path,
 }
 
@@ -145,8 +150,21 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
 
     let mut stdin = child.stdin.take().ok_or(RenderError::FfmpegMissing)?;
     let start = Instant::now();
+    let mut cancelled = false;
 
     for i in 0..frames {
+        if i % 24 == 0 {
+            if let Some(flag) = job.cancel {
+                if flag.load(Ordering::Relaxed) {
+                    cancelled = true;
+                    break;
+                }
+            }
+            if let Some(report) = job.progress {
+                report(i, frames);
+            }
+        }
+
         let t = job.from_ms + (i as i128 * 1000 / fps as i128) as i64;
         let raster = renderer.compose(t);
         if stdin.write_all(raster.data()).is_err() {
@@ -159,10 +177,19 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         .wait_with_output()
         .map_err(|e| RenderError::FfmpegFailed(e.to_string()))?;
 
+    if cancelled {
+        let _ = std::fs::remove_file(job.out);
+        return Err(RenderError::Cancelled);
+    }
+
     if !output.status.success() {
         return Err(RenderError::FfmpegFailed(
             String::from_utf8_lossy(&output.stderr).trim().to_string(),
         ));
+    }
+
+    if let Some(report) = job.progress {
+        report(frames, frames);
     }
 
     Ok(RenderStats {

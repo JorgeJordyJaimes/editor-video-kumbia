@@ -49,10 +49,10 @@ const YELLOW: &str = "#F5E663";
 const ORANGE: &str = "#FF7A29";
 
 /// Componedor de fotogramas de un proyecto.
-pub struct Renderer<'a> {
+pub struct Renderer {
     fonts: Fonts,
     spec: RenderSpec,
-    doc: &'a LyricDoc,
+    doc: LyricDoc,
     duration_ms: i64,
     bpm: Option<u32>,
     lyric: Pixels,
@@ -108,13 +108,13 @@ impl FichaLevel {
     }
 }
 
-impl<'a> Renderer<'a> {
+impl Renderer {
     /// Prepara un compositor para un proyecto.
     pub fn new(
         fonts: Fonts,
         spec: RenderSpec,
         template: &Template,
-        doc: &'a LyricDoc,
+        doc: &LyricDoc,
         duration_ms: i64,
         skin: &Skin,
     ) -> Result<Self, RenderError> {
@@ -144,7 +144,7 @@ impl<'a> Renderer<'a> {
         let mut renderer = Self {
             fonts,
             spec: spec.clone(),
-            doc,
+            doc: doc.clone(),
             duration_ms: duration_ms.max(1),
             bpm: None,
             lyric,
@@ -248,7 +248,7 @@ impl<'a> Renderer<'a> {
         }
 
         let n = rows.len() as f32;
-        let size = (region.h / (n * 1.55 + 0.3)).clamp(15.0, 34.0);
+        let size = (region.h / (n * 1.55 + 0.3)).clamp(8.0, 34.0);
         let step = size * 1.55;
         let mut body = String::new();
         for (i, (line, color)) in rows.iter().enumerate() {
@@ -272,7 +272,7 @@ impl<'a> Renderer<'a> {
         self.canvas.copy_from(&self.board);
         self.draw_media(t_ms);
 
-        let display = display_at(self.doc, self.duration_ms, t_ms);
+        let display = display_at(&self.doc, self.duration_ms, t_ms);
         let outro = matches!(&display, Display::Tail { outro: true, .. });
 
         match display {
@@ -944,7 +944,7 @@ mod tests {
         lrc::parse("[00:01.00] Primera línea\n[00:03.00] Segunda línea\n")
     }
 
-    fn build(doc: &LyricDoc, duration_ms: i64) -> Renderer<'_> {
+    fn build(doc: &LyricDoc, duration_ms: i64) -> Renderer {
         let skin = Skin::embedded();
         let template = template();
         Renderer::new(

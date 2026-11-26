@@ -146,7 +146,7 @@ reducir ambición ni trazar arte adicional.
 
 **Entregable:** un video 16:9 listo para subir.
 
-## Paso 6 — Previsualización y proyecto (5–7 días)
+## Paso 6 — Previsualización y proyecto (5–7 días) — ✅ **HECHO**
 
 - Preview con el mismo `paint` a media resolución, siguiendo el cabezal.
 - Pantalla de proyecto: audio, metadatos, elección de plantilla, parámetros.

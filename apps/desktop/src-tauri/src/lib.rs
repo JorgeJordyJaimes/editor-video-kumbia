@@ -1,91 +1,288 @@
 //! Ventana de Editor de Video Kumbia.
 //!
-//! Alcance de este paso (2.5): abrir una canción, ver lo que el motor entendió
-//! de su letra, y exportar un clip. **No** edita metadatos ni gestiona
-//! plantillas: eso es el paso 6.
+//! Alcance del paso 6: previsualización sobre el cabezal, edición de la ficha,
+//! parámetros de plantilla, autoguardado del proyecto y exportación con progreso
+//! y cancelación.
 //!
-//! La regla es que la UI **no implementa reglas**: pide, muestra y espera. Todo
-//! lo que se ve acá viene calculado desde los crates.
+//! La regla sigue siendo la misma: la UI **no implementa reglas**. Pide, muestra
+//! y espera; todo lo que se ve viene calculado desde los crates.
 
-use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use serde::{Deserialize, Serialize};
+use tauri::{Emitter, State};
 
 use kumbia_core::lrc;
-use kumbia_core::{LyricDoc, RenderSpec, Template};
-use kumbia_tags::LyricsStore;
+use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
+use kumbia_render::{FichaLevel, Renderer, Skin};
+use kumbia_tags::{LyricsStore, AudioInfo};
 
 /// La plantilla viaja dentro del binario: una ventana mínima no puede depender
 /// de que exista una carpeta `templates/` al lado del ejecutable.
 const TEMPLATE_T1: &str = include_str!("../../../../templates/T1/manifest.json");
 
-/// Lo que la ventana muestra al abrir una canción.
+/// Resolución de la previsualización. Media del ancho final, suficiente para
+/// juzgar composición y legibilidad sin pagar el coste del fotograma completo.
+const PREVIEW_W: u32 = 800;
+const PREVIEW_H: u32 = 450;
+
+/// Estado compartido de la ventana.
+#[derive(Default)]
+struct AppState {
+    session: Mutex<Option<Session>>,
+    cancel: Arc<AtomicBool>,
+}
+
+/// Todo lo que la ventana necesita de la canción abierta.
+struct Session {
+    audio: String,
+    info: AudioInfo,
+    doc: LyricDoc,
+    template: Template,
+    preview: Renderer,
+    params: Params,
+    meta: Meta,
+    fps: u32,
+}
+
+/// Parámetros que el usuario puede cambiar sin romper la identidad.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Params {
+    /// `full`, `minimal` o `hidden`.
+    ficha: String,
+    /// `still` o `breathe`.
+    artwork: String,
+}
+
+impl Default for Params {
+    fn default() -> Self {
+        Self {
+            ficha: "full".into(),
+            artwork: "breathe".into(),
+        }
+    }
+}
+
+/// Archivo de proyecto que se guarda junto al audio.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ProjectFile {
+    schema: u32,
+    meta: Meta,
+    params: Params,
+    fps: u32,
+}
+
+/// Lo que la UI recibe al abrir una canción.
 #[derive(Serialize)]
-pub struct AudioSummary {
-    pub path: String,
-    pub title: Option<String>,
-    pub artist: Option<String>,
-    pub duration_ms: i64,
-    pub bpm: Option<u32>,
-    pub stanzas: usize,
-    pub verses: usize,
-    pub synced: usize,
-    pub has_lyrics: bool,
-    pub first_line: Option<String>,
-    pub last_wall_clock: Option<String>,
+struct ProjectView {
+    path: String,
+    title: Option<String>,
+    duration_ms: i64,
+    has_lyrics: bool,
+    verses: usize,
+    synced: usize,
+    stanzas: usize,
+    first_line: Option<String>,
+    meta: Meta,
+    params: Params,
+    fps: u32,
+    audio_bpm: Option<u32>,
+    /// Marcas de tiempo de los versos, para dibujar el timeline.
+    marks_ms: Vec<i64>,
 }
 
 /// Resultado de una exportación.
 #[derive(Serialize)]
-pub struct ClipSummary {
-    pub out: String,
-    pub frames: u64,
-    pub elapsed_s: f64,
-    pub fps: f64,
-    pub size_bytes: u64,
+struct ClipSummary {
+    out: String,
+    frames: u64,
+    elapsed_s: f64,
+    fps: f64,
+    size_bytes: u64,
+}
+
+#[derive(Clone, Serialize)]
+struct Progress {
+    done: u64,
+    total: u64,
+}
+
+/// Ruta del archivo de proyecto junto al audio.
+fn project_path(audio: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{audio}.kumbia.json"))
+}
+
+fn load_project(audio: &str, info: &AudioInfo) -> ProjectFile {
+    let fallback = ProjectFile {
+        schema: 1,
+        meta: info.meta(),
+        params: Params::default(),
+        fps: 30,
+    };
+    let Ok(raw) = std::fs::read_to_string(project_path(audio)) else {
+        return fallback;
+    };
+    serde_json::from_str(&raw).unwrap_or(fallback)
+}
+
+fn parse_template() -> Result<Template, String> {
+    serde_json::from_str(TEMPLATE_T1).map_err(|e| format!("plantilla inválida: {e}"))
+}
+
+fn build_preview(
+    doc: &LyricDoc,
+    template: &Template,
+    duration_ms: i64,
+    bpm: Option<u32>,
+    params: &Params,
+    meta: &Meta,
+    artwork: Option<&[u8]>,
+    audio: &str,
+) -> Result<Renderer, String> {
+    let spec = RenderSpec {
+        width: PREVIEW_W,
+        height: PREVIEW_H,
+        fps: 30,
+        crf: 20,
+    };
+    let skin = Skin::embedded();
+    let mut renderer = Renderer::new(skin.fonts(), spec, template, doc, duration_ms, &skin)
+        .map_err(|e| e.to_string())?
+        .with_bpm(bpm)
+        .with_options(FichaLevel::parse(Some(&params.ficha)), params.artwork == "breathe")
+        .with_media(meta, artwork);
+
+    if let Ok(peaks) = kumbia_render::waveform::analyze(std::path::Path::new(audio), 220) {
+        renderer = renderer.with_waveform(peaks);
+    }
+    Ok(renderer)
 }
 
 #[tauri::command]
-fn load_audio(path: String) -> Result<AudioSummary, String> {
+fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectView, String> {
     let info = kumbia_tags::FileStore
         .read(std::path::Path::new(&path))
         .map_err(|e| e.to_string())?;
 
-    let Some(text) = info.lrc else {
-        return Ok(AudioSummary {
-            path,
-            title: info.title,
-            artist: info.artist,
-            duration_ms: info.duration_ms,
-            bpm: info.bpm,
-            stanzas: 0,
-            verses: 0,
-            synced: 0,
-            has_lyrics: false,
-            first_line: None,
-            last_wall_clock: None,
-        });
+    let text = info.lrc.clone().unwrap_or_default();
+    let doc = lrc::parse(&text);
+    let template = parse_template()?;
+    let saved = load_project(&path, &info);
+
+    let marks_ms = doc
+        .stanzas
+        .iter()
+        .flatten()
+        .filter_map(|c| c.start_ms)
+        .collect::<Vec<_>>();
+
+    let preview = build_preview(
+        &doc,
+        &template,
+        info.duration_ms,
+        info.bpm,
+        &saved.params,
+        &saved.meta,
+        info.artwork.as_deref(),
+        &path,
+    )?;
+
+    let view = ProjectView {
+        path: path.clone(),
+        title: info.title.clone(),
+        duration_ms: info.duration_ms,
+        has_lyrics: info.lrc.is_some(),
+        verses: doc.len(),
+        synced: doc.stanzas.iter().flatten().filter(|c| c.is_synced()).count(),
+        stanzas: doc.stanzas.len(),
+        first_line: doc
+            .stanzas
+            .first()
+            .and_then(|s| s.first())
+            .map(|c| c.text.clone()),
+        meta: saved.meta.clone(),
+        params: saved.params.clone(),
+        fps: saved.fps,
+        audio_bpm: info.bpm,
+        marks_ms,
     };
 
-    let doc = lrc::parse(&text);
-    let cues: Vec<_> = doc.stanzas.iter().flatten().collect();
+    let mut slot = state.session.lock().map_err(|e| e.to_string())?;
+    *slot = Some(Session {
+        audio: path,
+        info,
+        doc,
+        template,
+        preview,
+        params: saved.params,
+        meta: saved.meta,
+        fps: saved.fps,
+    });
 
-    Ok(AudioSummary {
-        path,
-        title: info.title,
-        artist: info.artist,
-        duration_ms: info.duration_ms,
-        bpm: info.bpm,
-        stanzas: doc.stanzas.len(),
-        verses: cues.len(),
-        synced: cues.iter().filter(|c| c.is_synced()).count(),
-        has_lyrics: true,
-        first_line: cues.first().map(|c| c.text.clone()),
-        last_wall_clock: cues.iter().filter_map(|c| c.start_ms).max().map(clock),
-    })
+    Ok(view)
+}
+
+/// Devuelve el fotograma del instante pedido como `data:` URL PNG.
+#[tauri::command]
+fn preview_frame(t_ms: i64, state: State<'_, AppState>) -> Result<String, String> {
+    use base64::Engine;
+
+    let mut slot = state.session.lock().map_err(|e| e.to_string())?;
+    let session = slot.as_mut().ok_or("no hay canción abierta")?;
+
+    let raster = session.preview.compose(t_ms);
+    let png = raster
+        .pixmap
+        .encode_png()
+        .map_err(|e| format!("no se pudo codificar el fotograma: {e}"))?;
+
+    let b64 = base64::engine::general_purpose::STANDARD.encode(png);
+    Ok(format!("data:image/png;base64,{b64}"))
+}
+
+/// Reconstruye la previsualización con parámetros nuevos y guarda el proyecto.
+#[tauri::command]
+fn apply_params(
+    params: Params,
+    meta: Meta,
+    fps: u32,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let mut slot = state.session.lock().map_err(|e| e.to_string())?;
+    let session = slot.as_mut().ok_or("no hay canción abierta")?;
+
+    session.preview = build_preview(
+        &session.doc,
+        &session.template,
+        session.info.duration_ms,
+        session.info.bpm,
+        &params,
+        &meta,
+        session.info.artwork.as_deref(),
+        &session.audio,
+    )?;
+
+    session.params = params.clone();
+    session.meta = meta.clone();
+    session.fps = fps;
+
+    let file = ProjectFile {
+        schema: 1,
+        meta,
+        params,
+        fps,
+    };
+    let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
+    std::fs::write(project_path(&session.audio), json).map_err(|e| e.to_string())?;
+
+    Ok(())
 }
 
 #[tauri::command]
-async fn render_clip(
-    audio: String,
+async fn export_clip(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
     from_s: f64,
     seconds: f64,
     out: String,
@@ -94,32 +291,49 @@ async fn render_clip(
         return Err("la duración del clip debe estar entre 0 y 600 segundos".into());
     }
 
+    // Se copia lo necesario y se suelta el candado: un render de minutos no debe
+    // bloquear la previsualización.
+    let (audio, doc, mut template, info, meta, params, fps) = {
+        let slot = state.session.lock().map_err(|e| e.to_string())?;
+        let s = slot.as_ref().ok_or("no hay canción abierta")?;
+        (
+            s.audio.clone(),
+            s.doc.clone(),
+            s.template.clone(),
+            s.info.clone(),
+            s.meta.clone(),
+            s.params.clone(),
+            s.fps,
+        )
+    };
+
+    // Las elecciones del usuario pisan los valores por defecto del manifiesto.
+    if let Some(spec) = template.params.get_mut("ficha") {
+        spec.default = serde_json::json!(params.ficha);
+    }
+    if let Some(spec) = template.params.get_mut("artwork") {
+        spec.default = serde_json::json!(params.artwork);
+    }
+
+    let cancel = Arc::clone(&state.cancel);
+    cancel.store(false, Ordering::Relaxed);
+
     let out_clone = out.clone();
     let handle = tauri::async_runtime::spawn_blocking(move || -> Result<ClipSummary, String> {
-        let info = kumbia_tags::FileStore
-            .read(std::path::Path::new(&audio))
-            .map_err(|e| e.to_string())?;
-        let text = info
-            .lrc
-            .clone()
-            .ok_or("el audio no tiene letra en el tag")?;
-        let doc: LyricDoc = lrc::parse(&text);
-
-        let template: Template =
-            serde_json::from_str(TEMPLATE_T1).map_err(|e| format!("plantilla inválida: {e}"))?;
-
-        if let Some(parent) = std::path::Path::new(&out).parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
+        let skin = Skin::embedded();
+        let spec = RenderSpec {
+            width: 1920,
+            height: 1080,
+            fps,
+            crf: 20,
+        };
 
         let from_ms = (from_s * 1000.0) as i64;
-        let skin = kumbia_render::Skin::embedded();
-        let meta = info.meta();
         let job = kumbia_render::RenderJob {
             audio: std::path::Path::new(&audio),
             lyrics: &doc,
             template: &template,
-            spec: RenderSpec::default(),
+            spec,
             audio_duration_ms: info.duration_ms,
             from_ms,
             to_ms: from_ms + (seconds * 1000.0) as i64,
@@ -127,6 +341,10 @@ async fn render_clip(
             meta: &meta,
             artwork: info.artwork.as_deref(),
             skin: &skin,
+            cancel: Some(&cancel),
+            progress: Some(&|done, total| {
+                let _ = app.emit("export-progress", Progress { done, total });
+            }),
             out: std::path::Path::new(&out),
         };
 
@@ -147,10 +365,9 @@ async fn render_clip(
         .map_err(|e| format!("el render se interrumpió: {e}"))?
 }
 
-/// Formatea milisegundos como `m:ss`.
-fn clock(ms: i64) -> String {
-    let total = ms / 1000;
-    format!("{}:{:02}", total / 60, total % 60)
+#[tauri::command]
+fn cancel_export(state: State<'_, AppState>) {
+    state.cancel.store(true, Ordering::Relaxed);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -158,7 +375,14 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![load_audio, render_clip])
+        .manage(AppState::default())
+        .invoke_handler(tauri::generate_handler![
+            open_audio,
+            preview_frame,
+            apply_params,
+            export_clip,
+            cancel_export
+        ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");
 }

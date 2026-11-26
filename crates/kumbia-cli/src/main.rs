@@ -22,6 +22,9 @@ COMANDOS:
     render <audio> [opciones] Compone un clip de video desde el audio y su letra
         --from <seg>         Segundo del tema donde empieza el clip (por defecto 0)
         --seconds <n>        Duración del clip en segundos (por defecto 10)
+        --width <px>         Ancho de salida (por defecto 1920)
+        --height <px>        Alto de salida (por defecto 1080)
+        --fps <n>            Fotogramas por segundo (por defecto 30)
         --out <ruta>         Archivo de salida (por defecto out/render.mp4)
         --template <ruta>    Manifiesto de plantilla (por defecto templates/T1/manifest.json)
     version                  Muestra versiones de esquema
@@ -173,6 +176,9 @@ fn cmd_render(args: &[String]) -> ExitCode {
 
     let mut from_s = 0.0f64;
     let mut seconds = 10.0f64;
+    let mut width = 1920u32;
+    let mut height = 1080u32;
+    let mut fps = 30u32;
     let mut out = std::path::PathBuf::from("out/render.mp4");
     let mut template_path = std::path::PathBuf::from("templates/T1/manifest.json");
 
@@ -186,6 +192,18 @@ fn cmd_render(args: &[String]) -> ExitCode {
             }
             "--seconds" => {
                 seconds = need(i).and_then(|v| v.parse().ok()).unwrap_or(10.0);
+                i += 2;
+            }
+            "--width" => {
+                width = need(i).and_then(|v| v.parse().ok()).unwrap_or(1920);
+                i += 2;
+            }
+            "--height" => {
+                height = need(i).and_then(|v| v.parse().ok()).unwrap_or(1080);
+                i += 2;
+            }
+            "--fps" => {
+                fps = need(i).and_then(|v| v.parse().ok()).unwrap_or(30);
                 i += 2;
             }
             "--out" => {
@@ -248,7 +266,12 @@ fn cmd_render(args: &[String]) -> ExitCode {
         audio: std::path::Path::new(audio),
         lyrics: &doc,
         template: &template,
-        spec: kumbia_core::RenderSpec::default(),
+        spec: kumbia_core::RenderSpec {
+            width,
+            height,
+            fps,
+            crf: 20,
+        },
         audio_duration_ms: info.duration_ms,
         from_ms,
         to_ms: from_ms + (seconds * 1000.0) as i64,
@@ -256,6 +279,8 @@ fn cmd_render(args: &[String]) -> ExitCode {
         meta: &meta,
         artwork: info.artwork.as_deref(),
         skin: &skin,
+        cancel: None,
+        progress: None,
         out: &out,
     };
 

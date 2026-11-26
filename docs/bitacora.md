@@ -186,3 +186,39 @@ Verificado en fotograma con audio real: 110 fps, 68 pruebas en verde.
 
 ✅ Cerrado por completo. Solo queda la **aprobación visual en televisor**, que
 es una mirada humana, no una tarea de código.
+
+---
+
+## 2026-11-25 — Paso 6 cerrado: proyecto, previsualización y exportación
+
+**Motor**
+
+- `Renderer` pasa a **poseer** su `LyricDoc`: ya no arrastra un tiempo de vida y
+  se puede guardar dentro del estado de la ventana.
+- `RenderJob` acepta **cancelación** (`AtomicBool`) y **progreso**
+  (`Fn(hechos, total)`). Al cancelar, el archivo a medias se borra.
+- El CLI gana `--width`, `--height` y `--fps`, que es lo que permitió validar el
+  render a 800×450 —la resolución de la previsualización— sin abrir la ventana.
+
+**Ventana**
+
+- Previsualización a 800×450 sobre el cabezal, con barra de desplazamiento.
+- Inspector de ficha editable (título, artista, álbum, año, BPM, sello, catálogo)
+  y parámetros de plantilla (ficha, portada, fps).
+- **Autoguardado** en `<audio>.kumbia.json`, con 400 ms de retardo. El audio y sus
+  etiquetas no se tocan: lo dice la propia interfaz.
+- Exportación con barra de progreso real (eventos cada 24 fotogramas), botón de
+  cancelar y apertura del resultado.
+
+**Verificación**
+
+- Render de previsualización a 800×450: **473 fps**, la ficha reacomoda a cuatro
+  filas sin desbordar la región.
+- La ventana levanta y responde (`Editor de Video Kumbia`).
+- 68 pruebas en verde, clippy limpio.
+
+## Estado del paso 6
+
+✅ Cerrado. Lo que queda es reproducción continua (hoy se previsualiza moviendo
+el cabezal, no reproduciendo), y eso es una decisión de producto: exige o
+codificar un video de preview o enviar fotogramas a 15–30 fps por IPC.

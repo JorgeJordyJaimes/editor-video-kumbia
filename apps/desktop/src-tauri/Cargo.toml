@@ -21,6 +21,7 @@ serde_json = "1"
 kumbia-core = { path = "../../../crates/kumbia-core" }
 kumbia-tags = { path = "../../../crates/kumbia-tags" }
 kumbia-render = { path = "../../../crates/kumbia-render" }
+base64 = "0.22"
 
 [profile.release]
 codegen-units = 1

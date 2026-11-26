@@ -7,49 +7,94 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <main>
-      <header>
+    <header class="topbar">
+      <div>
         <h1>Editor de Video Kumbia</h1>
-        <p class="hint">
-          Paso 2.5 — vista mínima. Abre una canción, revisa lo que el motor entendió
-          de su letra y exporta un clip. Sin edición de metadatos todavía.
+        <p class="hint">Paso 6 — proyecto, previsualización y exportación.</p>
+      </div>
+      <div class="row">
+        <button id="pick" class="primary">Elegir canción…</button>
+        <span id="file" class="muted">Ninguna canción cargada</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="preview-pane">
+        <div class="preview-frame">
+          <img id="preview" alt="Previsualización del fotograma" />
+          <p id="empty" class="empty">Abre una canción para empezar</p>
+        </div>
+
+        <div class="scrubber">
+          <input id="scrub" type="range" min="0" max="1000" value="0" step="10" disabled />
+          <div class="row spread">
+            <span id="time" class="mono">0:00</span>
+            <span id="total" class="mono muted">0:00</span>
+          </div>
+        </div>
+
+        <div class="export">
+          <div class="row">
+            <label class="inline">
+              Desde (s)
+              <input id="from" type="number" value="0" min="0" step="0.5" />
+            </label>
+            <label class="inline">
+              Duración (s)
+              <input id="seconds" type="number" value="10" min="1" max="600" step="1" />
+            </label>
+            <button id="export" class="primary" disabled>Exportar…</button>
+            <button id="cancel" class="secondary hidden">Cancelar</button>
+            <button id="open" class="secondary hidden">Abrir video</button>
+          </div>
+          <div class="bar"><div id="progress"></div></div>
+          <p id="status" class="status"></p>
+        </div>
+      </section>
+
+      <aside class="inspector">
+        <h2>Ficha</h2>
+        <label>Título <input id="m-title" /></label>
+        <label>Artista <input id="m-artist" /></label>
+        <label>Álbum <input id="m-album" /></label>
+        <div class="row">
+          <label>Año <input id="m-year" type="number" min="1900" max="2100" /></label>
+          <label>BPM <input id="m-bpm" type="number" min="20" max="300" /></label>
+        </div>
+        <div class="row">
+          <label>Sello <input id="m-label" /></label>
+          <label>Catálogo <input id="m-catalog" /></label>
+        </div>
+
+        <h2>Plantilla</h2>
+        <label>
+          Ficha
+          <select id="p-ficha">
+            <option value="full">Completa</option>
+            <option value="minimal">Mínima</option>
+            <option value="hidden">Oculta</option>
+          </select>
+        </label>
+        <label>
+          Portada
+          <select id="p-artwork">
+            <option value="breathe">Con respiración</option>
+            <option value="still">Quieta</option>
+          </select>
+        </label>
+        <label>
+          Fotogramas por segundo
+          <select id="p-fps">
+            <option value="30">30</option>
+            <option value="60">60</option>
+          </select>
+        </label>
+
+        <p class="note">
+          Los cambios se guardan solos junto al audio, en un archivo
+          <code>.kumbia.json</code>. El audio y sus etiquetas nunca se tocan.
         </p>
-      </header>
-
-      <section class="card">
-        <div class="row">
-          <button id="pick" class="primary">Elegir canción…</button>
-          <span id="file" class="muted">Ninguna canción cargada</span>
-        </div>
-
-        <dl id="facts" class="facts hidden">
-          <div><dt>Título</dt><dd id="f-title">—</dd></div>
-          <div><dt>Artista</dt><dd id="f-artist">—</dd></div>
-          <div><dt>Duración</dt><dd id="f-duration">—</dd></div>
-          <div><dt>BPM</dt><dd id="f-bpm">—</dd></div>
-          <div><dt>Estrofas</dt><dd id="f-stanzas">—</dd></div>
-          <div><dt>Versos</dt><dd id="f-verses">—</dd></div>
-          <div><dt>Sincronizados</dt><dd id="f-synced">—</dd></div>
-          <div><dt>Último tiempo</dt><dd id="f-last">—</dd></div>
-          <div class="wide"><dt>Primera línea</dt><dd id="f-first">—</dd></div>
-        </dl>
-      </section>
-
-      <section class="card">
-        <div class="row">
-          <label>
-            Desde (s)
-            <input id="from" type="number" value="0" min="0" step="0.5" />
-          </label>
-          <label>
-            Duración (s)
-            <input id="seconds" type="number" value="10" min="1" max="600" step="1" />
-          </label>
-        </div>
-        <button id="export" class="primary" disabled>Exportar clip…</button>
-        <p id="status" class="status"></p>
-        <button id="open" class="secondary hidden">Abrir el video</button>
-      </section>
+      </aside>
     </main>
 
     <script type="module" src="/src/main.ts"></script>

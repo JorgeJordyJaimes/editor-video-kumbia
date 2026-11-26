@@ -21,6 +21,7 @@ pub mod skin;
 pub mod waveform;
 
 pub use pipeline::{render, RenderJob, RenderStats};
+pub use renderer::FichaLevel;
 pub use renderer::Renderer;
 pub use skin::Skin;
 
