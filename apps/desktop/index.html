@@ -8,63 +8,38 @@
   </head>
   <body>
     <header class="topbar">
-      <div>
+      <div class="brand">
         <h1>Editor de Video Kumbia</h1>
-        <p class="hint">Paso 6 — proyecto, previsualización y exportación.</p>
-      </div>
-      <div class="row">
-        <button id="pick" class="primary">Elegir canción…</button>
         <span id="file" class="muted">Ninguna canción cargada</span>
       </div>
+      <button id="pick" class="primary">Elegir canción…</button>
     </header>
 
+    <div id="env-banner" class="banner hidden"></div>
+
     <main class="workspace">
-      <div id="env-banner" class="banner hidden"></div>
-      <section class="preview-pane">
-        <div id="frame" class="preview-frame">
+      <section class="stage">
+        <div id="frame" class="frame">
           <img id="preview" alt="Previsualización del fotograma" />
           <p id="empty" class="empty">Abre una canción para empezar</p>
         </div>
 
-        <div class="scrubber">
+        <div class="transport">
+          <button id="play" class="play" disabled title="Reproducir (espacio)">▶</button>
+          <span id="time" class="mono">0:00</span>
           <input id="scrub" type="range" min="0" max="1000" value="0" step="10" disabled />
-          <div class="row spread">
-            <span id="time" class="mono">0:00</span>
-            <span id="total" class="mono muted">0:00</span>
-          </div>
-        </div>
-
-        <div class="export">
-          <div class="row">
-            <label class="inline">
-              Desde (s)
-              <input id="from" type="number" value="0" min="0" step="0.5" />
-            </label>
-            <label class="inline">
-              Duración (s)
-              <input id="seconds" type="number" value="10" min="1" max="600" step="1" />
-            </label>
-            <button id="export" class="primary" disabled>Exportar…</button>
-            <button id="cancel" class="secondary hidden">Cancelar</button>
-            <button id="open" class="secondary hidden">Abrir video</button>
-          </div>
-          <div class="bar"><div id="progress"></div></div>
-          <p id="status" class="status"></p>
+          <span id="total" class="mono muted">0:00</span>
         </div>
       </section>
 
       <aside class="inspector">
         <h2>Ficha</h2>
-        <label>Título <input id="m-title" /></label>
         <label>Artista <input id="m-artist" /></label>
+        <label>Título <input id="m-title" /></label>
         <label>Álbum <input id="m-album" /></label>
         <div class="row">
-          <label>Año <input id="m-year" type="number" min="1900" max="2100" /></label>
-          <label>BPM <input id="m-bpm" type="number" min="20" max="300" /></label>
-        </div>
-        <div class="row">
           <label>Sello <input id="m-label" /></label>
-          <label>Catálogo <input id="m-catalog" /></label>
+          <label>Año <input id="m-year" type="number" min="1900" max="2100" /></label>
         </div>
 
         <h2>Plantilla</h2>
@@ -104,6 +79,16 @@
         </p>
       </aside>
     </main>
+
+    <footer class="exportbar">
+      <label class="inline">Desde (s) <input id="from" type="number" value="0" min="0" step="0.5" /></label>
+      <label class="inline">Hasta (s) <input id="to" type="number" value="0" min="0" step="0.5" /></label>
+      <button id="export" class="primary" disabled>Exportar…</button>
+      <button id="cancel" class="secondary hidden">Cancelar</button>
+      <button id="open" class="secondary hidden">Abrir video</button>
+      <div class="bar"><div id="progress"></div></div>
+      <span id="status" class="status"></span>
+    </footer>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

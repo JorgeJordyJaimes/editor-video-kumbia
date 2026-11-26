@@ -1,9 +1,10 @@
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
 
 type Meta = {
+  title: string | null;
   artist: string | null;
   album: string | null;
   year: number | null;
@@ -46,11 +47,13 @@ const el = {
   banner: $<HTMLDivElement>("env-banner"),
   preview: $<HTMLImageElement>("preview"),
   empty: $<HTMLParagraphElement>("empty"),
+  frame: $<HTMLDivElement>("frame"),
+  play: $<HTMLButtonElement>("play"),
   scrub: $<HTMLInputElement>("scrub"),
   time: $<HTMLSpanElement>("time"),
   total: $<HTMLSpanElement>("total"),
   from: $<HTMLInputElement>("from"),
-  seconds: $<HTMLInputElement>("seconds"),
+  to: $<HTMLInputElement>("to"),
   export: $<HTMLButtonElement>("export"),
   cancel: $<HTMLButtonElement>("cancel"),
   open: $<HTMLButtonElement>("open"),
@@ -60,21 +63,23 @@ const el = {
   mArtist: $<HTMLInputElement>("m-artist"),
   mAlbum: $<HTMLInputElement>("m-album"),
   mYear: $<HTMLInputElement>("m-year"),
-  mBpm: $<HTMLInputElement>("m-bpm"),
   mLabel: $<HTMLInputElement>("m-label"),
-  mCatalog: $<HTMLInputElement>("m-catalog"),
   pFicha: $<HTMLSelectElement>("p-ficha"),
   pArtwork: $<HTMLSelectElement>("p-artwork"),
   pFps: $<HTMLSelectElement>("p-fps"),
   pFormat: $<HTMLSelectElement>("p-format"),
-  frame: $<HTMLDivElement>("frame"),
 };
+
+const audio = new Audio();
+audio.preload = "auto";
 
 let project: ProjectView | null = null;
 let lastOut: string | null = null;
 let saving: number | null = null;
 let frameRequest = 0;
+let inFlight = false;
 let exporting = false;
+let playing = false;
 let ffmpegOk = true;
 
 const mmss = (ms: number) => {
@@ -83,55 +88,47 @@ const mmss = (ms: number) => {
 };
 
 const kb = (bytes: number) =>
-  bytes > 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+  bytes > 1_048_576
+    ? `${(bytes / 1_048_576).toFixed(1)} MB`
+    : `${Math.round(bytes / 1024)} KB`;
 
 function setStatus(text: string, kind: "info" | "error" | "ok" = "info") {
   el.status.textContent = text;
   el.status.dataset.kind = kind;
 }
 
-/** Ajusta la proporción del marco de previsualización al formato elegido. */
-function updateAspect() {
-  el.frame.classList.toggle("vertical", el.pFormat.value === "vertical");
+/** Ancho real de la previsualización en píxeles de pantalla. */
+function previewWidth(): number {
+  const dpr = window.devicePixelRatio || 1;
+  return Math.min(1600, Math.max(400, Math.round(el.frame.clientWidth * dpr)));
 }
 
-function fillMeta(meta: Meta) {
-  el.mArtist.value = meta.artist ?? "";
-  el.mAlbum.value = meta.album ?? "";
-  el.mYear.value = meta.year ? String(meta.year) : "";
-  el.mBpm.value = meta.bpm ? String(meta.bpm) : "";
-  el.mLabel.value = meta.label ?? "";
-  el.mCatalog.value = meta.catalog ?? "";
-}
-
-function readMeta(): Meta {
-  const num = (v: string) => (v.trim() === "" ? null : Number(v));
-  return {
-    artist: el.mArtist.value.trim() || null,
-    album: el.mAlbum.value.trim() || null,
-    year: num(el.mYear.value),
-    label: el.mLabel.value.trim() || null,
-    catalog: el.mCatalog.value.trim() || null,
-    bpm: num(el.mBpm.value),
-  };
-}
-
-/** Pide el fotograma del cabezal, descartando respuestas viejas. */
+/** Pide el fotograma del cabezal. Descarta respuestas viejas y no acumula. */
 async function requestFrame(t: number) {
+  if (inFlight) return;
+  inFlight = true;
   const token = ++frameRequest;
   try {
-    const url = await invoke<string>("preview_frame", { tMs: Math.round(t) });
+    const url = await invoke<string>("preview_frame", {
+      tMs: Math.round(t),
+      width: previewWidth(),
+    });
     if (token === frameRequest) {
       el.preview.src = url;
       el.empty.classList.add("hidden");
-      el.time.textContent = mmss(t);
     }
   } catch (e) {
     setStatus(`No se pudo previsualizar: ${e}`, "error");
+  } finally {
+    inFlight = false;
   }
 }
 
-/** Guarda metadatos y parámetros con un pequeño retardo. */
+function updateTime(t: number) {
+  el.time.textContent = mmss(t);
+  el.scrub.value = String(Math.round(t));
+}
+
 function scheduleSave() {
   if (!project) return;
   if (saving !== null) window.clearTimeout(saving);
@@ -139,17 +136,87 @@ function scheduleSave() {
     saving = null;
     try {
       await invoke("apply_params", {
-        params: { ficha: el.pFicha.value, artwork: el.pArtwork.value, format: el.pFormat.value },
+        params: {
+          ficha: el.pFicha.value,
+          artwork: el.pArtwork.value,
+          format: el.pFormat.value,
+        },
         meta: readMeta(),
         fps: Number(el.pFps.value),
       });
-      setStatus("Guardado.", "ok");
       await requestFrame(Number(el.scrub.value));
+      setStatus("Guardado.", "ok");
     } catch (e) {
       setStatus(`Error al guardar: ${e}`, "error");
     }
   }, 400);
 }
+
+function readMeta(): Meta {
+  const num = (v: string) => (v.trim() === "" ? null : Number(v));
+  return {
+    title: el.mTitle.value.trim() || null,
+    artist: el.mArtist.value.trim() || null,
+    album: el.mAlbum.value.trim() || null,
+    year: num(el.mYear.value),
+    label: el.mLabel.value.trim() || null,
+    catalog: null,
+    bpm: null,
+  };
+}
+
+function fillMeta(meta: Meta) {
+  el.mTitle.value = meta.title ?? "";
+  el.mArtist.value = meta.artist ?? "";
+  el.mAlbum.value = meta.album ?? "";
+  el.mYear.value = meta.year ? String(meta.year) : "";
+  el.mLabel.value = meta.label ?? "";
+}
+
+// --- reproducción ---------------------------------------------------------
+
+function stopPlayback() {
+  playing = false;
+  audio.pause();
+  el.play.textContent = "▶";
+  el.play.title = "Reproducir (espacio)";
+}
+
+function startPlayback() {
+  if (!project) return;
+  if (Number(el.scrub.value) >= project.duration_ms - 100) {
+    el.scrub.value = "0";
+  }
+  audio.currentTime = Number(el.scrub.value) / 1000;
+  playing = true;
+  el.play.textContent = "❚❚";
+  el.play.title = "Pausar (espacio)";
+
+  audio.play().catch(() => {
+    // Sin audio disponible, la animación igual avanza con el reloj.
+  });
+
+  const loop = () => {
+    if (!playing) return;
+    const t = audio.paused ? Number(el.scrub.value) + 33 : audio.currentTime * 1000;
+    if (!audio.paused) {
+      el.scrub.value = String(Math.round(t));
+      el.time.textContent = mmss(t);
+    }
+    void requestFrame(t);
+    window.requestAnimationFrame(loop);
+  };
+  window.requestAnimationFrame(loop);
+}
+
+el.play.addEventListener("click", () => {
+  if (playing) stopPlayback();
+  else startPlayback();
+});
+
+audio.addEventListener("ended", () => stopPlayback());
+
+// --- eventos --------------------------------------------------------------
 
 el.pick.addEventListener("click", async () => {
   const path = await open({
@@ -159,6 +226,7 @@ el.pick.addEventListener("click", async () => {
   });
   if (typeof path !== "string") return;
 
+  stopPlayback();
   el.file.textContent = path.split(/[\\/]/).pop() ?? path;
   el.empty.textContent = "Leyendo…";
   el.empty.classList.remove("hidden");
@@ -168,22 +236,24 @@ el.pick.addEventListener("click", async () => {
     const view = await invoke<ProjectView>("open_audio", { path });
     project = view;
 
-    el.mTitle.value = view.title ?? "";
     fillMeta(view.meta);
     el.pFicha.value = view.params.ficha;
     el.pArtwork.value = view.params.artwork;
-    el.pFps.value = String(view.fps);
     el.pFormat.value = view.params.format;
-    updateAspect();
+    el.pFps.value = String(view.fps);
 
     el.scrub.max = String(view.duration_ms);
     el.scrub.disabled = false;
+    el.total.textContent = mmss(view.duration_ms);
+
+    el.from.value = "0";
+    el.to.value = (view.duration_ms / 1000).toFixed(1);
+
+    el.play.disabled = false;
     el.export.disabled = !view.has_lyrics || !ffmpegOk;
 
-    const start = view.marks_ms.length ? Math.max(0, view.marks_ms[0] - 700) : 0;
-    el.scrub.value = String(start);
-    el.from.value = (start / 1000).toFixed(1);
-    el.total.textContent = mmss(view.duration_ms);
+    // Fuente de audio de la previsualización.
+    audio.src = convertFileSrc(path);
 
     if (!view.has_lyrics) {
       el.empty.textContent = "Ese archivo no tiene letra en el tag";
@@ -191,6 +261,10 @@ el.pick.addEventListener("click", async () => {
       setStatus("El archivo no tiene letra sincronizada.", "error");
       return;
     }
+
+    const start = view.marks_ms.length ? Math.max(0, view.marks_ms[0] - 700) : 0;
+    el.scrub.value = String(start);
+    el.time.textContent = mmss(start);
 
     await requestFrame(start);
     setStatus(
@@ -205,17 +279,36 @@ el.pick.addEventListener("click", async () => {
 });
 
 el.scrub.addEventListener("input", () => {
+  stopPlayback();
   const t = Number(el.scrub.value);
-  el.time.textContent = mmss(t);
-  window.requestAnimationFrame(() => requestFrame(t));
+  updateTime(t);
+  void requestFrame(t);
 });
 
-[el.mArtist, el.mAlbum, el.mYear, el.mBpm, el.mLabel, el.mCatalog, el.pFicha, el.pArtwork, el.pFps, el.pFormat].forEach(
+[el.mArtist, el.mTitle, el.mAlbum, el.mYear, el.mLabel, el.pFicha, el.pArtwork, el.pFps, el.pFormat].forEach(
   (input) => input.addEventListener("change", scheduleSave),
 );
 
+let resizeTimer: number | null = null;
+window.addEventListener("resize", () => {
+  if (!project) return;
+  if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => {
+    resizeTimer = null;
+    void requestFrame(Number(el.scrub.value));
+  }, 250);
+});
+
 el.export.addEventListener("click", async () => {
   if (!project) return;
+
+  const fromS = Number(el.from.value) || 0;
+  const toS = Number(el.to.value) || 0;
+  const seconds = toS - fromS;
+  if (seconds <= 0) {
+    setStatus("El final debe ser mayor que el inicio.", "error");
+    return;
+  }
 
   const base = (project.title ?? "clip").replace(/[\\/:*?"<>|]/g, "_");
   const out = await save({
@@ -224,6 +317,7 @@ el.export.addEventListener("click", async () => {
   });
   if (!out) return;
 
+  stopPlayback();
   exporting = true;
   el.export.disabled = true;
   el.cancel.classList.remove("hidden");
@@ -233,8 +327,8 @@ el.export.addEventListener("click", async () => {
 
   try {
     const clip = await invoke<ClipSummary>("export_clip", {
-      fromS: Number(el.from.value) || 0,
-      seconds: Number(el.seconds.value) || 10,
+      fromS,
+      seconds,
       out,
     });
     lastOut = clip.out;
@@ -272,6 +366,15 @@ listen<{ done: number; total: number }>("export-progress", (event) => {
   setStatus(`Renderizando… ${pct.toFixed(0)} %`);
 });
 
+window.addEventListener("keydown", (event) => {
+  if (event.code !== "Space" || !project) return;
+  const tag = (event.target as HTMLElement)?.tagName;
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  event.preventDefault();
+  if (playing) stopPlayback();
+  else startPlayback();
+});
+
 /** Comprueba al arrancar que FFmpeg esté disponible. */
 (async () => {
   try {
@@ -284,7 +387,6 @@ listen<{ done: number; total: number }>("export-progress", (event) => {
       el.banner.classList.remove("hidden");
       ffmpegOk = false;
       el.export.disabled = true;
-      el.export.title = "FFmpeg no está disponible";
     }
   } catch {
     // Si la comprobación falla, no se bloquea nada: el error real aparecerá al exportar.

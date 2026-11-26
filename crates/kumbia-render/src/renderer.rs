@@ -970,36 +970,29 @@ fn ficha_rows(meta: &Meta, level: FichaLevel) -> Vec<(String, &'static str)> {
 
     let mut rows: Vec<(String, &'static str)> = Vec::new();
 
+    // Jerarquía: artista y título mandan; el resto acompaña.
     if let Some(artist) = clean(&meta.artist) {
         rows.push((artist.to_uppercase(), "#C6F24B"));
+    }
+    if let Some(title) = clean(&meta.title) {
+        rows.push((title.to_uppercase(), "#F4EFE2"));
     }
 
     if level == FichaLevel::Full {
         if let Some(album) = clean(&meta.album) {
-            rows.push((album.to_uppercase(), "#F4EFE2"));
+            rows.push((album.to_uppercase(), "#B8B2A4"));
         }
 
-        let mut middle = Vec::new();
+        let mut bottom = Vec::new();
         if let Some(label) = clean(&meta.label) {
-            middle.push(label.to_string());
+            bottom.push(label.to_string());
         }
-        if let Some(catalog) = clean(&meta.catalog) {
-            middle.push(catalog.to_string());
+        if let Some(year) = meta.year {
+            bottom.push(year.to_string());
         }
-        if !middle.is_empty() {
-            rows.push((middle.join(" · "), "#C9C3B4"));
+        if !bottom.is_empty() {
+            rows.push((bottom.join(" · "), "#7E7A72"));
         }
-    }
-
-    let mut bottom = Vec::new();
-    if let Some(year) = meta.year {
-        bottom.push(year.to_string());
-    }
-    if let Some(bpm) = meta.bpm {
-        bottom.push(format!("{bpm} BPM"));
-    }
-    if !bottom.is_empty() {
-        rows.push((bottom.join(" · "), "#C9C3B4"));
     }
 
     rows
@@ -1151,16 +1144,17 @@ mod tests {
         let rows = ficha_rows(&meta_completa(), FichaLevel::Full);
         assert_eq!(rows.len(), 4);
         assert_eq!(rows[0].0, "GRUPO CELESTE");
-        assert_eq!(rows[1].0, "SENTIMIENTOS");
-        assert_eq!(rows[2].0, "Infopesa · INF-208304");
-        assert_eq!(rows[3].0, "1982 · 107 BPM");
+        assert_eq!(rows[1].0, "LOS OBREROS");
+        assert_eq!(rows[2].0, "SENTIMIENTOS");
+        assert_eq!(rows[3].0, "Infopesa · 1982");
     }
 
     #[test]
-    fn la_ficha_minimal_solo_lleva_artista_y_anio() {
+    fn la_ficha_minimal_solo_lleva_artista_y_titulo() {
         let rows = ficha_rows(&meta_completa(), FichaLevel::Minimal);
         assert_eq!(rows.len(), 2);
-        assert_eq!(rows[1].0, "1982 · 107 BPM");
+        assert_eq!(rows[0].0, "GRUPO CELESTE");
+        assert_eq!(rows[1].0, "LOS OBREROS");
     }
 
     #[test]

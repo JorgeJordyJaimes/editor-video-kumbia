@@ -37,6 +37,7 @@ struct Session {
     doc: LyricDoc,
     template: Template,
     preview: Renderer,
+    preview_width: u32,
     params: Params,
     meta: Meta,
     fps: u32,
@@ -139,18 +140,32 @@ fn parse_template(format: &str) -> Result<Template, String> {
     serde_json::from_str(raw).map_err(|e| format!("plantilla inválida: {e}"))
 }
 
-/// Resolución de trabajo según el formato y si es previsualización.
-fn spec_for(format: &str, preview: bool, fps: u32) -> RenderSpec {
-    let (width, height) = match (format, preview) {
-        ("vertical", true) => (450, 800),
-        ("vertical", false) => (1080, 1920),
-        (_, true) => (800, 450),
-        (_, false) => (1920, 1080),
+/// Resolución de trabajo según el formato.
+fn preview_spec(format: &str, width: u32) -> RenderSpec {
+    let width = width.clamp(320, 1920);
+    let (w, h) = if format == "vertical" {
+        (width, width * 16 / 9)
+    } else {
+        (width, width * 9 / 16)
+    };
+    RenderSpec {
+        width: w,
+        height: h,
+        fps: 30,
+        crf: 20,
+    }
+}
+
+fn export_spec(format: &str, fps: u32) -> RenderSpec {
+    let (width, height) = if format == "vertical" {
+        (1080, 1920)
+    } else {
+        (1920, 1080)
     };
     RenderSpec {
         width,
         height,
-        fps: if preview { 30 } else { fps },
+        fps,
         crf: 20,
     }
 }
@@ -162,8 +177,9 @@ fn build_preview(
     audio: &str,
     params: &Params,
     meta: &Meta,
+    width: u32,
 ) -> Result<Renderer, String> {
-    let spec = spec_for(&params.format, true, 30);
+    let spec = preview_spec(&params.format, width);
     let skin = Skin::embedded();
     let mut renderer = Renderer::new(skin.fonts(), spec, template, doc, info.duration_ms, &skin)
         .map_err(|e| e.to_string())?
@@ -205,6 +221,7 @@ fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectView, S
         &path,
         &saved.params,
         &saved.meta,
+        1200,
     )?;
 
     let view = ProjectView {
@@ -239,6 +256,7 @@ fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectView, S
         doc,
         template,
         preview,
+        preview_width: 1200,
         params: saved.params,
         meta: saved.meta,
         fps: saved.fps,
@@ -249,11 +267,34 @@ fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectView, S
 
 /// Devuelve el fotograma del instante pedido como `data:` URL PNG.
 #[tauri::command]
-fn preview_frame(t_ms: i64, state: State<'_, AppState>) -> Result<String, String> {
+fn preview_frame(
+    t_ms: i64,
+    width: Option<u32>,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
     use base64::Engine;
 
     let mut slot = state.session.lock().map_err(|e| e.to_string())?;
     let session = slot.as_mut().ok_or("no hay canción abierta")?;
+
+    // La previsualización se ajusta al tamaño real que ocupa en pantalla: si el
+    // usuario maximiza, se recompone a más resolución en vez de estirar un PNG
+    // chico (que es lo que se veía borroso).
+    if let Some(requested) = width {
+        let requested = requested.clamp(320, 1920);
+        if (requested as i64 - session.preview_width as i64).abs() > 80 {
+            session.preview = build_preview(
+                &session.doc,
+                &session.template,
+                &session.info,
+                &session.audio,
+                &session.params,
+                &session.meta,
+                requested,
+            )?;
+            session.preview_width = requested;
+        }
+    }
 
     let raster = session.preview.compose(t_ms);
     let png = raster
@@ -285,6 +326,7 @@ fn apply_params(
         &session.audio,
         &params,
         &meta,
+        session.preview_width,
     )?;
 
     session.params = params.clone();
@@ -345,7 +387,7 @@ async fn export_clip(
     let out_clone = out.clone();
     let handle = tauri::async_runtime::spawn_blocking(move || -> Result<ClipSummary, String> {
         let skin = Skin::embedded();
-        let spec = spec_for(&params.format, false, fps);
+        let spec = export_spec(&params.format, fps);
 
         let from_ms = (from_s * 1000.0) as i64;
         let job = kumbia_render::RenderJob {

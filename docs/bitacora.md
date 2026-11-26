@@ -305,9 +305,32 @@ tres máquinas.
 Con esto, EQ-D01 y EQ-LAP quedan medidos y dentro del presupuesto. **Falta
 EQ-C01**, que es la máquina más débil y la única sin medir.
 
-## Estado de la fase 1
+## 2026-11-26 — Ronda de correcciones de uso (seis puntos)
 
-✅ Código, assets, instalador y documentación. Queda lo que requiere manos y
+1. **Reproducción.** Botón de play (y la barra espaciadora). El audio del archivo
+   es el reloj: la previsualización avanza con `audio.currentTime`, pidiendo
+   fotogramas sin acumular peticiones. Requirió habilitar el protocolo de assets
+   (`protocol-asset` + `convertFileSrc`).
+2. **Maximizar ya no recorta.** El marco dejó de tener proporción fija: ocupa el
+   espacio disponible y la imagen se contiene dentro (`max-width`/`max-height`).
+   Antes, al achicarse la ventana, el `aspect-ratio` empujaba la imagen fuera del
+   marco.
+3. **Rango de exportación honesto.** «Desde / Hasta» con `0` y la duración real
+   como valores iniciales; se acabó el clip de 10 s por defecto que nadie pidió.
+4. **Fuera BPM y número de catálogo** de la ficha y del inspector: no aportaban y
+   ensuciaban la jerarquía.
+5. **Jerarquía de la ficha.** Artista en lima, título en crema y grueso, álbum
+   atenuado, sello · año en gris bajo. Los tres datos que identifican la canción
+   mandan sobre el resto.
+6. **Previsualización nítida.** El fotograma se compone al ancho real en pantalla
+   (`clientWidth × dpr`, hasta 1600) en vez de 800 fijos. Al maximizar se
+   recompone a más resolución. Antes se estiraba un PNG chico y se veía borroso.
+
+**Verificación:** 69 pruebas en verde, clippy limpio, la ventana levanta. La
+ficha nueva se revisó en fotograma: `GRUPO CELESTE / LOS OBREROS / SENTIMIENTOS /
+Infopesa · 1982`.
+
+## Estado de la fase 1✅ Código, assets, instalador y documentación. Queda lo que requiere manos y
 máquinas:
 
 1. **Aprobación visual en televisor.**
