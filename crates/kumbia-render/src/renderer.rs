@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use kumbia_core::timeline::{display_at, Display, OUTRO_MS};
-use kumbia_core::{Cue, LyricDoc, Region, RenderSpec, Template};
+use kumbia_core::{Cue, LyricDoc, Meta, Region, RenderSpec, Template};
 use kumbia_paint::{rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
 
 use crate::Skin;
@@ -69,6 +69,15 @@ pub struct Renderer<'a> {
     sticker: Option<(Raster, Pixels)>,
     /// Wordmark grande del cierre.
     outro_wordmark: Option<Raster>,
+    /// Portada ya encuadrada a su región.
+    artwork: Option<(Arc<Raster>, Pixels)>,
+    /// Ficha documental ya rasterizada.
+    ficha: Option<(Arc<Raster>, Pixels)>,
+    /// Regiones reservadas para los medios.
+    artwork_region: Option<Pixels>,
+    ficha_region: Option<Pixels>,
+    /// Picos normalizados del audio para dibujar la onda.
+    waveform: Vec<f32>,
 }
 
 impl<'a> Renderer<'a> {
@@ -97,6 +106,12 @@ impl<'a> Renderer<'a> {
         let wordmark = template
             .region("wordmark")
             .map(|r| Pixels::from_region(r, spec.width, spec.height));
+        let artwork_region = template
+            .region("artwork")
+            .map(|r| Pixels::from_region(r, spec.width, spec.height));
+        let ficha_region = template
+            .region("ficha")
+            .map(|r| Pixels::from_region(r, spec.width, spec.height));
 
         let mut renderer = Self {
             fonts,
@@ -113,6 +128,11 @@ impl<'a> Renderer<'a> {
             wordmark: None,
             sticker: None,
             outro_wordmark: None,
+            artwork: None,
+            ficha: None,
+            artwork_region,
+            ficha_region,
+            waveform: Vec::new(),
         };
         renderer.board = renderer.build_board(skin);
         renderer.note = renderer.render_note(skin).map(Arc::new);
@@ -140,9 +160,74 @@ impl<'a> Renderer<'a> {
         self
     }
 
+    /// Adjunta la portada y los datos de la ficha.
+    ///
+    /// Ambos son opcionales y se resuelven una sola vez: la ficha se reacomoda
+    /// según los datos que existan y la portada se encuadra a su región.
+    pub fn with_media(mut self, meta: &Meta, artwork: Option<&[u8]>) -> Self {
+        if let Some(region) = self.artwork_region {
+            self.artwork = self
+                .build_artwork(artwork, region)
+                .map(|r| (Arc::new(r), region));
+        }
+        if let Some(region) = self.ficha_region {
+            self.ficha = self
+                .build_ficha(meta, region)
+                .map(|r| (Arc::new(r), region));
+        }
+        self
+    }
+
+    /// Adjunta los picos de la onda, en 0..1.
+    pub fn with_waveform(mut self, peaks: Vec<f32>) -> Self {
+        self.waveform = peaks;
+        self
+    }
+
+    /// Altura reservada a la onda dentro de la barra.
+    fn build_artwork(&self, bytes: Option<&[u8]>, region: Pixels) -> Option<Raster> {
+        let image = Raster::from_image_bytes(bytes?).ok()?;
+        let mut layer = Raster::new(region.w as u32, region.h as u32);
+
+        // Encuadre tipo "cover": escala al mayor de los dos ejes y recorta.
+        let scale = f32::max(
+            region.w / image.width() as f32,
+            region.h / image.height() as f32,
+        );
+        layer.draw_centered(&image, region.w / 2.0, region.h / 2.0, scale, 1.0);
+        Some(layer)
+    }
+
+    /// Rasteriza la ficha documental, omitiendo lo que no existe.
+    fn build_ficha(&self, meta: &Meta, region: Pixels) -> Option<Raster> {
+        let lines = ficha_lines(meta);
+        if lines.is_empty() {
+            return None;
+        }
+
+        let size = (region.h * 0.17).clamp(18.0, 34.0);
+        let step = size * 1.55;
+        let mut body = String::new();
+        for (i, line) in lines.iter().enumerate() {
+            let y = size * 1.15 + step * i as f32;
+            body.push_str(&format!(
+                "<text x=\"0\" y=\"{y}\" font-family=\"Sniglet\" font-weight=\"800\" \
+                 font-size=\"{size}\" letter-spacing=\"0.5\" fill=\"#C9C3B4\">{}</text>\n",
+                escape_xml(line)
+            ));
+        }
+
+        let svg = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\">\n{body}</svg>",
+            region.w as u32, region.h as u32
+        );
+        rasterize(&self.fonts, &svg).ok()
+    }
+
     /// Compone el fotograma del instante `t_ms` y lo deja en el lienzo.
     pub fn compose(&mut self, t_ms: i64) -> &Raster {
         self.canvas.copy_from(&self.board);
+        self.draw_media();
 
         let display = display_at(self.doc, self.duration_ms, t_ms);
         let outro = matches!(&display, Display::Tail { outro: true, .. });
@@ -198,23 +283,89 @@ impl<'a> Renderer<'a> {
 
     // --- capas -----------------------------------------------------------------
 
+    /// Dibuja la portada con su borde y la ficha documental.
+    fn draw_media(&mut self) {
+        if let Some((art, rect)) = self.artwork.clone() {
+            let pad = 6.0;
+            self.canvas.fill_rect(
+                rect.x - pad,
+                rect.y - pad,
+                rect.w + pad * 2.0,
+                rect.h + pad * 2.0,
+                [0xF4, 0xEF, 0xE2, 0xFF],
+            );
+            self.canvas.draw(&art, rect.x as i32, rect.y as i32, 1.0);
+        }
+        if let Some((ficha, rect)) = self.ficha.clone() {
+            self.canvas.draw(&ficha, rect.x as i32, rect.y as i32, 1.0);
+        }
+    }
+
     fn draw_progress(&mut self, t_ms: i64) {
         let p = self.progress_at(t_ms);
-        let h = self.progress.h;
-        self.canvas.fill_rect(
-            self.progress.x,
-            self.progress.y,
-            self.progress.w,
-            h,
-            [0x2A, 0x2A, 0x2A, 0xFF],
-        );
-        self.canvas.fill_rect(
-            self.progress.x,
-            self.progress.y,
-            self.progress.w * p,
-            h,
-            LIME,
-        );
+        let region = self.progress;
+
+        if self.waveform.is_empty() {
+            self.canvas.fill_rect(
+                region.x,
+                region.y,
+                region.w,
+                region.h,
+                [0x2A, 0x2A, 0x2A, 0xFF],
+            );
+            self.canvas
+                .fill_rect(region.x, region.y, region.w * p, region.h, LIME);
+            return;
+        }
+
+        let n = self.waveform.len();
+        let pitch = region.w / n as f32;
+        let bar = (pitch * 0.55).max(1.5);
+
+        for (i, value) in self.waveform.iter().enumerate() {
+            let played = (i as f32 / n as f32) <= p;
+            let h = (value * region.h).max(1.5);
+            let x = region.x + i as f32 * pitch;
+            let y = region.y + (region.h - h) / 2.0;
+            let color = if played {
+                LIME
+            } else {
+                [0x55, 0x55, 0x50, 0xFF]
+            };
+            self.canvas.fill_rect(x, y, bar, h, color);
+        }
+
+        let elapsed = clock(t_ms.max(0));
+        let total = clock(self.duration_ms);
+        if let Some(art) = self.small_text(&elapsed) {
+            let y = (region.y - art.height() as f32 - 4.0) as i32;
+            self.canvas.draw(&art, region.x as i32, y, 0.85);
+        }
+        if let Some(art) = self.small_text(&total) {
+            let x = (region.x + region.w - art.width() as f32) as i32;
+            let y = (region.y - art.height() as f32 - 4.0) as i32;
+            self.canvas.draw(&art, x, y, 0.85);
+        }
+    }
+
+    /// Texto pequeño y estático, como los tiempos de la barra.
+    fn small_text(&mut self, text: &str) -> Option<Arc<Raster>> {
+        let key = format!("s{}|{text}", self.spec.height);
+        if !self.cache.contains_key(&key) {
+            let size = (self.spec.height as f32 * 0.026).clamp(14.0, 34.0);
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="600" height="80">
+  <text x="2" y="{}" font-family="Sniglet" font-weight="800" font-size="{size}" fill="#C9C3B4">{}</text>
+</svg>"##,
+                size * 1.25,
+                escape_xml(text)
+            );
+            let full = rasterize(&self.fonts, &svg).ok()?;
+            let (bx, by, bw, bh) = full.ink_bbox()?;
+            let cropped = full.crop(bx as i32, by as i32, bw, bh)?;
+            self.cache.insert(key.clone(), Arc::new(cropped));
+        }
+        self.cache.get(&key).cloned()
     }
 
     fn draw_sticker(&mut self) {
@@ -666,6 +817,62 @@ fn escape_xml(text: &str) -> String {
         .replace('\'', "&apos;")
 }
 
+/// Arma las líneas de la ficha omitiendo lo que no existe.
+///
+/// Nunca deja un rótulo vacío: si no queda nada, devuelve una lista vacía y la
+/// plantilla no dibuja la ficha.
+fn ficha_lines(meta: &Meta) -> Vec<String> {
+    let mut lines = Vec::new();
+
+    if let Some(album) = meta
+        .album
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        lines.push(album.to_uppercase());
+    }
+
+    let mut middle = Vec::new();
+    if let Some(label) = meta
+        .label
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        middle.push(label.to_string());
+    }
+    if let Some(catalog) = meta
+        .catalog
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        middle.push(catalog.to_string());
+    }
+    if !middle.is_empty() {
+        lines.push(middle.join(" · "));
+    }
+
+    let mut bottom = Vec::new();
+    if let Some(year) = meta.year {
+        bottom.push(year.to_string());
+    }
+    if let Some(bpm) = meta.bpm {
+        bottom.push(format!("{bpm} BPM"));
+    }
+    if !bottom.is_empty() {
+        lines.push(bottom.join(" · "));
+    }
+
+    lines
+}
+
+/// Formatea milisegundos como `m:ss`.
+fn clock(ms: i64) -> String {
+    let total = ms / 1000;
+    format!("{}:{:02}", total / 60, total % 60)
+}
 #[cfg(test)]
 mod tests {
     use super::*;

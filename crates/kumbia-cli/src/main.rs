@@ -243,6 +243,7 @@ fn cmd_render(args: &[String]) -> ExitCode {
     }
 
     let from_ms = (from_s * 1000.0) as i64;
+    let meta = info.meta();
     let job = kumbia_render::RenderJob {
         audio: std::path::Path::new(audio),
         lyrics: &doc,
@@ -252,6 +253,8 @@ fn cmd_render(args: &[String]) -> ExitCode {
         from_ms,
         to_ms: from_ms + (seconds * 1000.0) as i64,
         bpm: info.bpm,
+        meta: &meta,
+        artwork: info.artwork.as_deref(),
         skin: &skin,
         out: &out,
     };

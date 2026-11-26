@@ -250,6 +250,20 @@ impl Raster {
         );
     }
 
+    /// Construye un búfer desde bytes de una imagen PNG o JPEG.
+    ///
+    /// Es lo que permite usar la portada embebida en el audio sin convertirla
+    /// antes a un formato intermedio.
+    pub fn from_image_bytes(bytes: &[u8]) -> Result<Self, PaintError> {
+        let img = image::load_from_memory(bytes)
+            .map_err(|e| PaintError::Image(e.to_string()))?
+            .to_rgba8();
+        let (w, h) = img.dimensions();
+        let mut raster = Raster::new(w, h);
+        raster.pixmap.data_mut().copy_from_slice(img.as_raw());
+        Ok(raster)
+    }
+
     /// Recorta una subregión. Devuelve `None` si queda fuera del búfer.
     pub fn crop(&self, x: i32, y: i32, w: u32, h: u32) -> Option<Raster> {
         if x < 0 || y < 0 || w == 0 || h == 0 {

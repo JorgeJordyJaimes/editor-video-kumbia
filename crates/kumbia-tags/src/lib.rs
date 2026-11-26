@@ -69,10 +69,34 @@ pub struct AudioInfo {
     pub duration_ms: i64,
     /// BPM declarado en el tag, si existe. Gobierna el latido de la nota.
     pub bpm: Option<u32>,
+    /// Álbum o LP.
+    pub album: Option<String>,
+    /// Año de edición.
+    pub year: Option<i32>,
+    /// Sello discográfico.
+    pub label: Option<String>,
+    /// Número de catálogo.
+    pub catalog: Option<String>,
+    /// Portada embebida, tal cual, sin decodificar.
+    pub artwork: Option<Vec<u8>>,
     /// Título tal como está en el tag, si existe.
     pub title: Option<String>,
     /// Artista tal como está en el tag, si existe.
     pub artist: Option<String>,
+}
+
+impl AudioInfo {
+    /// Metadatos documentales para la ficha del video.
+    pub fn meta(&self) -> kumbia_core::Meta {
+        kumbia_core::Meta {
+            artist: self.artist.clone(),
+            album: self.album.clone(),
+            year: self.year,
+            label: self.label.clone(),
+            catalog: self.catalog.clone(),
+            bpm: self.bpm,
+        }
+    }
 }
 
 /// Contrato de acceso a tags.
@@ -113,12 +137,26 @@ impl LyricsStore for FileStore {
         let bpm = tag.and_then(find_bpm);
         let title = tag.and_then(|t| t.get_string(&ItemKey::TrackTitle).map(str::to_string));
         let artist = tag.and_then(|t| t.get_string(&ItemKey::TrackArtist).map(str::to_string));
+        let album = tag.and_then(|t| t.get_string(&ItemKey::AlbumTitle).map(str::to_string));
+        let label = tag.and_then(|t| {
+            t.get_string(&ItemKey::Label)
+                .or_else(|| t.get_string(&ItemKey::Publisher))
+                .map(str::to_string)
+        });
+        let catalog = tag.and_then(|t| t.get_string(&ItemKey::CatalogNumber).map(str::to_string));
+        let year = tag.and_then(find_year);
+        let artwork = tag.and_then(|t| t.pictures().first().map(|p| p.data().to_vec()));
 
         Ok(AudioInfo {
             lrc,
             container,
             duration_ms,
             bpm,
+            album,
+            year,
+            label,
+            catalog,
+            artwork,
             title,
             artist,
         })
@@ -177,6 +215,30 @@ fn find_bpm(tag: &Tag) -> Option<u32> {
         if let Ok(bpm) = digits.parse::<u32>() {
             if (20..=300).contains(&bpm) {
                 return Some(bpm);
+            }
+        }
+    }
+    None
+}
+
+/// Lee el año de `TYER` o de la fecha de grabación (`TDRC`).
+fn find_year(tag: &Tag) -> Option<i32> {
+    for item in tag.items() {
+        if *item.key() != ItemKey::Year && *item.key() != ItemKey::RecordingDate {
+            continue;
+        }
+        let raw = match item.value() {
+            ItemValue::Text(text) => text.clone(),
+            other => format!("{other:?}"),
+        };
+        let digits: String = raw
+            .chars()
+            .skip_while(|c| !c.is_ascii_digit())
+            .take(4)
+            .collect();
+        if let Ok(year) = digits.parse::<i32>() {
+            if (1900..=2100).contains(&year) {
+                return Some(year);
             }
         }
     }

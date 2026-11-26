@@ -18,6 +18,7 @@ use thiserror::Error;
 pub mod pipeline;
 pub mod renderer;
 pub mod skin;
+pub mod waveform;
 
 pub use pipeline::{render, RenderJob, RenderStats};
 pub use renderer::Renderer;

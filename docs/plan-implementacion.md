@@ -137,7 +137,7 @@ pendiente.
 oficial para la marca fija y una fuente redonda para la letra. No hizo falta
 reducir ambición ni trazar arte adicional.
 
-## Paso 5 — Layout T1 (4–5 días)
+## Paso 5 — Layout T1 (4–5 días) — ✅ **HECHO**
 
 - Regiones: artwork, letra, ficha, barra con onda, wordmark.
 - Onda generada desde los picos del audio; indicador de progreso + tiempos.

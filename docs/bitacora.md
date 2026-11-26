@@ -129,3 +129,38 @@ aceptación humana y material externo, no implementación:
    contra las descripciones de `estilo-chicha.md`.
 3. **Piel vertical de T3.** Es alcance del paso 7; el set actual es 16:9 y no se
    estira.
+
+---
+
+## 2026-11-25 — Paso 5 cerrado: layout T1 completo
+
+**Medios del usuario dentro del video**
+
+- Portada leída del tag embebido (`APIC`) y encuadrada a la región con recorte
+  tipo *cover* y borde crema. Decodificación con `image` (PNG + JPEG).
+- Ficha documental rasterizada una vez: álbum, sello · catálogo, año · BPM.
+  Se arma omitiendo lo que no existe y **nunca deja rótulos vacíos**.
+
+**Barra con onda real**
+
+- `waveform::analyze`: FFmpeg decodifica a 200 Hz mono y se reduce a un pico por
+  columna. Una sola vez por render, no por fotograma.
+- La onda se dibuja en 220 columnas: tramo escuchado en lima, resto en gris.
+- Tiempos `actual / total` a los extremos, en la tipografía de la piel.
+
+**Verificación**
+
+- Render de 8 s con audio real: **111,8 fps** (240 fotogramas en 2,1 s).
+  Extrapolación a rockola de 45 min: ~12 min.
+- Ficha y portada revisadas en fotograma: *Grupo Celeste — Sentimientos*,
+  Infopesa · INF-208304, 1982 · 107 BPM.
+- 63 pruebas: core 36, paint 10, render 15, tags 2.
+
+## Estado del paso 5
+
+✅ Cerrado. Pendiente de decisión de producto, no de código:
+
+1. **Fondo con deriva** (`background: drift`): el parámetro existe en el
+   manifiesto pero el motor todavía no lo mueve.
+2. **Nivel de ficha** (`full / minimal / hidden`): hoy siempre se dibuja completa.
+3. **Aprobación visual** en televisor, igual que el paso 4.

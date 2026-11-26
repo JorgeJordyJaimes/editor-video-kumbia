@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
-use kumbia_core::{LyricDoc, RenderSpec, Template};
+use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 
 use crate::renderer::Renderer;
 use crate::{RenderError, Skin};
@@ -24,6 +24,10 @@ pub struct RenderJob<'a> {
     pub to_ms: i64,
     /// BPM del tema, para el latido de la nota.
     pub bpm: Option<u32>,
+    /// Metadatos documentales para la ficha.
+    pub meta: &'a Meta,
+    /// Portada embebida, tal cual. Se decodifica una sola vez.
+    pub artwork: Option<&'a [u8]>,
     /// Capas y fuentes de la plantilla.
     pub skin: &'a Skin,
     pub out: &'a Path,
@@ -75,7 +79,13 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         job.audio_duration_ms,
         job.skin,
     )?
-    .with_bpm(job.bpm);
+    .with_bpm(job.bpm)
+    .with_media(job.meta, job.artwork);
+
+    // La onda se analiza una sola vez por render, no por fotograma.
+    if let Ok(peaks) = crate::waveform::analyze(job.audio, 220) {
+        renderer = renderer.with_waveform(peaks);
+    }
 
     let from_s = job.from_ms as f64 / 1000.0;
     let dur_s = (job.to_ms - job.from_ms) as f64 / 1000.0;

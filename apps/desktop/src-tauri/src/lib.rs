@@ -99,7 +99,10 @@ async fn render_clip(
         let info = kumbia_tags::FileStore
             .read(std::path::Path::new(&audio))
             .map_err(|e| e.to_string())?;
-        let text = info.lrc.ok_or("el audio no tiene letra en el tag")?;
+        let text = info
+            .lrc
+            .clone()
+            .ok_or("el audio no tiene letra en el tag")?;
         let doc: LyricDoc = lrc::parse(&text);
 
         let template: Template =
@@ -111,6 +114,7 @@ async fn render_clip(
 
         let from_ms = (from_s * 1000.0) as i64;
         let skin = kumbia_render::Skin::embedded();
+        let meta = info.meta();
         let job = kumbia_render::RenderJob {
             audio: std::path::Path::new(&audio),
             lyrics: &doc,
@@ -120,6 +124,8 @@ async fn render_clip(
             from_ms,
             to_ms: from_ms + (seconds * 1000.0) as i64,
             bpm: info.bpm,
+            meta: &meta,
+            artwork: info.artwork.as_deref(),
             skin: &skin,
             out: std::path::Path::new(&out),
         };
