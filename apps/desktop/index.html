@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Editor de Video Kumbia</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Editor de Video Kumbia</h1>
+        <p class="hint">
+          Paso 2.5 — vista mínima. Abre una canción, revisa lo que el motor entendió
+          de su letra y exporta un clip. Sin edición de metadatos todavía.
+        </p>
+      </header>
+
+      <section class="card">
+        <div class="row">
+          <button id="pick" class="primary">Elegir canción…</button>
+          <span id="file" class="muted">Ninguna canción cargada</span>
+        </div>
+
+        <dl id="facts" class="facts hidden">
+          <div><dt>Título</dt><dd id="f-title">—</dd></div>
+          <div><dt>Artista</dt><dd id="f-artist">—</dd></div>
+          <div><dt>Duración</dt><dd id="f-duration">—</dd></div>
+          <div><dt>BPM</dt><dd id="f-bpm">—</dd></div>
+          <div><dt>Estrofas</dt><dd id="f-stanzas">—</dd></div>
+          <div><dt>Versos</dt><dd id="f-verses">—</dd></div>
+          <div><dt>Sincronizados</dt><dd id="f-synced">—</dd></div>
+          <div><dt>Último tiempo</dt><dd id="f-last">—</dd></div>
+          <div class="wide"><dt>Primera línea</dt><dd id="f-first">—</dd></div>
+        </dl>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <label>
+            Desde (s)
+            <input id="from" type="number" value="0" min="0" step="0.5" />
+          </label>
+          <label>
+            Duración (s)
+            <input id="seconds" type="number" value="10" min="1" max="600" step="1" />
+          </label>
+        </div>
+        <button id="export" class="primary" disabled>Exportar clip…</button>
+        <p id="status" class="status"></p>
+        <button id="open" class="secondary hidden">Abrir el video</button>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

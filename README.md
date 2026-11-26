@@ -37,7 +37,7 @@ crates/
   kumbia-render/   bucle de fotogramas, tubería a FFmpeg
   kumbia-cli/      binario de consola para pruebas y spikes
 apps/
-  desktop/         app Tauri (TypeScript + Rust) — fase 1, paso 6
+  desktop/         app Tauri (TypeScript + Rust) — paso 2.5, funcionando
 templates/         contratos de plantilla (T1, T3)
 assets/            fuentes de diseño (la piel empaquetada vive en templates/<ID>)
 docs/              especificación
@@ -54,6 +54,14 @@ referencias/       capturas de referencia (no versionadas)
 ## Primeros pasos
 
 ```powershell
+# La aplicación
+cd apps/desktop
+npm install
+npm run tauri dev
+```
+
+```powershell
+# El motor, por consola
 cargo test --workspace
 cargo run -p kumbia-cli -- help
 

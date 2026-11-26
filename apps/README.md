@@ -1,10 +1,44 @@
 # Aplicaciones
 
-## `desktop/` — Tauri 2 (TypeScript + Rust)
+## `desktop/` — Editor de Video Kumbia (Tauri 2 + TypeScript)
 
-Llega en el **paso 6** del plan. No se scaffoldea antes a propósito: una app a medio armar es ruido, y hasta que el motor no produzca un video no hay nada que mostrar en una ventana.
+**Estado: paso 2.5, la vista mínima.** Abre una canción, muestra lo que el motor entendió de su letra y exporta un clip. No edita metadatos, no gestiona plantillas: eso llega en el paso 6.
 
-### Por qué Tauri y no Electron
+### Cómo se ejecuta
+
+```powershell
+cd apps/desktop
+npm install        # solo la primera vez
+npm run tauri dev
+```
+
+La primera compilación de Rust tarda unos minutos; después arranca en segundos. Para generar un ejecutable:
+
+```powershell
+npm run tauri build
+```
+
+### Qué hace hoy
+
+| Acción | Comando |
+|---|---|
+| Elegir un audio | diálogo nativo, MP3 / FLAC / M4A / WAV |
+| Leer la letra | `load_audio` → tag → LRC parseado |
+| Mostrar el resumen | título, artista, duración, BPM, estrofas, versos, sincronizados, última marca |
+| Exportar un clip | `render_clip` → motor completo, 1080p30 |
+| Abrir el resultado | abre el MP4 con el reproductor del sistema |
+
+### Reparto de responsabilidades
+
+| Capa | Responsabilidad | Prohibido |
+|---|---|---|
+| **TypeScript** | pantallas, formularios, estado de la vista | lógica de negocio, IO de archivos |
+| **Rust (`src-tauri`)** | comandos, orquestación | dibujar la interfaz |
+| **Crates** | dominio y render | conocer la UI |
+
+La plantilla T1 viaja **dentro del binario** (`include_str!`): una ventana mínima no puede depender de que exista una carpeta `templates/` al lado del ejecutable. Cuando haya gestión de plantillas, se cargarán desde disco con respaldo embebido.
+
+### Por qué Tauri
 
 | | Tauri 2 | Electron |
 |---|---|---|
@@ -12,19 +46,3 @@ Llega en el **paso 6** del plan. No se scaffoldea antes a propósito: una app a 
 | Tamaño | ~10 MB | ~150 MB |
 | Backend | Rust nativo | Node |
 | Encaje con KumbiaTag | **el mismo stack** | otro más |
-
-Ya tienes WebView2 instalado en las tres máquinas y el backend de tags en Rust. Tauri no añade una plataforma: reutiliza la que ya funciona.
-
-### Reparto de responsabilidades
-
-| Capa | Responsabilidad | Prohibido |
-|---|---|---|
-| **TypeScript** | pantallas, formularios, previsualización, atajos | lógica de negocio, IO de archivos |
-| **Rust (`src-tauri`)** | comandos, orquestación, estado | dibujar la interfaz |
-| **Crates** | todo el dominio y el render | conocer la UI |
-
-La UI **no** implementa reglas: pide, muestra y espera. Si una regla aparece dos veces —en TS y en Rust— está en el lugar equivocado.
-
-### Previsualización
-
-El mismo `kumbia-paint` a media resolución, dibujando solo el fotograma del cabezal. No hay un motor de preview y otro de export: hay uno con dos resoluciones. Esa es la garantía de "lo que ves es lo que exportas".
