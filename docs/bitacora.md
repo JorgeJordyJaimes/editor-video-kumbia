@@ -271,3 +271,45 @@ en **275 fps**. 69 pruebas en verde.
 
 ✅ Cerrado. Queda el **paso 8**: instalador, manejo de errores y prueba en las
 tres máquinas.
+
+---
+
+## 2026-11-26 — Paso 8: instalador y cierre de la fase 1
+
+**Instalador**
+
+- `npm run tauri build -- --bundles nsis` → **2,90 MB**.
+- Ruta: `apps/desktop/src-tauri/target/release/bundle/nsis/Editor de Video Kumbia_0.1.0_x64-setup.exe`
+  (copia en `out/` para que no se pierda con un `cargo clean`).
+- El `.exe` de release arranca y responde.
+
+**Manejo de errores**
+
+- `system_check` consulta FFmpeg al arrancar; si falta, la ventana muestra un
+  aviso con el comando de instalación y bloquea exportar.
+- Sin letra, sin portada, sidecar corrupto y destino no escribible ya estaban
+  cubiertos; ahora todos dicen qué pasó y qué hacer.
+
+**Documentación**
+
+- `docs/uso.md`: flujo, requisitos, tabla de tiempos, síntomas y limitaciones.
+
+**Medición en EQ-D01** (Ryzen 5 5600X, RTX 3070, 32 GB)
+
+| Clip | FPS | Extrapolación 45 min |
+|---|---|---|
+| 16:9 1080p | 111–140 | ~10–12 min |
+| 9:16 1080×1920 | 95 | ~14 min |
+| Preview 800×450 | 473 | — |
+
+Con esto, EQ-D01 y EQ-LAP quedan medidos y dentro del presupuesto. **Falta
+EQ-C01**, que es la máquina más débil y la única sin medir.
+
+## Estado de la fase 1
+
+✅ Código, assets, instalador y documentación. Queda lo que requiere manos y
+máquinas:
+
+1. **Aprobación visual en televisor.**
+2. **Instalar y probar en EQ-L01 y EQ-C01.**
+3. **Medir el render en EQ-C01** para cerrar NFR-03.

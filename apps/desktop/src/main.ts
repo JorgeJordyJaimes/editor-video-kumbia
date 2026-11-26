@@ -43,6 +43,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const el = {
   pick: $<HTMLButtonElement>("pick"),
   file: $<HTMLSpanElement>("file"),
+  banner: $<HTMLDivElement>("env-banner"),
   preview: $<HTMLImageElement>("preview"),
   empty: $<HTMLParagraphElement>("empty"),
   scrub: $<HTMLInputElement>("scrub"),
@@ -74,6 +75,7 @@ let lastOut: string | null = null;
 let saving: number | null = null;
 let frameRequest = 0;
 let exporting = false;
+let ffmpegOk = true;
 
 const mmss = (ms: number) => {
   const total = Math.floor(Math.max(0, ms) / 1000);
@@ -176,7 +178,7 @@ el.pick.addEventListener("click", async () => {
 
     el.scrub.max = String(view.duration_ms);
     el.scrub.disabled = false;
-    el.export.disabled = !view.has_lyrics;
+    el.export.disabled = !view.has_lyrics || !ffmpegOk;
 
     const start = view.marks_ms.length ? Math.max(0, view.marks_ms[0] - 700) : 0;
     el.scrub.value = String(start);
@@ -269,3 +271,22 @@ listen<{ done: number; total: number }>("export-progress", (event) => {
   el.progress.style.width = `${pct.toFixed(1)}%`;
   setStatus(`Renderizando… ${pct.toFixed(0)} %`);
 });
+
+/** Comprueba al arrancar que FFmpeg esté disponible. */
+(async () => {
+  try {
+    const report = await invoke<{ ffmpeg: boolean; version: string | null }>("system_check");
+    if (!report.ffmpeg) {
+      el.banner.innerHTML =
+        "No encuentro <code>ffmpeg</code> en el PATH. Puedes abrir canciones y " +
+        "previsualizar, pero exportar va a fallar. Instálalo (por ejemplo con " +
+        "<code>winget install Gyan.FFmpeg</code>) y vuelve a abrir la aplicación.";
+      el.banner.classList.remove("hidden");
+      ffmpegOk = false;
+      el.export.disabled = true;
+      el.export.title = "FFmpeg no está disponible";
+    }
+  } catch {
+    // Si la comprobación falla, no se bloquea nada: el error real aparecerá al exportar.
+  }
+})();

@@ -10,6 +10,7 @@ No es un editor de video. Es un **renderizador de plantillas**: canción + letra
 
 | Documento | Qué contiene |
 |---|---|
+| [docs/uso.md](docs/uso.md) | **Guía de uso diario** |
 | [docs/requerimientos.md](docs/requerimientos.md) | 45 funcionales + 16 no funcionales, prioridades y hallazgos |
 | [docs/diseno-tecnico.md](docs/diseno-tecnico.md) | Pipeline de render, modelo de datos, determinismo |
 | [docs/plan-implementacion.md](docs/plan-implementacion.md) | Nueve pasos verificables y criterios de cierre |
@@ -53,8 +54,11 @@ referencias/       capturas de referencia (no versionadas)
 
 ## Primeros pasos
 
+**Con el instalador** (uso normal): ejecuta `Editor de Video Kumbia_0.1.0_x64-setup.exe` y abre la aplicación desde el menú Inicio. Requiere FFmpeg en el PATH.
+
+**Desde el código**:
+
 ```powershell
-# La aplicación
 cd apps/desktop
 npm install
 npm run tauri dev

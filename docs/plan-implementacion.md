@@ -165,12 +165,13 @@ reducir ambición ni trazar arte adicional.
 
 **Entregable:** un short de 30–60 segundos listo para subir.
 
-## Paso 8 — Cierre de fase (4–5 días)
+## Paso 8 — Cierre de fase (4-5 días)
 
-- Instalador para Windows; probar en EQ-L01 y EQ-C01.
-- Manejo de errores: archivo faltante, LRC corrupto, audio sin duración.
-- Verificación de presupuesto en la máquina del colaborador.
-- Documentación mínima de uso.
+- ✅ **Manejo de errores:** comprobación de FFmpeg al arrancar con aviso en la interfaz; sin letra, sin portada, sidecar corrupto y destino no escribible resueltos con mensajes legibles.
+- ✅ **Documentación de uso:** `docs/uso.md`, con flujo, requisitos, tiempos y limitaciones.
+- ✅ **Instalador para Windows (NSIS):** `Editor de Video Kumbia_0.1.0_x64-setup.exe`, 2,90 MB. El ejecutable de release arranca y responde.
+- ⏳ **Probar en EQ-L01 y EQ-C01** — requiere acceso a esas máquinas.
+- ⏳ **Verificación de presupuesto en EQ-C01** — ídem.
 
 **Criterio de cierre de fase:** dos videos publicables (un tema y un short), renderizados en las tres máquinas, con el mismo resultado visual.
 

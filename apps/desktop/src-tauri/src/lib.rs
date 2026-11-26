@@ -389,6 +389,30 @@ fn cancel_export(state: State<'_, AppState>) {
     state.cancel.store(true, Ordering::Relaxed);
 }
 
+/// Comprobación mínima del entorno antes de dejar exportar.
+#[derive(Serialize)]
+struct SystemReport {
+    ffmpeg: bool,
+    version: Option<String>,
+}
+
+#[tauri::command]
+fn system_check() -> SystemReport {
+    match std::process::Command::new("ffmpeg").arg("-version").output() {
+        Ok(out) if out.status.success() => SystemReport {
+            ffmpeg: true,
+            version: String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .next()
+                .map(str::to_string),
+        },
+        _ => SystemReport {
+            ffmpeg: false,
+            version: None,
+        },
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -400,7 +424,8 @@ pub fn run() {
             preview_frame,
             apply_params,
             export_clip,
-            cancel_export
+            cancel_export,
+            system_check
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");
