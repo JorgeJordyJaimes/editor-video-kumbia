@@ -23,6 +23,14 @@ kumbia-tags = { path = "../../../crates/kumbia-tags" }
 kumbia-render = { path = "../../../crates/kumbia-render" }
 base64 = "0.22"
 
+[profile.dev.package."*"]
+# Las dependencias se compilan optimizadas también en desarrollo: sin esto,
+# resvg y tiny-skia son cien veces más lentos, y sus `debug_assert!` abortan el
+# proceso ante trazos de menos de un píxel —algo normal al previsualizar a
+# 800×450—. Nuestro propio código conserva sus aserciones.
+opt-level = 2
+debug-assertions = false
+
 [profile.release]
 codegen-units = 1
 lto = true

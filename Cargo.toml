@@ -13,3 +13,11 @@ license = "LicenseRef-Proprietary"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+
+# Las dependencias se compilan optimizadas también en desarrollo: sin esto,
+# resvg y tiny-skia son cien veces más lentos, y sus `debug_assert!` abortan el
+# proceso ante trazos de menos de un píxel —algo normal al previsualizar a
+# 800×450—. Nuestro propio código conserva sus aserciones.
+[profile.dev.package."*"]
+opt-level = 2
+debug-assertions = false

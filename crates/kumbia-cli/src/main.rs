@@ -18,6 +18,9 @@ USO:
 COMANDOS:
     info <proyecto.json>     Valida el proyecto y muestra el plan de render
     lyrics <audio>           Lee la letra del tag del audio y verifica la ida y vuelta
+    preview <audio> [opciones] Compone un fotograma con la piel embebida y lo guarda en PNG
+        --t <seg>            Segundo del tema a componer (por defecto 0)
+        --out <ruta>         Archivo de salida (por defecto out/preview.png)
     check <archivo.lrc>      Valida un LRC suelto e informa si la ida y vuelta es exacta
     render <audio> [opciones] Compone un clip de video desde el audio y su letra
         --from <seg>         Segundo del tema donde empieza el clip (por defecto 0)
@@ -53,6 +56,7 @@ fn main() -> ExitCode {
         "lyrics" => cmd_lyrics(args.get(1).map(String::as_str)),
         "check" => cmd_check(args.get(1).map(String::as_str)),
         "render" => cmd_render(&args[1..]),
+        "preview" => cmd_preview(&args[1..]),
         other => {
             eprintln!("error: comando desconocido «{other}»");
             print!("{HELP}");
@@ -166,6 +170,122 @@ fn cmd_check(path: Option<&str>) -> ExitCode {
         report_first_difference(&raw, &rewritten);
         ExitCode::FAILURE
     }
+}
+
+/// Diagnóstico: compone un solo fotograma con la piel embebida, igual que la
+/// ventana, y lo escribe como PNG. Sirve para reproducir fallos del puente sin UI.
+fn cmd_preview(args: &[String]) -> ExitCode {
+    let Some(audio) = args.first() else {
+        eprintln!("error: falta la ruta del audio");
+        return ExitCode::from(2);
+    };
+    let mut t_ms = 0i64;
+    let mut out = std::path::PathBuf::from("out/preview.png");
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--t" => {
+                t_ms = args
+                    .get(i + 1)
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .map(|s| (s * 1000.0) as i64)
+                    .unwrap_or(0);
+                i += 2;
+            }
+            "--out" => {
+                out = args.get(i + 1).map(Into::into).unwrap_or(out);
+                i += 2;
+            }
+            other => {
+                eprintln!("error: opción desconocida «{other}»");
+                return ExitCode::from(2);
+            }
+        }
+    }
+
+    eprintln!("[1] leyendo tag");
+    let info = match kumbia_tags::FileStore.read(std::path::Path::new(audio)) {
+        Ok(info) => info,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let Some(text) = info.lrc.clone() else {
+        eprintln!("error: sin letra");
+        return ExitCode::FAILURE;
+    };
+
+    eprintln!("[2] parseando letra");
+    let doc = lrc::parse(&text);
+
+    eprintln!("[3] plantilla");
+    let template: kumbia_core::Template =
+        match std::fs::read_to_string("templates/T1/manifest.json")
+            .ok()
+            .and_then(|raw| serde_json::from_str(&raw).ok())
+        {
+            Some(t) => t,
+            None => {
+                eprintln!("error: no se pudo leer la plantilla");
+                return ExitCode::FAILURE;
+            }
+        };
+
+    eprintln!("[4] construyendo renderer (piel embebida)");
+    let skin = kumbia_render::Skin::embedded();
+    let spec = kumbia_core::RenderSpec {
+        width: 800,
+        height: 450,
+        fps: 30,
+        crf: 20,
+    };
+    let mut renderer = match kumbia_render::Renderer::new(
+        skin.fonts(),
+        spec,
+        &template,
+        &doc,
+        info.duration_ms,
+        &skin,
+    ) {
+        Ok(r) => r.with_bpm(info.bpm),
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let meta = info.meta();
+    renderer = renderer
+        .with_options(kumbia_render::FichaLevel::Full, true)
+        .with_media(&meta, info.artwork.as_deref());
+
+    eprintln!("[5] analizando onda");
+    if let Ok(peaks) = kumbia_render::waveform::analyze(std::path::Path::new(audio), 220) {
+        renderer = renderer.with_waveform(peaks);
+    }
+
+    eprintln!("[6] componiendo t={t_ms}");
+    let raster = renderer.compose(t_ms);
+
+    eprintln!("[7] codificando png");
+    let png = match raster.pixmap.encode_png() {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    eprintln!("[8] escribiendo {} ({} bytes)", out.display(), png.len());
+    if let Some(parent) = out.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Err(e) = std::fs::write(&out, png) {
+        eprintln!("error: {e}");
+        return ExitCode::FAILURE;
+    }
+    eprintln!("[9] listo");
+    ExitCode::SUCCESS
 }
 
 fn cmd_render(args: &[String]) -> ExitCode {

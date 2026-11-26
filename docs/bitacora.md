@@ -222,3 +222,28 @@ es una mirada humana, no una tarea de código.
 ✅ Cerrado. Lo que queda es reproducción continua (hoy se previsualiza moviendo
 el cabezal, no reproduciendo), y eso es una decisión de producto: exige o
 codificar un video de preview o enviar fotogramas a 15–30 fps por IPC.
+
+---
+
+## 2026-11-25 — Bug: la ventana se cerraba al cargar una canción
+
+**Síntoma:** al abrir un audio, el proceso moría con `0xc0000409`
+(`STATUS_STACK_BUFFER_OVERRUN`) sin mensaje.
+
+**Causa:** no era nuestra. `tiny-skia` 0.11 tiene un `debug_assert!(false)` en
+`scan/hairline_aa.rs` que salta cuando un trazo de menos de un píxel genera un
+tramo horizontal degenerado. A la resolución de previsualización (800×450, escala
+0,417) el borde interior de la pizarra —2 px— se convierte en 0,83 px y entra por
+esa ruta. En release la aserción no existe, y por eso el motor nunca falló: solo
+caía la ventana en desarrollo.
+
+**Diagnóstico:** se agregó `kumbia preview <audio> --t <seg>`, que compone un
+fotograma con la piel embebida y lo guarda en PNG, replicando el camino de la
+ventana sin UI. En release pasaba; en debug reproducía el fallo en el paso [6].
+
+**Corrección:** `[profile.dev.package."*"]` con `opt-level = 2` y
+`debug-assertions = false`. Las dependencias no traen aserciones de depuración;
+nuestro código conserva las suyas. Efecto secundario bienvenido: la
+previsualización en desarrollo deja de ser cien veces más lenta.
+
+**Verificación:** `kumbia preview` en debug compone y escribe el PNG (264 KB).
