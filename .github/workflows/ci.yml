@@ -33,6 +33,24 @@ jobs:
       - name: Tests
         run: cargo test --workspace
 
+      - name: Desktop (Rust)
+        run: |
+          cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --all --check
+          cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Desktop (TypeScript)
+        run: |
+          npm --prefix apps/desktop ci
+          npm --prefix apps/desktop run build
+
   plantillas:
     name: plantillas
     runs-on: ubuntu-latest

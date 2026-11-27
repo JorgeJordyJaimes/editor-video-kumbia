@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "T5_SPLIT",
+  "name": "Pantalla Dividida (Clementine)",
+  "version": "0.1.0",
+  "checksum": "",
+  "format": { "width": 1920, "height": 1080, "fps": [30, 60] },
+  "artwork_style": "bleed",
+  "sticker": false,
+  "regions": {
+    "artwork": { "x": 0.03, "y": 0.05, "w": 0.455, "h": 0.90 },
+    "ficha": { "x": 0.52, "y": 0.08, "w": 0.33, "h": 0.16 },
+    "lyric": { "x": 0.51, "y": 0.27, "w": 0.43, "h": 0.54 },
+    "progress": { "x": 0.51, "y": 0.85, "w": 0.43, "h": 0.05 },
+    "wordmark": { "x": 0.86, "y": 0.06, "w": 0.095, "h": 0.11 }
+  },
+  "params": {
+    "artwork": {
+      "kind": { "type": "choice", "options": ["still", "breathe"] },
+      "default": "breathe",
+      "label": "Portada"
+    },
+    "ficha": {
+      "kind": { "type": "choice", "options": ["full", "minimal", "hidden"] },
+      "default": "full",
+      "label": "Ficha"
+    }
+  },
+  "safe_area": { "top": 0, "right": 0, "bottom": 0.06, "left": 0 },
+  "fonts": ["display", "lyric"],
+  "skin": {
+    "board": "layers/board.svg",
+    "wordmark": "../T1/layers/wordmark.png",
+    "sticker": "../T1/layers/sticker-letra.svg",
+    "note": "../T1/layers/note.svg",
+    "fonts": {
+      "display": "../T1/fonts/Bungee-Regular.ttf",
+      "lyric": "../T1/fonts/Sniglet-ExtraBold.ttf"
+    }
+  }
+}

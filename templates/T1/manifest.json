@@ -8,7 +8,7 @@
   "regions": {
     "artwork": { "x": 0.06, "y": 0.16, "w": 0.30, "h": 0.5333 },
     "ficha": { "x": 0.06, "y": 0.72, "w": 0.30, "h": 0.14 },
-    "lyric": { "x": 0.42, "y": 0.17, "w": 0.50, "h": 0.46 },
+    "lyric": { "x": 0.42, "y": 0.20, "w": 0.50, "h": 0.60 },
     "progress": { "x": 0.06, "y": 0.862, "w": 0.88, "h": 0.045 },
     "wordmark": { "x": 0.78, "y": 0.03, "w": 0.16, "h": 0.115 }
   },
@@ -22,11 +22,6 @@
       "kind": { "type": "choice", "options": ["full", "minimal", "hidden"] },
       "default": "full",
       "label": "Ficha"
-    },
-    "spectrum": {
-      "kind": { "type": "bool" },
-      "default": false,
-      "label": "Espectro"
     }
   },
   "safe_area": { "top": 0, "right": 0, "bottom": 0.06, "left": 0 },

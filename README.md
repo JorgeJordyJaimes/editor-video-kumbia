@@ -6,7 +6,7 @@ No es un editor de video. Es un **renderizador de plantillas**: canción + letra
 
 ## Estado
 
-**Fase 1 — pasos 0 a 4 cerrados:** motor, letra, piel chicha y plantilla T1 con su paquete de assets. El siguiente es el layout T1 (paso 5). Ver [plan de implementación](docs/plan-implementacion.md).
+**Fase 1 — pasos 0 a 8 cerrados en código:** núcleo LRC/tags, motor de letra, piel chicha, plantillas T1 (16:9) y T3 (9:16), app de escritorio con reproducción continua, exportación MP4 e instalador NSIS. Ver [plan de implementación](docs/plan-implementacion.md).
 
 | Documento | Qué contiene |
 |---|---|
@@ -38,7 +38,7 @@ crates/
   kumbia-render/   bucle de fotogramas, tubería a FFmpeg
   kumbia-cli/      binario de consola para pruebas y spikes
 apps/
-  desktop/         app Tauri (TypeScript + Rust) — paso 2.5, funcionando
+  desktop/         app Tauri (TypeScript + Rust) — Fase 1 completa, funcionando
 templates/         contratos de plantilla (T1, T3)
 assets/            fuentes de diseño (la piel empaquetada vive en templates/<ID>)
 docs/              especificación

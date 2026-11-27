@@ -83,9 +83,11 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
             .and_then(|v| v.as_str()),
         Some("breathe")
     );
+    let lyric_font =
+        crate::resolve_lyric_font(job.template.param_default("font").and_then(|v| v.as_str()));
 
     let mut renderer = Renderer::new(
-        job.skin.fonts(),
+        job.skin.fonts_for(&lyric_font),
         job.spec.clone(),
         job.template,
         job.lyrics,
@@ -93,6 +95,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         job.skin,
     )?
     .with_bpm(job.bpm)
+    .with_lyric_font(lyric_font)
     .with_options(ficha, breathe)
     .with_media(job.meta, job.artwork);
 

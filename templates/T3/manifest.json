@@ -17,11 +17,6 @@
       "kind": { "type": "choice", "options": ["still", "breathe"] },
       "default": "breathe",
       "label": "Portada"
-    },
-    "ficha": {
-      "kind": { "type": "choice", "options": ["minimal", "hidden"] },
-      "default": "hidden",
-      "label": "Ficha"
     }
   },
   "safe_area": { "top": 0, "right": 0.1, "bottom": 0.15, "left": 0 },

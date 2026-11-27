@@ -143,6 +143,43 @@ pub struct SkinSpec {
     pub fonts: BTreeMap<String, String>,
 }
 
+/// Modo de fondo del lienzo.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BackdropMode {
+    /// Fondo sólido definido únicamente por la pizarra de la piel.
+    #[default]
+    Solid,
+    /// Usa la portada ampliada, desenfocada y oscurecida debajo del marco SVG.
+    AmbientArtwork,
+}
+
+/// Estilo de encuadre de la portada.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArtworkStyle {
+    /// Borde crema clásico alrededor de la portada.
+    #[default]
+    Framed,
+    /// A sangre: llena su región sin marco crema.
+    Bleed,
+    /// Tarjeta polaroid crema con pie amplio y cinta adhesiva chicha.
+    Polaroid,
+}
+
+/// Alineación horizontal de texto en la ficha.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Center,
+}
+
+fn default_true() -> bool {
+    true
+}
+
 /// Manifiesto completo de una plantilla.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Template {
@@ -167,6 +204,18 @@ pub struct Template {
     /// Capas que forman la piel de esta plantilla.
     #[serde(default)]
     pub skin: SkinSpec,
+    /// Tratamiento del fondo respecto a la portada.
+    #[serde(default)]
+    pub backdrop: BackdropMode,
+    /// Cómo se enmarca la portada dentro de su región.
+    #[serde(default)]
+    pub artwork_style: ArtworkStyle,
+    /// Alineación horizontal de las filas de la ficha.
+    #[serde(default)]
+    pub ficha_align: TextAlign,
+    /// Si se dibuja la etiqueta `LETRA` encima de la región de letra.
+    #[serde(default = "default_true")]
+    pub sticker: bool,
 }
 
 impl Template {
@@ -259,6 +308,10 @@ mod tests {
             safe_area: SafeArea::tv(),
             fonts: vec!["display".into(), "lyric".into()],
             skin: SkinSpec::default(),
+            backdrop: BackdropMode::Solid,
+            artwork_style: ArtworkStyle::Framed,
+            ficha_align: TextAlign::Left,
+            sticker: true,
         }
     }
 

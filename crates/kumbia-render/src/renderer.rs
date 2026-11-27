@@ -11,7 +11,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use kumbia_core::timeline::{display_at, Display, OUTRO_MS};
-use kumbia_core::{Cue, LyricDoc, Meta, Region, RenderSpec, Template};
+use kumbia_core::{
+    ArtworkStyle, BackdropMode, Cue, LyricDoc, Meta, Region, RenderSpec, Template, TextAlign,
+};
 use kumbia_paint::{rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
 
 use crate::Skin;
@@ -36,8 +38,6 @@ impl Pixels {
 
 /// Duración de la animación de entrada de una línea, en milisegundos.
 pub const ENTRY_MS: i64 = 200;
-/// Desplazamiento vertical de la animación de entrada, en píxeles.
-const ENTRY_SHIFT: f32 = 12.0;
 
 /// Paleta de `docs/estilo-chicha.md`.
 const BG: [u8; 4] = [0x14, 0x14, 0x14, 0xFF];
@@ -85,6 +85,18 @@ pub struct Renderer {
     ficha_level: FichaLevel,
     /// Si la portada respira con un zoom lentísimo.
     breathe: bool,
+    /// Tipografía elegida para las líneas de letra.
+    lyric_font: crate::LyricFont,
+    /// Modo de fondo (sólido o portada difuminada).
+    backdrop: BackdropMode,
+    /// Estilo de marco para la portada.
+    artwork_style: ArtworkStyle,
+    /// Alineación de la ficha.
+    ficha_align: TextAlign,
+    /// Si se muestra el sticker `LETRA`.
+    show_sticker: bool,
+    /// SVG de pizarra guardado para recomponer sobre fondo difuminado en `with_media`.
+    board_svg: String,
     /// Búfer reutilizable para encuadrar la portada sin asignar por fotograma.
     scratch: Option<Raster>,
 }
@@ -171,11 +183,19 @@ impl Renderer {
             waveform: Vec::new(),
             ficha_level: FichaLevel::Full,
             breathe: false,
+            lyric_font: crate::LyricFont::default(),
+            backdrop: template.backdrop,
+            artwork_style: template.artwork_style,
+            ficha_align: template.ficha_align,
+            show_sticker: template.sticker,
+            board_svg: skin.board_svg.clone(),
             scratch: None,
         };
         renderer.board = renderer.build_board(skin);
         renderer.note = renderer.render_note(skin).map(Arc::new);
-        renderer.sticker = renderer.build_sticker(skin);
+        if renderer.show_sticker {
+            renderer.sticker = renderer.build_sticker(skin);
+        }
 
         let brand = skin
             .wordmark_png
@@ -204,6 +224,13 @@ impl Renderer {
     /// Ambos son opcionales y se resuelven una sola vez: la ficha se reacomoda
     /// según los datos que existan y la portada se encuadra a su región.
     pub fn with_media(mut self, meta: &Meta, artwork: Option<&[u8]>) -> Self {
+        if self.backdrop == BackdropMode::AmbientArtwork {
+            if let Some(bytes) = artwork {
+                if let Some(ambient) = self.build_ambient_board(bytes) {
+                    self.board = ambient;
+                }
+            }
+        }
         if let Some(region) = self.artwork_region {
             self.artwork = self
                 .build_artwork(artwork, region)
@@ -236,6 +263,12 @@ impl Renderer {
     /// Adjunta los picos de la onda, en 0..1.
     pub fn with_waveform(mut self, peaks: Vec<f32>) -> Self {
         self.waveform = peaks;
+        self
+    }
+
+    /// Fija la tipografía usada para las líneas de letra.
+    pub fn with_lyric_font(mut self, font: crate::LyricFont) -> Self {
+        self.lyric_font = font;
         self
     }
 
@@ -322,11 +355,15 @@ impl Renderer {
         let n = rows.len() as f32;
         let size = (region.h / (n * 1.55 + 0.3)).clamp(8.0, 34.0);
         let step = size * 1.55;
+        let (x, anchor) = match self.ficha_align {
+            TextAlign::Left => (0.0, "start"),
+            TextAlign::Center => (region.w / 2.0, "middle"),
+        };
         let mut body = String::new();
         for (i, (line, color)) in rows.iter().enumerate() {
             let y = size * 1.15 + step * i as f32;
             body.push_str(&format!(
-                "<text x=\"0\" y=\"{y}\" font-family=\"Sniglet\" font-weight=\"800\" \
+                "<text x=\"{x}\" y=\"{y}\" text-anchor=\"{anchor}\" font-family=\"Sniglet\" font-weight=\"800\" \
                  font-size=\"{size}\" letter-spacing=\"0.5\" fill=\"{color}\">{}</text>\n",
                 escape_xml(line)
             ));
@@ -385,9 +422,7 @@ impl Renderer {
 
         self.draw_progress(t_ms);
         if !outro {
-            // En vertical el sticker choca con la barra y no aporta: la pieza ya
-            // se entiende como video con letra.
-            if self.spec.width >= self.spec.height {
+            if self.show_sticker {
                 self.draw_sticker();
             }
             self.draw_corner_wordmark();
@@ -405,25 +440,61 @@ impl Renderer {
     /// Dibuja la portada con su borde y la ficha documental.
     fn draw_media(&mut self, t_ms: i64) {
         if let Some((art, rect)) = self.artwork.clone() {
-            let pad = 6.0;
-            self.canvas.fill_rect(
-                rect.x - pad,
-                rect.y - pad,
-                rect.w + pad * 2.0,
-                rect.h + pad * 2.0,
-                [0xF4, 0xEF, 0xE2, 0xFF],
-            );
+            match self.artwork_style {
+                ArtworkStyle::Framed => {
+                    let pad =
+                        (self.spec.width.min(self.spec.height) as f32 * 0.0055).clamp(2.0, 8.0);
+                    self.canvas.fill_rect(
+                        rect.x - pad,
+                        rect.y - pad,
+                        rect.w + pad * 2.0,
+                        rect.h + pad * 2.0,
+                        [0xF4, 0xEF, 0xE2, 0xFF],
+                    );
+                }
+                ArtworkStyle::Polaroid => {
+                    let side = (rect.w * 0.032).clamp(4.0, 18.0);
+                    let bottom = (rect.w * 0.105).clamp(12.0, 56.0);
+                    let shadow = (side * 0.55).max(3.0);
+                    self.canvas.fill_rect(
+                        rect.x - side + shadow,
+                        rect.y - side + shadow,
+                        rect.w + side * 2.0,
+                        rect.h + side + bottom,
+                        [0x00, 0x00, 0x00, 120],
+                    );
+                    self.canvas.fill_rect(
+                        rect.x - side,
+                        rect.y - side,
+                        rect.w + side * 2.0,
+                        rect.h + side + bottom,
+                        [0xF4, 0xEF, 0xE2, 0xFF],
+                    );
+                    // Cinta chicha decorativa arriba de la polaroid.
+                    let tape_w = rect.w * 0.28;
+                    let tape_h = (side * 1.15).max(6.0);
+                    self.canvas.fill_rect(
+                        rect.x + (rect.w - tape_w) / 2.0,
+                        rect.y - side - tape_h * 0.45,
+                        tape_w,
+                        tape_h,
+                        [0xE8, 0x32, 0x6E, 230],
+                    );
+                }
+                ArtworkStyle::Bleed => {}
+            }
 
             if self.breathe {
                 // Zoom lentísimo dentro de la región: el encuadre se recompone
-                // en un búfer propio para no invadir el borde.
+                // en el búfer reutilizable para no invadir el borde ni asignar por frame.
                 let p = self.progress_at(t_ms);
                 let scale = 1.0 + 0.05 * p;
-                if let Some(scratch) = self.scratch.as_mut() {
+                if let Some(mut scratch) = self.scratch.take() {
                     scratch.fill([0, 0, 0, 0]);
                     scratch.draw_centered(&art, rect.w / 2.0, rect.h / 2.0, scale, 1.0);
-                    let layer = Arc::new(scratch.clone());
-                    self.canvas.draw(&layer, rect.x as i32, rect.y as i32, 1.0);
+                    self.canvas
+                        .draw(&scratch, rect.x as i32, rect.y as i32, 1.0);
+                    self.scratch = Some(scratch);
                 }
             } else {
                 self.canvas.draw(&art, rect.x as i32, rect.y as i32, 1.0);
@@ -438,13 +509,17 @@ impl Renderer {
         }
     }
 
+    fn clock_size(&self) -> f32 {
+        (self.spec.width.min(self.spec.height) as f32 * 0.026).clamp(12.0, 32.0)
+    }
+
     fn draw_progress(&mut self, t_ms: i64) {
         let p = self.progress_at(t_ms);
         let region = self.progress;
 
         // Los tiempos van a los costados, dentro de la barra: así la ficha tiene
-        // aire arriba y no se pisan.
-        let inset = 96.0;
+        // aire arriba y no se pisan. El margen escala con el tamaño del texto.
+        let inset = (self.clock_size() * 3.4).min(region.w * 0.22);
         let wave_x = region.x + inset;
         let wave_w = (region.w - inset * 2.0).max(10.0);
 
@@ -487,9 +562,9 @@ impl Renderer {
 
     /// Texto pequeño y estático, como los tiempos de la barra.
     fn small_text(&mut self, text: &str) -> Option<Arc<Raster>> {
-        let key = format!("s{}|{text}", self.spec.height);
+        let size = self.clock_size();
+        let key = format!("s{}|{text}", size.round() as i32);
         if !self.cache.contains_key(&key) {
-            let size = (self.spec.height as f32 * 0.026).clamp(14.0, 34.0);
             let svg = format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="600" height="80">
   <text x="2" y="{}" font-family="Sniglet" font-weight="800" font-size="{size}" fill="#C9C3B4">{}</text>
@@ -521,13 +596,14 @@ impl Renderer {
 
     fn draw_active(&mut self, text: &str, since_ms: i64) {
         let p = (since_ms as f32 / ENTRY_MS as f32).clamp(0.0, 1.0);
-        let offset = ((1.0 - p) * (1.0 - (1.0 - p)) * 4.0 * ENTRY_SHIFT) as i32;
+        let entry_shift = (self.lyric.h * 0.024).clamp(4.0, 16.0);
+        let offset = ((1.0 - p) * (1.0 - (1.0 - p)) * 4.0 * entry_shift) as i32;
         let lyric = self.lyric;
         let size = self.active_size();
 
         if let Some(art) = self.line_art(text, Variant::Active, size) {
             let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
-            let y = (lyric.y + lyric.h * 0.18) as i32 - offset;
+            let y = (lyric.y + lyric.h * 0.34) as i32 - offset;
             self.canvas.draw(&art, x, y, p);
 
             // Trazo pintado bajo la línea activa: aparece con ella y ancla la
@@ -549,7 +625,7 @@ impl Renderer {
 
         if let Some(art) = self.line_art(text, Variant::Next, size) {
             let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
-            let y = (lyric.y + lyric.h * 0.54) as i32;
+            let y = (lyric.y + lyric.h * 0.66) as i32;
             self.canvas.draw(&art, x, y, 0.45);
         }
     }
@@ -568,7 +644,7 @@ impl Renderer {
 
         if let Some(art) = self.line_art(&cue.text, Variant::Next, size) {
             let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
-            let y = (lyric.y + lyric.h * 0.02) as i32;
+            let y = (lyric.y + lyric.h * 0.12) as i32;
             self.canvas.draw(&art, x, y, opacity);
         }
     }
@@ -631,13 +707,43 @@ impl Renderer {
     /// El asset viaja embebido y se adapta al tamaño de salida. Si el SVG no se
     /// pudiera interpretar, cae a un fondo plano para no romper el render.
     fn build_board(&self, skin: &Skin) -> Raster {
-        rasterize_sized(
+        let overlay = rasterize_sized(
             &self.fonts,
             &skin.board_svg,
             self.spec.width,
             self.spec.height,
-        )
-        .unwrap_or_else(|_| self.fallback_board())
+        );
+        match (self.backdrop, overlay) {
+            (BackdropMode::AmbientArtwork, Ok(fg)) => {
+                let mut bg = Raster::new(self.spec.width, self.spec.height);
+                bg.fill(BG);
+                bg.draw(&fg, 0, 0, 1.0);
+                bg
+            }
+            (_, Ok(fg)) => fg,
+            (_, Err(_)) => self.fallback_board(),
+        }
+    }
+
+    /// Compone el fondo ambiental usando la portada difuminada debajo de la piel SVG.
+    fn build_ambient_board(&self, bytes: &[u8]) -> Option<Raster> {
+        let mut bg = Raster::blurred_cover(bytes, self.spec.width, self.spec.height, 14.0).ok()?;
+        bg.fill_rect(
+            0.0,
+            0.0,
+            self.spec.width as f32,
+            self.spec.height as f32,
+            [0x10, 0x10, 0x10, 105],
+        );
+        if let Ok(fg) = rasterize_sized(
+            &self.fonts,
+            &self.board_svg,
+            self.spec.width,
+            self.spec.height,
+        ) {
+            bg.draw(&fg, 0, 0, 1.0);
+        }
+        Some(bg)
     }
 
     /// Fondo mínimo de emergencia.
@@ -712,7 +818,7 @@ impl Renderer {
     }
 
     fn active_size(&self) -> f32 {
-        self.spec.height as f32 * 0.115
+        (self.spec.height as f32 * 0.115).min(self.lyric.h * 0.25)
     }
 
     /// Verso anterior al activo, para dejarlo de contexto arriba.
@@ -747,11 +853,13 @@ impl Renderer {
 
     fn line_art(&mut self, text: &str, variant: Variant, size: f32) -> Option<Arc<Raster>> {
         let key = format!(
-            "{}|{}|{}",
+            "{}|{}|{}|{}|{}",
             match variant {
                 Variant::Active => "a",
                 Variant::Next => "n",
             },
+            self.lyric_font.family,
+            self.lyric_font.weight,
             size.round() as i32,
             text
         );
@@ -763,7 +871,13 @@ impl Renderer {
     }
 
     fn render_line(&self, text: &str, variant: Variant, size: f32) -> Option<Raster> {
-        let svg = line_svg(text, size, variant);
+        let svg = line_svg(
+            text,
+            size,
+            variant,
+            &self.lyric_font.family,
+            self.lyric_font.weight,
+        );
         let first = rasterize(&self.fonts, &svg).ok()?;
         let (_, _, w, _) = first.ink_bbox()?;
 
@@ -795,8 +909,9 @@ enum Variant {
 }
 
 /// SVG de una línea de letra.
-fn line_svg(text: &str, size: f32, variant: Variant) -> String {
+fn line_svg(text: &str, size: f32, variant: Variant, family: &str, weight: u16) -> String {
     let escaped = escape_xml(text);
+    let family = escape_xml(family);
     let width = 6000.0;
     let height = size * 2.1;
     let baseline = size * 1.45;
@@ -817,9 +932,9 @@ fn line_svg(text: &str, size: f32, variant: Variant) -> String {
     </linearGradient>
   </defs>
   <g transform="rotate(-1.2 {x} {y})">
-    <text x="{sx}" y="{sy}" text-anchor="middle" font-family="Sniglet" font-weight="800"
+    <text x="{sx}" y="{sy}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
           font-size="{size}" letter-spacing="-1" fill="{magenta}" opacity="0.85">{spans}</text>
-    <text x="{x}" y="{y}" text-anchor="middle" font-family="Sniglet" font-weight="800"
+    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
           font-size="{size}" letter-spacing="-1"
           fill="url(#g)" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
@@ -834,6 +949,8 @@ fn line_svg(text: &str, size: f32, variant: Variant) -> String {
                 spans = spans,
                 width = width,
                 height = height,
+                family = family,
+                weight = weight,
                 ink = INK,
                 yellow = YELLOW,
                 magenta = MAGENTA,
@@ -843,7 +960,7 @@ fn line_svg(text: &str, size: f32, variant: Variant) -> String {
         // Rol B: misma familia, plana y atenuada, sin rotación ni degradado.
         Variant::Next => format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
-  <text x="{x}" y="{y}" text-anchor="middle" font-family="Sniglet" font-weight="800"
+  <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
         font-size="{size}" letter-spacing="-1" fill="#D6D6D6"
         stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
         paint-order="stroke">{text}</text>
@@ -855,6 +972,8 @@ fn line_svg(text: &str, size: f32, variant: Variant) -> String {
             text = escaped,
             width = width,
             height = height,
+            family = family,
+            weight = weight,
             ink = INK,
         ),
     }
@@ -1198,5 +1317,28 @@ mod tests {
             )
             .expect("debe rasterizar");
         assert!(art.width() as f32 <= r.lyric.w + 1.0);
+    }
+
+    #[test]
+    fn t3_vertical_no_desborda_tamano_de_letra() {
+        let raw = include_str!("../../../templates/T3/manifest.json");
+        let template: Template =
+            serde_json::from_str(raw).expect("el manifiesto T3 debe ser válido");
+        let skin = Skin::embedded_for("T3");
+        let doc = doc();
+        let mut r = Renderer::new(
+            skin.fonts(),
+            RenderSpec::vertical(),
+            &template,
+            &doc,
+            10_000,
+            &skin,
+        )
+        .expect("el compositor T3 debe construirse")
+        .with_media(&meta_completa(), None);
+
+        assert!(r.active_size() <= r.lyric.h * 0.25 + 0.1);
+        let frame = r.compose(1_500);
+        assert_eq!((frame.width(), frame.height()), (1080, 1920));
     }
 }

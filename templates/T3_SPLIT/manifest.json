@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "id": "T3_SPLIT",
+  "name": "Vertical Dividida (Clementine)",
+  "version": "0.1.0",
+  "checksum": "",
+  "format": { "width": 1080, "height": 1920, "fps": [30, 60] },
+  "artwork_style": "bleed",
+  "sticker": false,
+  "regions": {
+    "artwork": { "x": 0.04, "y": 0.025, "w": 0.92, "h": 0.375 },
+    "title": { "x": 0.08, "y": 0.415, "w": 0.84, "h": 0.068 },
+    "progress": { "x": 0.08, "y": 0.495, "w": 0.84, "h": 0.024 },
+    "lyric": { "x": 0.08, "y": 0.535, "w": 0.84, "h": 0.255 },
+    "wordmark": { "x": 0.66, "y": 0.785, "w": 0.22, "h": 0.055 }
+  },
+  "params": {
+    "artwork": {
+      "kind": { "type": "choice", "options": ["still", "breathe"] },
+      "default": "breathe",
+      "label": "Portada"
+    }
+  },
+  "safe_area": { "top": 0, "right": 0.1, "bottom": 0.15, "left": 0 },
+  "fonts": ["display", "lyric"],
+  "skin": {
+    "board": "layers/board.svg",
+    "wordmark": "../T1/layers/wordmark.png",
+    "sticker": "../T1/layers/sticker-letra.svg",
+    "note": "../T1/layers/note.svg",
+    "fonts": {
+      "display": "../T1/fonts/Bungee-Regular.ttf",
+      "lyric": "../T1/fonts/Sniglet-ExtraBold.ttf"
+    }
+  }
+}

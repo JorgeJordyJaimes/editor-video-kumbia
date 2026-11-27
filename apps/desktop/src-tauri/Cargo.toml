@@ -2,7 +2,8 @@
 name = "editor-video-kumbia"
 version = "0.1.0"
 description = "Ventana de Editor de Video Kumbia"
-edition = "2024"
+edition = "2021"
+rust-version = "1.80"
 
 [lib]
 name = "editor_video_kumbia_lib"

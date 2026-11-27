@@ -18,10 +18,15 @@ USO:
 COMANDOS:
     info <proyecto.json>     Valida el proyecto y muestra el plan de render
     lyrics <audio>           Lee la letra del tag del audio y verifica la ida y vuelta
-    preview <audio> [opciones] Compone un fotograma con la piel embebida y lo guarda en PNG
+    preview <audio> [opciones] Compone un fotograma y lo guarda en PNG
         --t <seg>            Segundo del tema a componer (por defecto 0)
+        --width <px>         Ancho de salida (por defecto 800; alto según plantilla)
+        --template <ruta>    Manifiesto de plantilla (por defecto templates/T1/manifest.json)
+        --font <id>          Tipografía para la letra (por defecto lilita_one)
         --out <ruta>         Archivo de salida (por defecto out/preview.png)
     check <archivo.lrc>      Valida un LRC suelto e informa si la ida y vuelta es exacta
+    lint <audio|.lrc>        Revisa el largo de las líneas y sugiere cortes
+        --max <n>            Caracteres máximos por línea (por defecto 26)
     render <audio> [opciones] Compone un clip de video desde el audio y su letra
         --from <seg>         Segundo del tema donde empieza el clip (por defecto 0)
         --seconds <n>        Duración del clip en segundos (por defecto 10)
@@ -57,6 +62,7 @@ fn main() -> ExitCode {
         "check" => cmd_check(args.get(1).map(String::as_str)),
         "render" => cmd_render(&args[1..]),
         "preview" => cmd_preview(&args[1..]),
+        "lint" => cmd_lint(&args[1..]),
         other => {
             eprintln!("error: comando desconocido «{other}»");
             print!("{HELP}");
@@ -145,6 +151,92 @@ fn cmd_lyrics(path: Option<&str>) -> ExitCode {
     }
 }
 
+/// Revisa el largo de las líneas y propone cortes.
+///
+/// Es la herramienta para escribir mejor la letra **antes** de exportar: el
+/// motor ajusta el tamaño solo, pero una línea de 40 caracteres se ve como un
+/// subtítulo de noticiero.
+fn cmd_lint(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
+        eprintln!("error: falta la ruta del audio o del .lrc");
+        return ExitCode::from(2);
+    };
+
+    let mut max = 26usize;
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--max" => {
+                max = args.get(i + 1).and_then(|v| v.parse().ok()).unwrap_or(26);
+                i += 2;
+            }
+            other => {
+                eprintln!("error: opción desconocida «{other}»");
+                return ExitCode::from(2);
+            }
+        }
+    }
+
+    let (text, label) = if path.to_ascii_lowercase().ends_with(".lrc") {
+        match std::fs::read_to_string(path) {
+            Ok(text) => (text, path.clone()),
+            Err(e) => {
+                eprintln!("error: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    } else {
+        match kumbia_tags::FileStore.read(std::path::Path::new(path)) {
+            Ok(info) => match info.lrc {
+                Some(text) => (text, info.title.unwrap_or_else(|| path.clone())),
+                None => {
+                    eprintln!("error: el audio no tiene letra en el tag");
+                    return ExitCode::FAILURE;
+                }
+            },
+            Err(e) => {
+                eprintln!("error: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    };
+
+    let doc = lrc::parse(&text);
+    let cues: Vec<&kumbia_core::Cue> = doc.stanzas.iter().flatten().collect();
+    let long: Vec<(usize, &&kumbia_core::Cue)> = cues
+        .iter()
+        .enumerate()
+        .filter(|(_, cue)| cue.text.chars().count() > max)
+        .collect();
+
+    println!("{label} — {} versos, límite {max} caracteres\n", cues.len());
+
+    for (index, cue) in &long {
+        let len = cue.text.chars().count();
+        println!("  {:>3}  {:>3}  {}", index + 1, len, cue.text);
+        if let Some((a, b)) = kumbia_core::lyrics::split_line(&cue.text) {
+            println!("            → {a}");
+            println!("              {b}");
+        } else {
+            println!("            → demasiado corta para partirse");
+        }
+    }
+
+    if long.is_empty() {
+        println!("Todas las líneas entran en {max} caracteres.");
+    } else {
+        let pct = (long.len() as f64 / cues.len() as f64 * 100.0).round() as i64;
+        println!(
+            "\n{} de {} líneas pasan el límite ({pct} %).",
+            long.len(),
+            cues.len()
+        );
+        println!("Un corte en dos renglones se ve mejor que una línea encogida.");
+    }
+
+    ExitCode::SUCCESS
+}
+
 fn cmd_check(path: Option<&str>) -> ExitCode {
     let Some(path) = path else {
         eprintln!("error: falta la ruta del archivo .lrc");
@@ -172,14 +264,16 @@ fn cmd_check(path: Option<&str>) -> ExitCode {
     }
 }
 
-/// Diagnóstico: compone un solo fotograma con la piel embebida, igual que la
-/// ventana, y lo escribe como PNG. Sirve para reproducir fallos del puente sin UI.
+/// Diagnóstico: compone un solo fotograma con la plantilla pedida y lo escribe como PNG.
 fn cmd_preview(args: &[String]) -> ExitCode {
     let Some(audio) = args.first() else {
         eprintln!("error: falta la ruta del audio");
         return ExitCode::from(2);
     };
     let mut t_ms = 0i64;
+    let mut width = 800u32;
+    let mut template_path = std::path::PathBuf::from("templates/T1/manifest.json");
+    let mut font_id = String::from("lilita_one");
     let mut out = std::path::PathBuf::from("out/preview.png");
     let mut i = 1;
     while i < args.len() {
@@ -190,6 +284,21 @@ fn cmd_preview(args: &[String]) -> ExitCode {
                     .and_then(|v| v.parse::<f64>().ok())
                     .map(|s| (s * 1000.0) as i64)
                     .unwrap_or(0);
+                i += 2;
+            }
+            "--width" => {
+                width = args
+                    .get(i + 1)
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(width);
+                i += 2;
+            }
+            "--template" => {
+                template_path = args.get(i + 1).map(Into::into).unwrap_or(template_path);
+                i += 2;
+            }
+            "--font" => {
+                font_id = args.get(i + 1).cloned().unwrap_or(font_id);
                 i += 2;
             }
             "--out" => {
@@ -220,35 +329,43 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     let doc = lrc::parse(&text);
 
     eprintln!("[3] plantilla");
-    let template: kumbia_core::Template =
-        match std::fs::read_to_string("templates/T1/manifest.json")
-            .ok()
-            .and_then(|raw| serde_json::from_str(&raw).ok())
-        {
-            Some(t) => t,
-            None => {
-                eprintln!("error: no se pudo leer la plantilla");
-                return ExitCode::FAILURE;
-            }
-        };
+    let template: kumbia_core::Template = match std::fs::read_to_string(&template_path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+    {
+        Some(t) => t,
+        None => {
+            eprintln!("error: no se pudo leer la plantilla");
+            return ExitCode::FAILURE;
+        }
+    };
 
-    eprintln!("[4] construyendo renderer (piel embebida)");
-    let skin = kumbia_render::Skin::embedded();
+    eprintln!("[4] construyendo renderer");
+    let skin = match kumbia_render::Skin::load(&template, &template_path) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let lyric_font = kumbia_render::resolve_lyric_font(Some(&font_id));
+    let height =
+        (width as u64 * template.format.height as u64 / template.format.width as u64) as u32;
     let spec = kumbia_core::RenderSpec {
-        width: 800,
-        height: 450,
+        width,
+        height: height.max(1),
         fps: 30,
         crf: 20,
     };
     let mut renderer = match kumbia_render::Renderer::new(
-        skin.fonts(),
+        skin.fonts_for(&lyric_font),
         spec,
         &template,
         &doc,
         info.duration_ms,
         &skin,
     ) {
-        Ok(r) => r.with_bpm(info.bpm),
+        Ok(r) => r.with_bpm(info.bpm).with_lyric_font(lyric_font),
         Err(e) => {
             eprintln!("error: {e}");
             return ExitCode::FAILURE;

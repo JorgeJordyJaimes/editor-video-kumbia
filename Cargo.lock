@@ -245,6 +245,7 @@ version = "0.1.0"
 dependencies = [
  "kumbia-core",
  "kumbia-paint",
+ "serde",
  "serde_json",
  "thiserror",
 ]

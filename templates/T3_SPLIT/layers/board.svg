@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <!-- Vertical Dividida (adapt. Clementine): mitad superior portada a sangre + divisor lima + panel inferior. -->
+  <rect width="1080" height="1920" fill="#121212"/>
+
+  <!-- Borde exterior colorido -->
+  <polygon fill="#E8326E" points="0,0 540,0 540,46 0,46"/>
+  <polygon fill="#00B3A4" points="540,0 1080,0 1080,46 540,46"/>
+  <polygon fill="#F5E663" points="0,1640 540,1640 540,1920 0,1920"/>
+  <polygon fill="#FF7A29" points="540,1640 1080,1640 1080,1920 540,1920"/>
+
+  <defs>
+    <radialGradient id="vglow" cx="0.5" cy="0.58" r="0.45">
+      <stop offset="0%" stop-color="#E8326E" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#181818" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="42" y="768" width="996" height="872" fill="#181818"/>
+  <rect x="42" y="768" width="996" height="872" fill="url(#vglow)"/>
+
+  <!-- Marco chicha + divisor horizontal -->
+  <line x1="42" y1="768" x2="1038" y2="768" stroke="#C6F24B" stroke-width="8"/>
+  <rect x="42" y="46" width="996" height="1594" fill="none" stroke="#C6F24B" stroke-width="7"/>
+
+  <path transform="translate(88 1480) rotate(12)" fill="#00B3A4" d="M0 -18 L4 -4 L18 0 L4 4 L0 18 L-4 4 L-18 0 L-4 -4 Z"/>
+  <path transform="translate(972 1320) rotate(-14)" fill="#F5E663" d="M0 -18 L4 -4 L18 0 L4 4 L0 18 L-4 4 L-18 0 L-4 -4 Z"/>
+</svg>

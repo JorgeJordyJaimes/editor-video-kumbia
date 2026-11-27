@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "T3_EDITORIAL",
+  "name": "Vertical Banda + Portada (Starboy)",
+  "version": "0.1.0",
+  "checksum": "",
+  "format": { "width": 1080, "height": 1920, "fps": [30, 60] },
+  "backdrop": "ambient_artwork",
+  "artwork_style": "bleed",
+  "sticker": false,
+  "regions": {
+    "artwork": { "x": 0.068, "y": 0.026, "w": 0.895, "h": 0.365 },
+    "title": { "x": 0.09, "y": 0.405, "w": 0.84, "h": 0.068 },
+    "progress": { "x": 0.09, "y": 0.485, "w": 0.84, "h": 0.024 },
+    "lyric": { "x": 0.09, "y": 0.525, "w": 0.84, "h": 0.265 },
+    "wordmark": { "x": 0.68, "y": 0.785, "w": 0.20, "h": 0.055 }
+  },
+  "params": {
+    "artwork": {
+      "kind": { "type": "choice", "options": ["still", "breathe"] },
+      "default": "breathe",
+      "label": "Portada"
+    }
+  },
+  "safe_area": { "top": 0, "right": 0.1, "bottom": 0.15, "left": 0 },
+  "fonts": ["display", "lyric"],
+  "skin": {
+    "board": "layers/board.svg",
+    "wordmark": "../T1/layers/wordmark.png",
+    "sticker": "../T1/layers/sticker-letra.svg",
+    "note": "../T1/layers/note.svg",
+    "fonts": {
+      "display": "../T1/fonts/Bungee-Regular.ttf",
+      "lyric": "../T1/fonts/Sniglet-ExtraBold.ttf"
+    }
+  }
+}

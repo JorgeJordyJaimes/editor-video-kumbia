@@ -18,16 +18,21 @@ use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 use kumbia_render::{FichaLevel, Renderer, Skin};
 use kumbia_tags::{AudioInfo, LyricsStore};
 
-/// La plantilla viaja dentro del binario: una ventana mínima no puede depender
-/// de que exista una carpeta `templates/` al lado del ejecutable.
-const TEMPLATE_T1: &str = include_str!("../../../../templates/T1/manifest.json");
-const TEMPLATE_T3: &str = include_str!("../../../../templates/T3/manifest.json");
-
 /// Estado compartido de la ventana.
 #[derive(Default)]
 struct AppState {
-    session: Mutex<Option<Session>>,
+    session: Arc<Mutex<Option<Session>>>,
     cancel: Arc<AtomicBool>,
+    exporting: Arc<AtomicBool>,
+}
+
+/// Restaura la bandera de exportación aunque la función salga por error.
+struct ExportGuard(Arc<AtomicBool>);
+
+impl Drop for ExportGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
 }
 
 /// Todo lo que la ventana necesita de la canción abierta.
@@ -38,6 +43,7 @@ struct Session {
     template: Template,
     preview: Renderer,
     preview_width: u32,
+    peaks: Vec<f32>,
     params: Params,
     meta: Meta,
     fps: u32,
@@ -53,10 +59,20 @@ struct Params {
     /// `landscape` (16:9) o `vertical` (9:16).
     #[serde(default = "default_format")]
     format: String,
+    /// Identificador de la plantilla (`T1`, `T2`, `T5_SPLIT`, `T3`, ...).
+    #[serde(default)]
+    template: Option<String>,
+    /// Identificador de la fuente para la letra (`lilita_one`, `shrikhand`, `system:Arial`, ...).
+    #[serde(default = "default_font")]
+    font: String,
 }
 
 fn default_format() -> String {
     "landscape".into()
+}
+
+fn default_font() -> String {
+    "lilita_one".into()
 }
 
 impl Default for Params {
@@ -65,6 +81,8 @@ impl Default for Params {
             ficha: "full".into(),
             artwork: "breathe".into(),
             format: default_format(),
+            template: Some("T1".into()),
+            font: default_font(),
         }
     }
 }
@@ -131,13 +149,26 @@ fn load_project(audio: &str, info: &AudioInfo) -> ProjectFile {
     serde_json::from_str(&raw).unwrap_or(fallback)
 }
 
-fn parse_template(format: &str) -> Result<Template, String> {
-    let raw = if format == "vertical" {
-        TEMPLATE_T3
-    } else {
-        TEMPLATE_T1
-    };
-    serde_json::from_str(raw).map_err(|e| format!("plantilla inválida: {e}"))
+fn resolve_template_id(params: &Params) -> &str {
+    match params.template.as_deref().map(str::trim) {
+        Some(id) if !id.is_empty() => id,
+        _ if params.format == "vertical" => "T3",
+        _ => "T1",
+    }
+}
+
+fn parse_template(params: &Params) -> Result<Template, String> {
+    let id = resolve_template_id(params);
+    kumbia_render::embedded_template(id)
+        .or_else(|_| {
+            let fallback = if params.format == "vertical" {
+                "T3"
+            } else {
+                "T1"
+            };
+            kumbia_render::embedded_template(fallback)
+        })
+        .map_err(|e| e.to_string())
 }
 
 /// Resolución de trabajo según el formato.
@@ -174,174 +205,204 @@ fn build_preview(
     doc: &LyricDoc,
     template: &Template,
     info: &AudioInfo,
-    audio: &str,
+    peaks: &[f32],
     params: &Params,
     meta: &Meta,
     width: u32,
 ) -> Result<Renderer, String> {
     let spec = preview_spec(&params.format, width);
-    let skin = Skin::embedded();
-    let mut renderer = Renderer::new(skin.fonts(), spec, template, doc, info.duration_ms, &skin)
-        .map_err(|e| e.to_string())?
-        .with_bpm(info.bpm)
-        .with_options(
-            FichaLevel::parse(Some(&params.ficha)),
-            params.artwork == "breathe",
-        )
-        .with_media(meta, info.artwork.as_deref());
+    let skin = Skin::embedded_for(&template.id);
+    let lyric_font = kumbia_render::resolve_lyric_font(Some(&params.font));
+    let mut renderer = Renderer::new(
+        skin.fonts_for(&lyric_font),
+        spec,
+        template,
+        doc,
+        info.duration_ms,
+        &skin,
+    )
+    .map_err(|e| e.to_string())?
+    .with_bpm(meta.bpm.or(info.bpm))
+    .with_lyric_font(lyric_font)
+    .with_options(
+        FichaLevel::parse(Some(&params.ficha)),
+        params.artwork == "breathe",
+    )
+    .with_media(meta, info.artwork.as_deref());
 
-    if let Ok(peaks) = kumbia_render::waveform::analyze(std::path::Path::new(audio), 220) {
-        renderer = renderer.with_waveform(peaks);
+    if !peaks.is_empty() {
+        renderer = renderer.with_waveform(peaks.to_vec());
     }
     Ok(renderer)
 }
 
 #[tauri::command]
-fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectView, String> {
-    let info = kumbia_tags::FileStore
-        .read(std::path::Path::new(&path))
-        .map_err(|e| e.to_string())?;
+async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectView, String> {
+    let session_lock = Arc::clone(&state.session);
+    tauri::async_runtime::spawn_blocking(move || -> Result<ProjectView, String> {
+        let info = kumbia_tags::FileStore
+            .read(std::path::Path::new(&path))
+            .map_err(|e| e.to_string())?;
 
-    let text = info.lrc.clone().unwrap_or_default();
-    let doc = lrc::parse(&text);
-    let saved = load_project(&path, &info);
-    let template = parse_template(&saved.params.format)?;
+        let text = info.lrc.clone().unwrap_or_default();
+        let doc = lrc::parse(&text);
+        let saved = load_project(&path, &info);
+        let template = parse_template(&saved.params)?;
+        let peaks =
+            kumbia_render::waveform::analyze(std::path::Path::new(&path), 220).unwrap_or_default();
 
-    let marks_ms = doc
-        .stanzas
-        .iter()
-        .flatten()
-        .filter_map(|c| c.start_ms)
-        .collect::<Vec<_>>();
-
-    let preview = build_preview(
-        &doc,
-        &template,
-        &info,
-        &path,
-        &saved.params,
-        &saved.meta,
-        1200,
-    )?;
-
-    let view = ProjectView {
-        path: path.clone(),
-        title: info.title.clone(),
-        duration_ms: info.duration_ms,
-        has_lyrics: info.lrc.is_some(),
-        verses: doc.len(),
-        synced: doc
+        let marks_ms = doc
             .stanzas
             .iter()
             .flatten()
-            .filter(|c| c.is_synced())
-            .count(),
-        stanzas: doc.stanzas.len(),
-        first_line: doc
-            .stanzas
-            .first()
-            .and_then(|s| s.first())
-            .map(|c| c.text.clone()),
-        meta: saved.meta.clone(),
-        params: saved.params.clone(),
-        fps: saved.fps,
-        audio_bpm: info.bpm,
-        marks_ms,
-    };
+            .filter_map(|c| c.start_ms)
+            .collect::<Vec<_>>();
 
-    let mut slot = state.session.lock().map_err(|e| e.to_string())?;
-    *slot = Some(Session {
-        audio: path,
-        info,
-        doc,
-        template,
-        preview,
-        preview_width: 1200,
-        params: saved.params,
-        meta: saved.meta,
-        fps: saved.fps,
-    });
+        let preview = build_preview(
+            &doc,
+            &template,
+            &info,
+            &peaks,
+            &saved.params,
+            &saved.meta,
+            1200,
+        )?;
 
-    Ok(view)
+        let view = ProjectView {
+            path: path.clone(),
+            title: info.title.clone(),
+            duration_ms: info.duration_ms,
+            has_lyrics: info.lrc.is_some(),
+            verses: doc.len(),
+            synced: doc
+                .stanzas
+                .iter()
+                .flatten()
+                .filter(|c| c.is_synced())
+                .count(),
+            stanzas: doc.stanzas.len(),
+            first_line: doc
+                .stanzas
+                .first()
+                .and_then(|s| s.first())
+                .map(|c| c.text.clone()),
+            meta: saved.meta.clone(),
+            params: saved.params.clone(),
+            fps: saved.fps,
+            audio_bpm: info.bpm,
+            marks_ms,
+        };
+
+        let mut slot = session_lock.lock().map_err(|e| e.to_string())?;
+        *slot = Some(Session {
+            audio: path,
+            info,
+            doc,
+            template,
+            preview,
+            preview_width: 1200,
+            peaks,
+            params: saved.params,
+            meta: saved.meta,
+            fps: saved.fps,
+        });
+
+        Ok(view)
+    })
+    .await
+    .map_err(|e| format!("no se pudo abrir el audio: {e}"))?
 }
 
-/// Devuelve el fotograma del instante pedido como `data:` URL PNG.
+/// Devuelve el fotograma del instante pedido como bytes PNG crudos.
 #[tauri::command]
-fn preview_frame(
+async fn preview_frame(
     t_ms: i64,
     width: Option<u32>,
     state: State<'_, AppState>,
 ) -> Result<tauri::ipc::Response, String> {
-    let mut slot = state.session.lock().map_err(|e| e.to_string())?;
-    let session = slot.as_mut().ok_or("no hay canción abierta")?;
+    let session_lock = Arc::clone(&state.session);
+    tauri::async_runtime::spawn_blocking(move || -> Result<tauri::ipc::Response, String> {
+        let mut slot = session_lock.lock().map_err(|e| e.to_string())?;
+        let session = slot.as_mut().ok_or("no hay canción abierta")?;
 
-    // La previsualización se ajusta al tamaño real que ocupa en pantalla: si el
-    // usuario maximiza, se recompone a más resolución en vez de estirar un PNG
-    // chico (que es lo que se veía borroso).
-    if let Some(requested) = width {
-        let requested = requested.clamp(320, 1920);
-        if (requested as i64 - session.preview_width as i64).abs() > 80 {
-            session.preview = build_preview(
-                &session.doc,
-                &session.template,
-                &session.info,
-                &session.audio,
-                &session.params,
-                &session.meta,
-                requested,
-            )?;
-            session.preview_width = requested;
+        // La previsualización se ajusta al tamaño real que ocupa en pantalla: si el
+        // usuario maximiza, se recompone a más resolución en vez de estirar un PNG
+        // chico (que es lo que se veía borroso).
+        if let Some(requested) = width {
+            let requested = requested.clamp(320, 1920);
+            if (requested as i64 - session.preview_width as i64).abs() > 80 {
+                session.preview = build_preview(
+                    &session.doc,
+                    &session.template,
+                    &session.info,
+                    &session.peaks,
+                    &session.params,
+                    &session.meta,
+                    requested,
+                )?;
+                session.preview_width = requested;
+            }
         }
-    }
 
-    let raster = session.preview.compose(t_ms);
-    let png = raster
-        .pixmap
-        .encode_png()
-        .map_err(|e| format!("no se pudo codificar el fotograma: {e}"))?;
+        let raster = session.preview.compose(t_ms);
+        let png = raster
+            .pixmap
+            .encode_png()
+            .map_err(|e| format!("no se pudo codificar el fotograma: {e}"))?;
 
-    // Se devuelven los bytes crudos: la base64 suma un tercio de tamaño y una
-    // decodificación en cada fotograma, y eso se nota al reproducir.
-    Ok(tauri::ipc::Response::new(png))
+        // Se devuelven los bytes crudos: la base64 suma un tercio de tamaño y una
+        // decodificación en cada fotograma, y eso se nota al reproducir.
+        Ok(tauri::ipc::Response::new(png))
+    })
+    .await
+    .map_err(|e| format!("no se pudo generar la vista previa: {e}"))?
 }
 
 /// Reconstruye la previsualización con parámetros nuevos y guarda el proyecto.
 #[tauri::command]
-fn apply_params(
+async fn apply_params(
     params: Params,
     meta: Meta,
     fps: u32,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    let mut slot = state.session.lock().map_err(|e| e.to_string())?;
-    let session = slot.as_mut().ok_or("no hay canción abierta")?;
+    let session_lock = Arc::clone(&state.session);
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let mut slot = session_lock.lock().map_err(|e| e.to_string())?;
+        let session = slot.as_mut().ok_or("no hay canción abierta")?;
 
-    session.template = parse_template(&params.format)?;
+        session.template = parse_template(&params)?;
 
-    session.preview = build_preview(
-        &session.doc,
-        &session.template,
-        &session.info,
-        &session.audio,
-        &params,
-        &meta,
-        session.preview_width,
-    )?;
+        session.preview = build_preview(
+            &session.doc,
+            &session.template,
+            &session.info,
+            &session.peaks,
+            &params,
+            &meta,
+            session.preview_width,
+        )?;
 
-    session.params = params.clone();
-    session.meta = meta.clone();
-    session.fps = fps;
+        session.params = params.clone();
+        session.meta = meta.clone();
+        session.fps = fps;
 
-    let file = ProjectFile {
-        schema: 1,
-        meta,
-        params,
-        fps,
-    };
-    let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
-    std::fs::write(project_path(&session.audio), json).map_err(|e| e.to_string())?;
+        let file = ProjectFile {
+            schema: 1,
+            meta,
+            params,
+            fps,
+        };
+        let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
+        let target = project_path(&session.audio);
+        let tmp = target.with_extension("json.tmp");
+        std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+        std::fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
 
-    Ok(())
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("no se pudieron aplicar los parámetros: {e}"))?
 }
 
 #[tauri::command]
@@ -352,9 +413,16 @@ async fn export_clip(
     seconds: f64,
     out: String,
 ) -> Result<ClipSummary, String> {
-    if seconds <= 0.0 || seconds > 600.0 {
-        return Err("la duración del clip debe estar entre 0 y 600 segundos".into());
+    if !from_s.is_finite() || from_s < 0.0 {
+        return Err("el inicio del clip no puede ser negativo".into());
     }
+    if !seconds.is_finite() || seconds <= 0.0 || seconds > 3600.0 {
+        return Err("la duración del clip debe estar entre 0 y 3600 segundos".into());
+    }
+    if state.exporting.swap(true, Ordering::AcqRel) {
+        return Err("ya hay una exportación en curso".into());
+    }
+    let _guard = ExportGuard(Arc::clone(&state.exporting));
 
     // Se copia lo necesario y se suelta el candado: un render de minutos no debe
     // bloquear la previsualización.
@@ -379,13 +447,21 @@ async fn export_clip(
     if let Some(spec) = template.params.get_mut("artwork") {
         spec.default = serde_json::json!(params.artwork);
     }
+    template.params.insert(
+        "font".into(),
+        kumbia_core::ParamSpec {
+            kind: kumbia_core::template::ParamKind::Bool,
+            default: serde_json::json!(params.font),
+            label: "Tipografía".into(),
+        },
+    );
 
     let cancel = Arc::clone(&state.cancel);
     cancel.store(false, Ordering::Relaxed);
 
     let out_clone = out.clone();
     let handle = tauri::async_runtime::spawn_blocking(move || -> Result<ClipSummary, String> {
-        let skin = Skin::embedded();
+        let skin = Skin::embedded_for(&template.id);
         let spec = export_spec(&params.format, fps);
 
         let from_ms = (from_s * 1000.0) as i64;
@@ -397,7 +473,7 @@ async fn export_clip(
             audio_duration_ms: info.duration_ms,
             from_ms,
             to_ms: from_ms + (seconds * 1000.0) as i64,
-            bpm: info.bpm,
+            bpm: meta.bpm.or(info.bpm),
             meta: &meta,
             artwork: info.artwork.as_deref(),
             skin: &skin,
@@ -438,8 +514,23 @@ struct SystemReport {
 }
 
 #[tauri::command]
+fn list_templates() -> Vec<kumbia_render::TemplateOption> {
+    kumbia_render::template_catalog()
+}
+
+#[tauri::command]
+async fn list_fonts() -> Result<kumbia_render::FontCatalog, String> {
+    tauri::async_runtime::spawn_blocking(kumbia_render::font_catalog)
+        .await
+        .map_err(|e| format!("no se pudieron listar las fuentes: {e}"))
+}
+
+#[tauri::command]
 fn system_check() -> SystemReport {
-    match std::process::Command::new("ffmpeg").arg("-version").output() {
+    match std::process::Command::new("ffmpeg")
+        .arg("-version")
+        .output()
+    {
         Ok(out) if out.status.success() => SystemReport {
             ffmpeg: true,
             version: String::from_utf8_lossy(&out.stdout)
@@ -466,8 +557,71 @@ pub fn run() {
             apply_params,
             export_clip,
             cancel_export,
+            list_templates,
+            list_fonts,
             system_check
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plantillas_embebidas_son_validas_y_tienen_su_piel() {
+        for item in kumbia_render::template_catalog() {
+            let params = Params {
+                template: Some(item.id.clone()),
+                format: item.format.clone(),
+                ..Params::default()
+            };
+            let t = parse_template(&params).expect("la plantilla debe parsear");
+            assert!(t.validate().is_ok());
+            let expected_h = if item.format == "vertical" {
+                "1920"
+            } else {
+                "1080"
+            };
+            assert!(
+                Skin::embedded_for(&t.id).board_svg.contains(expected_h),
+                "{} no tiene pizarra para su formato",
+                t.id
+            );
+        }
+    }
+
+    #[test]
+    fn resoluciones_de_preview_y_exportacion() {
+        let p_land = preview_spec("landscape", 800);
+        assert_eq!((p_land.width, p_land.height), (800, 450));
+        let p_vert = preview_spec("vertical", 450);
+        assert_eq!((p_vert.width, p_vert.height), (450, 800));
+
+        let e_land = export_spec("landscape", 30);
+        assert_eq!((e_land.width, e_land.height, e_land.fps), (1920, 1080, 30));
+        let e_vert = export_spec("vertical", 60);
+        assert_eq!((e_vert.width, e_vert.height, e_vert.fps), (1080, 1920, 60));
+    }
+
+    #[test]
+    fn proyecto_inexistente_o_corrupto_cae_a_metadatos_del_audio() {
+        let info = AudioInfo {
+            lrc: None,
+            container: kumbia_tags::Container::Mp3,
+            duration_ms: 120_000,
+            bpm: Some(104),
+            album: Some("Sentimientos".into()),
+            year: Some(1982),
+            label: Some("Infopesa".into()),
+            catalog: Some("INF-1".into()),
+            artwork: None,
+            title: Some("Los obreros".into()),
+            artist: Some("Grupo Celeste".into()),
+        };
+        let loaded = load_project("no-existe-este-archivo.mp3", &info);
+        assert_eq!(loaded.meta.title.as_deref(), Some("Los obreros"));
+        assert_eq!(loaded.fps, 30);
+    }
 }

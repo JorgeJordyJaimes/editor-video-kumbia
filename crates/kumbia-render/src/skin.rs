@@ -15,6 +15,21 @@ use kumbia_paint::Fonts;
 use crate::RenderError;
 
 const DEFAULT_BOARD: &str = include_str!("../../../templates/T1/layers/board.svg");
+const T1_PIZARRA_BOARD: &str = include_str!("../../../templates/T1_PIZARRA/layers/board.svg");
+const T1_AMBIENTE_BOARD: &str = include_str!("../../../templates/T1_AMBIENTE/layers/board.svg");
+const T2_BOARD: &str = include_str!("../../../templates/T2/layers/board.svg");
+const T5_SPLIT_BOARD: &str = include_str!("../../../templates/T5_SPLIT/layers/board.svg");
+const T6_ASIMETRICA_BOARD: &str = include_str!("../../../templates/T6_ASIMETRICA/layers/board.svg");
+const T7_EDITORIAL_BOARD: &str = include_str!("../../../templates/T7_EDITORIAL/layers/board.svg");
+
+const T3_BOARD: &str = include_str!("../../../templates/T3/layers/board-vertical.svg");
+const T3_PIZARRA_BOARD: &str = include_str!("../../../templates/T3_PIZARRA/layers/board.svg");
+const T3_AMBIENTE_BOARD: &str = include_str!("../../../templates/T3_AMBIENTE/layers/board.svg");
+const T3_CARTEL_BOARD: &str = include_str!("../../../templates/T3_CARTEL/layers/board.svg");
+const T3_SPLIT_BOARD: &str = include_str!("../../../templates/T3_SPLIT/layers/board.svg");
+const T3_ASIMETRICA_BOARD: &str = include_str!("../../../templates/T3_ASIMETRICA/layers/board.svg");
+const T3_EDITORIAL_BOARD: &str = include_str!("../../../templates/T3_EDITORIAL/layers/board.svg");
+
 const DEFAULT_STICKER: &str = include_str!("../../../templates/T1/layers/sticker-letra.svg");
 const DEFAULT_NOTE: &str = include_str!("../../../templates/T1/layers/note.svg");
 const DEFAULT_WORDMARK: &[u8] = include_bytes!("../../../templates/T1/layers/wordmark.png");
@@ -47,6 +62,32 @@ impl Skin {
             display_font: DEFAULT_DISPLAY_FONT.to_vec(),
             lyric_font: DEFAULT_LYRIC_FONT.to_vec(),
         }
+    }
+
+    /// Piel embebida correspondiente al identificador de plantilla (`T1`, `T3`, …).
+    ///
+    /// Permite que la app de escritorio empaquete todas las plantillas dentro
+    /// del binario sin perder la pizarra propia de cada diseño.
+    pub fn embedded_for(template_id: &str) -> Self {
+        let mut skin = Self::embedded();
+        skin.board_svg = match template_id {
+            "T1_PIZARRA" => T1_PIZARRA_BOARD,
+            "T1_AMBIENTE" => T1_AMBIENTE_BOARD,
+            "T2" => T2_BOARD,
+            "T5_SPLIT" => T5_SPLIT_BOARD,
+            "T6_ASIMETRICA" => T6_ASIMETRICA_BOARD,
+            "T7_EDITORIAL" => T7_EDITORIAL_BOARD,
+            "T3" | "T3_POLAROID" => T3_BOARD,
+            "T3_PIZARRA" => T3_PIZARRA_BOARD,
+            "T3_AMBIENTE" => T3_AMBIENTE_BOARD,
+            "T3_CARTEL" => T3_CARTEL_BOARD,
+            "T3_SPLIT" => T3_SPLIT_BOARD,
+            "T3_ASIMETRICA" => T3_ASIMETRICA_BOARD,
+            "T3_EDITORIAL" => T3_EDITORIAL_BOARD,
+            _ => DEFAULT_BOARD,
+        }
+        .to_string();
+        skin
     }
 
     /// Carga la piel declarada por la plantilla.
@@ -94,6 +135,19 @@ impl Skin {
     /// Construye la colección de fuentes de esta piel.
     pub fn fonts(&self) -> Fonts {
         Fonts::from_data(&[&self.display_font, &self.lyric_font])
+    }
+
+    /// Construye la colección de fuentes añadiendo una tipografía elegida para la letra.
+    pub fn fonts_for(&self, lyric: &crate::LyricFont) -> Fonts {
+        let mut data: Vec<&[u8]> = vec![&self.display_font, &self.lyric_font];
+        if let Some(extra) = lyric.extra_bytes {
+            data.push(extra);
+        }
+        if lyric.use_system {
+            Fonts::from_data_with_system(&data)
+        } else {
+            Fonts::from_data(&data)
+        }
     }
 }
 
@@ -174,5 +228,13 @@ mod tests {
             skin.board_svg.contains("height=\"1920\""),
             "T3 debe usar su pizarra vertical, no la horizontal"
         );
+    }
+
+    #[test]
+    fn embedded_for_t3_usa_piel_vertical() {
+        let skin = Skin::embedded_for("T3");
+        assert!(skin.board_svg.contains("height=\"1920\""));
+        let default = Skin::embedded_for("T1");
+        assert!(default.board_svg.contains("height=\"1080\""));
     }
 }

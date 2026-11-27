@@ -51,10 +51,24 @@ pub fn analyze(path: &Path, buckets: usize) -> Result<Vec<f32>, RenderError> {
         return Ok(Vec::new());
     }
 
-    let per_bucket = (samples.len() as f32 / buckets as f32).ceil() as usize;
-    let mut peaks = Vec::with_capacity(buckets);
+    Ok(bucket_rms(&samples, buckets))
+}
 
-    for chunk in samples.chunks(per_bucket.max(1)) {
+/// Agrupa las muestras en `buckets` columnas exactas (o menos si hay menos muestras)
+/// usando RMS y normalizando contra el pico global.
+fn bucket_rms(samples: &[f32], buckets: usize) -> Vec<f32> {
+    if samples.is_empty() || buckets == 0 {
+        return Vec::new();
+    }
+
+    let len = samples.len();
+    let count = buckets.min(len);
+    let mut peaks = Vec::with_capacity(count);
+
+    for i in 0..count {
+        let start = i * len / count;
+        let end = ((i + 1) * len / count).max(start + 1).min(len);
+        let chunk = &samples[start..end];
         let sum: f32 = chunk.iter().map(|s| s * s).sum();
         peaks.push((sum / chunk.len() as f32).sqrt());
     }
@@ -67,7 +81,7 @@ pub fn analyze(path: &Path, buckets: usize) -> Result<Vec<f32>, RenderError> {
         }
     }
 
-    Ok(peaks)
+    peaks
 }
 
 #[cfg(test)]
@@ -77,5 +91,13 @@ mod tests {
     #[test]
     fn sin_columnas_no_hay_onda() {
         assert!(analyze(Path::new("no-existe.mp3"), 0).unwrap().is_empty());
+    }
+
+    #[test]
+    fn produce_la_cantidad_exacta_de_columnas() {
+        let samples: Vec<f32> = (0..441).map(|i| (i as f32 / 441.0).sin()).collect();
+        let peaks = bucket_rms(&samples, 220);
+        assert_eq!(peaks.len(), 220);
+        assert!(peaks.iter().all(|p| (0.0..=1.0).contains(p)));
     }
 }

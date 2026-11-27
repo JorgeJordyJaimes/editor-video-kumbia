@@ -351,6 +351,26 @@ Infopesa · 1982`.
 **Verificación:** 70 pruebas en verde, clippy limpio, la ventana levanta desde la
 raíz con `npm run dev`.
 
+## 2026-11-27 — Regla de escritura de la letra y comando `lint`
+
+**Por qué:** entre el 20 % y el 30 % de los versos de las tres canciones de
+prueba pasan de 28 caracteres. El motor los encoge para que entren, y pierden
+impacto.
+
+**Regla publicada** en `docs/uso.md`: hasta 24 caracteres por línea en 16:9 y
+18–20 en 9:16; una línea por respiración; cortar después de un signo, antes de
+una conjunción o en el espacio más cercano al centro; ninguna mitad por debajo
+del 30 %.
+
+**`kumbia lint <audio|.lrc> [--max N]`** lista las líneas que pasan el límite y
+propone el corte. La lógica de corte vive en `kumbia_core::lyrics::split_line`,
+así que el comando y un futuro corte automático en el renderizador usarán la
+misma regla.
+
+**Medición de los fixtures:** Recuerdos 9/29 líneas largas, Los obreros 8/30,
+Perdón amor 5/28. Con `--max 24` suben al 45 % de Los obreros: la regla es más
+estricta que lo que se venía escribiendo.
+
 ## Estado de la fase 1✅ Código, assets, instalador y documentación. Queda lo que requiere manos y
 máquinas:
 

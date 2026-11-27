@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <!-- Vertical Editorial (adapt. Starboy): banda neón lateral izquierda + panel oscuro traslúcido abajo. -->
+  <rect x="36" y="48" width="1008" height="1592" fill="#141414" opacity="0.72"/>
+
+  <!-- Banda vertical fluorescente izquierda -->
+  <rect x="36" y="48" width="38" height="1592" fill="#E8326E"/>
+  <rect x="36" y="48" width="38" height="460" fill="#C6F24B"/>
+  <rect x="36" y="1180" width="38" height="460" fill="#00B3A4"/>
+
+  <line x1="74" y1="48" x2="74" y2="1640" stroke="#F4EFE2" stroke-width="3" opacity="0.55"/>
+  <rect x="36" y="48" width="1008" height="1592" fill="none" stroke="#C6F24B" stroke-width="7"/>
+
+  <path transform="translate(968 1280) rotate(14)" fill="#F5E663" d="M0 -18 L4 -4 L18 0 L4 4 L0 18 L-4 4 L-18 0 L-4 -4 Z"/>
+</svg>

@@ -13,12 +13,23 @@
 //! rectángulos ya resueltos. Así se puede probar el dibujo con fotogramas
 //! dorados sin montar un proyecto entero.
 
-use std::sync::Arc;
+use std::collections::BTreeSet;
+use std::sync::{Arc, OnceLock};
 
 use resvg::tiny_skia::{Color, FilterQuality, Paint, Pixmap, PixmapPaint, Rect, Transform};
 use resvg::usvg;
 use resvg::usvg::fontdb;
 use thiserror::Error;
+
+/// Caché de fuentes del sistema para no re-escanear Windows en cada cambio de fuente.
+fn cached_system_db() -> &'static fontdb::Database {
+    static SYSTEM_DB: OnceLock<fontdb::Database> = OnceLock::new();
+    SYSTEM_DB.get_or_init(|| {
+        let mut db = fontdb::Database::new();
+        db.load_system_fonts();
+        db
+    })
+}
 
 /// Colección de fuentes con la que se rasteriza texto.
 ///
@@ -66,6 +77,46 @@ impl Fonts {
             }
         }
         Self { db: Arc::new(db) }
+    }
+
+    /// Combina fuentes empaquetadas con las fuentes instaladas en el sistema.
+    ///
+    /// Las empaquetadas se cargan encima para que `Bungee` y `Sniglet` sigan
+    /// disponibles para stickers, ficha y relojes aunque se elija una fuente de Windows.
+    pub fn from_data_with_system(fonts: &[&[u8]]) -> Self {
+        let mut db = cached_system_db().clone();
+        for data in fonts {
+            if !data.is_empty() {
+                db.load_font_data(data.to_vec());
+            }
+        }
+        Self { db: Arc::new(db) }
+    }
+
+    /// Lista ordenada y sin duplicados de las familias tipográficas instaladas en el sistema.
+    pub fn system_families() -> Vec<String> {
+        let mut names = BTreeSet::new();
+        for face in cached_system_db().faces() {
+            if let Some((family, _)) = face.families.first() {
+                let trimmed = family.trim();
+                if !trimmed.is_empty() && !trimmed.starts_with('@') {
+                    names.insert(trimmed.to_string());
+                }
+            }
+        }
+        names.into_iter().collect()
+    }
+
+    /// Lee el nombre de familia principal y el peso de un archivo TTF/OTF en memoria.
+    pub fn inspect_font(data: &[u8]) -> Option<(String, u16)> {
+        if data.is_empty() {
+            return None;
+        }
+        let mut db = fontdb::Database::new();
+        db.load_font_data(data.to_vec());
+        let face = db.faces().next()?;
+        let family = face.families.first()?.0.clone();
+        Some((family, face.weight.0))
     }
 
     /// Carga solo las fuentes indicadas. Es lo que usará el producto.
@@ -262,6 +313,45 @@ impl Raster {
         let mut raster = Raster::new(w, h);
         raster.pixmap.data_mut().copy_from_slice(img.as_raw());
         Ok(raster)
+    }
+
+    /// Genera un fondo ambiental cubriendo `width × height` con la imagen
+    /// desenfocada. Trabaja sobre una miniatura para ser instantáneo y sin bandas.
+    pub fn blurred_cover(
+        bytes: &[u8],
+        width: u32,
+        height: u32,
+        sigma: f32,
+    ) -> Result<Self, PaintError> {
+        let img = image::load_from_memory(bytes)
+            .map_err(|e| PaintError::Image(e.to_string()))?
+            .to_rgba8();
+        let (iw, ih) = img.dimensions();
+        if iw == 0 || ih == 0 {
+            return Err(PaintError::Image("imagen vacía".into()));
+        }
+
+        // Miniatura con proporción de salida (encuadre cover).
+        let target_w = 240u32;
+        let target_h =
+            (target_w as u64 * height.max(1) as u64 / width.max(1) as u64).clamp(1, 480) as u32;
+        let scale = f32::max(target_w as f32 / iw as f32, target_h as f32 / ih as f32);
+        let scaled_w = (iw as f32 * scale).ceil().max(target_w as f32) as u32;
+        let scaled_h = (ih as f32 * scale).ceil().max(target_h as f32) as u32;
+        let resized = image::imageops::resize(
+            &img,
+            scaled_w,
+            scaled_h,
+            image::imageops::FilterType::Triangle,
+        );
+        let cx = (scaled_w.saturating_sub(target_w)) / 2;
+        let cy = (scaled_h.saturating_sub(target_h)) / 2;
+        let cropped = image::imageops::crop_imm(&resized, cx, cy, target_w, target_h).to_image();
+        let blurred = image::imageops::fast_blur(&cropped, sigma);
+
+        let mut small = Raster::new(target_w, target_h);
+        small.pixmap.data_mut().copy_from_slice(blurred.as_raw());
+        Ok(small.resized(width.max(1), height.max(1)))
     }
 
     /// Recorta una subregión. Devuelve `None` si queda fuera del búfer.

@@ -13,7 +13,25 @@ type Meta = {
   bpm: number | null;
 };
 
-type Params = { ficha: string; artwork: string; format: string };
+type Params = {
+  ficha: string;
+  artwork: string;
+  format: string;
+  template: string | null;
+  font: string;
+};
+
+type TemplateOption = {
+  id: string;
+  name: string;
+  format: string;
+  has_ficha: boolean;
+  has_artwork: boolean;
+  counterpart: string;
+};
+
+type FontOption = { id: string; label: string };
+type FontCatalog = { bundled: FontOption[]; system: string[] };
 
 type ProjectView = {
   path: string;
@@ -68,16 +86,20 @@ const el = {
   pArtwork: $<HTMLSelectElement>("p-artwork"),
   pFps: $<HTMLSelectElement>("p-fps"),
   pFormat: $<HTMLSelectElement>("p-format"),
+  pTemplate: $<HTMLSelectElement>("p-template"),
+  pFont: $<HTMLSelectElement>("p-font"),
 };
 
 const audio = new Audio();
 audio.preload = "auto";
 
 let project: ProjectView | null = null;
+let templates: TemplateOption[] = [];
 let lastOut: string | null = null;
 let saving: number | null = null;
 let frameRequest = 0;
 let inFlight = false;
+let pendingFrame: number | null = null;
 let exporting = false;
 let playing = false;
 let lastFrameUrl: string | null = null;
@@ -108,9 +130,12 @@ function previewWidth(): number {
   return Math.min(cap, Math.max(400, full));
 }
 
-/** Pide el fotograma del cabezal. Descarta respuestas viejas y no acumula. */
-async function requestFrame(t: number) {
-  if (inFlight) return;
+/** Pide el fotograma del cabezal. Si `force` es true y hay uno en vuelo, encola el último. */
+async function requestFrame(t: number, force = false) {
+  if (inFlight) {
+    if (force) pendingFrame = t;
+    return;
+  }
   inFlight = true;
   const token = ++frameRequest;
   try {
@@ -139,7 +164,41 @@ async function requestFrame(t: number) {
     setStatus(`No se pudo previsualizar: ${e}`, "error");
   } finally {
     inFlight = false;
+    if (pendingFrame !== null) {
+      const next = pendingFrame;
+      pendingFrame = null;
+      void requestFrame(next);
+    }
   }
+}
+
+function populateTemplates(format: string, selectedId?: string | null) {
+  const list = templates.filter((t) => t.format === format);
+  if (list.length === 0) return;
+
+  el.pTemplate.innerHTML = "";
+  for (const t of list) {
+    const opt = document.createElement("option");
+    opt.value = t.id;
+    opt.textContent = t.name;
+    el.pTemplate.appendChild(opt);
+  }
+
+  const valid = selectedId && list.some((t) => t.id === selectedId) ? selectedId : list[0].id;
+  el.pTemplate.value = valid;
+}
+
+function syncFormatUi() {
+  const format = el.pFormat.value;
+  const current = templates.find((t) => t.id === el.pTemplate.value);
+  if (current && current.format !== format) {
+    populateTemplates(format, current.counterpart);
+  } else if (el.pTemplate.options.length <= 1 && templates.length > 0) {
+    populateTemplates(format, el.pTemplate.value);
+  }
+  const active = templates.find((t) => t.id === el.pTemplate.value);
+  el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
+  el.pArtwork.disabled = active ? !active.has_artwork : false;
 }
 
 function updateTime(t: number) {
@@ -149,20 +208,30 @@ function updateTime(t: number) {
 
 function scheduleSave() {
   if (!project) return;
+  syncFormatUi();
   if (saving !== null) window.clearTimeout(saving);
   saving = window.setTimeout(async () => {
     saving = null;
+    if (!project) return;
+    const params: Params = {
+      ficha: el.pFicha.value,
+      artwork: el.pArtwork.value,
+      format: el.pFormat.value,
+      template: el.pTemplate.value || null,
+      font: el.pFont.value,
+    };
+    const meta = readMeta();
+    const fps = Number(el.pFps.value);
     try {
       await invoke("apply_params", {
-        params: {
-          ficha: el.pFicha.value,
-          artwork: el.pArtwork.value,
-          format: el.pFormat.value,
-        },
-        meta: readMeta(),
-        fps: Number(el.pFps.value),
+        params,
+        meta,
+        fps,
       });
-      await requestFrame(Number(el.scrub.value));
+      project.params = params;
+      project.meta = meta;
+      project.fps = fps;
+      await requestFrame(Number(el.scrub.value), true);
       setStatus("Guardado.", "ok");
     } catch (e) {
       setStatus(`Error al guardar: ${e}`, "error");
@@ -171,15 +240,20 @@ function scheduleSave() {
 }
 
 function readMeta(): Meta {
-  const num = (v: string) => (v.trim() === "" ? null : Number(v));
+  const parseYear = (v: string) => {
+    const trimmed = v.trim();
+    if (trimmed === "") return null;
+    const n = Number(trimmed);
+    return Number.isInteger(n) && n >= 1900 && n <= 2100 ? n : null;
+  };
   return {
     title: el.mTitle.value.trim() || null,
     artist: el.mArtist.value.trim() || null,
     album: el.mAlbum.value.trim() || null,
-    year: num(el.mYear.value),
+    year: parseYear(el.mYear.value),
     label: el.mLabel.value.trim() || null,
-    catalog: null,
-    bpm: null,
+    catalog: project?.meta.catalog ?? null,
+    bpm: project?.meta.bpm ?? null,
   };
 }
 
@@ -280,7 +354,12 @@ el.pick.addEventListener("click", async () => {
     el.pFicha.value = view.params.ficha;
     el.pArtwork.value = view.params.artwork;
     el.pFormat.value = view.params.format;
+    const defaultId = view.params.format === "vertical" ? "T3" : "T1";
+    populateTemplates(view.params.format, view.params.template ?? defaultId);
+    ensureFontOption(view.params.font);
+    el.pFont.value = view.params.font;
     el.pFps.value = String(view.fps);
+    syncFormatUi();
 
     el.scrub.max = String(view.duration_ms);
     el.scrub.disabled = false;
@@ -327,12 +406,22 @@ el.scrub.addEventListener("input", () => {
     clockStart = performance.now();
     if (!audio.paused) audio.currentTime = t / 1000;
   }
-  void requestFrame(t);
+  void requestFrame(t, true);
 });
 
-[el.mArtist, el.mTitle, el.mAlbum, el.mYear, el.mLabel, el.pFicha, el.pArtwork, el.pFps, el.pFormat].forEach(
-  (input) => input.addEventListener("change", scheduleSave),
-);
+[
+  el.mArtist,
+  el.mTitle,
+  el.mAlbum,
+  el.mYear,
+  el.mLabel,
+  el.pFicha,
+  el.pArtwork,
+  el.pFps,
+  el.pFormat,
+  el.pTemplate,
+  el.pFont,
+].forEach((input) => input.addEventListener("change", scheduleSave));
 
 let resizeTimer: number | null = null;
 window.addEventListener("resize", () => {
@@ -340,22 +429,26 @@ window.addEventListener("resize", () => {
   if (resizeTimer !== null) window.clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(() => {
     resizeTimer = null;
-    void requestFrame(Number(el.scrub.value));
+    void requestFrame(Number(el.scrub.value), true);
   }, 250);
 });
 
 el.export.addEventListener("click", async () => {
-  if (!project) return;
+  if (!project || exporting) return;
 
-  const fromS = Number(el.from.value) || 0;
-  const toS = Number(el.to.value) || 0;
+  const fromS = Number(el.from.value);
+  const toS = Number(el.to.value);
+  if (!Number.isFinite(fromS) || !Number.isFinite(toS) || fromS < 0) {
+    setStatus("El tiempo inicial debe ser mayor o igual a 0.", "error");
+    return;
+  }
   const seconds = toS - fromS;
   if (seconds <= 0) {
     setStatus("El final debe ser mayor que el inicio.", "error");
     return;
   }
 
-  const base = (project.title ?? "clip").replace(/[\\/:*?"<>|]/g, "_");
+  const base = (project.meta.title ?? project.title ?? "clip").replace(/[\\/:*?"<>|]/g, "_");
   const out = await save({
     defaultPath: `${base}.mp4`,
     filters: [{ name: "Video", extensions: ["mp4"] }],
@@ -364,6 +457,7 @@ el.export.addEventListener("click", async () => {
 
   stopPlayback();
   exporting = true;
+  el.pick.disabled = true;
   el.export.disabled = true;
   el.cancel.classList.remove("hidden");
   el.open.classList.add("hidden");
@@ -389,7 +483,8 @@ el.export.addEventListener("click", async () => {
     el.progress.style.width = "0%";
   } finally {
     exporting = false;
-    el.export.disabled = false;
+    el.pick.disabled = false;
+    el.export.disabled = !project || !project.has_lyrics || !ffmpegOk;
     el.cancel.classList.add("hidden");
   }
 });
@@ -429,6 +524,66 @@ window.addEventListener("keydown", (event) => {
   if (playing) stopPlayback();
   else startPlayback();
 });
+
+function ensureFontOption(value: string) {
+  if (!value) return;
+  const exists = Array.from(el.pFont.options).some((opt) => opt.value === value);
+  if (exists) return;
+  const opt = document.createElement("option");
+  opt.value = value;
+  opt.textContent = value.startsWith("system:") ? value.slice(7) : value;
+  el.pFont.appendChild(opt);
+}
+
+/** Carga las plantillas disponibles al arrancar. */
+(async () => {
+  try {
+    templates = await invoke<TemplateOption[]>("list_templates");
+    const active = project as ProjectView | null;
+    const format = active?.params.format ?? el.pFormat.value;
+    const selected = active?.params.template ?? (format === "vertical" ? "T3" : "T1");
+    populateTemplates(format, selected);
+    syncFormatUi();
+  } catch {
+    // Mantiene la opción por defecto si falla la carga.
+  }
+})();
+
+/** Carga el catálogo de fuentes empaquetadas y del sistema al arrancar. */
+(async () => {
+  try {
+    const catalog = await invoke<FontCatalog>("list_fonts");
+    const current = (project as ProjectView | null)?.params.font ?? el.pFont.value;
+    el.pFont.innerHTML = "";
+
+    const recGroup = document.createElement("optgroup");
+    recGroup.label = "Recomendadas (empaquetadas)";
+    for (const f of catalog.bundled) {
+      const opt = document.createElement("option");
+      opt.value = f.id;
+      opt.textContent = f.label;
+      recGroup.appendChild(opt);
+    }
+    el.pFont.appendChild(recGroup);
+
+    if (catalog.system.length > 0) {
+      const sysGroup = document.createElement("optgroup");
+      sysGroup.label = "Fuentes de Windows";
+      for (const family of catalog.system) {
+        const opt = document.createElement("option");
+        opt.value = `system:${family}`;
+        opt.textContent = family;
+        sysGroup.appendChild(opt);
+      }
+      el.pFont.appendChild(sysGroup);
+    }
+
+    ensureFontOption(current);
+    el.pFont.value = current;
+  } catch {
+    // Mantiene la opción por defecto si falla la enumeración.
+  }
+})();
 
 /** Comprueba al arrancar que FFmpeg esté disponible. */
 (async () => {

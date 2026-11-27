@@ -54,7 +54,7 @@
 
 | ID | Requerimiento | Estado |
 |---|---|---|
-| RF-15 | Ficha: artista, año, álbum/LP, sello, nº de catálogo, BPM. **Fuera:** contador de estrofas y timestamps. | confirmado |
+| RF-15 | Ficha: artista, título, álbum/LP, sello, año. **Fuera:** contador de estrofas, timestamps, nº de catálogo y BPM visible (el BPM del tag sigue gobernando el latido de la nota). | confirmado |
 | RF-16 | Ficha leída de los tags, con **edición manual** de respaldo. | confirmado |
 | RF-17 | **Tolerancia a datos faltantes**: el campo ausente se omite y el layout se reacomoda. Nunca "Año: —". | confirmado |
 | RF-18 | **Wordmark Kumbia Sound** en todos los videos, posición fija. Requiere PNG con transparencia. | confirmado |

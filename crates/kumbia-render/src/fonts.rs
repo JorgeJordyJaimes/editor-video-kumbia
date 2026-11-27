@@ -1,0 +1,222 @@
+//! Catálogo de tipografías empaquetadas y soporte para fuentes del sistema.
+//!
+//! Cada fuente recomendada viaja embebida en el binario para mantener
+//! determinismo entre máquinas, y el usuario también puede elegir cualquier
+//! familia instalada en Windows mediante el prefijo `system:`.
+
+use kumbia_paint::Fonts;
+use serde::Serialize;
+
+const LILITA_ONE: &[u8] = include_bytes!("../../../assets/fonts/LilitaOne-Regular.ttf");
+const SHRIKHAND: &[u8] = include_bytes!("../../../assets/fonts/Shrikhand-Regular.ttf");
+const CHICLE: &[u8] = include_bytes!("../../../assets/fonts/Chicle-Regular.ttf");
+const TITAN_ONE: &[u8] = include_bytes!("../../../assets/fonts/TitanOne-Regular.ttf");
+const LUCKIEST_GUY: &[u8] = include_bytes!("../../../assets/fonts/LuckiestGuy-Regular.ttf");
+const BANGERS: &[u8] = include_bytes!("../../../assets/fonts/Bangers-Regular.ttf");
+const KNEWAVE: &[u8] = include_bytes!("../../../assets/fonts/Knewave-Regular.ttf");
+const PERMANENT_MARKER: &[u8] = include_bytes!("../../../assets/fonts/PermanentMarker-Regular.ttf");
+const PAYTONE_ONE: &[u8] = include_bytes!("../../../assets/fonts/PaytoneOne-Regular.ttf");
+const RIGHTEOUS: &[u8] = include_bytes!("../../../assets/fonts/Righteous-Regular.ttf");
+const ARCHIVO_BLACK: &[u8] = include_bytes!("../../../assets/fonts/ArchivoBlack-Regular.ttf");
+const ANTON: &[u8] = include_bytes!("../../../assets/fonts/Anton-Regular.ttf");
+const BUNGEE: &[u8] = include_bytes!("../../../templates/T1/fonts/Bungee-Regular.ttf");
+const SNIGLET: &[u8] = include_bytes!("../../../templates/T1/fonts/Sniglet-ExtraBold.ttf");
+
+/// Fuente recomendada empaquetada con el motor.
+pub struct FontPreset {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub data: &'static [u8],
+}
+
+/// Colección completa de fuentes recomendadas para chicha, cartel y lectura.
+pub const LYRIC_FONTS: &[FontPreset] = &[
+    FontPreset {
+        id: "lilita_one",
+        label: "Lilita One — cartel con fuerza",
+        data: LILITA_ONE,
+    },
+    FontPreset {
+        id: "shrikhand",
+        label: "Shrikhand — chicha retro",
+        data: SHRIKHAND,
+    },
+    FontPreset {
+        id: "chicle",
+        label: "Chicle — condensada latina",
+        data: CHICLE,
+    },
+    FontPreset {
+        id: "titan_one",
+        label: "Titan One — cartel grueso",
+        data: TITAN_ONE,
+    },
+    FontPreset {
+        id: "luckiest_guy",
+        label: "Luckiest Guy — afiche callejero",
+        data: LUCKIEST_GUY,
+    },
+    FontPreset {
+        id: "bangers",
+        label: "Bangers — rótulo expresivo",
+        data: BANGERS,
+    },
+    FontPreset {
+        id: "knewave",
+        label: "Knewave — pincel rotulado",
+        data: KNEWAVE,
+    },
+    FontPreset {
+        id: "permanent_marker",
+        label: "Permanent Marker — marcador",
+        data: PERMANENT_MARKER,
+    },
+    FontPreset {
+        id: "paytone_one",
+        label: "Paytone One — redonda firme",
+        data: PAYTONE_ONE,
+    },
+    FontPreset {
+        id: "righteous",
+        label: "Righteous — geométrica retro",
+        data: RIGHTEOUS,
+    },
+    FontPreset {
+        id: "archivo_black",
+        label: "Archivo Black — lectura sólida",
+        data: ARCHIVO_BLACK,
+    },
+    FontPreset {
+        id: "anton",
+        label: "Anton — condensada alta",
+        data: ANTON,
+    },
+    FontPreset {
+        id: "bungee",
+        label: "Bungee — display cuadrada",
+        data: BUNGEE,
+    },
+    FontPreset {
+        id: "sniglet",
+        label: "Sniglet — redonda original",
+        data: SNIGLET,
+    },
+];
+
+/// Configuración tipográfica resuelta para las líneas de letra.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LyricFont {
+    pub family: String,
+    pub weight: u16,
+    pub extra_bytes: Option<&'static [u8]>,
+    pub use_system: bool,
+}
+
+impl Default for LyricFont {
+    fn default() -> Self {
+        Self {
+            family: "Sniglet".into(),
+            weight: 800,
+            extra_bytes: None,
+            use_system: false,
+        }
+    }
+}
+
+/// Opción serializable para el selector de la interfaz.
+#[derive(Debug, Clone, Serialize)]
+pub struct FontOption {
+    pub id: String,
+    pub label: String,
+}
+
+/// Catálogo completo de fuentes disponibles para la interfaz.
+#[derive(Debug, Clone, Serialize)]
+pub struct FontCatalog {
+    pub bundled: Vec<FontOption>,
+    pub system: Vec<String>,
+}
+
+/// Resuelve un identificador (`"lilita_one"`, `"system:Impact"`, etc.) a su fuente real.
+pub fn resolve_lyric_font(spec: Option<&str>) -> LyricFont {
+    let Some(raw) = spec.map(str::trim).filter(|s| !s.is_empty()) else {
+        return LyricFont::default();
+    };
+
+    if let Some(family) = raw.strip_prefix("system:") {
+        let family = family.trim();
+        if !family.is_empty() {
+            return LyricFont {
+                family: family.to_string(),
+                weight: 700,
+                extra_bytes: None,
+                use_system: true,
+            };
+        }
+    }
+
+    if let Some(preset) = LYRIC_FONTS.iter().find(|p| p.id == raw) {
+        if let Some((family, weight)) = Fonts::inspect_font(preset.data) {
+            return LyricFont {
+                family,
+                weight,
+                extra_bytes: Some(preset.data),
+                use_system: false,
+            };
+        }
+    }
+
+    LyricFont::default()
+}
+
+/// Devuelve todas las fuentes recomendadas empaquetadas y las instaladas en el sistema.
+pub fn font_catalog() -> FontCatalog {
+    let bundled = LYRIC_FONTS
+        .iter()
+        .map(|p| FontOption {
+            id: p.id.to_string(),
+            label: p.label.to_string(),
+        })
+        .collect();
+    let system = Fonts::system_families();
+    FontCatalog { bundled, system }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kumbia_paint::rasterize;
+
+    #[test]
+    fn todas_las_fuentes_empaquetadas_se_inspeccionan_y_rasterizan() {
+        for preset in LYRIC_FONTS {
+            let resolved = resolve_lyric_font(Some(preset.id));
+            assert!(
+                !resolved.use_system,
+                "{} no debería requerir sistema",
+                preset.id
+            );
+            let fonts = Fonts::from_data(&[preset.data]);
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200">
+  <text x="20" y="140" font-family="{}" font-weight="{}" font-size="90" fill="#F4EFE2">Kumbia ñá¡!</text>
+</svg>"##,
+                resolved.family, resolved.weight
+            );
+            let raster = rasterize(&fonts, &svg).expect("debe rasterizar");
+            assert!(
+                raster.ink_bbox().is_some(),
+                "la fuente {} ({}) no produjo tinta",
+                preset.id,
+                resolved.family
+            );
+        }
+    }
+
+    #[test]
+    fn resuelve_fuente_del_sistema() {
+        let f = resolve_lyric_font(Some("system:Arial"));
+        assert!(f.use_system);
+        assert_eq!(f.family, "Arial");
+    }
+}

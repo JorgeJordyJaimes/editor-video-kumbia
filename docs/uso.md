@@ -33,11 +33,11 @@ Si lo ejecutas dentro de `apps/desktop` también funciona, pero **desde la raíz
 
 1. **Elegir canción…** — abre el diálogo y lee el archivo.
    La app muestra cuántos versos encontró y cuántos están sincronizados. Si el archivo no tiene letra, lo dice y no deja exportar.
-2. **Mover el cabezal** — la barra bajo la previsualización recorre todo el tema y el fotograma se actualiza al instante.
-3. **Revisar la ficha** — título, artista, álbum, año, BPM, sello y catálogo. Lo que falte simplemente no se dibuja; no hay huecos ni rótulos vacíos.
+2. **Previsualizar y recorrer** — el botón de play (o la barra espaciadora) reproduce el audio sincronizado con el video, y el deslizador bajo el cuadro permite saltar a cualquier instante al instante.
+3. **Revisar la ficha** — artista, título, álbum, sello y año. Lo que falte simplemente no se dibuja; no hay huecos ni rótulos vacíos.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
-5. **Ajustar parámetros** — nivel de ficha, si la portada respira, 30 o 60 fps.
-6. **Elegir el fragmento** — *Desde* y *Duración*. Para un short, unos 30 segundos desde el coro.
+5. **Ajustar parámetros** — nivel de ficha (en 16:9), si la portada respira, 30 o 60 fps.
+6. **Elegir el fragmento** — *Desde* y *Hasta* (por defecto abarca todo el tema). Para un short, marca un fragmento de unos 30 segundos desde el coro.
 7. **Exportar…** — eliges dónde guardar. La barra muestra el avance real y hay botón de cancelar.
 8. **Abrir video** — reproduce el resultado con el reproductor del sistema.
 
@@ -46,6 +46,37 @@ Si lo ejecutas dentro de `apps/desktop` también funciona, pero **desde la raíz
 - Los cambios de ficha y parámetros se guardan solos en **`<audio>.kumbia.json`**, al lado del archivo de música.
 - **El audio y sus etiquetas nunca se tocan.** La app solo lee de ellos.
 - Si borras el `.kumbia.json`, la próxima apertura vuelve a leer todo de los tags.
+
+## Cómo escribir la letra
+
+El motor ajusta el tamaño de la letra para que entre, así que **más caracteres = letra más chica**. La columna mide la mitad del cuadro y el tamaño se reduce de forma proporcional.
+
+| Caracteres | Resultado |
+|---|---|
+| hasta 24 | tamaño completo, máximo impacto |
+| 25–30 | ~15 % más chica, todavía bien |
+| 31–40 | hasta 40 % más chica |
+| más de 40 | parece subtítulo de noticiero |
+
+**Regla: una línea, una respiración.** Si no la puedes cantar de un aire, son dos líneas.
+
+Al partir, en este orden:
+
+1. **Después de un signo** (`, . ? ! …`), si deja las dos mitades equilibradas.
+2. **Antes de una conjunción o preposición** (`que`, `y`, `pero`, `para`, `con`, `sin`, `de`, `en`, `a`, `por`).
+3. **En el espacio más cercano al centro.**
+
+Nunca separes un artículo de su sustantivo, una preposición de su objeto, ni un nombre propio. Apunta a que ninguna mitad pase del 60 % del total.
+
+En **9:16** sé más estricto: 18–20 caracteres. La letra compite con la portada y el cuadro es más angosto.
+
+### Revisar antes de exportar
+
+```powershell
+cargo run -p kumbia-cli -- lint "fixtures/cancion.mp3" --max 24
+```
+
+Lista las líneas que pasan del límite con un corte sugerido. Hacerlo en el LRC es mejor que dejarlo al renderizador: cada línea partida lleva su propio tiempo, así que además mejora la sincronización.
 
 ## Formatos de salida
 
@@ -80,7 +111,6 @@ La previsualización es instantánea porque se compone a media resolución.
 
 ## Limitaciones conocidas
 
-- **No reproduce solo.** Se previsualiza moviendo el cabezal, no hay botón de play continuo.
 - **Solo dos plantillas.** `T1` horizontal y `T3` vertical. `T2` (cartel) y las rockolas son fase 2.
 - **Sin detección automática de letra.** Si el tag no tiene LRC, no hay video.
 - **Sin gestión de plantillas en la interfaz.** Las plantillas viajan dentro del programa.

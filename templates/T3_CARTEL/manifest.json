@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "id": "T3_CARTEL",
+  "name": "Vertical Cartel (sin portada)",
+  "version": "0.1.0",
+  "checksum": "",
+  "format": { "width": 1080, "height": 1920, "fps": [30, 60] },
+  "ficha_align": "center",
+  "sticker": false,
+  "regions": {
+    "ficha": { "x": 0.08, "y": 0.125, "w": 0.84, "h": 0.13 },
+    "progress": { "x": 0.08, "y": 0.275, "w": 0.84, "h": 0.026 },
+    "lyric": { "x": 0.07, "y": 0.33, "w": 0.86, "h": 0.43 },
+    "wordmark": { "x": 0.66, "y": 0.78, "w": 0.22, "h": 0.058 }
+  },
+  "params": {
+    "ficha": {
+      "kind": { "type": "choice", "options": ["full", "minimal", "hidden"] },
+      "default": "full",
+      "label": "Ficha"
+    }
+  },
+  "safe_area": { "top": 0, "right": 0.1, "bottom": 0.15, "left": 0 },
+  "fonts": ["display", "lyric"],
+  "skin": {
+    "board": "layers/board.svg",
+    "wordmark": "../T1/layers/wordmark.png",
+    "sticker": "../T1/layers/sticker-letra.svg",
+    "note": "../T1/layers/note.svg",
+    "fonts": {
+      "display": "../T1/fonts/Bungee-Regular.ttf",
+      "lyric": "../T1/fonts/Sniglet-ExtraBold.ttf"
+    }
+  }
+}

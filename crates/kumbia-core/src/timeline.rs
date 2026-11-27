@@ -16,7 +16,7 @@
 //! los intervalos entre versos: es la misma lógica que usan las estrofas, y por
 //! eso los dos sistemas no se contradicen.
 
-use crate::lyrics::{Cue, LyricDoc};
+use crate::lyrics::{Cue, CueKind, LyricDoc};
 
 /// Un hueco más corto que esto nunca muestra la nota: parpadearía.
 pub const NOTE_MIN_GAP_MS: i64 = 8_000;
@@ -143,8 +143,24 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
     let start = cue.start_ms.unwrap_or(0);
     let next = cues.get(index + 1).map(|c| c.start_ms.unwrap_or(0));
     let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS);
-    let end = estimated_end(start, next, median, cue.text.chars().count());
     let threshold = note_threshold_ms(doc);
+
+    // Una marca instrumental explícita (`♪`) nunca se muestra como verso.
+    if cue.kind == CueKind::Instrumental {
+        return match next {
+            Some(next_start) => Display::Gap {
+                since_ms: start,
+                until_ms: next_start,
+                show_note: next_start - start >= NOTE_MIN_GAP_MS,
+            },
+            None => Display::Tail {
+                since_ms: start,
+                outro: duration_ms > 0 && t_ms >= duration_ms - OUTRO_MS,
+            },
+        };
+    }
+
+    let end = estimated_end(start, next, median, cue.text.chars().count());
 
     if t_ms < end {
         return Display::Active(cue.clone());
@@ -283,6 +299,22 @@ mod tests {
         match display_at(&d, 60_000, 30_000) {
             Display::Tail { .. } => {}
             other => panic!("esperaba cola, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn la_marca_instrumental_no_se_canta_como_verso() {
+        let d = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:26.00] Dos\n");
+        match display_at(&d, 60_000, 15_000) {
+            Display::Gap {
+                show_note,
+                since_ms,
+                until_ms,
+            } => {
+                assert!(show_note);
+                assert_eq!((since_ms, until_ms), (14_000, 26_000));
+            }
+            other => panic!("esperaba hueco instrumental, llegó {other:?}"),
         }
     }
 }

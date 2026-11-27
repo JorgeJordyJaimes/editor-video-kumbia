@@ -216,10 +216,13 @@ pub fn parse_timestamp(raw: &str) -> Option<i64> {
     // En `mm:ss:xx` la tercera parte eran centésimas, no segundos.
     if parts.len() == 3 && fraction.is_none() {
         let cs = num(parts[2])?;
+        if s > 59 || cs > 99 {
+            return None;
+        }
         return Some(((m * 60 + s) * 1000 + cs * 10) as i64);
     }
 
-    if m > 59 || s > 59 {
+    if (parts.len() == 3 && m > 59) || s > 59 {
         return None;
     }
     Some((((h * 60 + m) * 60 + s) * 1000 + frac_ms) as i64)
@@ -253,6 +256,7 @@ mod tests {
         assert_eq!(parse_timestamp("00:12:45"), Some(12_450));
         assert_eq!(parse_timestamp("00:12"), Some(12_000));
         assert_eq!(parse_timestamp("01:02:03.50"), Some(3_723_500));
+        assert_eq!(parse_timestamp("65:10.00"), Some(3_910_000));
     }
 
     #[test]

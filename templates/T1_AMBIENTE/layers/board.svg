@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <!-- Marco chicha traslúcido: deja respirar la portada difuminada detrás. -->
+  <rect x="64" y="56" width="1792" height="968" rx="22" fill="#101010" opacity="0.58"/>
+  <rect x="64" y="56" width="1792" height="968" rx="22" fill="none" stroke="#F4EFE2" stroke-width="2" opacity="0.16"/>
+
+  <!-- Bandas cortas de color en las esquinas -->
+  <polygon fill="#E8326E" opacity="0.9" points="0,0 440,0 410,48 260,34 120,52 0,38"/>
+  <polygon fill="#00B3A4" opacity="0.9" points="1480,0 1920,0 1920,42 1780,54 1640,32 1500,48"/>
+  <polygon fill="#F5E663" opacity="0.9" points="0,1080 420,1080 390,1034 250,1048 110,1030 0,1044"/>
+  <polygon fill="#FF7A29" opacity="0.9" points="1500,1080 1920,1080 1920,1040 1770,1028 1630,1048 1520,1034"/>
+
+  <!-- Borde pintado chicha -->
+  <path d="M74 66 L1846 62 L1848 1012 L72 1016 Z" fill="none" stroke="#C6F24B" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M84 76 L1836 72 L1838 1002 L82 1006 Z" fill="none" stroke="#00B3A4" stroke-width="2.5" stroke-linejoin="round" opacity="0.7"/>
+
+  <!-- Adornos -->
+  <path transform="translate(116 144) rotate(14)" fill="#F5E663" d="M0 -24 L6 -6 L24 0 L6 6 L0 24 L-6 6 L-24 0 L-6 -6 Z"/>
+  <path transform="translate(1796 900) rotate(-12)" fill="#E8326E" d="M0 -22 L5 -5 L22 0 L5 5 L0 22 L-5 5 L-22 0 L-5 -5 Z"/>
+  <path d="M1016 82 q 18 14 36 0 q 18 -14 36 0" fill="none" stroke="#FF7A29" stroke-width="6" stroke-linecap="round"/>
+</svg>
