@@ -501,6 +501,63 @@ async fn export_clip(
         .map_err(|e| format!("el render se interrumpió: {e}"))?
 }
 
+/// Una línea que pasa del límite, con su corte sugerido.
+#[derive(Serialize)]
+struct LintItem {
+    index: usize,
+    chars: usize,
+    text: String,
+    first: Option<String>,
+    second: Option<String>,
+    start_ms: i64,
+}
+
+/// Resultado de revisar la letra.
+#[derive(Serialize)]
+struct LintReport {
+    total: usize,
+    max: u32,
+    items: Vec<LintItem>,
+}
+
+/// Revisa el largo de las líneas de la canción abierta.
+///
+/// Misma regla que `kumbia lint` en la consola: `kumbia_core::lyrics::split_line`.
+#[tauri::command]
+fn lint_lyrics(max: u32, state: State<'_, AppState>) -> Result<LintReport, String> {
+    let slot = state.session.lock().map_err(|e| e.to_string())?;
+    let session = slot.as_ref().ok_or("no hay canción abierta")?;
+
+    let cues: Vec<&kumbia_core::Cue> = session.doc.stanzas.iter().flatten().collect();
+    let max = max.clamp(10, 60) as usize;
+
+    let items = cues
+        .iter()
+        .enumerate()
+        .filter(|(_, cue)| cue.text.chars().count() > max)
+        .map(|(index, cue)| {
+            let (first, second) = match kumbia_core::lyrics::split_line(&cue.text) {
+                Some((a, b)) => (Some(a), Some(b)),
+                None => (None, None),
+            };
+            LintItem {
+                index,
+                chars: cue.text.chars().count(),
+                text: cue.text.clone(),
+                first,
+                second,
+                start_ms: cue.start_ms.unwrap_or(0),
+            }
+        })
+        .collect();
+
+    Ok(LintReport {
+        total: cues.len(),
+        max: max as u32,
+        items,
+    })
+}
+
 #[tauri::command]
 fn cancel_export(state: State<'_, AppState>) {
     state.cancel.store(true, Ordering::Relaxed);
@@ -559,6 +616,7 @@ pub fn run() {
             cancel_export,
             list_templates,
             list_fonts,
+            lint_lyrics,
             system_check
         ])
         .run(tauri::generate_context!())

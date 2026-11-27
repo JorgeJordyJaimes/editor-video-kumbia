@@ -602,3 +602,110 @@ function ensureFontOption(value: string) {
     // Si la comprobación falla, no se bloquea nada: el error real aparecerá al exportar.
   }
 })();
+
+// --- revisión de letra -----------------------------------------------------
+// Se añade al final y no toca el resto: usa las funciones y el estado que ya
+// existen en este módulo.
+
+type LintItem = {
+  index: number;
+  chars: number;
+  text: string;
+  first: string | null;
+  second: string | null;
+  start_ms: number;
+};
+
+type LintReport = { total: number; max: number; items: LintItem[] };
+
+const lintBtn = document.getElementById("lint") as HTMLButtonElement | null;
+const lintPanel = document.getElementById("lint-panel");
+const lintList = document.getElementById("lint-list");
+const lintSub = document.getElementById("lint-sub");
+const lintTitle = document.getElementById("lint-title");
+const lintClose = document.getElementById("lint-close");
+
+function closeLint() {
+  lintPanel?.classList.add("hidden");
+}
+
+function seekTo(ms: number) {
+  stopPlayback();
+  el.scrub.value = String(Math.round(ms));
+  el.time.textContent = mmss(ms);
+  void requestFrame(ms);
+}
+
+async function openLint() {
+  if (!project) {
+    setStatus("Abre una canción primero.", "error");
+    return;
+  }
+  if (!lintPanel || !lintList || !lintSub || !lintTitle) return;
+
+  const max = el.pFormat.value === "vertical" ? 20 : 26;
+
+  try {
+    const report = await invoke<LintReport>("lint_lyrics", { max });
+    lintList.innerHTML = "";
+
+    lintTitle.textContent =
+      report.items.length === 0
+        ? "La letra está bien"
+        : `Líneas largas — ${report.items.length} de ${report.total}`;
+
+    lintSub.textContent =
+      report.items.length === 0
+        ? `Ninguna línea pasa de ${report.max} caracteres.`
+        : `Límite: ${report.max} caracteres. Toca una línea para ir a ese momento del video.`;
+
+    for (const item of report.items) {
+      const row = document.createElement("button");
+      row.className = "lint-item";
+
+      const count = document.createElement("span");
+      count.className = "lint-count";
+      count.textContent = `${item.chars} car.`;
+
+      const body = document.createElement("span");
+      body.className = "lint-body";
+
+      const text = document.createElement("span");
+      text.className = "lint-text";
+      text.textContent = item.text;
+      body.appendChild(text);
+
+      if (item.first && item.second) {
+        const split = document.createElement("span");
+        split.className = "lint-split";
+        split.textContent = `${item.first}\n${item.second}`;
+        body.appendChild(split);
+      }
+
+      const here = document.createElement("span");
+      here.className = "lint-here";
+      here.textContent = mmss(item.start_ms);
+      body.appendChild(here);
+
+      row.append(count, body);
+      row.addEventListener("click", () => {
+        seekTo(item.start_ms);
+        closeLint();
+      });
+      lintList.appendChild(row);
+    }
+
+    lintPanel.classList.remove("hidden");
+  } catch (e) {
+    setStatus(`No se pudo revisar la letra: ${e}`, "error");
+  }
+}
+
+lintBtn?.addEventListener("click", openLint);
+lintClose?.addEventListener("click", closeLint);
+lintPanel?.addEventListener("click", (event) => {
+  if (event.target === lintPanel) closeLint();
+});
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeLint();
+});

@@ -113,6 +113,9 @@ fn cmd_lyrics(path: Option<&str>) -> ExitCode {
         eprintln!("error: falta la ruta del archivo de audio");
         return ExitCode::from(2);
     };
+    if let Err(code) = existing(path) {
+        return code;
+    }
     let file = std::path::Path::new(path);
 
     let info = match kumbia_tags::FileStore.read(file) {
@@ -176,6 +179,12 @@ fn cmd_lint(args: &[String]) -> ExitCode {
             }
         }
     }
+
+    let resolved = match existing(path) {
+        Ok(p) => p,
+        Err(code) => return code,
+    };
+    let path = &resolved.display().to_string();
 
     let (text, label) = if path.to_ascii_lowercase().ends_with(".lrc") {
         match std::fs::read_to_string(path) {
@@ -312,6 +321,9 @@ fn cmd_preview(args: &[String]) -> ExitCode {
         }
     }
 
+    if let Err(code) = existing(audio) {
+        return code;
+    }
     eprintln!("[1] leyendo tag");
     let info = match kumbia_tags::FileStore.read(std::path::Path::new(audio)) {
         Ok(info) => info,
@@ -405,11 +417,60 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Comprueba que la ruta exista y, si no, explica dónde se buscó.
+///
+/// Un `error: no se pudo leer` sin la ruta resuelta obliga a adivinar desde qué
+/// carpeta se ejecutó el comando. Esto lo dice de una vez.
+fn existing(path: &str) -> Result<std::path::PathBuf, ExitCode> {
+    let given = std::path::Path::new(path);
+    if given.exists() {
+        return Ok(given.to_path_buf());
+    }
+
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let absolute = cwd.join(given);
+    eprintln!("error: no existe el archivo");
+    eprintln!("       buscado en: {}", absolute.display());
+    eprintln!("       carpeta actual: {}", cwd.display());
+
+    if let Some(parent) = absolute.parent() {
+        if parent.is_dir() {
+            let mut found: Vec<String> = std::fs::read_dir(parent)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter_map(|e| {
+                    let p = e.path();
+                    let ext = p.extension()?.to_string_lossy().to_lowercase();
+                    if !matches!(ext.as_str(), "mp3" | "flac" | "m4a" | "wav") {
+                        return None;
+                    }
+                    Some(p.file_name()?.to_string_lossy().to_string())
+                })
+                .collect();
+            found.sort();
+            if !found.is_empty() {
+                eprintln!("       audios en esa carpeta:");
+                for name in found.iter().take(8) {
+                    eprintln!("         · {name}");
+                }
+            }
+        }
+    }
+
+    eprintln!("pista: la ruta es relativa a la carpeta donde estás. Si el proyecto");
+    eprintln!("       está en otro sitio, entra primero con: cd <carpeta del proyecto>");
+    Err(ExitCode::FAILURE)
+}
+
 fn cmd_render(args: &[String]) -> ExitCode {
     let Some(audio) = args.first() else {
         eprintln!("error: falta la ruta del audio");
         return ExitCode::from(2);
     };
+    if let Err(code) = existing(audio) {
+        return code;
+    }
 
     let mut from_s = 0.0f64;
     let mut seconds = 10.0f64;

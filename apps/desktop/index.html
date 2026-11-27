@@ -89,8 +89,21 @@
           Los cambios se guardan solos junto al audio, en un archivo
           <code>.kumbia.json</code>. El audio y sus etiquetas nunca se tocan.
         </p>
+
+        <button id="lint" class="secondary">Revisar letra…</button>
       </aside>
     </main>
+
+    <div id="lint-panel" class="overlay hidden">
+      <div class="sheet">
+        <header class="sheet-head">
+          <h2 id="lint-title">Líneas largas</h2>
+          <button id="lint-close" class="secondary">Cerrar</button>
+        </header>
+        <p id="lint-sub" class="muted"></p>
+        <div id="lint-list" class="lint-list"></div>
+      </div>
+    </div>
 
     <footer class="exportbar">
       <label class="inline">Desde (s) <input id="from" type="number" value="0" min="0" step="0.5" /></label>
