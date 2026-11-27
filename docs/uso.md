@@ -72,11 +72,17 @@ En **9:16** sé más estricto: 18–20 caracteres. La letra compite con la porta
 
 ### Revisar antes de exportar
 
+En la ventana: **botón «Revisar letra»**. Lista las líneas que pasan del límite con el corte que va a aplicar el video, y al tocar una salta a ese momento para verlo.
+
+**No hay nada que activar.** El renderizador parte solo las líneas que, para entrar, tendrían que encogerse más de un 22 %. Se dibujan en dos renglones con el mismo tratamiento y el tamaño se mantiene grande. Tu archivo no se modifica.
+
+Aun así, escribirlas ya cortadas en KumbiaTag es mejor: cada línea partida lleva su propio tiempo, así que la sincronización es más fina y el panel queda vacío.
+
 ```powershell
 cargo run -p kumbia-cli -- lint "fixtures/cancion.mp3" --max 24
 ```
 
-Lista las líneas que pasan del límite con un corte sugerido. Hacerlo en el LRC es mejor que dejarlo al renderizador: cada línea partida lleva su propio tiempo, así que además mejora la sincronización.
+La misma revisión, desde la consola.
 
 ## Formatos de salida
 

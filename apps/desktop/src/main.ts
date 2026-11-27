@@ -657,7 +657,7 @@ async function openLint() {
     lintSub.textContent =
       report.items.length === 0
         ? `Ninguna línea pasa de ${report.max} caracteres.`
-        : `Límite: ${report.max} caracteres. Toca una línea para ir a ese momento del video.`;
+        : `Límite: ${report.max} caracteres. El video las parte en dos renglones así. Toca una para verlo.`;
 
     for (const item of report.items) {
       const row = document.createElement("button");

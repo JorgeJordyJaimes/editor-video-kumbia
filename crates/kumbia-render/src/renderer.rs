@@ -390,10 +390,11 @@ impl Renderer {
                 let prev = self.previous_of(&cue);
                 self.draw_prev(prev);
                 let since = cue.start_ms.map(|s| t_ms - s).unwrap_or(ENTRY_MS);
-                self.draw_active(&cue.text, since);
+                let bottom = self.draw_active(&cue.text, since);
                 if let Some(next) = self.doc.next_after_active(t_ms) {
                     let next = next.clone();
-                    self.draw_next(&next.text);
+                    let gap = (self.lyric.h * 0.03).max(10.0) as i32;
+                    self.draw_next(&next.text, bottom + gap);
                 }
             }
             Display::Gap {
@@ -594,17 +595,19 @@ impl Renderer {
         self.canvas.draw(&art, rect.x as i32, rect.y as i32, 0.92);
     }
 
-    fn draw_active(&mut self, text: &str, since_ms: i64) {
+    fn draw_active(&mut self, text: &str, since_ms: i64) -> i32 {
         let p = (since_ms as f32 / ENTRY_MS as f32).clamp(0.0, 1.0);
         let entry_shift = (self.lyric.h * 0.024).clamp(4.0, 16.0);
         let offset = ((1.0 - p) * (1.0 - (1.0 - p)) * 4.0 * entry_shift) as i32;
         let lyric = self.lyric;
         let size = self.active_size();
+        let mut bottom = (lyric.y + lyric.h * 0.34) as i32;
 
         if let Some(art) = self.line_art(text, Variant::Active, size) {
             let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
             let y = (lyric.y + lyric.h * 0.34) as i32 - offset;
             self.canvas.draw(&art, x, y, p);
+            bottom = y + art.height() as i32;
 
             // Trazo pintado bajo la línea activa: aparece con ella y ancla la
             // lectura sin competir con las vecinas.
@@ -617,15 +620,19 @@ impl Renderer {
                 }
             }
         }
+
+        bottom
     }
 
-    fn draw_next(&mut self, text: &str) {
+    /// Dibuja la línea siguiente. `min_top` evita que choque con una activa que
+    /// ocupa dos renglones.
+    fn draw_next(&mut self, text: &str, min_top: i32) {
         let lyric = self.lyric;
         let size = self.active_size() * 0.52;
 
         if let Some(art) = self.line_art(text, Variant::Next, size) {
             let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
-            let y = (lyric.y + lyric.h * 0.66) as i32;
+            let y = ((lyric.y + lyric.h * 0.66) as i32).max(min_top);
             self.canvas.draw(&art, x, y, 0.45);
         }
     }
@@ -888,6 +895,22 @@ impl Renderer {
             1.0
         };
 
+        // Si para entrar hay que encogerla mucho, se parte en dos renglones.
+        // Así la letra se queda grande en vez de volverse un subtítulo.
+        if scale < 0.78 {
+            if let Some((first, second)) = kumbia_core::lyrics::split_line(text) {
+                let wrapped = line_svg_wrapped(
+                    &first,
+                    &second,
+                    size * 0.96,
+                    variant,
+                    &self.lyric_font.family,
+                    self.lyric_font.weight,
+                );
+                return self.fit_art(&wrapped, max_w);
+            }
+        }
+
         let full = if (scale - 1.0).abs() > f32::EPSILON {
             rasterize_scaled(&self.fonts, &svg, scale).ok()?
         } else {
@@ -909,6 +932,120 @@ enum Variant {
 }
 
 /// SVG de una línea de letra.
+/// Una fila del rol display, con su sombra y su contorno.
+fn active_row(
+    spans: &str,
+    size: f32,
+    baseline: f32,
+    center: f32,
+    family: &str,
+    weight: u16,
+) -> String {
+    format!(
+        r##"  <g transform="rotate(-1.2 {x} {y})">
+    <text x="{sx}" y="{sy}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+          font-size="{size}" letter-spacing="-1" fill="{magenta}" opacity="0.85">{spans}</text>
+    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+          font-size="{size}" letter-spacing="-1"
+          fill="url(#g)" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
+          paint-order="stroke">{spans}</text>
+  </g>
+"##,
+        sx = center + size * 0.075,
+        sy = baseline + size * 0.085,
+        x = center,
+        y = baseline,
+        stroke = size * 0.125,
+        size = size,
+        spans = spans,
+        family = family,
+        weight = weight,
+        ink = INK,
+        magenta = MAGENTA,
+    )
+}
+
+/// SVG de una línea partida en dos renglones.
+///
+/// Se usa cuando la línea es tan larga que el ajuste automático la dejaría
+/// demasiado chica. Mantiene el mismo tratamiento que la versión de una fila.
+fn line_svg_wrapped(
+    first: &str,
+    second: &str,
+    size: f32,
+    variant: Variant,
+    family: &str,
+    weight: u16,
+) -> String {
+    let family = escape_xml(family);
+    let width = 6000.0;
+    let step = size * 1.05;
+    let height = size * 2.1 + step;
+    let center = width / 2.0;
+    let base1 = size * 1.45;
+    let base2 = base1 + step;
+
+    match variant {
+        Variant::Active => format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF6E5"/>
+      <stop offset="34%" stop-color="{yellow}"/>
+      <stop offset="68%" stop-color="{magenta}"/>
+      <stop offset="100%" stop-color="{orange}"/>
+    </linearGradient>
+  </defs>
+{row1}{row2}</svg>"##,
+            row1 = active_row(
+                &word_spans(first, size),
+                size,
+                base1,
+                center,
+                &family,
+                weight
+            ),
+            row2 = active_row(
+                &word_spans(second, size),
+                size,
+                base2,
+                center,
+                &family,
+                weight
+            ),
+            width = width,
+            height = height,
+            yellow = YELLOW,
+            magenta = MAGENTA,
+            orange = ORANGE,
+        ),
+        Variant::Next => format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+  <text x="{x}" y="{y1}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+        font-size="{size}" letter-spacing="-1" fill="#D6D6D6"
+        stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
+        paint-order="stroke">{first}</text>
+  <text x="{x}" y="{y2}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+        font-size="{size}" letter-spacing="-1" fill="#D6D6D6"
+        stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
+        paint-order="stroke">{second}</text>
+</svg>"##,
+            x = center,
+            y1 = base1,
+            y2 = base2,
+            stroke = size * 0.028,
+            size = size,
+            first = escape_xml(first),
+            second = escape_xml(second),
+            width = width,
+            height = height,
+            family = family,
+            weight = weight,
+            ink = INK,
+        ),
+    }
+}
+
 fn line_svg(text: &str, size: f32, variant: Variant, family: &str, weight: u16) -> String {
     let escaped = escape_xml(text);
     let family = escape_xml(family);
