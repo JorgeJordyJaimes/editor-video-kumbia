@@ -7,15 +7,16 @@
 ### Cómo se ejecuta
 
 ```powershell
-cd apps/desktop
-npm install        # solo la primera vez
-npm run tauri dev
+npm run app:install   # solo la primera vez, desde la raíz
+npm run dev           # abre la aplicación
 ```
 
-La primera compilación de Rust tarda unos minutos; después arranca en segundos. Para generar un ejecutable:
+`npm run dev` funciona desde la raíz **y** desde `apps/desktop`: en los dos lados abre la ventana. Si alguna vez necesitas solo el servidor de Vite, sin la ventana, es `npm run vite`.
+
+La primera compilación de Rust tarda unos minutos; después arranca en segundos. Para generar un instalador:
 
 ```powershell
-npm run tauri build
+npm run installer     # desde la raíz
 ```
 
 **Puerto de desarrollo: 1430.** KumbiaTag usa el 1420 por defecto, así que las dos aplicaciones pueden estar abiertas a la vez sin pelearse por el servidor de Vite. Si algún día cambia, hay que tocar dos sitios: `vite.config.ts` y `build.devUrl` en `tauri.conf.json`.

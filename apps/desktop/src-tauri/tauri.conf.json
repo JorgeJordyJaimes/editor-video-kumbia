@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "com.kumbiasound.editor",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "npm run vite",
     "devUrl": "http://localhost:1430",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"

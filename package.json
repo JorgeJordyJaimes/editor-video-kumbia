@@ -3,7 +3,7 @@
   "private": true,
   "description": "Atajos desde la raíz. La aplicación vive en apps/desktop.",
   "scripts": {
-    "dev": "npm --prefix apps/desktop run tauri dev",
+    "dev": "npm --prefix apps/desktop run dev",
     "installer": "npm --prefix apps/desktop run tauri build -- --bundles nsis",
     "app:install": "npm --prefix apps/desktop install"
   }
