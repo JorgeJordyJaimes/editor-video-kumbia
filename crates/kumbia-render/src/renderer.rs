@@ -812,6 +812,19 @@ impl Renderer {
         let art = base.resized(w.round() as u32, h.round() as u32);
         let x = rect.x + rect.w - art.width() as f32;
         let y = rect.y;
+        if std::env::var_os("KUMBIA_DEBUG").is_some() {
+            eprintln!(
+                "wordmark: region x={:.1} y={:.1} w={:.1} h={:.1} → arte {}x{} en ({:.1}, {:.1})",
+                rect.x,
+                rect.y,
+                rect.w,
+                rect.h,
+                art.width(),
+                art.height(),
+                x,
+                y
+            );
+        }
         Some((art, Pixels { x, y, w, h }))
     }
 

@@ -371,6 +371,24 @@ misma regla.
 Perdón amor 5/28. Con `--max 24` suben al 45 % de Los obreros: la regla es más
 estricta que lo que se venía escribiendo.
 
+## 2026-11-28 — Ajustes de plantillas
+
+**Logo en la esquina.** En `T1_PIZARRA`, `T1_POLAROID` y `T5_SPLIT` el logo
+quedaba montado sobre el borde superior y en `T1_POLAROID` se salía del cuadro.
+Se unificó el ancla a `x 0.895 · y 0.065 · w 0.06 · h 0.095`: el logo queda
+dentro del marco, con margen uniforme. Se añadió un diagnóstico opcional
+(`KUMBIA_DEBUG=1`) que imprime la región resuelta y el tamaño del arte, porque
+el disco del logo es casi del mismo negro que la pizarra y a ojo no se distingue
+dónde termina.
+
+**Centrado en `T5_SPLIT`.** El contenido estaba entre 0.51 y 0.94 mientras el
+panel va de 0.49 a 0.97: quedaba corrido. Ficha, letra y barra pasan a
+`0.50 · w 0.465`, centradas en el panel.
+
+**Plantillas eliminadas:** `T1_AMBIENTE` (*Chicha Portada Difuminada*) y
+`T7_EDITORIAL` (*Banda + Portada Lateral — Starboy*). Se quitaron también del
+catálogo y de las pieles embebidas; el test del catálogo pasó de 16 a 14.
+
 ## Estado de la fase 1✅ Código, assets, instalador y documentación. Queda lo que requiere manos y
 máquinas:
 

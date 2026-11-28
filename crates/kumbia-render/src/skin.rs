@@ -16,11 +16,9 @@ use crate::RenderError;
 
 const DEFAULT_BOARD: &str = include_str!("../../../templates/T1/layers/board.svg");
 const T1_PIZARRA_BOARD: &str = include_str!("../../../templates/T1_PIZARRA/layers/board.svg");
-const T1_AMBIENTE_BOARD: &str = include_str!("../../../templates/T1_AMBIENTE/layers/board.svg");
 const T2_BOARD: &str = include_str!("../../../templates/T2/layers/board.svg");
 const T5_SPLIT_BOARD: &str = include_str!("../../../templates/T5_SPLIT/layers/board.svg");
 const T6_ASIMETRICA_BOARD: &str = include_str!("../../../templates/T6_ASIMETRICA/layers/board.svg");
-const T7_EDITORIAL_BOARD: &str = include_str!("../../../templates/T7_EDITORIAL/layers/board.svg");
 
 const T3_BOARD: &str = include_str!("../../../templates/T3/layers/board-vertical.svg");
 const T3_PIZARRA_BOARD: &str = include_str!("../../../templates/T3_PIZARRA/layers/board.svg");
@@ -72,11 +70,9 @@ impl Skin {
         let mut skin = Self::embedded();
         skin.board_svg = match template_id {
             "T1_PIZARRA" => T1_PIZARRA_BOARD,
-            "T1_AMBIENTE" => T1_AMBIENTE_BOARD,
             "T2" => T2_BOARD,
             "T5_SPLIT" => T5_SPLIT_BOARD,
             "T6_ASIMETRICA" => T6_ASIMETRICA_BOARD,
-            "T7_EDITORIAL" => T7_EDITORIAL_BOARD,
             "T3" | "T3_POLAROID" => T3_BOARD,
             "T3_PIZARRA" => T3_PIZARRA_BOARD,
             "T3_AMBIENTE" => T3_AMBIENTE_BOARD,

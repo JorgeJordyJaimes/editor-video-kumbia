@@ -30,12 +30,6 @@ const CATALOG: &[TemplateEntry] = &[
         manifest: include_str!("../../../templates/T1_PIZARRA/manifest.json"),
     },
     TemplateEntry {
-        id: "T1_AMBIENTE",
-        format: "landscape",
-        counterpart: "T3_AMBIENTE",
-        manifest: include_str!("../../../templates/T1_AMBIENTE/manifest.json"),
-    },
-    TemplateEntry {
         id: "T1_POLAROID",
         format: "landscape",
         counterpart: "T3_POLAROID",
@@ -59,12 +53,6 @@ const CATALOG: &[TemplateEntry] = &[
         counterpart: "T3_ASIMETRICA",
         manifest: include_str!("../../../templates/T6_ASIMETRICA/manifest.json"),
     },
-    TemplateEntry {
-        id: "T7_EDITORIAL",
-        format: "landscape",
-        counterpart: "T3_EDITORIAL",
-        manifest: include_str!("../../../templates/T7_EDITORIAL/manifest.json"),
-    },
     // --- 9:16 (vertical) -----------------------------------------------------
     TemplateEntry {
         id: "T3",
@@ -81,7 +69,7 @@ const CATALOG: &[TemplateEntry] = &[
     TemplateEntry {
         id: "T3_AMBIENTE",
         format: "vertical",
-        counterpart: "T1_AMBIENTE",
+        counterpart: "T1",
         manifest: include_str!("../../../templates/T3_AMBIENTE/manifest.json"),
     },
     TemplateEntry {
@@ -111,7 +99,7 @@ const CATALOG: &[TemplateEntry] = &[
     TemplateEntry {
         id: "T3_EDITORIAL",
         format: "vertical",
-        counterpart: "T7_EDITORIAL",
+        counterpart: "T1",
         manifest: include_str!("../../../templates/T3_EDITORIAL/manifest.json"),
     },
 ];
@@ -165,7 +153,7 @@ mod tests {
     #[test]
     fn todas_las_plantillas_del_catalogo_son_validas_y_tienen_piel() {
         let catalog = template_catalog();
-        assert_eq!(catalog.len(), 16);
+        assert_eq!(catalog.len(), 14);
 
         let mut ids = HashSet::new();
         for item in &catalog {
