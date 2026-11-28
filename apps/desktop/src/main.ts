@@ -47,6 +47,7 @@ type ProjectView = {
   fps: number;
   audio_bpm: number | null;
   marks_ms: number[];
+  wordmark: { x: number; y: number; w: number; h: number };
 };
 
 type ClipSummary = {
@@ -708,4 +709,130 @@ lintPanel?.addEventListener("click", (event) => {
 });
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeLint();
+});
+
+// --- volumen ---------------------------------------------------------------
+// Se añade al final para no tocar el resto del módulo.
+
+const volumeInput = document.getElementById("volume") as HTMLInputElement | null;
+const muteBtn = document.getElementById("mute") as HTMLButtonElement | null;
+let lastVolume = 1;
+
+function paintVolumeIcon() {
+  if (!muteBtn) return;
+  muteBtn.textContent = audio.volume === 0 ? "🔇" : audio.volume < 0.5 ? "🔉" : "🔊";
+}
+
+volumeInput?.addEventListener("input", () => {
+  const value = Number(volumeInput.value) / 100;
+  audio.volume = value;
+  if (value > 0) lastVolume = value;
+  paintVolumeIcon();
+});
+
+muteBtn?.addEventListener("click", () => {
+  if (!volumeInput) return;
+  if (audio.volume > 0) {
+    lastVolume = audio.volume;
+    audio.volume = 0;
+    volumeInput.value = "0";
+  } else {
+    audio.volume = lastVolume || 1;
+    volumeInput.value = String(Math.round((lastVolume || 1) * 100));
+  }
+  paintVolumeIcon();
+});
+
+// --- posición manual del logo ---------------------------------------------
+
+const logoBtn = document.getElementById("logo-adjust") as HTMLButtonElement | null;
+const logoHandle = document.getElementById("logo-handle") as HTMLDivElement | null;
+
+let adjustingLogo = false;
+let drag: { x: number; y: number; left: number; top: number } | null = null;
+
+function currentParams() {
+  return {
+    ficha: el.pFicha.value,
+    artwork: el.pArtwork.value,
+    format: el.pFormat.value,
+    template: el.pTemplate.value,
+    font: el.pFont.value,
+  };
+}
+
+/** Coloca el recuadro arrastrable encima del logo, en píxeles de pantalla. */
+function placeHandle() {
+  if (!logoHandle || !project) return;
+  const img = el.preview.getBoundingClientRect();
+  const frame = el.frame.getBoundingClientRect();
+  if (img.width === 0) return;
+  const box = project.wordmark;
+  logoHandle.style.left = `${img.left - frame.left + box.x * img.width}px`;
+  logoHandle.style.top = `${img.top - frame.top + box.y * img.height}px`;
+  logoHandle.style.width = `${box.w * img.width}px`;
+  logoHandle.style.height = `${box.h * img.height}px`;
+}
+
+logoBtn?.addEventListener("click", () => {
+  if (!project || !logoHandle) return;
+  adjustingLogo = !adjustingLogo;
+  logoHandle.classList.toggle("hidden", !adjustingLogo);
+  logoBtn.textContent = adjustingLogo ? "Terminar de ajustar" : "Ajustar logo…";
+  if (adjustingLogo) {
+    placeHandle();
+    setStatus("Arrastra el recuadro sobre el logo y suéltalo. Se guarda para todas las canciones.");
+  } else {
+    setStatus("Posición del logo guardada.", "ok");
+  }
+});
+
+logoHandle?.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  logoHandle.setPointerCapture(event.pointerId);
+  drag = {
+    x: event.clientX,
+    y: event.clientY,
+    left: parseFloat(logoHandle.style.left || "0"),
+    top: parseFloat(logoHandle.style.top || "0"),
+  };
+});
+
+logoHandle?.addEventListener("pointermove", (event) => {
+  if (!drag || !logoHandle) return;
+  logoHandle.style.left = `${drag.left + event.clientX - drag.x}px`;
+  logoHandle.style.top = `${drag.top + event.clientY - drag.y}px`;
+});
+
+logoHandle?.addEventListener("pointerup", async (event) => {
+  if (!drag || !logoHandle || !project) return;
+  logoHandle.releasePointerCapture(event.pointerId);
+  drag = null;
+
+  const img = el.preview.getBoundingClientRect();
+  const frame = el.frame.getBoundingClientRect();
+  const left = parseFloat(logoHandle.style.left || "0") - (img.left - frame.left);
+  const top = parseFloat(logoHandle.style.top || "0") - (img.top - frame.top);
+
+  const x = Math.max(0, Math.min(0.99, left / img.width));
+  const y = Math.max(0, Math.min(0.99, top / img.height));
+
+  try {
+    await invoke("set_wordmark", { template: el.pTemplate.value, x, y });
+    await invoke("apply_params", {
+      params: currentParams(),
+      meta: readMeta(),
+      fps: Number(el.pFps.value),
+    });
+    project.wordmark = { ...project.wordmark, x, y };
+    await requestFrame(Number(el.scrub.value));
+    placeHandle();
+    setStatus("Logo movido y guardado.", "ok");
+  } catch (e) {
+    setStatus(`No se pudo mover el logo: ${e}`, "error");
+  }
+});
+
+window.addEventListener("resize", () => {
+  if (adjustingLogo) placeHandle();
 });

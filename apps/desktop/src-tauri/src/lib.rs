@@ -113,6 +113,17 @@ struct ProjectView {
     audio_bpm: Option<u32>,
     /// Marcas de tiempo de los versos, para dibujar el timeline.
     marks_ms: Vec<i64>,
+    /// Región del logo en la plantilla, en coordenadas 0–1, para poder moverla.
+    wordmark: RegionBox,
+}
+
+/// Caja normalizada de un elemento de la plantilla.
+#[derive(Serialize, Clone, Copy)]
+struct RegionBox {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
 }
 
 /// Resultado de una exportación.
@@ -157,9 +168,34 @@ fn resolve_template_id(params: &Params) -> &str {
     }
 }
 
+/// Posición del logo que el usuario fijó a mano, en coordenadas 0–1.
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+struct WordmarkPos {
+    x: f32,
+    y: f32,
+}
+
+/// Archivo donde viven los ajustes manuales de plantillas.
+///
+/// Van aparte del proyecto porque son globales: si mueves el logo de una
+/// plantilla, queda movido para todas las canciones.
+fn overrides_path() -> std::path::PathBuf {
+    let base = std::env::var("APPDATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| std::env::temp_dir());
+    base.join("EditorVideoKumbia").join("plantillas.json")
+}
+
+fn load_overrides() -> std::collections::HashMap<String, WordmarkPos> {
+    std::fs::read_to_string(overrides_path())
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
 fn parse_template(params: &Params) -> Result<Template, String> {
     let id = resolve_template_id(params);
-    kumbia_render::embedded_template(id)
+    let mut template = kumbia_render::embedded_template(id)
         .or_else(|_| {
             let fallback = if params.format == "vertical" {
                 "T3"
@@ -168,7 +204,34 @@ fn parse_template(params: &Params) -> Result<Template, String> {
             };
             kumbia_render::embedded_template(fallback)
         })
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+
+    // Ajuste manual del logo, si el usuario lo movió alguna vez.
+    if let Some(pos) = load_overrides().get(&template.id) {
+        if let Some(region) = template.regions.get_mut("wordmark") {
+            region.x = pos.x;
+            region.y = pos.y;
+        }
+    }
+
+    Ok(template)
+}
+
+/// Guarda la posición manual del logo para una plantilla.
+///
+/// No toca la canción abierta: la interfaz vuelve a pedir la previsualización
+/// con los parámetros actuales y el ajuste se aplica al reparsear la plantilla.
+#[tauri::command]
+fn set_wordmark(template: String, x: f32, y: f32) -> Result<(), String> {
+    let mut map = load_overrides();
+    map.insert(template, WordmarkPos { x, y });
+
+    let path = overrides_path();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let raw = serde_json::to_string_pretty(&map).map_err(|e| e.to_string())?;
+    std::fs::write(&path, raw).map_err(|e| e.to_string())
 }
 
 /// Resolución de trabajo según el formato.
@@ -291,6 +354,11 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             fps: saved.fps,
             audio_bpm: info.bpm,
             marks_ms,
+            wordmark: template
+                .regions
+                .get("wordmark")
+                .map(|r| RegionBox { x: r.x, y: r.y, w: r.w, h: r.h })
+                .unwrap_or(RegionBox { x: 0.895, y: 0.065, w: 0.06, h: 0.095 }),
         };
 
         let mut slot = session_lock.lock().map_err(|e| e.to_string())?;
@@ -617,6 +685,7 @@ pub fn run() {
             list_templates,
             list_fonts,
             lint_lyrics,
+            set_wordmark,
             system_check
         ])
         .run(tauri::generate_context!())

@@ -369,7 +369,6 @@ button.secondary:hover {
 }
 
 /* --- revisión de letra ---------------------------------------------------- */
-
 .overlay {
   position: fixed;
   inset: 0;
@@ -464,4 +463,48 @@ button.secondary:hover {
 .lint-here {
   font-size: 11.5px;
   color: var(--muted);
+}
+
+/* --- volumen -------------------------------------------------------------- */
+
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.volume input[type="range"] {
+  width: 92px;
+  flex: none;
+}
+
+button.icon {
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 15px;
+  padding: 4px 6px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+button.icon:hover {
+  background: #ffffff12;
+}
+
+/* --- logo arrastrable ------------------------------------------------------ */
+
+.logo-handle {
+  position: absolute;
+  border: 2px dashed var(--lime);
+  border-radius: 8px;
+  cursor: grab;
+  touch-action: none;
+  background: #c6f24b14;
+  box-shadow: 0 0 0 1px #00000080;
+}
+
+.logo-handle:active {
+  cursor: grabbing;
 }

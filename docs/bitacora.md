@@ -389,6 +389,27 @@ panel va de 0.49 a 0.97: quedaba corrido. Ficha, letra y barra pasan a
 `T7_EDITORIAL` (*Banda + Portada Lateral — Starboy*). Se quitaron también del
 catálogo y de las pieles embebidas; el test del catálogo pasó de 16 a 14.
 
+## 2026-11-28 — Control de volumen y logo movible
+
+**Volumen.** Faltaba por completo: no había forma de escuchar la previsualización
+a un nivel razonable. Se añadió un deslizador y un botón de silencio en el
+transporte, que actúan sobre el elemento de audio.
+
+**Logo movible a mano.** El ajuste por manifiesto no alcanzaba: cada plantilla
+tiene su borde a una altura distinta y a ojo es difícil acertar, sobre todo
+porque el disco del logo es casi del mismo negro que la pizarra.
+
+- Botón **«Ajustar logo…»**: aparece un recuadro punteado sobre el logo.
+- Se arrastra con el ratón y al soltar se guarda.
+- El ajuste es **global por plantilla**: se aplica a todas las canciones que usen
+  ese diseño, no solo a la abierta.
+- Se guarda en `%APPDATA%\EditorVideoKumbia\plantillas.json`, fuera del proyecto
+  y del binario, que siguen intactos.
+- Al moverlo se reconstruye la previsualización en el acto.
+
+También se corrigió el logo de **Reproductor 16:9**, que quedaba montado sobre el
+borde superior.
+
 ## Estado de la fase 1✅ Código, assets, instalador y documentación. Queda lo que requiere manos y
 máquinas:
 
