@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 
-use crate::renderer::{FichaLevel, Renderer};
+use crate::renderer::{FichaLevel, Look, Renderer};
 use crate::{RenderError, Skin};
 
 /// Todo lo necesario para producir un archivo de video.
@@ -86,6 +86,21 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     let lyric_font =
         crate::resolve_lyric_font(job.template.param_default("font").and_then(|v| v.as_str()));
 
+    let look = Look::from_ids(
+        job.template
+            .param_default("lyric_style")
+            .and_then(|v| v.as_str())
+            .unwrap_or("gradient"),
+        job.template
+            .param_default("palette")
+            .and_then(|v| v.as_str())
+            .unwrap_or("chicha"),
+        job.template
+            .param_default("underline")
+            .and_then(|v| v.as_str())
+            .unwrap_or("brush"),
+    );
+
     let mut renderer = Renderer::new(
         job.skin.fonts_for(&lyric_font),
         job.spec.clone(),
@@ -97,6 +112,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     .with_bpm(job.bpm)
     .with_lyric_font(lyric_font)
     .with_options(ficha, breathe)
+    .with_look(look)
     .with_media(job.meta, job.artwork);
 
     // La onda se analiza una sola vez por render, no por fotograma.

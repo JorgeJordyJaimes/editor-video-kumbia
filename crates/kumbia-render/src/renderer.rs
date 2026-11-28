@@ -45,8 +45,138 @@ const BOARD: [u8; 4] = [0x1B, 0x1B, 0x1B, 0xFF];
 const LIME: [u8; 4] = [0xC6, 0xF2, 0x4B, 0xFF];
 const INK: &str = "#08211F";
 const MAGENTA: &str = "#E8326E";
-const YELLOW: &str = "#F5E663";
 const ORANGE: &str = "#FF7A29";
+
+/// Estilo de resaltado de la línea activa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LyricStyle {
+    /// Relleno en degradado, sombra de color y contorno grueso.
+    Gradient,
+    /// Color plano, el más legible.
+    Solid,
+    /// Halo ancho detrás y relleno claro.
+    Neon,
+    /// Sombra dura desplazada, tipo imprenta.
+    Shadow,
+}
+
+/// Trazo que subraya la línea activa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Underline {
+    /// Pincelada irregular.
+    Brush,
+    /// Línea recta fina.
+    Thin,
+    /// Sin subrayado.
+    None,
+}
+
+/// Paleta del degradado y del contorno.
+#[derive(Debug, Clone, Copy)]
+pub struct Palette {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub a: &'static str,
+    pub b: &'static str,
+    pub c: &'static str,
+    pub ink: &'static str,
+}
+
+/// Paletas disponibles. La primera es la del canal.
+pub const PALETTES: &[Palette] = &[
+    Palette {
+        id: "chicha",
+        label: "Chicha",
+        a: "#FFF6E5",
+        b: "#F5E663",
+        c: "#E8326E",
+        ink: "#08211F",
+    },
+    Palette {
+        id: "fuego",
+        label: "Fuego",
+        a: "#FFF1C9",
+        b: "#FF9F1C",
+        c: "#D7263D",
+        ink: "#2B0A0A",
+    },
+    Palette {
+        id: "lima",
+        label: "Lima",
+        a: "#F2FFD9",
+        b: "#C6F24B",
+        c: "#00B3A4",
+        ink: "#06211C",
+    },
+    Palette {
+        id: "oceano",
+        label: "Océano",
+        a: "#E6FBFF",
+        b: "#4CC9F0",
+        c: "#4361EE",
+        ink: "#06122E",
+    },
+    Palette {
+        id: "violeta",
+        label: "Violeta",
+        a: "#FFE9F3",
+        b: "#F72585",
+        c: "#7B2CBF",
+        ink: "#1B0A2A",
+    },
+    Palette {
+        id: "dorado",
+        label: "Dorado",
+        a: "#FFF8E1",
+        b: "#FFC300",
+        c: "#B8860B",
+        ink: "#2A1F00",
+    },
+];
+
+/// Cómo se ve la línea activa: estilo, paleta y subrayado.
+#[derive(Debug, Clone, Copy)]
+pub struct Look {
+    pub style: LyricStyle,
+    pub palette: &'static Palette,
+    pub underline: Underline,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            style: LyricStyle::Gradient,
+            palette: &PALETTES[0],
+            underline: Underline::Brush,
+        }
+    }
+}
+
+impl Look {
+    /// Construye la apariencia desde los identificadores de los parámetros.
+    pub fn from_ids(style: &str, palette: &str, underline: &str) -> Self {
+        let style = match style {
+            "solid" => LyricStyle::Solid,
+            "neon" => LyricStyle::Neon,
+            "shadow" => LyricStyle::Shadow,
+            _ => LyricStyle::Gradient,
+        };
+        let palette = PALETTES
+            .iter()
+            .find(|p| p.id == palette)
+            .unwrap_or(&PALETTES[0]);
+        let underline = match underline {
+            "thin" => Underline::Thin,
+            "none" => Underline::None,
+            _ => Underline::Brush,
+        };
+        Self {
+            style,
+            palette,
+            underline,
+        }
+    }
+}
 
 /// Componedor de fotogramas de un proyecto.
 pub struct Renderer {
@@ -99,6 +229,8 @@ pub struct Renderer {
     board_svg: String,
     /// Búfer reutilizable para encuadrar la portada sin asignar por fotograma.
     scratch: Option<Raster>,
+    /// Estilo, paleta y subrayado de la línea activa.
+    look: Look,
 }
 
 /// Cuánta información lleva la ficha.
@@ -190,6 +322,7 @@ impl Renderer {
             show_sticker: template.sticker,
             board_svg: skin.board_svg.clone(),
             scratch: None,
+            look: Look::default(),
         };
         renderer.board = renderer.build_board(skin);
         renderer.note = renderer.render_note(skin).map(Arc::new);
@@ -250,6 +383,12 @@ impl Renderer {
         self
     }
 
+    /// Fija el estilo, la paleta y el subrayado de la letra.
+    pub fn with_look(mut self, look: Look) -> Self {
+        self.look = look;
+        self
+    }
+
     /// Ajusta el nivel de ficha y el movimiento de la portada.
     ///
     /// Debe llamarse **antes** de [`Renderer::with_media`], que es quien
@@ -298,9 +437,9 @@ impl Renderer {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
   <defs>
     <linearGradient id="t" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFF6E5"/>
-      <stop offset="45%" stop-color="#F5E663"/>
-      <stop offset="100%" stop-color="#FF7A29"/>
+      <stop offset="0%" stop-color="{a}"/>
+      <stop offset="45%" stop-color="{b}"/>
+      <stop offset="100%" stop-color="{c}"/>
     </linearGradient>
   </defs>
   <text x="{cx}" y="{y1}" text-anchor="middle" font-family="Bungee" font-size="{size}"
@@ -310,6 +449,9 @@ impl Renderer {
         font-size="{small}" fill="#C9C3B4">{artist}</text>
 </svg>"##,
             cx = width / 2.0,
+            a = self.look.palette.a,
+            b = self.look.palette.b,
+            c = self.look.palette.c,
             y1 = size * 1.05,
             y2 = size * 1.55,
             size = size,
@@ -609,14 +751,26 @@ impl Renderer {
             self.canvas.draw(&art, x, y, p);
             bottom = y + art.height() as i32;
 
-            // Trazo pintado bajo la línea activa: aparece con ella y ancla la
-            // lectura sin competir con las vecinas.
+            // Trazo bajo la línea activa: aparece con ella y ancla la lectura.
             if p > 0.15 {
-                let brush_width = (art.width() as f32 * 0.88).round() as u32;
-                if let Some(brush) = self.underline_art(brush_width, size) {
-                    let bx = x + (art.width() as i32 - brush.width() as i32) / 2;
-                    let by = y + art.height() as i32 + (size * 0.005) as i32;
-                    self.canvas.draw(&brush, bx, by, p * 0.7);
+                match self.look.underline {
+                    Underline::None => {}
+                    Underline::Brush => {
+                        let brush_width = (art.width() as f32 * 0.88).round() as u32;
+                        if let Some(brush) = self.underline_art(brush_width, size) {
+                            let bx = x + (art.width() as i32 - brush.width() as i32) / 2;
+                            let by = y + art.height() as i32 + (size * 0.005) as i32;
+                            self.canvas.draw(&brush, bx, by, p * 0.7);
+                        }
+                    }
+                    Underline::Thin => {
+                        let w = art.width() as f32 * 0.86;
+                        let thickness = (size * 0.035).max(3.0);
+                        let bx = x as f32 + (art.width() as f32 - w) / 2.0;
+                        let by = y as f32 + art.height() as f32 + (size * 0.06);
+                        let color = hex_rgba(self.look.palette.c);
+                        self.canvas.fill_rect(bx, by, w, thickness, color);
+                    }
                 }
             }
         }
@@ -897,6 +1051,7 @@ impl Renderer {
             variant,
             &self.lyric_font.family,
             self.lyric_font.weight,
+            &self.look,
         );
         let first = rasterize(&self.fonts, &svg).ok()?;
         let (_, _, w, _) = first.ink_bbox()?;
@@ -919,6 +1074,7 @@ impl Renderer {
                     variant,
                     &self.lyric_font.family,
                     self.lyric_font.weight,
+                    &self.look,
                 );
                 return self.fit_art(&wrapped, max_w);
             }
@@ -953,29 +1109,103 @@ fn active_row(
     center: f32,
     family: &str,
     weight: u16,
+    look: &Look,
 ) -> String {
-    format!(
-        r##"  <g transform="rotate(-1.2 {x} {y})">
+    let pal = look.palette;
+    let ink = pal.ink;
+
+    match look.style {
+        // Relleno en degradado, sombra de color y contorno grueso.
+        LyricStyle::Gradient => format!(
+            r##"  <g transform="rotate(-1.2 {x} {y})">
     <text x="{sx}" y="{sy}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
-          font-size="{size}" letter-spacing="-1" fill="{magenta}" opacity="0.85">{spans}</text>
+          font-size="{size}" letter-spacing="-1" fill="{shadow}" opacity="0.85">{spans}</text>
     <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
           font-size="{size}" letter-spacing="-1"
           fill="url(#g)" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
   </g>
 "##,
-        sx = center + size * 0.075,
-        sy = baseline + size * 0.085,
-        x = center,
-        y = baseline,
-        stroke = size * 0.125,
-        size = size,
-        spans = spans,
-        family = family,
-        weight = weight,
-        ink = INK,
-        magenta = MAGENTA,
-    )
+            sx = center + size * 0.075,
+            sy = baseline + size * 0.085,
+            x = center,
+            y = baseline,
+            stroke = size * 0.125,
+            size = size,
+            spans = spans,
+            family = family,
+            weight = weight,
+            ink = ink,
+            shadow = pal.c,
+        ),
+        // Color plano: el más legible de todos.
+        LyricStyle::Solid => format!(
+            r##"  <g transform="rotate(-1.2 {x} {y})">
+    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+          font-size="{size}" letter-spacing="-1"
+          fill="{fill}" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
+          paint-order="stroke">{spans}</text>
+  </g>
+"##,
+            x = center,
+            y = baseline,
+            stroke = size * 0.10,
+            size = size,
+            spans = spans,
+            family = family,
+            weight = weight,
+            fill = pal.b,
+            ink = ink,
+        ),
+        // Neón: halo ancho detrás y relleno claro.
+        LyricStyle::Neon => format!(
+            r##"  <g transform="rotate(-1.2 {x} {y})">
+    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+          font-size="{size}" letter-spacing="-1" fill="{glow}" opacity="0.55"
+          stroke="{glow}" stroke-width="{halo}" stroke-linejoin="round"
+          paint-order="stroke">{spans}</text>
+    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+          font-size="{size}" letter-spacing="-1"
+          fill="{fill}" stroke="{edge}" stroke-width="{stroke}" stroke-linejoin="round"
+          paint-order="stroke">{spans}</text>
+  </g>
+"##,
+            x = center,
+            y = baseline,
+            stroke = size * 0.035,
+            halo = size * 0.20,
+            size = size,
+            spans = spans,
+            family = family,
+            weight = weight,
+            fill = pal.a,
+            glow = pal.b,
+            edge = pal.c,
+        ),
+        // Sombra dura desplazada, estilo imprenta.
+        LyricStyle::Shadow => format!(
+            r##"  <g transform="rotate(-1.2 {x} {y})">
+    <text x="{sx}" y="{sy}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+          font-size="{size}" letter-spacing="-1" fill="{ink}">{spans}</text>
+    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+          font-size="{size}" letter-spacing="-1"
+          fill="{fill}" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
+          paint-order="stroke">{spans}</text>
+  </g>
+"##,
+            sx = center + size * 0.11,
+            sy = baseline + size * 0.11,
+            x = center,
+            y = baseline,
+            stroke = size * 0.055,
+            size = size,
+            spans = spans,
+            family = family,
+            weight = weight,
+            fill = pal.b,
+            ink = ink,
+        ),
+    }
 }
 
 /// SVG de una línea partida en dos renglones.
@@ -989,6 +1219,7 @@ fn line_svg_wrapped(
     variant: Variant,
     family: &str,
     weight: u16,
+    look: &Look,
 ) -> String {
     let family = escape_xml(family);
     let width = 6000.0;
@@ -1003,10 +1234,9 @@ fn line_svg_wrapped(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFF6E5"/>
-      <stop offset="34%" stop-color="{yellow}"/>
-      <stop offset="68%" stop-color="{magenta}"/>
-      <stop offset="100%" stop-color="{orange}"/>
+      <stop offset="0%" stop-color="{a}"/>
+      <stop offset="50%" stop-color="{b}"/>
+      <stop offset="100%" stop-color="{c}"/>
     </linearGradient>
   </defs>
 {row1}{row2}</svg>"##,
@@ -1016,7 +1246,8 @@ fn line_svg_wrapped(
                 base1,
                 center,
                 &family,
-                weight
+                weight,
+                look
             ),
             row2 = active_row(
                 &word_spans(second, size),
@@ -1024,13 +1255,14 @@ fn line_svg_wrapped(
                 base2,
                 center,
                 &family,
-                weight
+                weight,
+                look
             ),
             width = width,
             height = height,
-            yellow = YELLOW,
-            magenta = MAGENTA,
-            orange = ORANGE,
+            a = look.palette.a,
+            b = look.palette.b,
+            c = look.palette.c,
         ),
         Variant::Next => format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
@@ -1059,7 +1291,14 @@ fn line_svg_wrapped(
     }
 }
 
-fn line_svg(text: &str, size: f32, variant: Variant, family: &str, weight: u16) -> String {
+fn line_svg(
+    text: &str,
+    size: f32,
+    variant: Variant,
+    family: &str,
+    weight: u16,
+    look: &Look,
+) -> String {
     let escaped = escape_xml(text);
     let family = escape_xml(family);
     let width = 6000.0;
@@ -1068,43 +1307,33 @@ fn line_svg(text: &str, size: f32, variant: Variant, family: &str, weight: u16) 
     let center = width / 2.0;
 
     match variant {
-        // Rol A: degradado, contorno grueso, sombra dura y baseline irregular.
+        // Rol A: el tratamiento lo decide el estilo elegido.
         Variant::Active => {
-            let spans = word_spans(text, size);
+            let row = active_row(
+                &word_spans(text, size),
+                size,
+                baseline,
+                center,
+                &family,
+                weight,
+                look,
+            );
             format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFF6E5"/>
-      <stop offset="34%" stop-color="{yellow}"/>
-      <stop offset="68%" stop-color="{magenta}"/>
-      <stop offset="100%" stop-color="{orange}"/>
+      <stop offset="0%" stop-color="{a}"/>
+      <stop offset="50%" stop-color="{b}"/>
+      <stop offset="100%" stop-color="{c}"/>
     </linearGradient>
   </defs>
-  <g transform="rotate(-1.2 {x} {y})">
-    <text x="{sx}" y="{sy}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
-          font-size="{size}" letter-spacing="-1" fill="{magenta}" opacity="0.85">{spans}</text>
-    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
-          font-size="{size}" letter-spacing="-1"
-          fill="url(#g)" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
-          paint-order="stroke">{spans}</text>
-  </g>
-</svg>"##,
-                sx = center + size * 0.075,
-                sy = baseline + size * 0.085,
-                x = center,
-                y = baseline,
-                stroke = size * 0.125,
-                size = size,
-                spans = spans,
+{row}</svg>"##,
                 width = width,
                 height = height,
-                family = family,
-                weight = weight,
-                ink = INK,
-                yellow = YELLOW,
-                magenta = MAGENTA,
-                orange = ORANGE,
+                a = look.palette.a,
+                b = look.palette.b,
+                c = look.palette.c,
+                row = row,
             )
         }
         // Rol B: misma familia, plana y atenuada, sin rotación ni degradado.
@@ -1218,6 +1447,17 @@ fn glyph_rotations(text: &str) -> String {
         out.push_str(&format!("{angle:.1}"));
     }
     out
+}
+
+/// Convierte `#RRGGBB` a RGBA opaco.
+fn hex_rgba(hex: &str) -> [u8; 4] {
+    let h = hex.trim_start_matches('#');
+    let parse = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).unwrap_or(255);
+    if h.len() >= 6 {
+        [parse(0), parse(2), parse(4), 255]
+    } else {
+        [255, 255, 255, 255]
+    }
 }
 
 fn escape_xml(text: &str) -> String {

@@ -22,6 +22,21 @@
       "kind": { "type": "choice", "options": ["full", "minimal", "hidden"] },
       "default": "full",
       "label": "Ficha"
+    },
+    "lyric_style": {
+      "kind": { "type": "choice", "options": ["gradient", "solid", "neon", "shadow"] },
+      "default": "gradient",
+      "label": "Estilo de letra"
+    },
+    "palette": {
+      "kind": { "type": "choice", "options": ["chicha", "fuego", "lima", "oceano", "violeta", "dorado"] },
+      "default": "chicha",
+      "label": "Paleta"
+    },
+    "underline": {
+      "kind": { "type": "choice", "options": ["brush", "thin", "none"] },
+      "default": "brush",
+      "label": "Subrayado"
     }
   },
   "safe_area": { "top": 0, "right": 0, "bottom": 0.06, "left": 0 },

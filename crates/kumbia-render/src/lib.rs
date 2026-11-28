@@ -26,6 +26,7 @@ pub use fonts::{font_catalog, resolve_lyric_font, FontCatalog, FontOption, Lyric
 pub use pipeline::{render, RenderJob, RenderStats};
 pub use renderer::FichaLevel;
 pub use renderer::Renderer;
+pub use renderer::{Look, LyricStyle, Palette, Underline, PALETTES};
 pub use skin::Skin;
 pub use templates::{embedded_template, template_catalog, TemplateOption};
 

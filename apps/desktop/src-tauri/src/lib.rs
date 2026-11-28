@@ -65,10 +65,31 @@ struct Params {
     /// Identificador de la fuente para la letra (`lilita_one`, `shrikhand`, `system:Arial`, ...).
     #[serde(default = "default_font")]
     font: String,
+    /// `gradient`, `solid`, `neon` o `shadow`.
+    #[serde(default = "default_style")]
+    lyric_style: String,
+    /// Paleta del degradado: `chicha`, `fuego`, `lima`, `oceano`, `violeta`, `dorado`.
+    #[serde(default = "default_palette")]
+    palette: String,
+    /// Subrayado de la línea activa: `brush`, `thin` o `none`.
+    #[serde(default = "default_underline")]
+    underline: String,
 }
 
 fn default_format() -> String {
     "landscape".into()
+}
+
+fn default_style() -> String {
+    "gradient".into()
+}
+
+fn default_palette() -> String {
+    "chicha".into()
+}
+
+fn default_underline() -> String {
+    "brush".into()
 }
 
 fn default_font() -> String {
@@ -81,6 +102,9 @@ impl Default for Params {
             ficha: "full".into(),
             artwork: "breathe".into(),
             format: default_format(),
+            lyric_style: default_style(),
+            palette: default_palette(),
+            underline: default_underline(),
             template: Some("T1".into()),
             font: default_font(),
         }
@@ -291,6 +315,11 @@ fn build_preview(
         FichaLevel::parse(Some(&params.ficha)),
         params.artwork == "breathe",
     )
+    .with_look(kumbia_render::Look::from_ids(
+        &params.lyric_style,
+        &params.palette,
+        &params.underline,
+    ))
     .with_media(meta, info.artwork.as_deref());
 
     if !peaks.is_empty() {
@@ -514,6 +543,15 @@ async fn export_clip(
     }
     if let Some(spec) = template.params.get_mut("artwork") {
         spec.default = serde_json::json!(params.artwork);
+    }
+    for (key, value) in [
+        ("lyric_style", &params.lyric_style),
+        ("palette", &params.palette),
+        ("underline", &params.underline),
+    ] {
+        if let Some(spec) = template.params.get_mut(key) {
+            spec.default = serde_json::json!(value);
+        }
     }
     template.params.insert(
         "font".into(),

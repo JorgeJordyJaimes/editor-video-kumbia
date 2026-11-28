@@ -19,6 +19,9 @@ type Params = {
   format: string;
   template: string | null;
   font: string;
+  lyric_style: string;
+  palette: string;
+  underline: string;
 };
 
 type TemplateOption = {
@@ -86,6 +89,9 @@ const el = {
   pFicha: $<HTMLSelectElement>("p-ficha"),
   pArtwork: $<HTMLSelectElement>("p-artwork"),
   pFps: $<HTMLSelectElement>("p-fps"),
+  pStyle: $<HTMLSelectElement>("p-style"),
+  pPalette: $<HTMLSelectElement>("p-palette"),
+  pUnderline: $<HTMLSelectElement>("p-underline"),
   pFormat: $<HTMLSelectElement>("p-format"),
   pTemplate: $<HTMLSelectElement>("p-template"),
   pFont: $<HTMLSelectElement>("p-font"),
@@ -220,6 +226,9 @@ function scheduleSave() {
       format: el.pFormat.value,
       template: el.pTemplate.value || null,
       font: el.pFont.value,
+      lyric_style: el.pStyle.value,
+      palette: el.pPalette.value,
+      underline: el.pUnderline.value,
     };
     const meta = readMeta();
     const fps = Number(el.pFps.value);
@@ -359,6 +368,9 @@ el.pick.addEventListener("click", async () => {
     populateTemplates(view.params.format, view.params.template ?? defaultId);
     ensureFontOption(view.params.font);
     el.pFont.value = view.params.font;
+    el.pStyle.value = view.params.lyric_style;
+    el.pPalette.value = view.params.palette;
+    el.pUnderline.value = view.params.underline;
     el.pFps.value = String(view.fps);
     syncFormatUi();
 
@@ -422,6 +434,9 @@ el.scrub.addEventListener("input", () => {
   el.pFormat,
   el.pTemplate,
   el.pFont,
+  el.pStyle,
+  el.pPalette,
+  el.pUnderline,
 ].forEach((input) => input.addEventListener("change", scheduleSave));
 
 let resizeTimer: number | null = null;
