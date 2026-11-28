@@ -410,6 +410,24 @@ porque el disco del logo es casi del mismo negro que la pizarra.
 También se corrigió el logo de **Reproductor 16:9**, que quedaba montado sobre el
 borde superior.
 
+## 2026-11-28 — Auditoría de las 14 plantillas
+
+Se renderizaron todas y se revisaron en contacto. Hallazgos y correcciones:
+
+1. **El CLI ignoraba el formato de la plantilla.** `kumbia render` usaba siempre
+   1920×1080 salvo que se pasaran `--width/--height`, así que las verticales
+   salían deformadas —y la auditoría, inválida—. Ahora, si no se piden medidas,
+   manda `format` del manifiesto.
+2. **`T3` mostraba el sticker `LETRA`** mientras el resto de las verticales ya lo
+   tenía apagado. Unificado: en vertical no hay sticker; además tapaba el tiempo
+   transcurrido.
+3. **Márgenes de la letra en vertical.** Siete plantillas usaban `x 0.08 · w 0.84`
+   y el texto llegaba a tocar el borde de la pizarra. Pasan a `x 0.10 · w 0.80`.
+
+**Pendiente de criterio, no de código:** varias verticales dejan la mitad inferior
+vacía porque la letra se ancla arriba. Se puede bajar el bloque o ampliar su
+altura, pero es una decisión de composición.
+
 ## Estado de la fase 1✅ Código, assets, instalador y documentación. Queda lo que requiere manos y
 máquinas:
 

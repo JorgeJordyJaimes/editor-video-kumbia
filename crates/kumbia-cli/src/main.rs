@@ -474,8 +474,8 @@ fn cmd_render(args: &[String]) -> ExitCode {
 
     let mut from_s = 0.0f64;
     let mut seconds = 10.0f64;
-    let mut width = 1920u32;
-    let mut height = 1080u32;
+    let mut width: Option<u32> = None;
+    let mut height: Option<u32> = None;
     let mut fps = 30u32;
     let mut out = std::path::PathBuf::from("out/render.mp4");
     let mut template_path = std::path::PathBuf::from("templates/T1/manifest.json");
@@ -493,11 +493,11 @@ fn cmd_render(args: &[String]) -> ExitCode {
                 i += 2;
             }
             "--width" => {
-                width = need(i).and_then(|v| v.parse().ok()).unwrap_or(1920);
+                width = need(i).and_then(|v| v.parse().ok());
                 i += 2;
             }
             "--height" => {
-                height = need(i).and_then(|v| v.parse().ok()).unwrap_or(1080);
+                height = need(i).and_then(|v| v.parse().ok());
                 i += 2;
             }
             "--fps" => {
@@ -565,8 +565,10 @@ fn cmd_render(args: &[String]) -> ExitCode {
         lyrics: &doc,
         template: &template,
         spec: kumbia_core::RenderSpec {
-            width,
-            height,
+            // Si no se piden medidas, manda el formato de la plantilla: una
+            // vertical renderizada a 16:9 sale deformada.
+            width: width.unwrap_or(template.format.width),
+            height: height.unwrap_or(template.format.height).max(1),
             fps,
             crf: 20,
         },
