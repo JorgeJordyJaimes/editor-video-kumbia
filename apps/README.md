@@ -18,6 +18,8 @@ La primera compilación de Rust tarda unos minutos; después arranca en segundos
 npm run tauri build
 ```
 
+**Puerto de desarrollo: 1430.** KumbiaTag usa el 1420 por defecto, así que las dos aplicaciones pueden estar abiertas a la vez sin pelearse por el servidor de Vite. Si algún día cambia, hay que tocar dos sitios: `vite.config.ts` y `build.devUrl` en `tauri.conf.json`.
+
 ### Qué hace hoy
 
 | Acción | Comando |

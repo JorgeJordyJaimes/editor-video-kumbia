@@ -12,14 +12,16 @@ export default defineConfig(() => ({
   clearScreen: false,
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
-    port: 1420,
+    // 1430 y no 1420: KumbiaTag usa el puerto por defecto de Tauri, y así las
+    // dos aplicaciones pueden estar abiertas al mismo tiempo.
+    port: 1430,
     strictPort: true,
     host: host || false,
     hmr: host
       ? {
           protocol: "ws",
           host,
-          port: 1421,
+          port: 1431,
         }
       : undefined,
     watch: {
