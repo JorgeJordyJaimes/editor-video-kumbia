@@ -4,8 +4,8 @@
 //! módulo lo carga; una plantilla nueva se agrega copiando su carpeta, sin tocar
 //! el renderizador. Las rutas del manifiesto son relativas a su propia carpeta.
 //!
-//! El set de T1 queda embebido como respaldo para las plantillas que todavía no
-//! tienen piel propia (T3, hasta el paso 7) y para las pruebas.
+//! El set de T1 queda embebido como respaldo para las plantillas sin piel
+//! propia y para las pruebas.
 
 use std::path::Path;
 
@@ -22,11 +22,7 @@ const T6_ASIMETRICA_BOARD: &str = include_str!("../../../templates/T6_ASIMETRICA
 
 const T3_BOARD: &str = include_str!("../../../templates/T3/layers/board-vertical.svg");
 const T3_PIZARRA_BOARD: &str = include_str!("../../../templates/T3_PIZARRA/layers/board.svg");
-const T3_AMBIENTE_BOARD: &str = include_str!("../../../templates/T3_AMBIENTE/layers/board.svg");
 const T3_CARTEL_BOARD: &str = include_str!("../../../templates/T3_CARTEL/layers/board.svg");
-const T3_SPLIT_BOARD: &str = include_str!("../../../templates/T3_SPLIT/layers/board.svg");
-const T3_ASIMETRICA_BOARD: &str = include_str!("../../../templates/T3_ASIMETRICA/layers/board.svg");
-const T3_EDITORIAL_BOARD: &str = include_str!("../../../templates/T3_EDITORIAL/layers/board.svg");
 
 const DEFAULT_STICKER: &str = include_str!("../../../templates/T1/layers/sticker-letra.svg");
 const DEFAULT_NOTE: &str = include_str!("../../../templates/T1/layers/note.svg");
@@ -73,13 +69,9 @@ impl Skin {
             "T2" => T2_BOARD,
             "T5_SPLIT" => T5_SPLIT_BOARD,
             "T6_ASIMETRICA" => T6_ASIMETRICA_BOARD,
-            "T3" | "T3_POLAROID" => T3_BOARD,
+            "T3" => T3_BOARD,
             "T3_PIZARRA" => T3_PIZARRA_BOARD,
-            "T3_AMBIENTE" => T3_AMBIENTE_BOARD,
             "T3_CARTEL" => T3_CARTEL_BOARD,
-            "T3_SPLIT" => T3_SPLIT_BOARD,
-            "T3_ASIMETRICA" => T3_ASIMETRICA_BOARD,
-            "T3_EDITORIAL" => T3_EDITORIAL_BOARD,
             _ => DEFAULT_BOARD,
         }
         .to_string();

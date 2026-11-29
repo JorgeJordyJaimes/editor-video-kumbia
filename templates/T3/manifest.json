@@ -44,19 +44,6 @@
       "h": 0.06
     }
   },
-  "params": {
-    "artwork": {
-      "kind": {
-        "type": "choice",
-        "options": [
-          "still",
-          "breathe"
-        ]
-      },
-      "default": "breathe",
-      "label": "Portada"
-    }
-  },
   "safe_area": {
     "top": 0,
     "right": 0.1,

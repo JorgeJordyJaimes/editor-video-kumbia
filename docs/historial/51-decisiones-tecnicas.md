@@ -88,8 +88,8 @@
 ### D-T10 · La geometría de plantilla ahora se hace cumplir
 
 - **Antes:** `validate` solo comprobaba que las regiones cupieran. El logo podía vivir encima de la ficha, la letra, el título o la barra; la zona segura no la respetaba nadie; un manifiesto podía declarar `fps: 4000000000`.
-- **Ahora:** se rechazan solapes del `wordmark` con `ficha/lyric/title/progress`, se exige dentro de la zona segura y `fps` en `1..=240`. Se corrigió la geometría real de T2, T5_SPLIT, T3_ASIMETRICA, T3, T3_EDITORIAL y T3_SPLIT.
-- **Por qué:** «cada dato aparece una sola vez» es la regla número 1; ahora la garantiza el validador, no la buena voluntad del manifiesto. El test del catálogo audita las 14.
+- **Ahora:** se rechazan solapes del `wordmark` con `ficha/lyric/title/progress`, se exige dentro de la zona segura y `fps` en `1..=240`. Se corrigió la geometría real de T2, T5_SPLIT, T3 y las verticales que entonces existían (hoy retiradas).
+- **Por qué:** «cada dato aparece una sola vez» es la regla número 1; ahora la garantiza el validador, no la buena voluntad del manifiesto. El test del catálogo audita todas las plantillas vigentes.
 
 <a id="d-t11"></a>
 ### D-T11 · El compositor ya no se calla las capas perdidas
@@ -160,7 +160,7 @@
 <a id="d-t20"></a>
 ### D-T20 · Fuera de T1, el export ignoraba estilo, paleta y subrayado
 
-- **Antes:** la ventana aplicaba estilo, paleta y subrayado siempre al preview, pero `export_clip` solo actualizaba las claves que el manifiesto declaraba. Solo T1 las declaraba: en las otras 13, elegir Neón / Fuego / Línea fina cambiaba el preview y el MP4 salía con `gradient/chicha/brush`. Además, preview y export resolvían el look por caminos distintos (`with_look` vs `manifest_look`), que es lo que permitió la divergencia.
+- **Antes:** la ventana aplicaba estilo, paleta y subrayado siempre al preview, pero `export_clip` solo actualizaba las claves que el manifiesto declaraba. Solo T1 las declaraba: en las otras 8, elegir Neón / Fuego / Línea fina cambiaba el preview y el MP4 salía con `gradient/chicha/brush`. Además, preview y export resolvían el look por caminos distintos (`with_look` vs `manifest_look`), que es lo que permitió la divergencia.
 - **Ahora:** `apply_ui_params` vuelca ficha, portada, estilo, paleta, subrayado y tipografía en el manifiesto; `build_preview` y `export_clip` pasan por `manifest_look`. Hay prueba con T3 (que no declara esos parámetros) y un preview real con paleta Fuego y estilo Neón.
 - **Por qué:** dos mapeos de los mismos parámetros son dos formas de contradecirse. «Lo que ves es lo que exportas» no puede depender de qué claves declaró el manifiesto.
 
@@ -171,12 +171,47 @@
 - **Ahora:** el fallback de `manifest_look` es `"lilita_one"`; app y CLI coinciden. `LyricFont::default()` sigue siendo Sniglet como red de seguridad para un identificador inválido, pero no es el camino del producto.
 - **Por qué:** el default del producto vive en `manifest_look`, no en el `Default` de la biblioteca. Así la elección es explícita, está en un solo lugar y tiene prueba.
 
+<a id="d-t22"></a>
+### D-T22 · El formato vertical se redujo a tres plantillas
+
+- **Antes:** ocho verticales (T3, T3_AMBIENTE, T3_ASIMETRICA, T3_CARTEL, T3_EDITORIAL, T3_PIZARRA, T3_POLAROID, T3_SPLIT) fragmentaban el estilo y el mantenimiento.
+- **Ahora:** quedan **T3**, **T3_PIZARRA** y **T3_CARTEL**. Se retiraron las otras cinco carpetas, sus entradas del catálogo y sus pieles embebidas. El catálogo total pasa de 14 a 9.
+- **Por qué:** tres diseños cubren el vertical sin obligar a elegir entre variantes que comparten casi todo. Las contrapartes de los horizontales que se quedaron sin par apuntan a T3.
+
+<a id="d-t23"></a>
+### D-T23 · El logo se colocaba con la región del formato anterior
+
+- **Antes:** `project.wordmark` se cargaba al abrir la canción y no se actualizaba al cambiar de formato. El botón «Ajustar logo» colocaba el recuadro con la región del horizontal (arriba a la derecha) sobre el vertical.
+- **Ahora:** `apply_params` devuelve la región resuelta de la plantilla activa; el autoguardado actualiza `project.wordmark` y el botón espera ese guardado antes de colocar el recuadro. El ajuste manual sigue siendo global por plantilla.
+- **Por qué:** la región del logo es parte de la plantilla, no del proyecto de la canción. Leerla del estado viejo era usar coordenadas de otro diseño.
+
+<a id="d-t24"></a>
+### D-T24 · La portada dejó de animarse
+
+- **Antes:** el selector ofrecía `still`/`breathe`, el sidecar guardaba `params.artwork` y algunos manifiestos traían `breathe` por defecto.
+- **Ahora:** el selector y el campo desaparecieron. Los manifiestos no declaran `artwork` y la portada se dibuja quieta en todas las plantillas. Un sidecar viejo con el campo sigue abriendo: se ignora.
+- **Por qué:** era un ajuste que no cambiaba la identidad y añadía una decisión por video. La quietud es el comportamiento único.
+
+<a id="d-t25"></a>
+### D-T25 · «Revisar letra» salió de la interfaz
+
+- **Antes:** botón, diálogo nativo, comando Tauri `lint_lyrics`, estilos y lógica en la ventana.
+- **Ahora:** se eliminó todo el circuito de la UI. La comprobación sigue en la consola (`kumbia lint`) y en `kumbia_core::lyrics::split_line`, que es la regla que usa el render.
+- **Por qué:** el panel duplicaba una herramienta que ya existe en la CLI y añadía superficie de UI. La letra se revisa antes de exportar desde la consola.
+
+<a id="d-t26"></a>
+### D-T26 · Barrido de karaoke en la línea activa
+
+- **Antes:** la línea activa aparecía completa de una vez, con un fundido de entrada.
+- **Ahora:** se compone una capa atenuada de la línea completa y encima la misma textura recortada por ancho. El progreso va de 0 a 1 entre el inicio y el fin estimado del verso; si el render partió la línea en dos renglones, el avance se reparte por caracteres para respetar el orden de lectura. El subrayado crece con el progreso.
+- **Por qué:** KumbiaTag ya usa este enfoque con el mismo LRC de línea; no hacen falta tiempos por palabra. La prueba de `active_line_progress` fija el 0/0,5/1 y el preview de T3 se revisó en PNG.
+
 ## Verificación de la ronda
 
-- `cargo test --workspace`: **100 pruebas** en verde (99 antes de D-T21), incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría y paridad de la tipografía por defecto.
+- `cargo test --workspace`: **102 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido y recorte de la capa pintada.
 - `cargo test` de la app: **5 pruebas**, una para el look inyectado en T3.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
-- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); T2, T5_SPLIT y T3_ASIMETRICA a 120/120 fotogramas con las resoluciones correctas; preview de T3 con Neón/Fuego/Línea fina revisado en PNG.
+- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido y la paleta.
 
 ## Relacionado
 

@@ -4,43 +4,110 @@
   "name": "Reproductor 16:9",
   "version": "0.1.0",
   "checksum": "",
-  "format": { "width": 1920, "height": 1080, "fps": [30, 60] },
-  "regions": {
-    "artwork": { "x": 0.06, "y": 0.16, "w": 0.30, "h": 0.5333 },
-    "ficha": { "x": 0.06, "y": 0.72, "w": 0.30, "h": 0.14 },
-    "lyric": { "x": 0.42, "y": 0.20, "w": 0.50, "h": 0.60 },
-    "progress": { "x": 0.06, "y": 0.862, "w": 0.88, "h": 0.045 },
-    "wordmark": { "x": 0.795, "y": 0.065, "w": 0.16, "h": 0.115 }
+  "format": {
+    "width": 1920,
+    "height": 1080,
+    "fps": [
+      30,
+      60
+    ]
   },
-  "params": {
+  "regions": {
     "artwork": {
-      "kind": { "type": "choice", "options": ["still", "breathe"] },
-      "default": "breathe",
-      "label": "Portada"
+      "x": 0.06,
+      "y": 0.16,
+      "w": 0.3,
+      "h": 0.5333
     },
     "ficha": {
-      "kind": { "type": "choice", "options": ["full", "minimal", "hidden"] },
+      "x": 0.06,
+      "y": 0.72,
+      "w": 0.3,
+      "h": 0.14
+    },
+    "lyric": {
+      "x": 0.42,
+      "y": 0.2,
+      "w": 0.5,
+      "h": 0.6
+    },
+    "progress": {
+      "x": 0.06,
+      "y": 0.862,
+      "w": 0.88,
+      "h": 0.045
+    },
+    "wordmark": {
+      "x": 0.795,
+      "y": 0.065,
+      "w": 0.16,
+      "h": 0.115
+    }
+  },
+  "params": {
+    "ficha": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "full",
+          "minimal",
+          "hidden"
+        ]
+      },
       "default": "full",
       "label": "Ficha"
     },
     "lyric_style": {
-      "kind": { "type": "choice", "options": ["gradient", "solid", "neon", "shadow"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "gradient",
+          "solid",
+          "neon",
+          "shadow"
+        ]
+      },
       "default": "gradient",
       "label": "Estilo de letra"
     },
     "palette": {
-      "kind": { "type": "choice", "options": ["chicha", "fuego", "lima", "oceano", "violeta", "dorado"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "chicha",
+          "fuego",
+          "lima",
+          "oceano",
+          "violeta",
+          "dorado"
+        ]
+      },
       "default": "chicha",
       "label": "Paleta"
     },
     "underline": {
-      "kind": { "type": "choice", "options": ["brush", "thin", "none"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "brush",
+          "thin",
+          "none"
+        ]
+      },
       "default": "brush",
       "label": "Subrayado"
     }
   },
-  "safe_area": { "top": 0, "right": 0, "bottom": 0.06, "left": 0 },
-  "fonts": ["display", "lyric"],
+  "safe_area": {
+    "top": 0,
+    "right": 0,
+    "bottom": 0.06,
+    "left": 0
+  },
+  "fonts": [
+    "display",
+    "lyric"
+  ],
   "skin": {
     "board": "layers/board.svg",
     "wordmark": "layers/wordmark.png",

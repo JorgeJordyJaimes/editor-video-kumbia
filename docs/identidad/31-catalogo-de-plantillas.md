@@ -1,11 +1,11 @@
 # 31 · Catálogo de plantillas
 
-> Documento del catálogo. Lista las **14 plantillas** que viajan en el binario, qué las distingue y cómo se eligen.
+> Documento del catálogo. Lista las **9 plantillas** que viajan en el binario, qué las distingue y cómo se eligen.
 > El contrato técnico está en [14](../especificacion/14-contrato-de-plantilla.md); el estilo compartido, en [30](30-estilo-chicha.md).
 
 ## Composición del catálogo
 
-**6 horizontales (1920×1080) y 8 verticales (1080×1920).** Todas usan el mismo motor y la misma identidad; cambian la geometría y el vestido.
+**6 horizontales (1920×1080) y 3 verticales (1080×1920).** Todas usan el mismo motor y la misma identidad; cambian la geometría y el vestido.
 
 ### Horizontales
 
@@ -20,26 +20,24 @@
 
 ### Verticales
 
+El formato vertical se redujo a **tres diseños**: el player base, la pizarra limpia y el cartel sin portada. Los demás se retiraron para no fragmentar el estilo.
+
 | ID | Nombre | Qué la distingue |
 |---|---|---|
 | `T3` | Vertical 9:16 | Player vertical base: imagen arriba, título, barra y letra abajo. |
-| `T3_AMBIENTE` | Vertical Portada Difuminada | La portada ampliada y desenfocada hace de fondo (`ambient_artwork`). |
-| `T3_ASIMETRICA` | Vertical Franja + Tarjeta (Obscura) | Franja de portada a sangre y tarjeta con título y letra. |
+| `T3_PIZARRA` | Vertical Pizarra Limpia | Pizarra vertical sin collage y un solo acento. |
 | `T3_CARTEL` | Vertical Cartel (sin portada) | Sin `artwork` ni `title`: pizarra y letra grande; ficha centrada. |
-| `T3_EDITORIAL` | Vertical Banda + Portada (Starboy) | Banda de portada a sangre sobre fondo ambiental. |
-| `T3_PIZARRA` | Vertical Pizarra Limpia | Pizarra vertical sin collage. |
-| `T3_POLAROID` | Vertical Polaroid | Portada en polaroid dentro del formato vertical. |
-| `T3_SPLIT` | Vertical Dividida (Clementine) | Dos zonas: arte arriba y contenido abajo. |
 
 ## Parámetros por familia
 
 | Parámetro | Quién lo declara |
 |---|---|
 | `ficha` | T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3_CARTEL |
-| `artwork` (still/breathe) | Todas las que tienen región de portada |
-| `lyric_style`, `palette`, `underline` | Solo T1 los declara en el manifiesto; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 14 ([14](../especificacion/14-contrato-de-plantilla.md)) |
+| `lyric_style`, `palette`, `underline` | Solo T1 los declara en el manifiesto; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 9 ([14](../especificacion/14-contrato-de-plantilla.md)) |
 | `font` | Parámetro de aplicación que la ventana inyecta; ningún manifiesto lo fija hoy. El fallback de app y CLI es Lilita One |
 | `fps` | Global: 30/60, limitado por `format.fps` |
+
+La animación de portada (`still`/`breathe`) se retiró: la portada se dibuja quieta en todas las plantillas.
 
 ## Zonas seguras
 
@@ -60,15 +58,15 @@
 
 Todas se renderizaron y se revisaron en contacto (2026-11-28). Correcciones aplicadas:
 
-- El logo quedó dentro del marco en T1, T1_PIZARRA, T1_POLAROID, T5_SPLIT y las verticales; la región se unificó a `x 0.895 · y 0.065` donde aplica.
+- El logo quedó dentro del marco en T1, T1_PIZARRA, T1_POLAROID, T5_SPLIT y las verticales.
 - T3 dejó de mostrar el sticker `LETRA` que tapaba el tiempo transcurrido.
-- Siete verticales pasaron de `x 0.08 · w 0.84` a `x 0.10 · w 0.80` para no tocar el borde de la pizarra.
-- T2 estrechó la ficha para dejar libre la columna del logo; T5_SPLIT terminó su ficha antes de esa columna; T3_ASIMETRICA acortó la franja de portada.
+- Las tres verticales usan `x 0.10 · w 0.80` para no tocar el borde de la pizarra.
+- T2 estrechó la ficha para dejar libre la columna del logo; T5_SPLIT terminó su ficha antes de esa columna.
 - El validador rechaza solapes del logo con ficha, letra, título o barra, y lo exige dentro de la zona segura.
 
 **Pendiente de criterio, no de código:**
 
-- Varias verticales dejan la mitad inferior vacía porque la letra se ancla arriba. Bajarla o ampliar su altura es una decisión de composición.
+- T3 y T3_PIZARRA dejan la mitad inferior vacía porque la letra se ancla arriba. Bajarla o ampliar su altura es una decisión de composición.
 - El logo de T2 sigue montado sobre el borde superior: el validador no puede saber dónde está pintado el marco. Se corrige con «Ajustar logo».
 - El encuadre de la portada es automático (*cover*); no hay punto focal manual.
 

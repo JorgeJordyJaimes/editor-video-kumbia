@@ -31,7 +31,6 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
   },
   "params": {
     "ficha": "full",
-    "artwork": "breathe",
     "format": "landscape",
     "template": "T1",
     "font": "lilita_one",
@@ -56,7 +55,6 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
 | `meta.catalog` | texto o `null` | Nº de catálogo; no se dibuja en la ficha (RF-15). |
 | `meta.bpm` | entero o `null` | Gobierna el latido de la nota si el tag no lo trae. |
 | `params.ficha` | `full` / `minimal` / `hidden` | Nivel de ficha. |
-| `params.artwork` | `still` / `breathe` | Zoom lento dentro de la región. |
 | `params.format` | `landscape` / `vertical` | 16:9 o 9:16. |
 | `params.template` | id o `null` | Si falta, se resuelve por formato: `T3` si vertical, `T1` si horizontal. |
 | `params.font` | id | `lilita_one`, `shrikhand`, …, o `system:<Familia>`. |
@@ -66,6 +64,8 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
 | `fps` | entero | Se acota a `1..=240` en el borde IPC. |
 
 Los valores desconocidos no rompen: `Look::from_ids` cae a `gradient/chicha/brush`, `FichaLevel::parse` cae a `full` y la plantilla desconocida cae a `T1`/`T3` según el formato.
+
+Un sidecar viejo con `"artwork": "breathe"` sigue abriendo: el campo se ignora y la portada se dibuja quieta.
 
 ### Reglas de carga
 

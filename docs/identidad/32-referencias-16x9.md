@@ -138,7 +138,7 @@ Referencias: dos carteles con estética de **cartel chicha limeño / collage de 
 ## Lo que quedó descartado
 
 - Extracción de color de la portada (D-P01).
-- Fondo ambiental obligatorio: sobrevive como `ambient_artwork` en T3_AMBIENTE y T3_EDITORIAL, no como regla general.
+- Fondo ambiental obligatorio: se retiró con las plantillas ambientales; el contrato `ambient_artwork` queda reservado, sin uso actual.
 - Controles de transporte dibujados.
 - La variante «texto bajo la imagen» en 16:9 (R5).
 

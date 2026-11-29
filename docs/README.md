@@ -31,7 +31,7 @@ Así, cuando el contrato cambia, cambia en un solo lugar y las citas siguen sien
 | | [22 · Previsualización](arquitectura/22-previsualizacion.md) | WYSIWYG, IPC y reproducción |
 | | [23 · Integridad y errores](arquitectura/23-integridad-y-errores.md) | archivos del usuario, bordes y fallos |
 | **Identidad** | [30 · Estilo chicha](identidad/30-estilo-chicha.md) | paleta, tipografía y elementos |
-| | [31 · Catálogo de plantillas](identidad/31-catalogo-de-plantillas.md) | las 14 variantes y qué las distingue |
+| | [31 · Catálogo de plantillas](identidad/31-catalogo-de-plantillas.md) | las 9 variantes (6 + 3) y qué las distingue |
 | | [32 · Referencias 16:9](identidad/32-referencias-16x9.md) | de dónde sale cada estructura horizontal |
 | | [33 · Referencias 9:16](identidad/33-referencias-9x16.md) | de dónde sale la estructura vertical |
 | | [34 · Rockola](identidad/34-rockola.md) | especificación de la fase 2 |

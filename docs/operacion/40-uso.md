@@ -37,16 +37,16 @@ npm run installer
 2. **Reproducir o recorrer** — play o barra espaciadora; el deslizador salta a cualquier instante sin cortar el audio.
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Lo que falte no se dibuja.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
-5. **Ajustar parámetros** — diseño, ficha, portada, tipografía, estilo, paleta, subrayado y fps.
-6. **Elegir el fragmento** — *Desde* y *Hasta*; por defecto, todo el tema.
+5. **Ajustar parámetros** — diseño, ficha, tipografía, estilo, paleta, subrayado y fps.
+6. **Elegir el fragmento** — *Desde* y *Hasta*; por defecto, todo el tema. En vertical, **«Usar este segundo»** copia el instante actual del reproductor a *Desde*.
 7. **Exportar…** — elegir destino. La barra muestra el avance real y hay botón de cancelar.
 8. **Abrir video** — reproduce el resultado con el reproductor del sistema.
 
 Detalles que no están en el flujo principal:
 
 - **Volumen:** deslizador junto a la posición y botón de silencio.
-- **Ajustar logo:** arrastrar el logo sobre la previsualización. El ajuste es **global para la plantilla**: queda guardado para todas las canciones que la usen.
-- **Revisar letra:** lista las líneas largas con el corte que aplicará el video y salta a ese instante.
+- **Ajustar logo:** arrastrar el logo sobre la previsualización. El recuadro usa la región de la plantilla activa, también en vertical. El ajuste es **global para la plantilla**: queda guardado para todas las canciones que la usen.
+- **Usar este segundo:** visible en vertical; toma el instante actual del reproductor como inicio del clip.
 
 ## Qué se guarda y qué no
 
@@ -66,7 +66,9 @@ Detalle en [13 · Modelo de datos](../especificacion/13-modelo-de-datos.md).
 
 30 fps por defecto; 60 fps duplica los fotogramas y sirve para piezas cortas, no para videos largos.
 
-Hay **14 plantillas: 6 horizontales y 8 verticales**. Cambiar de formato filtra el selector; la elección se guarda por canción.
+Hay **9 plantillas: 6 horizontales y 3 verticales**. Cambiar de formato filtra el selector; la elección se guarda por canción.
+
+La línea activa se pinta con un **barrido de karaoke**: el color avanza de izquierda a derecha a medida que se canta. No hay que activar nada.
 
 ## Cuánto tarda
 
@@ -106,11 +108,11 @@ cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --s
 
 ## Limitaciones conocidas
 
-- **Sin gestión de plantillas en la interfaz.** Las 14 viajan dentro del programa; retocarlas exige recompilar.
+- **Sin gestión de plantillas en la interfaz.** Las 9 viajan dentro del programa; retocarlas exige recompilar.
 - **Sin detección automática de letra.** Si el tag no tiene LRC, no hay video.
 - **La app no escribe el LRC ni ningún tag del audio.** El corte de líneas largas se resuelve al renderizar.
 - **La portada no se mueve ni se escala a mano** (el logo sí).
-- **Las verticales pueden dejar la mitad inferior vacía**; es composición de la plantilla.
+- **T3 y T3_PIZARRA pueden dejar la mitad inferior vacía**; es composición de la plantilla.
 
 La lista completa está en [05 · Deuda técnica](../producto/05-deuda-tecnica.md).
 

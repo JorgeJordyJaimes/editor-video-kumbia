@@ -25,7 +25,7 @@ En **9:16** sé más estricto: **18–20 caracteres**. La letra compite con la p
 3. Los dos renglones llevan el mismo tratamiento y un tamaño casi igual (96 % del original), así que la letra se mantiene grande.
 4. El archivo **no se modifica**: el corte es una decisión de render.
 
-Aun así, escribirla ya cortada en KumbiaTag es mejor: cada línea partida lleva su propio tiempo, la sincronización es más fina y el panel «Revisar letra» queda vacío.
+Aun así, escribirla ya cortada en KumbiaTag es mejor: cada línea partida lleva su propio tiempo, la sincronización es más fina y `kumbia lint` no encuentra líneas largas.
 
 ## Cómo se parte
 
@@ -41,19 +41,13 @@ Restricciones:
 - Nunca separar un artículo de su sustantivo, una preposición de su objeto ni un nombre propio.
 - La línea debe tener al menos 14 caracteres para que valga la pena partirla.
 
-## Revisar antes de exportar
-
-### En la ventana
-
-**«Revisar letra…»** lista las líneas que pasan del límite —26 caracteres en 16:9, 20 en 9:16— con el corte que aplicará el video y el minuto en que empiezan. Al tocar una fila, el cabezal salta a ese instante y el panel se cierra.
-
-### En la consola
+## Revisar desde la consola
 
 ```powershell
 cargo run -p kumbia-cli -- lint "fixtures/cancion.mp3" --max 24
 ```
 
-El comando y el panel usan la misma función (`kumbia_core::lyrics::split_line`), así que el corte que ves es el corte que sale.
+El comando usa `kumbia_core::lyrics::split_line`, la misma función que decide el corte en el render, así que el corte que ves es el corte que sale.
 
 ## Medición sobre el catálogo
 
@@ -79,4 +73,4 @@ Con `--max 24` sube al ~45 % en Los obreros: la regla es más estricta que lo qu
 - [12 · Contrato LRC](../especificacion/12-contrato-lrc.md) — qué se conserva al leer y escribir.
 - [21 · Motor](../arquitectura/21-motor-de-render.md) — el corte automático y el 22 %.
 - [40 · Uso](40-uso.md) — el resto del flujo.
-- [22 · Previsualización](../arquitectura/22-previsualizacion.md) — el panel «Revisar letra».
+- [22 · Previsualización](../arquitectura/22-previsualizacion.md) — el motor y el barrido.

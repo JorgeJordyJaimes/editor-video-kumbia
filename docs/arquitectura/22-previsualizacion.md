@@ -35,18 +35,15 @@ IPC binario  →  Blob  →  <img>
 
 ## Un solo punto de decisión
 
-`manifest_look(template)` resuelve ficha, portada, estilo, paleta, subrayado y tipografía desde el manifiesto. La ventana vuelca primero las elecciones del usuario con `apply_ui_params`, y **el preview y el export usan ese mismo camino**. La CLI, sin ventana, resuelve solo desde el manifiesto. Si cada puerta resolviera por su cuenta, el preview mostraría una cosa y el video saldría con otra.
+`manifest_look(template)` resuelve ficha, estilo, paleta, subrayado y tipografía desde el manifiesto. La ventana vuelca primero las elecciones del usuario con `apply_ui_params`, y **el preview y el export usan ese mismo camino**. La CLI, sin ventana, resuelve solo desde el manifiesto. Si cada puerta resolviera por su cuenta, el preview mostraría una cosa y el video saldría con otra.
 
-La posición manual del logo vive en `kumbia_render::overrides` y la leen **la ventana y la CLI**. Es la misma razón: la misma canción no puede producir dos videos según la puerta (NFR-08).
+La posición manual del logo vive en `kumbia_render::overrides` y la leen **la ventana y la CLI**. Además, `apply_params` devuelve la región resuelta de la plantilla activa: al cambiar de formato, el recuadro del logo se coloca con las coordenadas verticales, no con las del horizontal. Es la misma razón: la misma canción no puede producir dos videos según la puerta (NFR-08).
 
 > **Estado:** estilo, paleta, subrayado y tipografía ya se resuelven igual en app y CLI: `apply_ui_params` vuelca la elección de la ventana y el fallback de `manifest_look` es Lilita One ([D-T20](../historial/51-decisiones-tecnicas.md#d-t20), [D-T21](../historial/51-decisiones-tecnicas.md#d-t21)). Queda la excepción `system:` ([05 §7](../producto/05-deuda-tecnica.md)).
 
-## Panel «Revisar letra»
+## Revisión de líneas largas
 
-- Es un `<dialog>` nativo abierto con `showModal()`: la página de atrás queda inerte, el foco se atrapa y se devuelve al cerrar.
-- Se cierra con Escape, con el botón (`command="close"`) y con clic fuera (`closedby="any"`); el fondo es `::backdrop`.
-- Cada fila salta el cabezal al instante en que empieza la línea y cierra el panel.
-- La lista y el corte usan `kumbia_core::lyrics::split_line`: la misma regla que el render ([42 · Escribir la letra](../operacion/42-escribir-la-letra.md)).
+La ventana no tiene panel de revisión. La comprobación se hace desde la consola con `kumbia lint`; el render sigue partiendo solo las líneas que no entran ([42 · Escribir la letra](../operacion/42-escribir-la-letra.md)).
 
 ## Por qué no hay video pregrabado
 
@@ -56,5 +53,5 @@ Codificar un preview y reproducirlo obligaría a esperar, a mantener dos archivo
 
 - [02 · Interfaz](../producto/02-interfaz-y-flujo.md) — qué controles disparan la previsualización.
 - [21 · Motor](21-motor-de-render.md) — qué se dibuja.
-- [05 · Deuda](../producto/05-deuda-tecnica.md) — las dos grietas del WYSIWYG.
+- [05 · Deuda](../producto/05-deuda-tecnica.md) — el límite de determinismo con `system:`.
 - [51 · Decisiones](../historial/51-decisiones-tecnicas.md#d-t13) — por qué la posición del logo es compartida.

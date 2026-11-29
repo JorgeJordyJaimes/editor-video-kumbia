@@ -32,7 +32,7 @@ const CATALOG: &[TemplateEntry] = &[
     TemplateEntry {
         id: "T1_POLAROID",
         format: "landscape",
-        counterpart: "T3_POLAROID",
+        counterpart: "T3",
         manifest: include_str!("../../../templates/T1_POLAROID/manifest.json"),
     },
     TemplateEntry {
@@ -44,16 +44,18 @@ const CATALOG: &[TemplateEntry] = &[
     TemplateEntry {
         id: "T5_SPLIT",
         format: "landscape",
-        counterpart: "T3_SPLIT",
+        counterpart: "T3",
         manifest: include_str!("../../../templates/T5_SPLIT/manifest.json"),
     },
     TemplateEntry {
         id: "T6_ASIMETRICA",
         format: "landscape",
-        counterpart: "T3_ASIMETRICA",
+        counterpart: "T3",
         manifest: include_str!("../../../templates/T6_ASIMETRICA/manifest.json"),
     },
     // --- 9:16 (vertical) -----------------------------------------------------
+    // El formato vertical se redujo a tres diseños: base, pizarra limpia y
+    // cartel sin portada. Los demás se retiraron para no fragmentar el estilo.
     TemplateEntry {
         id: "T3",
         format: "vertical",
@@ -67,40 +69,10 @@ const CATALOG: &[TemplateEntry] = &[
         manifest: include_str!("../../../templates/T3_PIZARRA/manifest.json"),
     },
     TemplateEntry {
-        id: "T3_AMBIENTE",
-        format: "vertical",
-        counterpart: "T1",
-        manifest: include_str!("../../../templates/T3_AMBIENTE/manifest.json"),
-    },
-    TemplateEntry {
-        id: "T3_POLAROID",
-        format: "vertical",
-        counterpart: "T1_POLAROID",
-        manifest: include_str!("../../../templates/T3_POLAROID/manifest.json"),
-    },
-    TemplateEntry {
         id: "T3_CARTEL",
         format: "vertical",
         counterpart: "T2",
         manifest: include_str!("../../../templates/T3_CARTEL/manifest.json"),
-    },
-    TemplateEntry {
-        id: "T3_SPLIT",
-        format: "vertical",
-        counterpart: "T5_SPLIT",
-        manifest: include_str!("../../../templates/T3_SPLIT/manifest.json"),
-    },
-    TemplateEntry {
-        id: "T3_ASIMETRICA",
-        format: "vertical",
-        counterpart: "T6_ASIMETRICA",
-        manifest: include_str!("../../../templates/T3_ASIMETRICA/manifest.json"),
-    },
-    TemplateEntry {
-        id: "T3_EDITORIAL",
-        format: "vertical",
-        counterpart: "T1",
-        manifest: include_str!("../../../templates/T3_EDITORIAL/manifest.json"),
     },
 ];
 
@@ -111,7 +83,6 @@ pub struct TemplateOption {
     pub name: String,
     pub format: String,
     pub has_ficha: bool,
-    pub has_artwork: bool,
     pub counterpart: String,
 }
 
@@ -126,7 +97,6 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 name: t.name.clone(),
                 format: entry.format.to_string(),
                 has_ficha: t.region("ficha").is_some(),
-                has_artwork: t.region("artwork").is_some(),
                 counterpart: entry.counterpart.to_string(),
             })
         })
@@ -153,7 +123,7 @@ mod tests {
     #[test]
     fn todas_las_plantillas_del_catalogo_son_validas_y_tienen_piel() {
         let catalog = template_catalog();
-        assert_eq!(catalog.len(), 14);
+        assert_eq!(catalog.len(), 9);
 
         let mut ids = HashSet::new();
         for item in &catalog {

@@ -13,7 +13,7 @@ Aplicación de escritorio para **Windows 11 x64** que convierte **una canción c
 
 ## Estado
 
-**Fase 1 cerrada en código:** núcleo LRC/tags, motor de letra, piel chicha, 14 plantillas (6 horizontales y 8 verticales), app con reproducción y exportación, instalador NSIS de 2,90 MB.
+**Fase 1 cerrada en código:** núcleo LRC/tags, motor de letra, piel chicha, 9 plantillas (6 horizontales y 3 verticales), app con reproducción y exportación, instalador NSIS de 2,90 MB.
 
 **Pendiente de aceptación:** aprobación visual en televisor, prueba en EQ-L01/EQ-C01 y medición de EQ-C01 para cerrar NFR-03. Ver [04 · Fases](docs/producto/04-fases-y-estado.md).
 
@@ -67,7 +67,7 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 out/audit.mp4
 
 ## Lo que ya se sabe (no es un hallazgo nuevo)
 
-El look —estilo, paleta y subrayado— ya se exporta en las 14 plantillas, y la tipografía por defecto coincide entre app y CLI ([D-T20](docs/historial/51-decisiones-tecnicas.md#d-t20), [D-T21](docs/historial/51-decisiones-tecnicas.md#d-t21)). Lo que sigue abierto:
+El look —estilo, paleta y subrayado— ya se exporta en las 9 plantillas, y la tipografía por defecto coincide entre app y CLI ([D-T20](docs/historial/51-decisiones-tecnicas.md#d-t20), [D-T21](docs/historial/51-decisiones-tecnicas.md#d-t21)). Lo que sigue abierto:
 
 - **EQ-C01 sin medir**; NFR-03 se extrapola. [41](docs/operacion/41-rendimiento.md).
 - **Sin caché de onda/capas** (NFR-05) y **sin paralelismo** (decisión medida). [05 §19](docs/producto/05-deuda-tecnica.md).

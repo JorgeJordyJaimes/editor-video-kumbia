@@ -44,7 +44,7 @@ Los últimos **8 s** del tema son el cierre: la última línea se desvanece y ap
 4. **Barra de progreso** con onda y tiempos.
 5. **Sticker `LETRA`** (solo horizontal) y **logo de esquina** (salvo en el cierre).
 
-La portada puede *respirar*: zoom de 1,0 a 1,05 a lo largo del tema, dentro de su región.
+La portada se dibuja **quieta**. El zoom lento (`still`/`breathe`) se retiró con el selector de la interfaz; no hay animación de portada en ninguna plantilla.
 
 ## Tipografía y estilos
 
@@ -58,9 +58,20 @@ La portada puede *respirar*: zoom de 1,0 a 1,05 a lo largo del tema, dentro de s
 - **Subrayado:** pincelada dibujada, línea fina o ninguno.
 - **Entrada:** fundido y desplazamiento vertical de ~200 ms.
 
+### Barrido de karaoke
+
+La línea activa se compone en dos capas con la **misma textura**:
+
+1. La línea completa, atenuada al 20 %, que muestra lo que falta cantar.
+2. La misma línea recortada por ancho según `active_line_progress`, que se pinta a plena opacidad.
+
+El progreso va de 0 a 1 entre el inicio del verso y su fin estimado (el mismo que usa la máquina de estados). No hay tiempos por palabra en el LRC: el recorte avanza por **ancho del texto** y, si el render partió la línea en dos renglones, el avance se reparte por **caracteres** para respetar el orden de lectura: primero arriba, después abajo.
+
+El subrayado crece con el progreso; deja de aparecer de golpe al entrar.
+
 ### Ajuste y corte de línea
 
-Si una línea no entra en su región, se escala. Si para entrar tendría que encogerse **más de un 22 %** (`scale < 0,78`), se parte en dos renglones con `kumbia_core::lyrics::split_line`, la misma regla que usa `kumbia lint` y el panel «Revisar letra».
+Si una línea no entra en su región, se escala. Si para entrar tendría que encogerse **más de un 22 %** (`scale < 0,78`), se parte en dos renglones con `kumbia_core::lyrics::split_line`, la misma regla que usa `kumbia lint`.
 
 La letra sigue viviendo en el archivo sin partir: el corte es una decisión de render, no del LRC.
 

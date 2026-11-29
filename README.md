@@ -10,7 +10,7 @@ No es un editor de video. Es un **renderizador de plantillas**: canción + letra
 
 - Núcleo LRC/tags con parcheo sin pérdida.
 - Motor de letra (activa + vecinas, huecos, nota, cierre).
-- Piel chicha y **14 plantillas: 6 horizontales y 8 verticales**.
+- Piel chicha y **9 plantillas: 6 horizontales y 3 verticales**.
 - App Tauri con reproducción, ajuste de logo, revisión de letra y exportación MP4.
 - Instalador NSIS de 2,90 MB.
 
@@ -50,7 +50,7 @@ crates/
   kumbia-cli/      consola: info, lyrics, lint, preview, check, render
 apps/
   desktop/         app Tauri (TypeScript + Rust)
-templates/         14 plantillas con manifiesto, capas y fuentes
+templates/         9 plantillas con manifiesto, capas y fuentes
 assets/            fuentes de diseño
 docs/              documentación atomizada
 referencias/       capturas de referencia (no versionadas)

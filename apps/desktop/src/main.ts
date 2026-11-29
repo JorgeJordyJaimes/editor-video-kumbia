@@ -16,7 +16,6 @@ type Meta = {
 
 type Params = {
   ficha: string;
-  artwork: string;
   format: string;
   template: string | null;
   font: string;
@@ -30,12 +29,13 @@ type TemplateOption = {
   name: string;
   format: string;
   has_ficha: boolean;
-  has_artwork: boolean;
   counterpart: string;
 };
 
 type FontOption = { id: string; label: string };
 type FontCatalog = { bundled: FontOption[]; system: string[] };
+
+type RegionBox = { x: number; y: number; w: number; h: number };
 
 type ProjectView = {
   path: string;
@@ -79,6 +79,7 @@ const el = {
   time: $<HTMLSpanElement>("time"),
   total: $<HTMLSpanElement>("total"),
   from: $<HTMLInputElement>("from"),
+  fromNow: $<HTMLButtonElement>("from-now"),
   to: $<HTMLInputElement>("to"),
   export: $<HTMLButtonElement>("export"),
   cancel: $<HTMLButtonElement>("cancel"),
@@ -91,7 +92,6 @@ const el = {
   mYear: $<HTMLInputElement>("m-year"),
   mLabel: $<HTMLInputElement>("m-label"),
   pFicha: $<HTMLSelectElement>("p-ficha"),
-  pArtwork: $<HTMLSelectElement>("p-artwork"),
   pFps: $<HTMLSelectElement>("p-fps"),
   pStyle: $<HTMLSelectElement>("p-style"),
   pPalette: $<HTMLSelectElement>("p-palette"),
@@ -209,7 +209,9 @@ function syncFormatUi() {
   }
   const active = templates.find((t) => t.id === el.pTemplate.value);
   el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
-  el.pArtwork.disabled = active ? !active.has_artwork : false;
+  const vertical = format === "vertical";
+  el.fromNow.classList.toggle("hidden", !vertical);
+  el.fromNow.disabled = !project;
 }
 
 function updateTime(t: number) {
@@ -234,7 +236,7 @@ async function saveNow() {
   const meta = readMeta();
   const fps = Number(el.pFps.value);
   try {
-    await invoke("apply_params", {
+    const region = await invoke<RegionBox>("apply_params", {
       params,
       meta,
       fps,
@@ -242,6 +244,8 @@ async function saveNow() {
     project.params = params;
     project.meta = meta;
     project.fps = fps;
+    project.wordmark = region;
+    if (adjustingLogo) placeHandle();
     await requestFrame(Number(el.scrub.value), true);
     setStatus("Guardado.", "ok");
   } catch (e) {
@@ -388,7 +392,6 @@ el.pick.addEventListener("click", async () => {
 
     fillMeta(view.meta);
     el.pFicha.value = view.params.ficha;
-    el.pArtwork.value = view.params.artwork;
     el.pFormat.value = view.params.format;
     const defaultId = view.params.format === "vertical" ? "T3" : "T1";
     populateTemplates(view.params.format, view.params.template ?? defaultId);
@@ -461,7 +464,6 @@ el.scrub.addEventListener("input", () => {
   el.mYear,
   el.mLabel,
   el.pFicha,
-  el.pArtwork,
   el.pFps,
   el.pFormat,
   el.pTemplate,
@@ -479,6 +481,21 @@ window.addEventListener("resize", () => {
     resizeTimer = null;
     void requestFrame(Number(el.scrub.value), true);
   }, 250);
+});
+
+el.fromNow.addEventListener("click", () => {
+  if (!project) return;
+  const seconds = Math.max(
+    0,
+    Math.min(audio.currentTime, project.duration_ms / 1000),
+  );
+  const rounded = Math.round(seconds * 10) / 10;
+  el.from.value = rounded.toFixed(1);
+  const to = Number(el.to.value);
+  if (!Number.isFinite(to) || to <= rounded) {
+    el.to.value = (project.duration_ms / 1000).toFixed(1);
+  }
+  setStatus(`Inicio del clip: ${mmss(rounded * 1000)}.`, "info");
 });
 
 el.export.addEventListener("click", async () => {
@@ -694,113 +711,6 @@ function ensureFontOption(value: string) {
 // Se añade al final y no toca el resto: usa las funciones y el estado que ya
 // existen en este módulo.
 
-type LintItem = {
-  index: number;
-  chars: number;
-  text: string;
-  first: string | null;
-  second: string | null;
-  start_ms: number;
-};
-
-type LintReport = { total: number; max: number; items: LintItem[] };
-
-const lintBtn = document.getElementById("lint") as HTMLButtonElement | null;
-const lintPanel = document.getElementById("lint-panel") as HTMLDialogElement | null;
-const lintList = document.getElementById("lint-list");
-const lintSub = document.getElementById("lint-sub");
-const lintTitle = document.getElementById("lint-title");
-const lintClose = document.getElementById("lint-close");
-
-function closeLint() {
-  // Cierre nativo del <dialog>. Antes se añadía una clase `hidden` y nunca se
-  // llamaba a close(): el botón y Escape dejaban el diálogo invisible pero con
-  // el foco atrapado, y el clic en el fondo lo dejaba abierto para que el
-  // próximo showModal() lanzara InvalidStateError.
-  lintPanel?.close();
-}
-
-function seekTo(ms: number) {
-  stopPlayback();
-  el.scrub.value = String(Math.round(ms));
-  el.time.textContent = mmss(ms);
-  void requestFrame(ms);
-}
-
-async function openLint() {
-  if (!project) {
-    setStatus("Abre una canción primero.", "error");
-    return;
-  }
-  if (!lintPanel || !lintList || !lintSub || !lintTitle) return;
-
-  const max = el.pFormat.value === "vertical" ? 20 : 26;
-
-  try {
-    const report = await invoke<LintReport>("lint_lyrics", { max });
-    lintList.innerHTML = "";
-
-    lintTitle.textContent =
-      report.items.length === 0
-        ? "La letra está bien"
-        : `Líneas largas — ${report.items.length} de ${report.total}`;
-
-    lintSub.textContent =
-      report.items.length === 0
-        ? `Ninguna línea pasa de ${report.max} caracteres.`
-        : `Límite: ${report.max} caracteres. El video las parte en dos renglones así. Toca una para verlo.`;
-
-    for (const item of report.items) {
-      const row = document.createElement("button");
-      row.className = "lint-item";
-
-      const count = document.createElement("span");
-      count.className = "lint-count";
-      count.textContent = `${item.chars} car.`;
-
-      const body = document.createElement("span");
-      body.className = "lint-body";
-
-      const text = document.createElement("span");
-      text.className = "lint-text";
-      text.textContent = item.text;
-      body.appendChild(text);
-
-      if (item.first && item.second) {
-        const split = document.createElement("span");
-        split.className = "lint-split";
-        split.textContent = `${item.first}\n${item.second}`;
-        body.appendChild(split);
-      }
-
-      const here = document.createElement("span");
-      here.className = "lint-here";
-      here.textContent = mmss(item.start_ms);
-      body.appendChild(here);
-
-      row.append(count, body);
-      row.addEventListener("click", () => {
-        seekTo(item.start_ms);
-        closeLint();
-      });
-      lintList.appendChild(row);
-    }
-
-    lintPanel.showModal();
-  } catch (e) {
-    setStatus(`No se pudo revisar la letra: ${e}`, "error");
-  }
-}
-
-lintBtn?.addEventListener("click", openLint);
-lintClose?.addEventListener("click", closeLint);
-lintPanel?.addEventListener("click", (event) => {
-  if (event.target === lintPanel) closeLint();
-});
-window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closeLint();
-});
-
 // --- volumen ---------------------------------------------------------------
 // Se añade al final para no tocar el resto del módulo.
 
@@ -847,7 +757,6 @@ function currentParams(): Params {
   // parcial hacía que mover el logo restableciera estilo, paleta y subrayado.
   return {
     ficha: el.pFicha.value,
-    artwork: el.pArtwork.value,
     format: el.pFormat.value,
     template: el.pTemplate.value || null,
     font: el.pFont.value,
@@ -870,8 +779,13 @@ function placeHandle() {
   logoHandle.style.height = `${box.h * img.height}px`;
 }
 
-logoBtn?.addEventListener("click", () => {
+logoBtn?.addEventListener("click", async () => {
   if (!project || !logoHandle) return;
+  if (!adjustingLogo) {
+    // Si se acaba de cambiar el formato o la plantilla, el autoguardado aún
+    // puede tener la región anterior: se resuelve antes de colocar el recuadro.
+    await saveNow();
+  }
   adjustingLogo = !adjustingLogo;
   logoHandle.classList.toggle("hidden", !adjustingLogo);
   logoBtn.textContent = adjustingLogo ? "Terminar de ajustar" : "Ajustar logo…";
@@ -915,12 +829,12 @@ logoHandle?.addEventListener("pointerup", async (event) => {
 
   try {
     await invoke("set_wordmark", { template: el.pTemplate.value, x, y });
-    await invoke("apply_params", {
+    const region = await invoke<RegionBox>("apply_params", {
       params: currentParams(),
       meta: readMeta(),
       fps: Number(el.pFps.value),
     });
-    project.wordmark = { ...project.wordmark, x, y };
+    project.wordmark = region;
     await requestFrame(Number(el.scrub.value));
     placeHandle();
     setStatus("Logo movido y guardado.", "ok");

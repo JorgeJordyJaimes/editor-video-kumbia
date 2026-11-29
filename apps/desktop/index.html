@@ -57,13 +57,6 @@
           </select>
         </label>
         <label>
-          Portada
-          <select id="p-artwork">
-            <option value="breathe">Con respiración</option>
-            <option value="still">Quieta</option>
-          </select>
-        </label>
-        <label>
           Formato
           <select id="p-format">
             <option value="landscape">16:9 — horizontal</option>
@@ -123,26 +116,13 @@
           <code>.kumbia.json</code>. El audio y sus etiquetas nunca se tocan.
         </p>
 
-        <button id="lint" class="secondary">Revisar letra…</button>
         <button id="logo-adjust" class="secondary">Ajustar logo…</button>
       </aside>
     </main>
 
-    <dialog id="lint-panel" closedby="any" aria-labelledby="lint-title">
-      <div class="sheet">
-        <header class="sheet-head">
-          <h2 id="lint-title">Líneas largas</h2>
-          <button id="lint-close" class="secondary" command="close" commandfor="lint-panel">
-            Cerrar
-          </button>
-        </header>
-        <p id="lint-sub" class="muted"></p>
-        <div id="lint-list" class="lint-list"></div>
-      </div>
-    </dialog>
-
     <footer class="exportbar">
       <label class="inline">Desde (s) <input id="from" type="number" value="0" min="0" step="0.5" /></label>
+      <button id="from-now" class="secondary hidden" title="Usar el segundo actual del reproductor">Usar este segundo</button>
       <label class="inline">Hasta (s) <input id="to" type="number" value="0" min="0" step="0.5" /></label>
       <button id="export" class="primary" disabled>Exportar…</button>
       <button id="cancel" class="secondary hidden">Cancelar</button>

@@ -176,7 +176,7 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
             // El hueco es lo que queda *después* del verso, no el intervalo
             // entre inicios: medir entre inicios hacía que una frase larga con
             // hueco real de un segundo encendiera la nota un instante y la
-            // apagara al vuelo — el parpadeo que esta constante quiere evitar.
+            // apagara al vuelo - el parpadeo que esta constante quiere evitar.
             show_note: next_start - end >= threshold,
         },
         None => Display::Tail {
@@ -184,6 +184,29 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
             outro: duration_ms > 0 && t_ms >= duration_ms - OUTRO_MS,
         },
     }
+}
+
+/// Progreso de una línea activa entre su inicio y su fin estimado, de 0 a 1.
+///
+/// Es la base del barrido de karaoke: no hay tiempos por palabra en el LRC, así
+/// que el avance se interpola por el texto, igual que en KumbiaTag. La línea se
+/// pinta completa al llegar al fin estimado, que es el mismo que usa la máquina
+/// de estados para decidir cuándo empieza el hueco.
+pub fn active_line_progress(doc: &LyricDoc, cue: &Cue, t_ms: i64) -> f32 {
+    let start = cue.start_ms.unwrap_or(0);
+    let next = doc
+        .stanzas
+        .iter()
+        .flatten()
+        .filter_map(|c| c.start_ms)
+        .filter(|&s| s > start)
+        .min();
+    let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS);
+    let end = estimated_end(start, next, median, cue.text.chars().count());
+    if end <= start {
+        return 1.0;
+    }
+    ((t_ms - start) as f32 / (end - start) as f32).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
@@ -356,5 +379,15 @@ mod tests {
             }
             other => panic!("esperaba hueco inicial, llegó {other:?}"),
         }
+    }
+
+    #[test]
+    fn el_progreso_de_la_linea_activa_avanza_de_cero_a_uno() {
+        let d = doc();
+        let cue = d.stanzas[0][0].clone();
+        assert_eq!(active_line_progress(&d, &cue, 10_000), 0.0);
+        assert!((active_line_progress(&d, &cue, 10_250) - 0.5).abs() < 1e-6);
+        assert_eq!(active_line_progress(&d, &cue, 10_500), 1.0);
+        assert_eq!(active_line_progress(&d, &cue, 20_000), 1.0);
     }
 }

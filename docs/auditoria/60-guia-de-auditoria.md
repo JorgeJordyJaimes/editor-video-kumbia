@@ -84,8 +84,8 @@ Compare-Object (Get-Content out/a.md5) (Get-Content out/b.md5)
 **Cómo comprobarlo**
 
 ```powershell
-cargo test --workspace          # incluye la validación de las 14
-cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42 --template "templates/T3_SPLIT/manifest.json" --out out/p.png
+cargo test --workspace          # incluye la validación de las 9
+cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42 --template "templates/T3_PIZARRA/manifest.json" --out out/p.png
 $env:KUMBIA_DEBUG=1
 cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42 --template "templates/T2/manifest.json" --out out/t2.png
 ```
@@ -138,7 +138,7 @@ cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42 --template "tem
 
 **Cómo comprobarlo**
 
-- Recorre la app solo con Tab y espacio; abre y cierra «Revisar letra».
+- Recorre la app solo con Tab y espacio; usa el reproductor y el botón «Ajustar logo».
 - Inspecciona `aria-label` en los deslizadores y el botón de play.
 - Maximiza, achica y vuelve a maximizar.
 

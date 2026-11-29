@@ -1,6 +1,6 @@
 # 14 · Contrato de plantilla
 
-> **Documento canónico del manifiesto.** Define qué es una plantilla, qué puede declarar, qué se valida y qué no se puede tocar. La lista concreta de las 14 está en [31 · Catálogo](../identidad/31-catalogo-de-plantillas.md); el estilo que comparten, en [30 · Estilo chicha](../identidad/30-estilo-chicha.md).
+> **Documento canónico del manifiesto.** Define qué es una plantilla, qué puede declarar, qué se valida y qué no se puede tocar. La lista concreta de las 9 está en [31 · Catálogo](../identidad/31-catalogo-de-plantillas.md); el estilo que comparten, en [30 · Estilo chicha](../identidad/30-estilo-chicha.md).
 > Implementación: `crates/kumbia-core/src/template.rs`, `kumbia-render/src/skin.rs`, `templates/*/manifest.json`.
 
 ## Qué es una plantilla
@@ -27,7 +27,7 @@ Las rutas de `skin` son **relativas a la carpeta del manifiesto**. Una plantilla
 | Campo | Tipo | Obligatorio | Qué hace |
 |---|---|---|---|
 | `schema` | entero | sí | Versión del contrato. Si es mayor que la soportada, se rechaza. |
-| `id` | texto | sí | Identificador único (`T1`, `T3_SPLIT`, …). |
+| `id` | texto | sí | Identificador único (`T1`, `T3_PIZARRA`, …). |
 | `name` | texto | sí | Nombre visible en el selector. |
 | `version` | texto | sí | Versión de la plantilla. |
 | `checksum` | texto | no | **Reservado para fase 2.** Vacío mientras las plantillas viajen en el binario (ver [D-P11](../historial/50-decisiones-de-producto.md#d-p11)). |
@@ -38,7 +38,7 @@ Las rutas de `skin` son **relativas a la carpeta del manifiesto**. Una plantilla
 | `safe_area` | `{top,right,bottom,left}` | no | Margen que ninguna interfaz externa debe tapar. |
 | `fonts` | lista de roles | no | `display`, `lyric`. |
 | `skin` | `{board,wordmark,sticker,note,fonts}` | no | Assets de la piel. Sin `skin`, se usa el set embebido de T1. |
-| `backdrop` | `solid` / `ambient_artwork` | no | Fondo sólido o portada ampliada y desenfocada. |
+| `backdrop` | `solid` / `ambient_artwork` | no | Fondo sólido o portada ampliada y desenfocada. Hoy ninguna plantilla usa `ambient_artwork`. |
 | `artwork_style` | `framed` / `bleed` / `polaroid` | no | Cómo se enmarca la portada dentro de su región. |
 | `ficha_align` | `left` / `center` | no | Alineación de las filas de la ficha. |
 | `sticker` | booleano | no | Dibuja la etiqueta `LETRA` sobre la región de letra (por defecto `true`). |
@@ -73,7 +73,7 @@ Un parámetro es un valor **tipado y cerrado**:
 
 Tipos admitidos: `bool`, `choice` (lista cerrada) y `number` (rango). Si un ajuste no está en el esquema, no existe para esa plantilla.
 
-La ventana expone un conjunto curado —ficha, portada, formato, tipografía, estilo, paleta, subrayado y fps— y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). Ficha y portada se ignoran si la plantilla no tiene la región; estilo, paleta, subrayado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI resuelve desde el manifiesto con el mismo fallback (Lilita One) que la app.
+La ventana expone un conjunto curado —ficha, formato, tipografía, estilo, paleta, subrayado y fps— y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). La ficha se ignora si la plantilla no tiene la región; estilo, paleta, subrayado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI resuelve desde el manifiesto con el mismo fallback (Lilita One) que la app.
 
 ## Validación
 
@@ -88,7 +88,7 @@ La ventana expone un conjunto curado —ficha, portada, formato, tipografía, es
 7. **Solape del `wordmark`** con `ficha`, `lyric`, `title` o `progress`: la marca no puede tapar datos.
 8. **`wordmark` fuera de la zona segura** declarada por la propia plantilla.
 
-Estas reglas corren en el test del catálogo: las 14 plantillas se validan en CI, así que ninguna futura puede reincidir sin romper el build.
+Estas reglas corren en el test del catálogo: las 9 plantillas se validan en CI, así que ninguna futura puede reincidir sin romper el build.
 
 El **ajuste manual del logo** se aplica después de la validación y no se revalida: es una decisión explícita del usuario con la previsualización delante. El tamaño lo sigue decidiendo el manifiesto; el ajuste solo mueve la esquina.
 
@@ -114,5 +114,5 @@ Si hace falta código para una plantilla nueva, el contrato está incompleto (ve
 
 - [13 · Modelo de datos](./13-modelo-de-datos.md) — los parámetros que el sidecar guarda.
 - [30 · Estilo chicha](../identidad/30-estilo-chicha.md) — la identidad que toda plantilla comparte.
-- [31 · Catálogo](../identidad/31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
+- [31 · Catálogo](../identidad/31-catalogo-de-plantillas.md) — las 9 y sus diferencias.
 - [32](../identidad/32-referencias-16x9.md) / [33](../identidad/33-referencias-9x16.md) — de dónde sale cada geometría.

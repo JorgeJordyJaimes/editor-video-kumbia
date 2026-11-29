@@ -20,8 +20,7 @@ T1/
 
 El manifiesto declara las capas en `skin`; las rutas son relativas a la carpeta
 de la plantilla. Si una plantilla no declara `skin`, el motor usa el set
-embebido de T1 mientras esa plantilla no tenga piel propia (caso de T3 hasta el
-paso 7).
+embebido de T1.
 
 ## Reglas
 
@@ -44,9 +43,15 @@ paso 7).
 | ID | Formato | Regiones |
 |---|---|---|
 | **T1** | 1920×1080 | artwork, ficha, lyric, progress, wordmark |
+| **T1_PIZARRA** | 1920×1080 | artwork, ficha, lyric, progress, wordmark |
+| **T1_POLAROID** | 1920×1080 | artwork, ficha, lyric, progress, wordmark |
+| **T2** | 1920×1080 | ficha, lyric, progress, wordmark |
+| **T5_SPLIT** | 1920×1080 | artwork, ficha, lyric, progress, wordmark |
+| **T6_ASIMETRICA** | 1920×1080 | artwork, ficha, lyric, progress, wordmark |
 | **T3** | 1080×1920 | artwork, title, progress, lyric, wordmark |
+| **T3_PIZARRA** | 1080×1920 | artwork, title, progress, lyric, wordmark |
+| **T3_CARTEL** | 1080×1920 | ficha, progress, lyric, wordmark |
 
 ## Pendiente
 
-- `T2` (cartel 16:9) — fase 2.
 - `RA`, `RB`, `RC` (rockola) — fase 2.

@@ -71,8 +71,6 @@ struct Session {
 struct Params {
     /// `full`, `minimal` o `hidden`.
     ficha: String,
-    /// `still` o `breathe`.
-    artwork: String,
     /// `landscape` (16:9) o `vertical` (9:16).
     #[serde(default = "default_format")]
     format: String,
@@ -117,7 +115,6 @@ impl Default for Params {
     fn default() -> Self {
         Self {
             ficha: "full".into(),
-            artwork: "breathe".into(),
             format: default_format(),
             lyric_style: default_style(),
             palette: default_palette(),
@@ -330,12 +327,6 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             params.ficha.as_str(),
             "Ficha",
             &["full", "minimal", "hidden"][..],
-        ),
-        (
-            "artwork",
-            params.artwork.as_str(),
-            "Portada",
-            &["still", "breathe"][..],
         ),
         (
             "lyric_style",
@@ -571,9 +562,9 @@ async fn apply_params(
     meta: Meta,
     fps: u32,
     state: State<'_, AppState>,
-) -> Result<(), String> {
+) -> Result<RegionBox, String> {
     let session_lock = Arc::clone(&state.session);
-    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<RegionBox, String> {
         let mut slot = lock_session(&session_lock)?;
         let session = slot.as_mut().ok_or("no hay canción abierta")?;
 
@@ -608,7 +599,27 @@ async fn apply_params(
         std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
 
-        Ok(())
+        // La ventana necesita la región resuelta para colocar el recuadro del
+        // logo: si cambia el formato o la plantilla, no puede seguir usando la
+        // región del diseño anterior.
+        let wordmark = session
+            .template
+            .region("wordmark")
+            .copied()
+            .map(|r| RegionBox {
+                x: r.x,
+                y: r.y,
+                w: r.w,
+                h: r.h,
+            })
+            .unwrap_or(RegionBox {
+                x: 0.0,
+                y: 0.0,
+                w: 0.0,
+                h: 0.0,
+            });
+
+        Ok(wordmark)
     })
     .await
     .map_err(|e| format!("no se pudieron aplicar los parámetros: {e}"))?
@@ -707,62 +718,6 @@ async fn export_clip(
 }
 
 /// Una línea que pasa del límite, con su corte sugerido.
-#[derive(Serialize)]
-struct LintItem {
-    index: usize,
-    chars: usize,
-    text: String,
-    first: Option<String>,
-    second: Option<String>,
-    start_ms: i64,
-}
-
-/// Resultado de revisar la letra.
-#[derive(Serialize)]
-struct LintReport {
-    total: usize,
-    max: u32,
-    items: Vec<LintItem>,
-}
-
-/// Revisa el largo de las líneas de la canción abierta.
-///
-/// Misma regla que `kumbia lint` en la consola: `kumbia_core::lyrics::split_line`.
-#[tauri::command]
-fn lint_lyrics(max: u32, state: State<'_, AppState>) -> Result<LintReport, String> {
-    let slot = lock_session(&state.session)?;
-    let session = slot.as_ref().ok_or("no hay canción abierta")?;
-
-    let cues: Vec<&kumbia_core::Cue> = session.doc.stanzas.iter().flatten().collect();
-    let max = max.clamp(10, 60) as usize;
-
-    let items = cues
-        .iter()
-        .enumerate()
-        .filter(|(_, cue)| cue.text.chars().count() > max)
-        .map(|(index, cue)| {
-            let (first, second) = match kumbia_core::lyrics::split_line(&cue.text) {
-                Some((a, b)) => (Some(a), Some(b)),
-                None => (None, None),
-            };
-            LintItem {
-                index,
-                chars: cue.text.chars().count(),
-                text: cue.text.clone(),
-                first,
-                second,
-                start_ms: cue.start_ms.unwrap_or(0),
-            }
-        })
-        .collect();
-
-    Ok(LintReport {
-        total: cues.len(),
-        max: max as u32,
-        items,
-    })
-}
-
 #[tauri::command]
 fn cancel_export(state: State<'_, AppState>) {
     state.cancel.store(true, Ordering::Relaxed);
@@ -821,7 +776,6 @@ pub fn run() {
             cancel_export,
             list_templates,
             list_fonts,
-            lint_lyrics,
             set_wordmark,
             system_check
         ])
@@ -943,6 +897,6 @@ mod tests {
         assert_eq!(look.look.palette.id, "fuego");
         assert_eq!(look.look.underline, kumbia_render::Underline::Thin);
         assert_eq!(look.ficha, kumbia_render::FichaLevel::Full);
-        assert!(look.breathe);
+        assert!(!look.breathe);
     }
 }

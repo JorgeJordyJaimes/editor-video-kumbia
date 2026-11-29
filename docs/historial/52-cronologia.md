@@ -85,7 +85,7 @@
 
 - Se publica la regla de 24 caracteres en 16:9 y 18–20 en 9:16.
 - `kumbia lint <audio|.lrc> [--max N]` lista las líneas largas y propone el corte.
-- La lógica vive en `kumbia_core::lyrics::split_line`: la usan el comando y el panel.
+- La lógica vive en `kumbia_core::lyrics::split_line`: la usan el comando y el render.
 - Medición de fixtures: Recuerdos 9/29, Los obreros 8/30, Perdón amor 5/28 líneas largas.
 
 ## 2026-11-28 — Ajustes de plantillas
@@ -101,7 +101,7 @@
 - «Ajustar logo…»: recuadro arrastrable, guardado global por plantilla en `%APPDATA%`.
 - Se corrige el logo de T1, que quedaba sobre el borde superior.
 
-## 2026-11-28 — Auditoría de las 14 plantillas
+## 2026-11-28 — Auditoría de las plantillas
 
 - El CLI ignoraba el formato del manifiesto y deformaba las verticales; ahora manda `format`.
 - T3 deja de mostrar el sticker `LETRA`.
@@ -137,6 +137,15 @@
 - `manifest_look` caía a Sniglet si el manifiesto no declaraba `font`; la ventana arrancaba con Lilita One.
 - El fallback es ahora `lilita_one` en `manifest_look`, el único punto de decisión del producto. Prueba nueva en `pipeline.rs`.
 - Detalle en [D-T21](51-decisiones-tecnicas.md#d-t21).
+
+## 2026-11-29 — Vertical de tres, logo por formato y karaoke
+
+- El formato vertical queda en **T3, T3_PIZARRA y T3_CARTEL**; se retiran cinco diseños y el catálogo baja a 9 ([D-T22](51-decisiones-tecnicas.md#d-t22)).
+- `apply_params` devuelve la región del logo de la plantilla activa; el recuadro ya no usa la posición del horizontal ([D-T23](51-decisiones-tecnicas.md#d-t23)).
+- Se elimina el selector de portada y la animación `breathe` de los manifiestos ([D-T24](51-decisiones-tecnicas.md#d-t24)).
+- Se elimina «Revisar letra» de la interfaz; queda `kumbia lint` en consola ([D-T25](51-decisiones-tecnicas.md#d-t25)).
+- La línea activa se pinta con barrido de karaoke por caracteres, en orden de lectura si hay dos renglones ([D-T26](51-decisiones-tecnicas.md#d-t26)).
+- Nuevo botón **«Usar este segundo»** en vertical para fijar el inicio del clip. 102 pruebas de workspace y 5 de app.
 
 ## Relacionado
 

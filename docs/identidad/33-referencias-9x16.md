@@ -14,7 +14,7 @@
 - **Composición vertical común: imagen arriba a sangre → título/artista → barra de progreso → letra abajo.**
 - **Imagen principal grande y a lo ancho** (S2). La ranura acepta portada, foto del cantante o del grupo.
 - **Stack de letra de tres líneas** (S2): exactamente la opción ya decidida para 16:9.
-- La **mancha de color** como recurso opcional: se adoptó la idea, pero **no está implementada**; hoy el fondo es pizarra o portada ambiental.
+- La **mancha de color** como recurso opcional: se adoptó la idea, pero **no está implementada**; hoy el fondo es pizarra.
 
 ## Lo que se descarta (y por qué)
 
@@ -84,6 +84,6 @@ Tronco común: stack de letra, barra con progreso y tiempos, wordmark, datos des
 ## Relacionado
 
 - [30 · Estilo](30-estilo-chicha.md) — la identidad.
-- [31 · Catálogo](31-catalogo-de-plantillas.md) — las ocho verticales.
+- [31 · Catálogo](31-catalogo-de-plantillas.md) — las tres verticales.
 - [32 · Referencias 16:9](32-referencias-16x9.md) — el equivalente horizontal.
 - [D-P03](../historial/50-decisiones-de-producto.md#d-p03) — por qué T3 es player y no cartel.

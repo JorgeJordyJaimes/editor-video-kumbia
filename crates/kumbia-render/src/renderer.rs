@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use kumbia_core::timeline::{display_at, Display, OUTRO_MS};
+use kumbia_core::timeline::{active_line_progress, display_at, Display, OUTRO_MS};
 use kumbia_core::{
     ArtworkStyle, BackdropMode, Cue, LyricDoc, Meta, Region, RenderSpec, Template, TextAlign,
 };
@@ -20,6 +20,17 @@ use kumbia_paint::{rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
 use crate::Skin;
 
 use crate::RenderError;
+
+/// Datos de un barrido de karaoke sobre una línea ya rasterizada.
+struct Wipe<'a> {
+    art: &'a Raster,
+    x: i32,
+    y: i32,
+    opacity: f32,
+    progress: f32,
+    text: &'a str,
+    size: f32,
+}
 
 /// Rectángulos ya resueltos a píxeles.
 #[derive(Debug, Clone, Copy)]
@@ -572,7 +583,8 @@ impl Renderer {
                 let prev = self.previous_of(&cue);
                 self.draw_prev(prev);
                 let since = cue.start_ms.map(|s| t_ms - s).unwrap_or(ENTRY_MS);
-                let bottom = self.draw_active(&cue.text, since);
+                let progress = active_line_progress(&self.doc, &cue, t_ms);
+                let bottom = self.draw_active(&cue.text, since, progress);
                 if let Some(next) = self.doc.next_after_active(t_ms) {
                     let next = next.clone();
                     let gap = (self.lyric.h * 0.03).max(10.0) as i32;
@@ -783,8 +795,9 @@ impl Renderer {
         self.canvas.draw(&art, rect.x as i32, rect.y as i32, 0.92);
     }
 
-    fn draw_active(&mut self, text: &str, since_ms: i64) -> i32 {
+    fn draw_active(&mut self, text: &str, since_ms: i64, progress: f32) -> i32 {
         let p = (since_ms as f32 / ENTRY_MS as f32).clamp(0.0, 1.0);
+        let progress = progress.clamp(0.0, 1.0);
         let entry_shift = (self.lyric.h * 0.024).clamp(4.0, 16.0);
         let offset = ((1.0 - p) * (1.0 - (1.0 - p)) * 4.0 * entry_shift) as i32;
         let lyric = self.lyric;
@@ -794,11 +807,26 @@ impl Renderer {
         if let Some(art) = self.line_art(text, Variant::Active, size) {
             let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
             let y = (lyric.y + lyric.h * 0.34) as i32 - offset;
-            self.canvas.draw(&art, x, y, p);
+
+            // Capa pendiente: la línea completa, atenuada. El barrido pinta
+            // encima la misma textura, así que no hay desalineación entre la
+            // parte cantada y la que falta.
+            self.canvas.draw(&art, x, y, p * 0.20);
+            self.draw_wipe_line(Wipe {
+                art: &art,
+                x,
+                y,
+                opacity: p,
+                progress,
+                text,
+                size,
+            });
             bottom = y + art.height() as i32;
 
-            // Trazo bajo la línea activa: aparece con ella y ancla la lectura.
-            if p > 0.15 {
+            // El subrayado crece con el avance: aparece cuando la línea se va
+            // completando, no de golpe al entrar.
+            let underline_alpha = p * progress;
+            if underline_alpha > 0.02 {
                 match self.look.underline {
                     Underline::None => {}
                     Underline::Brush => {
@@ -806,7 +834,7 @@ impl Renderer {
                         if let Some(brush) = self.underline_art(brush_width, size) {
                             let bx = x + (art.width() as i32 - brush.width() as i32) / 2;
                             let by = y + art.height() as i32 + (size * 0.005) as i32;
-                            self.canvas.draw(&brush, bx, by, p * 0.7);
+                            self.canvas.draw(&brush, bx, by, underline_alpha * 0.7);
                         }
                     }
                     Underline::Thin => {
@@ -822,6 +850,59 @@ impl Renderer {
         }
 
         bottom
+    }
+
+    /// Recorta la capa activa para que el color avance de izquierda a derecha.
+    ///
+    /// Si la línea se partió en dos renglones, el avance respeta el orden de
+    /// lectura: primero el renglón de arriba, después el de abajo. No hay
+    /// tiempos por palabra en el LRC, así que la proporción se calcula por
+    /// caracteres, igual que en KumbiaTag.
+    fn draw_wipe_line(&mut self, wipe: Wipe<'_>) {
+        let Wipe {
+            art,
+            x,
+            y,
+            opacity,
+            progress,
+            text,
+            size,
+        } = wipe;
+        if progress <= 0.0 {
+            return;
+        }
+        // Una línea de un renglón se barre en horizontal. Solo se parte en
+        // renglones cuando la altura revela que el render la envolvió; si no,
+        // recortar por mitades revelaría media línea de arriba en vez de
+        // avanzar de izquierda a derecha.
+        if art.height() as f32 <= size * 1.7 {
+            self.canvas.draw_wipe(art, x, y, opacity, progress);
+            return;
+        }
+        let Some((first, second)) = kumbia_core::lyrics::split_line(text) else {
+            self.canvas.draw_wipe(art, x, y, opacity, progress);
+            return;
+        };
+        let first_len = first.chars().count();
+        let second_len = second.chars().count();
+        let total = first_len + second_len;
+        if total == 0 || art.height() < 2 {
+            self.canvas.draw_wipe(art, x, y, opacity, progress);
+            return;
+        }
+        let share = (first_len as f32 / total as f32).clamp(0.05, 0.95);
+        let mid = ((art.height() as f32 * 0.5).round() as u32).clamp(1, art.height() - 1);
+        let top = art.crop(0, 0, art.width(), mid);
+        let bottom = art.crop(0, mid as i32, art.width(), art.height() - mid);
+        let top_progress = (progress / share).clamp(0.0, 1.0);
+        let bottom_progress = ((progress - share) / (1.0 - share)).clamp(0.0, 1.0);
+        if let Some(top) = top {
+            self.canvas.draw_wipe(&top, x, y, opacity, top_progress);
+        }
+        if let Some(bottom) = bottom {
+            self.canvas
+                .draw_wipe(&bottom, x, y + mid as i32, opacity, bottom_progress);
+        }
     }
 
     /// Dibuja la línea siguiente. `min_top` evita que choque con una activa que

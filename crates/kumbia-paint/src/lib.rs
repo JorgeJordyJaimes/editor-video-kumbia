@@ -269,6 +269,29 @@ impl Raster {
         );
     }
 
+    /// Dibuja solo la fracción izquierda de un raster.
+    ///
+    /// Es el barrido del karaoke: la capa ya pintada se recorta por ancho y se
+    /// compone encima de la copia atenuada. Se recorta una sola vez por
+    /// fotograma y solo sobre la línea activa, no sobre el cuadro completo.
+    pub fn draw_wipe(&mut self, src: &Raster, x: i32, y: i32, opacity: f32, fraction: f32) {
+        let fraction = fraction.clamp(0.0, 1.0);
+        if fraction <= 0.0 || opacity <= 0.0 {
+            return;
+        }
+        if fraction >= 1.0 {
+            self.draw(src, x, y, opacity);
+            return;
+        }
+        let width = (src.width() as f32 * fraction).round() as u32;
+        if width == 0 {
+            return;
+        }
+        if let Some(part) = src.crop(0, 0, width, src.height()) {
+            self.draw(&part, x, y, opacity);
+        }
+    }
+
     /// Estampa una capa escalada y centrada en un punto.
     ///
     /// Se usa para el latido de la nota y para el cierre del canal: escalar en
@@ -583,5 +606,16 @@ mod tests {
         assert_eq!((c.width(), c.height()), (30, 30));
         let (x, y, _, _) = c.ink_bbox().expect("debe conservar la tinta");
         assert_eq!((x, y), (5, 5));
+    }
+
+    #[test]
+    fn el_barrido_solo_copia_la_fraccion_izquierda() {
+        let mut src = Raster::new(100, 10);
+        src.fill_rect(0.0, 0.0, 100.0, 10.0, [255, 0, 0, 255]);
+        let mut dst = Raster::new(100, 10);
+        dst.draw_wipe(&src, 0, 0, 1.0, 0.5);
+        let alpha = |x: usize| dst.data()[x * 4 + 3];
+        assert_eq!(alpha(10), 255, "la mitad izquierda debe estar pintada");
+        assert_eq!(alpha(90), 0, "la mitad derecha debe quedar vacía");
     }
 }

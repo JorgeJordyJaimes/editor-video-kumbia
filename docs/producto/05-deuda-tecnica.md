@@ -13,7 +13,7 @@
 ## Interfaz y determinismo
 
 5. **El ajuste manual del logo no se revalida.** `overrides::apply` mueve la región después de `Template::validate`, así que el usuario puede dejarla fuera de la zona segura o encima de la ficha, la letra o la barra. Es una decisión explícita con la previsualización delante, pero no hay aviso ni deshacer. *Dónde:* `overrides.rs`, `set_wordmark`.
-6. **El inspector ofrece Ficha y Portada en plantillas que no tienen esa región.** T2 y T3_CARTEL no dibujan portada; varias verticales no tienen ficha. El valor se guarda para otra plantilla, pero en la actual el control no hace nada. *Dónde:* inspector + regiones del manifiesto.
+6. **El inspector ofrece Ficha en plantillas que no tienen esa región.** Varias verticales (T3, T3_PIZARRA) no dibujan ficha. El valor se guarda para otra plantilla, pero en la actual el control no hace nada. *Dónde:* inspector + regiones del manifiesto.
 7. **Las fuentes `system:` rompen el determinismo.** El selector permite familias de Windows; dos máquinas pueden tener versiones distintas. Contradice NFR-08. La decisión es documentar la excepción o acotar el selector a las empaquetadas.
 8. **`build_title` solo controla el ancho**, no la altura: una plantilla futura con región de título alta puede desbordar.
 
@@ -22,7 +22,7 @@
 9. **La meta de «≤5 acciones» (NFR-12) no está verificada.** El flujo documentado tiene ocho pasos; algunos son opcionales, pero nadie cronometró el caso feliz.
 10. **Mover o escalar la portada a mano no existe.** El logo sí. El sistema de posiciones guarda un solo elemento por plantilla; generalizarlo exige migrar `plantillas.json`.
 11. **No hay deshacer** para el ajuste manual del logo.
-12. **Sin gestión de plantillas en la UI.** Las 14 viajan compiladas; retocar un SVG exige recompilar.
+12. **Sin gestión de plantillas en la UI.** Las 9 viajan compiladas; retocar un SVG exige recompilar.
 13. **La previsualización compone cada fotograma al vuelo.** En un equipo lento baja la tasa de refresco; no hay control de calidad más allá del ancho adaptativo.
 14. **Superficie Tauri sobrante:** `opener:default` sin acotar, `withGlobalTauri: true` y un scope de assets amplio para audio y video (`**/*.mp3`, `**/*.mp4`, `**/*.wav`, …). Aceptable para una app local de un solo usuario, pero no es mínima.
 15. **`system_check` y `set_wordmark` son síncronos** (spawn de proceso y disco en el hilo principal); con antivirus se nota.

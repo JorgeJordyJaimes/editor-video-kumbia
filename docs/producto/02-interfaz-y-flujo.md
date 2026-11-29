@@ -9,8 +9,8 @@
 2. **Previsualizar y recorrer** — el fotograma real se compone en el cabezal. Play (o la barra espaciadora) reproduce el audio y el video avanza con él; el deslizador permite saltar a cualquier instante.
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Se leen de los tags y se pueden corregir a mano. Lo que falta se omite; no hay rótulos vacíos.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
-5. **Ajustar parámetros** — diseño (plantilla), nivel de ficha, si la portada respira, tipografía, estilo de letra, paleta, subrayado y 30/60 fps.
-6. **Elegir el fragmento** — *Desde* y *Hasta* (por defecto, el tema completo). El short se marca con números de segundo.
+5. **Ajustar parámetros** — diseño (plantilla), nivel de ficha, tipografía, estilo de letra, paleta, subrayado y 30/60 fps.
+6. **Elegir el fragmento** — *Desde* y *Hasta* (por defecto, el tema completo). En vertical, **«Usar este segundo»** toma el instante actual del reproductor como inicio.
 7. **Exportar…** — diálogo de guardado; barra de progreso real y botón de cancelar.
 8. **Abrir video** — abre el MP4 con el reproductor del sistema.
 
@@ -44,8 +44,8 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 | Grupo | Controles | Notas |
 |---|---|---|
 | **Ficha** | Artista, Título, Álbum, Sello, Año | se guardan por canción, con 400 ms de retardo |
-| **Plantilla** | Ficha (`full`/`minimal`/`hidden`), Portada (`still`/`breathe`), Formato (`16:9`/`9:16`), Diseño (plantilla del formato), Tipografía, Estilo de letra (`gradient`/`solid`/`neon`/`shadow`), Paleta (6), Subrayado (`brush`/`thin`/`none`), fps (30/60) | cambiar de plantilla o formato reconstruye la previsualización |
-| **Acciones** | **Revisar letra…**, **Ajustar logo…** | — |
+| **Plantilla** | Ficha (`full`/`minimal`/`hidden`), Formato (`16:9`/`9:16`), Diseño (9 plantillas filtradas por formato), Tipografía, Estilo de letra (`gradient`/`solid`/`neon`/`shadow`), Paleta (6), Subrayado (`brush`/`thin`/`none`), fps (30/60) | cambiar de plantilla o formato reconstruye la previsualización |
+| **Acciones** | **Ajustar logo…** | el recuadro usa la región de la plantilla activa, también en vertical |
 | Nota | explica dónde se guarda el proyecto y que el audio no se toca | — |
 
 ### Barra inferior de exportación
@@ -53,19 +53,22 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 | Control | Comportamiento |
 |---|---|
 | Desde / Hasta (s) | valores iniciales `0` y la duración real |
+| **Usar este segundo** | visible en vertical; copia el instante actual del reproductor a *Desde* |
 | **Exportar…** | diálogo de guardado → render con progreso |
 | **Cancelar** | solo visible mientras renderiza; borra el archivo a medias |
 | **Abrir video** | solo tras exportar; abre el MP4 con el reproductor del sistema |
 | Barra de progreso | avanza con eventos del motor cada 24 fotogramas |
 | Estado | mensajes de una línea, con color según resultado |
 
-### Panel «Revisar letra» (`<dialog>` nativo)
+### Revisión de líneas largas
 
-Lista las líneas que superan el límite (26 caracteres por defecto en 16:9; 20 en 9:16) con su corte sugerido en dos renglones y el minuto en que empiezan. Al tocar una fila, el cabezal salta a ese instante y el panel se cierra.
+La ventana ya no tiene panel de revisión. La misma comprobación vive en la consola:
 
-- Se abre como modal (`showModal()`), así que el navegador inactiva la página de atrás, atrapa el foco y lo devuelve al cerrar.
-- Se cierra con **Escape**, con el botón **Cerrar** (`command="close"`) y haciendo **clic fuera** (`closedby="any"`).
-- El fondo oscuro es `::backdrop`, no un `div` que imita un modal.
+```powershell
+cargo run -p kumbia-cli -- lint "fixtures/cancion.mp3" --max 24
+```
+
+El renderizador sigue partiendo solo las líneas que no entran, con la misma regla ([42 · Escribir la letra](../operacion/42-escribir-la-letra.md)).
 
 ## Estados y mensajes
 
@@ -80,7 +83,7 @@ Lista las líneas que superan el límite (26 caracteres por defecto en 16:9; 20 
 
 ## Qué NO tiene la interfaz
 
-- Gestión de plantillas: las 14 viajan dentro del binario y son de solo lectura.
+- Gestión de plantillas: las 9 viajan dentro del binario y son de solo lectura.
 - Edición de tiempos de la letra: el LRC se edita en KumbiaTag.
 - Deshacer el movimiento del logo.
 - Mover o escalar la portada a mano (pospuesto; ver [05 · Deuda](../producto/05-deuda-tecnica.md)).
