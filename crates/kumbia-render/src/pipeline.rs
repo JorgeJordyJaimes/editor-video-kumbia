@@ -39,10 +39,14 @@ pub struct RenderJob<'a> {
 }
 
 /// Resultado de una exportación.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct RenderStats {
     pub frames: u64,
     pub elapsed_s: f64,
+    /// Degradaciones detectadas al componer (capas que no se pudieron
+    /// dibujar, onda sin analizar). El video salió, pero hay que decir qué
+    /// le falta.
+    pub warnings: Vec<String>,
 }
 
 impl RenderStats {
@@ -52,6 +56,46 @@ impl RenderStats {
             return 0.0;
         }
         self.frames as f64 / self.elapsed_s
+    }
+}
+
+/// Parámetros visuales resueltos desde los valores por defecto del manifiesto.
+pub struct ManifestLook {
+    pub ficha: FichaLevel,
+    pub breathe: bool,
+    pub look: Look,
+    pub lyric_font: crate::LyricFont,
+}
+
+/// Resuelve ficha/portada/estilo/paleta/subrayado/tipografía del manifiesto.
+///
+/// **Un solo punto de decisión.** `render` y `preview` (CLI y ventana) usan
+/// esta función: si cada puerta resolviera por su cuenta, el preview mostraría
+/// una cosa y el video saldría con otra.
+pub fn manifest_look(template: &Template) -> ManifestLook {
+    ManifestLook {
+        ficha: FichaLevel::parse(template.param_default("ficha").and_then(|v| v.as_str())),
+        breathe: matches!(
+            template.param_default("artwork").and_then(|v| v.as_str()),
+            Some("breathe")
+        ),
+        look: Look::from_ids(
+            template
+                .param_default("lyric_style")
+                .and_then(|v| v.as_str())
+                .unwrap_or("gradient"),
+            template
+                .param_default("palette")
+                .and_then(|v| v.as_str())
+                .unwrap_or("chicha"),
+            template
+                .param_default("underline")
+                .and_then(|v| v.as_str())
+                .unwrap_or("brush"),
+        ),
+        lyric_font: crate::resolve_lyric_font(
+            template.param_default("font").and_then(|v| v.as_str()),
+        ),
     }
 }
 
@@ -76,33 +120,10 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         });
     }
 
-    let ficha = FichaLevel::parse(job.template.param_default("ficha").and_then(|v| v.as_str()));
-    let breathe = matches!(
-        job.template
-            .param_default("artwork")
-            .and_then(|v| v.as_str()),
-        Some("breathe")
-    );
-    let lyric_font =
-        crate::resolve_lyric_font(job.template.param_default("font").and_then(|v| v.as_str()));
-
-    let look = Look::from_ids(
-        job.template
-            .param_default("lyric_style")
-            .and_then(|v| v.as_str())
-            .unwrap_or("gradient"),
-        job.template
-            .param_default("palette")
-            .and_then(|v| v.as_str())
-            .unwrap_or("chicha"),
-        job.template
-            .param_default("underline")
-            .and_then(|v| v.as_str())
-            .unwrap_or("brush"),
-    );
+    let look = manifest_look(job.template);
 
     let mut renderer = Renderer::new(
-        job.skin.fonts_for(&lyric_font),
+        job.skin.fonts_for(&look.lyric_font),
         job.spec.clone(),
         job.template,
         job.lyrics,
@@ -110,14 +131,18 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         job.skin,
     )?
     .with_bpm(job.bpm)
-    .with_lyric_font(lyric_font)
-    .with_options(ficha, breathe)
-    .with_look(look)
+    .with_lyric_font(look.lyric_font)
+    .with_options(look.ficha, look.breathe)
+    .with_look(look.look)
     .with_media(job.meta, job.artwork);
 
-    // La onda se analiza una sola vez por render, no por fotograma.
-    if let Ok(peaks) = crate::waveform::analyze(job.audio, 220) {
-        renderer = renderer.with_waveform(peaks);
+    // La onda se analiza una sola vez por render, no por fotograma. Si falla,
+    // el video sale sin barra: se avisa en vez de tragárselo.
+    let mut warnings = Vec::new();
+    match crate::waveform::analyze(job.audio, 220) {
+        Ok(peaks) => renderer = renderer.with_waveform(peaks),
+        Err(_) => warnings
+            .push("no se pudo analizar el audio: la barra de progreso sale sin onda".to_string()),
     }
 
     let from_s = job.from_ms as f64 / 1000.0;
@@ -242,9 +267,13 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         report(written, frames);
     }
 
+    // Las degradaciones del compositor se reportan, no se tragan.
+    warnings.extend(renderer.take_warnings());
+
     Ok(RenderStats {
         frames: written,
         elapsed_s: start.elapsed().as_secs_f64(),
+        warnings,
     })
 }
 

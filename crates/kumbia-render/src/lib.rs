@@ -16,6 +16,7 @@ use kumbia_core::{Project, RenderSpec};
 use thiserror::Error;
 
 pub mod fonts;
+pub mod overrides;
 pub mod pipeline;
 pub mod renderer;
 pub mod skin;
@@ -23,7 +24,7 @@ pub mod templates;
 pub mod waveform;
 
 pub use fonts::{font_catalog, resolve_lyric_font, FontCatalog, FontOption, LyricFont};
-pub use pipeline::{render, RenderJob, RenderStats};
+pub use pipeline::{manifest_look, render, ManifestLook, RenderJob, RenderStats};
 pub use renderer::FichaLevel;
 pub use renderer::Renderer;
 pub use renderer::{Look, LyricStyle, Palette, Underline, PALETTES};

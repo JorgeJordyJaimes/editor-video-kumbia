@@ -7,6 +7,7 @@
 //! Esta es la pieza que después alimenta tanto la previsualización como la
 //! exportación, para que "lo que ves es lo que sale".
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -231,6 +232,13 @@ pub struct Renderer {
     scratch: Option<Raster>,
     /// Estilo, paleta y subrayado de la línea activa.
     look: Look,
+    /// Degradaciones silenciosas detectadas al componer (máximo 8, sin repetir).
+    ///
+    /// El contrato del producto es «lo que ves es lo que sale»: si una capa no
+    /// se pudo dibujar, el video sale sin ella **y alguien tiene que enterarse**.
+    /// Antes cada `.ok()?` se tragaba el fallo y una estrofa podía evaporarse
+    /// sin que ni la preview ni el export dijeran nada.
+    warnings: RefCell<Vec<String>>,
 }
 
 /// Cuánta información lleva la ficha.
@@ -323,11 +331,18 @@ impl Renderer {
             board_svg: skin.board_svg.clone(),
             scratch: None,
             look: Look::default(),
+            warnings: RefCell::new(Vec::new()),
         };
         renderer.board = renderer.build_board(skin);
         renderer.note = renderer.render_note(skin).map(Arc::new);
+        if renderer.note.is_none() {
+            renderer.warn("la piel no tiene nota utilizable; los huecos quedan sin ella");
+        }
         if renderer.show_sticker {
             renderer.sticker = renderer.build_sticker(skin);
+            if renderer.sticker.is_none() {
+                renderer.warn("la etiqueta LETRA no se pudo rasterizar");
+            }
         }
 
         let brand = skin
@@ -361,6 +376,8 @@ impl Renderer {
             if let Some(bytes) = artwork {
                 if let Some(ambient) = self.build_ambient_board(bytes) {
                     self.board = ambient;
+                } else {
+                    self.warn("el fondo ambiental no se pudo construir; se usa la pizarra");
                 }
             }
         }
@@ -368,17 +385,26 @@ impl Renderer {
             self.artwork = self
                 .build_artwork(artwork, region)
                 .map(|r| (Arc::new(r), region));
+            if artwork.is_some() && self.artwork.is_none() {
+                self.warn("la portada embebida no se pudo decodificar; el video sale sin ella");
+            }
             self.scratch = Some(Raster::new(region.w as u32, region.h as u32));
         }
         if let Some(region) = self.ficha_region {
             self.ficha = self
                 .build_ficha(meta, region)
                 .map(|r| (Arc::new(r), region));
+            if self.ficha.is_none() && !ficha_rows(meta, self.ficha_level).is_empty() {
+                self.warn("la ficha no se pudo rasterizar; el video sale sin ella");
+            }
         }
         if let Some(region) = self.title_region {
             self.title = self
                 .build_title(meta, region)
                 .map(|r| (Arc::new(r), region));
+            if self.title.is_none() && clean(&meta.title).is_some() {
+                self.warn("el título no se pudo rasterizar");
+            }
         }
         self
     }
@@ -387,6 +413,20 @@ impl Renderer {
     pub fn with_look(mut self, look: Look) -> Self {
         self.look = look;
         self
+    }
+
+    /// Registra una degradación para que el export la reporte en vez de
+    /// tragársela. Se ignora si ya se avisó lo mismo o si hay demasiadas.
+    fn warn(&self, msg: &str) {
+        let mut list = self.warnings.borrow_mut();
+        if list.len() < 8 && !list.iter().any(|w| w == msg) {
+            list.push(msg.to_string());
+        }
+    }
+
+    /// Vacía y devuelve las degradaciones acumuladas al componer.
+    pub fn take_warnings(&self) -> Vec<String> {
+        std::mem::take(&mut *self.warnings.borrow_mut())
     }
 
     /// Ajusta el nivel de ficha y el movimiento de la portada.
@@ -715,7 +755,13 @@ impl Renderer {
                 size * 1.25,
                 escape_xml(text)
             );
-            let full = rasterize(&self.fonts, &svg).ok()?;
+            let full = match rasterize(&self.fonts, &svg) {
+                Ok(r) => r,
+                Err(_) => {
+                    self.warn("los tiempos de la barra no se pudieron rasterizar");
+                    return None;
+                }
+            };
             let (bx, by, bw, bh) = full.ink_bbox()?;
             let cropped = full.crop(bx as i32, by as i32, bw, bh)?;
             self.cache.insert(key.clone(), Arc::new(cropped));
@@ -787,6 +833,13 @@ impl Renderer {
         if let Some(art) = self.line_art(text, Variant::Next, size) {
             let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
             let y = ((lyric.y + lyric.h * 0.66) as i32).max(min_top);
+            // Si la siguiente también va en dos renglones, puede nacer más
+            // abajo de lo que la región permite. Sin este freno se pintaba
+            // por encima del logo de la plantilla (T3 lo sufría).
+            if y + art.height() as i32 > (lyric.y + lyric.h) as i32 {
+                self.warn("la línea siguiente no cabe en la región y se omite");
+                return;
+            }
             self.canvas.draw(&art, x, y, 0.45);
         }
     }
@@ -806,6 +859,12 @@ impl Renderer {
         if let Some(art) = self.line_art(&cue.text, Variant::Next, size) {
             let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
             let y = (lyric.y + lyric.h * 0.12) as i32;
+            // La anterior también puede venir en dos renglones: sin este freno
+            // se metía unos veinte píxeles dentro de la línea activa.
+            if y + art.height() as i32 > (lyric.y + lyric.h * 0.30) as i32 {
+                self.warn("la línea anterior no cabe como contexto y se omite");
+                return;
+            }
             self.canvas.draw(&art, x, y, opacity);
         }
     }
@@ -1053,7 +1112,15 @@ impl Renderer {
             self.lyric_font.weight,
             &self.look,
         );
-        let first = rasterize(&self.fonts, &svg).ok()?;
+        let first = match rasterize(&self.fonts, &svg) {
+            Ok(r) => r,
+            Err(_) => {
+                // Una estrofa entera puede evaporarse del video si esto se
+                // calla: la línea jamás entra a la caché y no se dibuja nunca.
+                self.warn(&format!("una línea de letra no se pudo dibujar: «{text}»"));
+                return None;
+            }
+        };
         let (_, _, w, _) = first.ink_bbox()?;
 
         let max_w = self.lyric.w;
@@ -1076,7 +1143,11 @@ impl Renderer {
                     self.lyric_font.weight,
                     &self.look,
                 );
-                return self.fit_art(&wrapped, max_w);
+                let art = self.fit_art(&wrapped, max_w);
+                if art.is_none() {
+                    self.warn(&format!("una línea de letra no se pudo dibujar: «{text}»"));
+                }
+                return art;
             }
         }
 
