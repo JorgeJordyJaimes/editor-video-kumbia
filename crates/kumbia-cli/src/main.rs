@@ -455,6 +455,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
             look.artwork_focus_y,
             look.artwork_zoom,
         )
+        .with_backdrop_palette(look.backdrop_palette.clone())
         .with_media(&meta, info.artwork.as_deref());
 
     eprintln!("[5] analizando onda");

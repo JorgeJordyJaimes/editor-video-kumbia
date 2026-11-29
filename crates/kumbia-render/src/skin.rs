@@ -24,6 +24,13 @@ const T3_BOARD: &str = include_str!("../../../templates/T3/layers/board-vertical
 const T3_PIZARRA_BOARD: &str = include_str!("../../../templates/T3_PIZARRA/layers/board.svg");
 const T3_CARTEL_BOARD: &str = include_str!("../../../templates/T3_CARTEL/layers/board.svg");
 
+const LYRICS_BOARD: &str = include_str!("../../../templates/LYRICS_BASE/layers/board.svg");
+const LYRICS_NOTE: &str = include_str!("../../../templates/LYRICS_BASE/layers/note.svg");
+const LYRICS_DISPLAY_FONT: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/ArchivoBlack-Regular.ttf");
+const LYRICS_LYRIC_FONT: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/Righteous-Regular.ttf");
+
 const DEFAULT_STICKER: &str = include_str!("../../../templates/T1/layers/sticker-letra.svg");
 const DEFAULT_NOTE: &str = include_str!("../../../templates/T1/layers/note.svg");
 const DEFAULT_WORDMARK: &[u8] = include_bytes!("../../../templates/T1/layers/wordmark.png");
@@ -63,6 +70,14 @@ impl Skin {
     /// Permite que la app de escritorio empaquete todas las plantillas dentro
     /// del binario sin perder la pizarra propia de cada diseño.
     pub fn embedded_for(template_id: &str) -> Self {
+        if matches!(template_id, "LYRICS_H_DER" | "LYRICS_H_IZQ" | "LYRICS_V") {
+            let mut skin = Self::embedded();
+            skin.board_svg = LYRICS_BOARD.to_string();
+            skin.note_svg = Some(LYRICS_NOTE.to_string());
+            skin.display_font = LYRICS_DISPLAY_FONT.to_vec();
+            skin.lyric_font = LYRICS_LYRIC_FONT.to_vec();
+            return skin;
+        }
         let mut skin = Self::embedded();
         skin.board_svg = match template_id {
             "T1_PIZARRA" => T1_PIZARRA_BOARD,

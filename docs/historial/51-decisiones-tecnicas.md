@@ -231,15 +231,24 @@
 ### D-T30 · Portada propia y encuadre vertical
 
 - **Antes:** la portada salía solo de los tags; sin imagen embebida no había nada. El encuadre era *cover* centrado y no se podía elegir qué parte se veía.
-- **Ahora:** `params.artwork_path` permite elegir una imagen; si falta o no se puede leer, se avisa y se usa la del audio. `resolve_artwork` es el único punto de lectura y el export usa la misma imagen que el preview. En vertical, `artwork_focus_x/y` y `artwork_zoom` permiten mover y ampliar dentro de la región; en horizontal se ignora el encuadre manual.
-- **Por qué:** los vinilos digitalizados no siempre traen portada, y una imagen cuadrada en una banda vertical se recorta. El control es solo vertical porque ahí el recorte es el problema; en horizontal el *cover* centrado alcanza.
+- **Ahora:** `params.artwork_path` permite elegir una imagen; si falta o no se puede leer, se avisa y se usa la del audio. `resolve_artwork` es el único punto de lectura y el export usa la misma imagen que el preview. El encuadre por punto focal y zoom está disponible en vertical y en las plantillas con `framing: true` (las Lyrics horizontales); en el resto de horizontales se usa *cover* centrado.
+- **Por qué:** los vinilos digitalizados no siempre traen portada, y una imagen cuadrada en una banda vertical se recorta. El control se expone donde el recorte es un problema real.
+
+<a id="d-t31"></a>
+### D-T31 · Familia Lyrics cinematográfica
+
+- **Antes:** nueve plantillas, todas con la identidad chicha de pizarra y collage.
+- **Ahora:** tres composiciones nuevas —`LYRICS_H_DER`, `LYRICS_H_IZQ` y `LYRICS_V`— con fondo degradado, foto integrada, letra protagonista y metadatos debajo. Las dos horizontales comparten exactamente la misma piel y solo espejan la foto. El catálogo queda en 12.
+- **Cómo se integra:** no hay motor nuevo. Se reutilizan regiones, `display_at`, `active_line_progress`, la ficha y el export. Se añaden `BackdropMode::Gradient`, `ArtworkStyle::Cinematic`, `FichaStyle::Cinematic` y `ProgressStyle::Cinematic`, más `framing` y `backdrop_palette`. La piel compartida vive en `templates/LYRICS_BASE` y las tres variantes solo cambian su mapa de regiones.
+- **Fondo:** en `auto` se extrae un color dominante de la foto (muestreo determinista ponderado por saturación) y se construye un degradado lineal + resplandor; los presets manuales cubren el caso de una foto sin color útil.
+- **Por qué:** la referencia pide una identidad editorial, no una interfaz web. Las regiones existentes ya permiten esa composición; crear un motor aparte habría duplicado la sincronización y el export.
 
 ## Verificación de la ronda
 
-- `cargo test --workspace`: **105 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada y movimiento del logo.
+- `cargo test --workspace`: **107 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo y color dominante.
 - `cargo test` de la app: **6 pruebas**, incluida la paridad de look/resaltado y la prioridad de la portada elegida.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
-- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido, el modo completo y el encuadre de portada.
+- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido, el modo completo y el encuadre de portada; **LYRICS_H_DER y LYRICS_V** exportados a 90/90 fotogramas y 3,000 s.
 
 ## Relacionado
 

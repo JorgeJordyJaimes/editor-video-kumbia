@@ -83,11 +83,13 @@ Compare-Object (Get-Content out/a.md5) (Get-Content out/b.md5)
 - ¿El barrido de dos renglones completa el superior antes de empezar el inferior?
 - ¿El logo manual se guarda y aparece movido en el preview, aunque salga de la zona segura?
 - ¿La portada elegida reemplaza a la del audio y el encuadre vertical desplaza la imagen?
+- ¿Las tres plantillas Lyrics comparten foto, letra y metadatos y solo cambia la composición?
+- ¿El fondo automático cambia con una foto de otro color y el preset manual lo corrige?
 
 **Cómo comprobarlo**
 
 ```powershell
-cargo test --workspace          # incluye la validación de las 9
+cargo test --workspace          # incluye la validación de las 12
 cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42 --template "templates/T3_PIZARRA/manifest.json" --out out/p.png
 $env:KUMBIA_DEBUG=1
 cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42 --template "templates/T2/manifest.json" --out out/t2.png

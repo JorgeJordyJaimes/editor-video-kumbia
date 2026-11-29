@@ -46,6 +46,16 @@ Los últimos **8 s** del tema son el cierre: la última línea se desvanece y ap
 
 La portada se dibuja **quieta**. El zoom lento (`still`/`breathe`) se retiró con el selector de la interfaz; no hay animación de portada en ninguna plantilla.
 
+### Fondo y foto cinematográficos
+
+Las plantillas **Lyrics** usan `backdrop: gradient`:
+
+- El fondo se genera con un degradado lineal oscuro y un resplandor radial. En `auto`, el color sale de la **portada** (promedio ponderado por saturación); también hay presets manuales (`violeta`, `azul`, `rojo`, `naranja`, `verde`, `neutro`).
+- La foto usa `artwork_style: cinematic`: se recorta a su región y se funde el borde que da al texto (izquierda o derecha) y el pie, para que no parezca un rectángulo pegado.
+- `ficha_style: cinematic` dibuja los metadatos en blanco/gris, debajo de la letra.
+- `progress_style: cinematic` sustituye la onda por una línea fina con tiempos discretos.
+- `framing: true` habilita el punto focal y el zoom en horizontal; en vertical ya estaban disponibles.
+
 ## Tipografía y estilos
 
 - **Dos roles:** display (títulos, stickers) y letra (legible). La misma familia, distinto tratamiento.
@@ -54,7 +64,7 @@ La portada se dibuja **quieta**. El zoom lento (`still`/`breathe`) se retiró co
   - `solid`: color plano.
   - `neon`: halo y relleno claro.
   - `shadow`: sombra dura tipo imprenta.
-- **Paletas:** chicha, fuego, lima, océano, violeta, dorado. Afectan degradado, sombra, contorno, subrayado y título vertical.
+- **Paletas:** chicha, fuego, lima, océano, violeta, dorado, cine. Afectan degradado, sombra, contorno, subrayado y título vertical.
 - **Subrayado:** pincelada dibujada, línea fina o ninguno.
 - **Entrada:** fundido y desplazamiento vertical de ~200 ms.
 

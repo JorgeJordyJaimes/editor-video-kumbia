@@ -106,6 +106,9 @@ struct Params {
     /// Zoom de la portada; 1.0 cubre la región.
     #[serde(default = "default_one")]
     artwork_zoom: f32,
+    /// Paleta del fondo degradado: `auto` o un color manual.
+    #[serde(default = "default_auto")]
+    backdrop_palette: String,
 }
 
 fn default_format() -> String {
@@ -136,6 +139,10 @@ fn default_one() -> f32 {
     1.0
 }
 
+fn default_auto() -> String {
+    "auto".into()
+}
+
 fn default_font() -> String {
     "lilita_one".into()
 }
@@ -153,6 +160,7 @@ impl Default for Params {
             artwork_focus_x: default_half(),
             artwork_focus_y: default_half(),
             artwork_zoom: default_one(),
+            backdrop_palette: default_auto(),
             template: Some("T1".into()),
             font: default_font(),
         }
@@ -427,6 +435,12 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "Resaltado",
             &["wipe", "full"][..],
         ),
+        (
+            "backdrop_palette",
+            params.backdrop_palette.as_str(),
+            "Fondo",
+            &["auto", "violeta", "azul", "rojo", "naranja", "verde", "neutro"][..],
+        ),
     ];
     for (key, value, label, options) in choices {
         template.params.insert(
@@ -517,6 +531,7 @@ fn build_preview(
     .with_look(look.look)
     .with_wipe(look.wipe)
     .with_artwork_framing(look.artwork_focus_x, look.artwork_focus_y, look.artwork_zoom)
+    .with_backdrop_palette(look.backdrop_palette.clone())
     .with_media(meta, artwork);
 
     if !peaks.is_empty() {
@@ -1078,6 +1093,7 @@ mod tests {
             artwork_focus_x: 0.25,
             artwork_focus_y: 0.75,
             artwork_zoom: 1.5,
+            backdrop_palette: "violeta".into(),
             ..Params::default()
         };
         apply_ui_params(&mut template, &params);
@@ -1092,6 +1108,7 @@ mod tests {
         assert_eq!(look.artwork_focus_x, 0.25);
         assert_eq!(look.artwork_focus_y, 0.75);
         assert_eq!(look.artwork_zoom, 1.5);
+        assert_eq!(look.backdrop_palette, "violeta");
     }
 
     #[test]

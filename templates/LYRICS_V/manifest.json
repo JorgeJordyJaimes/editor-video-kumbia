@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "id": "LYRICS_V",
+  "name": "Lyrics Vertical — Foto superior",
+  "version": "0.1.0",
+  "checksum": "",
+  "format": { "width": 1080, "height": 1920, "fps": [30, 60] },
+  "backdrop": "gradient",
+  "artwork_style": "cinematic",
+  "ficha_style": "cinematic",
+  "progress_style": "cinematic",
+  "framing": true,
+  "ficha_align": "left",
+  "sticker": false,
+  "regions": {
+    "artwork": { "x": 0.0, "y": 0.0, "w": 1.0, "h": 0.50 },
+    "lyric": { "x": 0.08, "y": 0.53, "w": 0.80, "h": 0.20 },
+    "ficha": { "x": 0.08, "y": 0.74, "w": 0.80, "h": 0.08 },
+    "progress": { "x": 0.08, "y": 0.825, "w": 0.80, "h": 0.02 },
+    "wordmark": { "x": 0.06, "y": 0.03, "w": 0.09, "h": 0.045 }
+  },
+  "params": {
+    "ficha": {
+      "kind": { "type": "choice", "options": ["full", "minimal", "hidden"] },
+      "default": "full",
+      "label": "Ficha"
+    },
+    "font": {
+      "kind": { "type": "choice", "options": ["righteous", "archivo_black", "anton", "paytone_one", "lilita_one", "sniglet"] },
+      "default": "righteous",
+      "label": "Tipografía"
+    },
+    "lyric_style": {
+      "kind": { "type": "choice", "options": ["gradient", "solid", "neon", "shadow"] },
+      "default": "solid",
+      "label": "Estilo de letra"
+    },
+    "palette": {
+      "kind": { "type": "choice", "options": ["chicha", "fuego", "lima", "oceano", "violeta", "dorado", "cine"] },
+      "default": "cine",
+      "label": "Paleta"
+    },
+    "underline": {
+      "kind": { "type": "choice", "options": ["brush", "thin", "none"] },
+      "default": "none",
+      "label": "Subrayado"
+    },
+    "highlight": {
+      "kind": { "type": "choice", "options": ["wipe", "full"] },
+      "default": "wipe",
+      "label": "Resaltado"
+    },
+    "backdrop_palette": {
+      "kind": { "type": "choice", "options": ["auto", "violeta", "azul", "rojo", "naranja", "verde", "neutro"] },
+      "default": "auto",
+      "label": "Fondo"
+    }
+  },
+  "safe_area": { "top": 0, "right": 0.10, "bottom": 0.15, "left": 0 },
+  "fonts": ["display", "lyric"],
+  "skin": {
+    "board": "../LYRICS_BASE/layers/board.svg",
+    "wordmark": "../T1/layers/wordmark.png",
+    "note": "../LYRICS_BASE/layers/note.svg",
+    "sticker": "../T1/layers/sticker-letra.svg",
+    "fonts": {
+      "display": "../LYRICS_BASE/fonts/ArchivoBlack-Regular.ttf",
+      "lyric": "../LYRICS_BASE/fonts/Righteous-Regular.ttf"
+    }
+  }
+}

@@ -70,6 +70,7 @@ pub struct ManifestLook {
     pub artwork_focus_x: f32,
     pub artwork_focus_y: f32,
     pub artwork_zoom: f32,
+    pub backdrop_palette: String,
 }
 
 /// Resuelve ficha/portada/estilo/paleta/subrayado/tipografía del manifiesto.
@@ -122,6 +123,11 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         artwork_focus_x: number("artwork_focus_x", 0.5).clamp(0.0, 1.0),
         artwork_focus_y: number("artwork_focus_y", 0.5).clamp(0.0, 1.0),
         artwork_zoom: number("artwork_zoom", 1.0).clamp(1.0, 3.0),
+        backdrop_palette: template
+            .param_default("backdrop_palette")
+            .and_then(|v| v.as_str())
+            .unwrap_or("auto")
+            .to_string(),
     }
 }
 
@@ -166,6 +172,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         look.artwork_focus_y,
         look.artwork_zoom,
     )
+    .with_backdrop_palette(look.backdrop_palette.clone())
     .with_media(job.meta, job.artwork);
 
     // La onda se analiza una sola vez por render, no por fotograma. Si falla,

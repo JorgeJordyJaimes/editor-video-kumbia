@@ -37,7 +37,7 @@ npm run installer
 2. **Reproducir o recorrer** — play o barra espaciadora; el deslizador salta a cualquier instante sin cortar el audio.
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Lo que falte no se dibuja.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
-5. **Ajustar parámetros** — diseño, ficha, tipografía, estilo, resaltado, paleta, subrayado y fps; en vertical, encuadre y zoom de la portada.
+5. **Ajustar parámetros** — diseño, ficha, tipografía, estilo, resaltado, paleta, fondo, subrayado y fps; encuadre y zoom de la portada cuando la plantilla lo permite.
 6. **Elegir el fragmento** — *Desde* y *Hasta*; por defecto, todo el tema. En vertical, **«Usar este segundo»** copia el instante actual del reproductor a *Desde*.
 7. **Exportar…** — elegir destino. La barra muestra el avance real y hay botón de cancelar.
 8. **Abrir video** — reproduce el resultado con el reproductor del sistema.
@@ -47,8 +47,9 @@ Detalles que no están en el flujo principal:
 - **Volumen:** deslizador junto a la posición y botón de silencio.
 - **Ajustar logo:** arrastrar el logo sobre la previsualización. El recuadro usa la región de la plantilla activa, también en vertical. El ajuste es **global para la plantilla**: queda guardado para todas las canciones que la usen.
 - **Usar este segundo:** visible en vertical; toma el instante actual del reproductor como inicio del clip.
-- **Portada:** «Elegir imagen…» reemplaza la del audio; «Usar la del audio» vuelve a la original. En vertical aparecen encuadre horizontal, vertical y zoom para elegir qué parte se ve.
+- **Portada:** «Elegir imagen…» reemplaza la del audio; «Usar la del audio» vuelve a la original. El encuadre horizontal, vertical y el zoom aparecen cuando la plantilla lo permite: en vertical y en las Lyrics horizontales.
 - **Resaltado:** «Barrido progresivo» (por defecto) o «Completo» para que toda la línea cambie a la vez.
+- **Fondo:** «Automático» extrae el color de la foto; también hay violeta, azul, rojo, naranja, verde y neutro. Solo aplica a las plantillas Lyrics.
 
 ## Qué se guarda y qué no
 
@@ -68,7 +69,7 @@ Detalle en [13 · Modelo de datos](../especificacion/13-modelo-de-datos.md).
 
 30 fps por defecto; 60 fps duplica los fotogramas y sirve para piezas cortas, no para videos largos.
 
-Hay **9 plantillas: 6 horizontales y 3 verticales**. Cambiar de formato filtra el selector; la elección se guarda por canción.
+Hay **12 plantillas: 8 horizontales y 4 verticales**. Las tres de la familia **Lyrics** (Horizontal Foto derecha, Horizontal Foto izquierda y Vertical Foto superior) usan fondo degradado, foto integrada, letra protagonista y metadatos debajo. Cambiar de formato filtra el selector; la elección se guarda por canción.
 
 La línea activa se pinta con un **barrido de karaoke** de izquierda a derecha. Se puede cambiar a **resaltado completo** desde el selector «Resaltado».
 
@@ -110,10 +111,10 @@ cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --s
 
 ## Limitaciones conocidas
 
-- **Sin gestión de plantillas en la interfaz.** Las 9 viajan dentro del programa; retocarlas exige recompilar.
+- **Sin gestión de plantillas en la interfaz.** Las 12 viajan dentro del programa; retocarlas exige recompilar.
 - **Sin detección automática de letra.** Si el tag no tiene LRC, no hay video.
 - **La app no escribe el LRC ni ningún tag del audio.** El corte de líneas largas se resuelve al renderizar.
-- **En horizontal la portada se recorta automáticamente**: el encuadre manual es solo vertical.
+- **En horizontal la portada se recorta automáticamente**, salvo en las Lyrics horizontales, que permiten encuadre manual.
 - **T3 y T3_PIZARRA pueden dejar la mitad inferior vacía**; es composición de la plantilla.
 
 La lista completa está en [05 · Deuda técnica](../producto/05-deuda-tecnica.md).

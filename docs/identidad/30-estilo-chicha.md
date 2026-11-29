@@ -38,6 +38,7 @@ El usuario puede cambiar el degradado de la línea activa sin romper la identida
 | `oceano` | Océano | `#E6FBFF` | `#4CC9F0` | `#4361EE` |
 | `violeta` | Violeta | `#FFE9F3` | `#F72585` | `#7B2CBF` |
 | `dorado` | Dorado | `#FFF8E1` | `#FFC300` | `#B8860B` |
+| `cine` | Cine | `#FFFFFF` | `#F3EEFF` | `#A78BFA` |
 
 La paleta **no se deriva de la portada**: es una decisión de identidad ([D-P01](../historial/50-decisiones-de-producto.md#d-p01)).
 
@@ -52,8 +53,8 @@ E2 ya valida la regla: las líneas de arriba y abajo están en gris liso, sin ef
 
 ### Fuentes empaquetadas
 
-- **Display:** Bungee.
-- **Letra:** familia redonda de peso alto. Si el proyecto no elige otra, **app y CLI usan Lilita One**; Sniglet sigue empaquetada como fuente de la piel de T1.
+- **Display:** Bungee en la familia chicha; Archivo Black en las plantillas Lyrics.
+- **Letra:** familia redonda de peso alto. Si el proyecto no elige otra, **app y CLI usan Lilita One**; Sniglet sigue empaquetada como fuente de la piel de T1. Las plantillas Lyrics proponen **Righteous**.
 - El selector ofrece 14 presets empaquetados (Lilita One, Shrikhand, Chicle, Titan One, Luckiest Guy, Bangers, Knewave, Permanent Marker, Paytone One, Righteous, Archivo Black, Anton, Bungee, Sniglet) y las familias instaladas de Windows con el prefijo `system:`.
 
 Las fuentes del sistema son una grieta del determinismo: ver [05 §7](../producto/05-deuda-tecnica.md). La tipografía no es un adorno: es la mitad del look.

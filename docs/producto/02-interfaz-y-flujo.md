@@ -9,7 +9,7 @@
 2. **Previsualizar y recorrer** — el fotograma real se compone en el cabezal. Play (o la barra espaciadora) reproduce el audio y el video avanza con él; el deslizador permite saltar a cualquier instante.
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Se leen de los tags y se pueden corregir a mano. Lo que falta se omite; no hay rótulos vacíos.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
-5. **Ajustar parámetros** — diseño (plantilla), nivel de ficha, tipografía, estilo de letra, resaltado, paleta, subrayado y 30/60 fps; en vertical, encuadre y zoom de la portada.
+5. **Ajustar parámetros** — diseño (plantilla), nivel de ficha, tipografía, estilo de letra, resaltado, paleta, fondo, subrayado y 30/60 fps; encuadre y zoom de la portada cuando la plantilla lo permite.
 6. **Elegir el fragmento** — *Desde* y *Hasta* (por defecto, el tema completo). En vertical, **«Usar este segundo»** toma el instante actual del reproductor como inicio.
 7. **Exportar…** — diálogo de guardado; barra de progreso real y botón de cancelar.
 8. **Abrir video** — abre el MP4 con el reproductor del sistema.
@@ -44,8 +44,8 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 | Grupo | Controles | Notas |
 |---|---|---|
 | **Ficha** | Artista, Título, Álbum, Sello, Año | se guardan por canción, con 400 ms de retardo |
-| **Portada** | Estado, **Elegir imagen…**, **Usar la del audio**; en vertical, **Encuadre horizontal**, **Encuadre vertical**, **Zoom** y **Centrar** | la imagen elegida reemplaza a la del tag; el encuadre manual solo aplica en 9:16 |
-| **Plantilla** | Ficha (`full`/`minimal`/`hidden`), Formato (`16:9`/`9:16`), Diseño (9 plantillas filtradas por formato), Tipografía, Estilo de letra (`gradient`/`solid`/`neon`/`shadow`), Resaltado (`wipe`/`full`), Paleta (6), Subrayado (`brush`/`thin`/`none`), fps (30/60) | cambiar de plantilla o formato reconstruye la previsualización |
+| **Portada** | Estado, **Elegir imagen…**, **Usar la del audio**; Encuadre horizontal, Encuadre vertical, Zoom y **Centrar** cuando la plantilla lo permite | la imagen elegida reemplaza a la del tag; el encuadre manual aplica en vertical y en las Lyrics horizontales |
+| **Plantilla** | Ficha (`full`/`minimal`/`hidden`), Formato (`16:9`/`9:16`), Diseño (12 plantillas filtradas por formato), Tipografía, Estilo de letra (`gradient`/`solid`/`neon`/`shadow`), Resaltado (`wipe`/`full`), Paleta (7), Fondo (`auto`/`violeta`/`azul`/`rojo`/`naranja`/`verde`/`neutro`), Subrayado (`brush`/`thin`/`none`), fps (30/60) | cambiar de plantilla o formato reconstruye la previsualización; Fondo solo aplica a las Lyrics |
 | **Acciones** | **Ajustar logo…** | el recuadro usa la región de la plantilla activa, también en vertical |
 | Nota | explica dónde se guarda el proyecto y que el audio no se toca | — |
 
@@ -84,10 +84,10 @@ El renderizador sigue partiendo solo las líneas que no entran, con la misma reg
 
 ## Qué NO tiene la interfaz
 
-- Gestión de plantillas: las 9 viajan dentro del binario y son de solo lectura.
+- Gestión de plantillas: las 12 viajan dentro del binario y son de solo lectura.
 - Edición de tiempos de la letra: el LRC se edita en KumbiaTag.
 - Deshacer el movimiento del logo.
-- Mover o escalar la portada a mano **en horizontal** (el encuadre manual es solo vertical; ver [05 · Deuda](../producto/05-deuda-tecnica.md)).
+- Mover o escalar la portada a mano **en las horizontales chicha** (las Lyrics horizontales sí lo permiten; ver [05 · Deuda](../producto/05-deuda-tecnica.md)).
 - Reproducción de video pregrabado: la previsualización compone cada fotograma al vuelo.
 
 ## Relacionado

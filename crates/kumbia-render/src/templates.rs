@@ -74,6 +74,25 @@ const CATALOG: &[TemplateEntry] = &[
         counterpart: "T2",
         manifest: include_str!("../../../templates/T3_CARTEL/manifest.json"),
     },
+    // --- Lyrics cinematográfico ---------------------------------------------
+    TemplateEntry {
+        id: "LYRICS_H_DER",
+        format: "landscape",
+        counterpart: "LYRICS_V",
+        manifest: include_str!("../../../templates/LYRICS_H_DER/manifest.json"),
+    },
+    TemplateEntry {
+        id: "LYRICS_H_IZQ",
+        format: "landscape",
+        counterpart: "LYRICS_V",
+        manifest: include_str!("../../../templates/LYRICS_H_IZQ/manifest.json"),
+    },
+    TemplateEntry {
+        id: "LYRICS_V",
+        format: "vertical",
+        counterpart: "LYRICS_H_DER",
+        manifest: include_str!("../../../templates/LYRICS_V/manifest.json"),
+    },
 ];
 
 /// Descripción resumida de una plantilla para la interfaz.
@@ -84,6 +103,17 @@ pub struct TemplateOption {
     pub format: String,
     pub has_ficha: bool,
     pub counterpart: String,
+    /// Degradado de fondo generado a partir de la portada.
+    pub gradient: bool,
+    /// Permite encuadre manual de la portada también en horizontal.
+    pub framing: bool,
+    pub default_font: Option<String>,
+    pub default_lyric_style: Option<String>,
+    pub default_palette: Option<String>,
+    pub default_underline: Option<String>,
+    pub default_ficha: Option<String>,
+    pub default_highlight: Option<String>,
+    pub default_backdrop_palette: Option<String>,
 }
 
 /// Lista todas las plantillas embebidas con sus metadatos de interfaz.
@@ -98,6 +128,36 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 format: entry.format.to_string(),
                 has_ficha: t.region("ficha").is_some(),
                 counterpart: entry.counterpart.to_string(),
+                gradient: t.backdrop == kumbia_core::BackdropMode::Gradient,
+                framing: t.framing,
+                default_font: t
+                    .param_default("font")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                default_lyric_style: t
+                    .param_default("lyric_style")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                default_palette: t
+                    .param_default("palette")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                default_underline: t
+                    .param_default("underline")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                default_ficha: t
+                    .param_default("ficha")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                default_highlight: t
+                    .param_default("highlight")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                default_backdrop_palette: t
+                    .param_default("backdrop_palette")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
             })
         })
         .collect()
@@ -123,7 +183,7 @@ mod tests {
     #[test]
     fn todas_las_plantillas_del_catalogo_son_validas_y_tienen_piel() {
         let catalog = template_catalog();
-        assert_eq!(catalog.len(), 9);
+        assert_eq!(catalog.len(), 12);
 
         let mut ids = HashSet::new();
         for item in &catalog {
@@ -142,5 +202,14 @@ mod tests {
             let skin = Skin::embedded_for(&template.id);
             assert!(!skin.board_svg.is_empty());
         }
+
+        let lyrics = catalog
+            .iter()
+            .find(|t| t.id == "LYRICS_H_DER")
+            .expect("la familia Lyrics debe existir");
+        assert!(lyrics.gradient);
+        assert!(lyrics.framing);
+        assert_eq!(lyrics.default_font.as_deref(), Some("righteous"));
+        assert_eq!(lyrics.default_palette.as_deref(), Some("cine"));
     }
 }

@@ -38,6 +38,7 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
     "palette": "chicha",
     "underline": "brush",
     "highlight": "wipe",
+    "backdrop_palette": "auto",
     "artwork_path": null,
     "artwork_focus_x": 0.5,
     "artwork_focus_y": 0.5,
@@ -64,9 +65,10 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
 | `params.template` | id o `null` | Si falta, se resuelve por formato: `T3` si vertical, `T1` si horizontal. |
 | `params.font` | id | `lilita_one`, `shrikhand`, …, o `system:<Familia>`. |
 | `params.lyric_style` | `gradient` / `solid` / `neon` / `shadow` | |
-| `params.palette` | `chicha` / `fuego` / `lima` / `oceano` / `violeta` / `dorado` | |
+| `params.palette` | `chicha` / `fuego` / `lima` / `oceano` / `violeta` / `dorado` / `cine` | |
 | `params.underline` | `brush` / `thin` / `none` | |
 | `params.highlight` | `wipe` / `full` | Barrido progresivo o resaltado completo. |
+| `params.backdrop_palette` | `auto` / `violeta` / `azul` / `rojo` / `naranja` / `verde` / `neutro` | Fondo de las plantillas Lyrics. |
 | `params.artwork_path` | ruta o `null` | Imagen elegida a mano; `null` usa la del audio. |
 | `params.artwork_focus_x` | número 0–1 | Punto focal horizontal (solo vertical). |
 | `params.artwork_focus_y` | número 0–1 | Punto focal vertical (solo vertical). |

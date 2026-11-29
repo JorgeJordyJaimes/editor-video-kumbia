@@ -27,6 +27,7 @@ type Params = {
   artwork_focus_x: number;
   artwork_focus_y: number;
   artwork_zoom: number;
+  backdrop_palette: string;
 };
 
 type TemplateOption = {
@@ -35,6 +36,15 @@ type TemplateOption = {
   format: string;
   has_ficha: boolean;
   counterpart: string;
+  gradient: boolean;
+  framing: boolean;
+  default_font: string | null;
+  default_lyric_style: string | null;
+  default_palette: string | null;
+  default_underline: string | null;
+  default_ficha: string | null;
+  default_highlight: string | null;
+  default_backdrop_palette: string | null;
 };
 
 type FontOption = { id: string; label: string };
@@ -103,6 +113,7 @@ const el = {
   pStyle: $<HTMLSelectElement>("p-style"),
   pHighlight: $<HTMLSelectElement>("p-highlight"),
   pPalette: $<HTMLSelectElement>("p-palette"),
+  pBackdrop: $<HTMLSelectElement>("p-backdrop"),
   pUnderline: $<HTMLSelectElement>("p-underline"),
   pArtworkX: $<HTMLInputElement>("p-artwork-x"),
   pArtworkY: $<HTMLInputElement>("p-artwork-y"),
@@ -249,6 +260,7 @@ function syncFormatUi() {
   }
   const active = templates.find((t) => t.id === el.pTemplate.value);
   el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
+  el.pBackdrop.disabled = active ? !active.gradient : true;
   const vertical = format === "vertical";
   el.fromNow.classList.toggle("hidden", !vertical);
   el.fromNow.disabled = !project;
@@ -263,7 +275,9 @@ function syncArtworkUi(syncValues = true) {
       ? "Portada del audio."
       : "Sin portada; elige una imagen.";
   el.resetArtwork.disabled = !custom;
-  el.artworkFraming.classList.toggle("hidden", el.pFormat.value !== "vertical");
+  const active = templates.find((t) => t.id === el.pTemplate.value);
+  const supportsFraming = !!active?.framing || el.pFormat.value === "vertical";
+  el.artworkFraming.classList.toggle("hidden", !supportsFraming);
   if (syncValues && project) {
     el.pArtworkX.value = String(project.params.artwork_focus_x);
     el.pArtworkY.value = String(project.params.artwork_focus_y);
@@ -463,6 +477,7 @@ el.pick.addEventListener("click", async () => {
     el.pStyle.value = view.params.lyric_style;
     el.pHighlight.value = view.params.highlight;
     el.pPalette.value = view.params.palette;
+    el.pBackdrop.value = view.params.backdrop_palette;
     el.pUnderline.value = view.params.underline;
     el.pArtworkX.value = String(view.params.artwork_focus_x);
     el.pArtworkY.value = String(view.params.artwork_focus_y);
@@ -534,16 +549,35 @@ el.scrub.addEventListener("input", () => {
   el.pFicha,
   el.pFps,
   el.pFormat,
-  el.pTemplate,
   el.pFont,
   el.pStyle,
   el.pPalette,
+  el.pBackdrop,
   el.pUnderline,
   el.pHighlight,
   el.pArtworkX,
   el.pArtworkY,
   el.pArtworkZoom,
 ].forEach((input) => input.addEventListener("change", scheduleSave));
+
+el.pTemplate.addEventListener("change", () => {
+  const template = templates.find((t) => t.id === el.pTemplate.value);
+  // Las plantillas Lyrics traen su propio look por defecto; las demás
+  // conservan lo que el usuario ya tenía.
+  if (template?.gradient) {
+    if (template.default_font) {
+      ensureFontOption(template.default_font);
+      el.pFont.value = template.default_font;
+    }
+    if (template.default_lyric_style) el.pStyle.value = template.default_lyric_style;
+    if (template.default_palette) el.pPalette.value = template.default_palette;
+    if (template.default_underline) el.pUnderline.value = template.default_underline;
+    if (template.default_ficha) el.pFicha.value = template.default_ficha;
+    if (template.default_highlight) el.pHighlight.value = template.default_highlight;
+    el.pBackdrop.value = template.default_backdrop_palette ?? "auto";
+  }
+  scheduleSave();
+});
 
 el.pickArtwork.addEventListener("click", async () => {
   if (!project) return;
@@ -872,6 +906,7 @@ function currentParams(): Params {
     font: el.pFont.value,
     lyric_style: el.pStyle.value,
     palette: el.pPalette.value,
+    backdrop_palette: el.pBackdrop.value,
     underline: el.pUnderline.value,
     highlight: el.pHighlight.value,
     artwork_path: project?.params.artwork_path ?? null,

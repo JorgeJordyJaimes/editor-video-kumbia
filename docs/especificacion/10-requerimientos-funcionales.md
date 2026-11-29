@@ -51,7 +51,7 @@
 | RF-22 | Adornos dibujados (estrellas, corazones, rayitas) como capas reutilizables. | 1 | confirmado |
 | RF-23 | Ranura de imagen variable: portada, cantante o grupo; acepta **PNG con alfa** (recorte) y variante polaroid. | 1 | confirmado |
 | RF-24 | **Familias:** T1 (16:9 reproductor), T2 (16:9 cartel), T3 (9:16 vertical) y R-A/B/C (rockola). | 1–2 | confirmado |
-| RF-25 | Parámetros curados: ficha, formato, tipografía, estilo de letra, resaltado, paleta y subrayado; en vertical, encuadre y zoom de portada. | 1 | confirmado |
+| RF-25 | Parámetros curados: ficha, formato, tipografía, estilo de letra, resaltado, paleta, fondo y subrayado; encuadre y zoom de portada donde la plantilla lo permite. | 1 | confirmado |
 | RF-26 | Regla de selección: 9:16 → T3; 16:9 → T1; override manual por canción; rockola → una plantilla para todos por defecto. | 1–2 | confirmado |
 | RF-27 | **Blanco y negro como foco:** tiras y listas de portadas desaturadas salvo la del tema sonando, con transición. | 2 | confirmado |
 | RF-28 | **Play como gesto de apertura:** pausa → reproducción al inicio, luego chico y quieto. No es un control. | 2 | confirmado |

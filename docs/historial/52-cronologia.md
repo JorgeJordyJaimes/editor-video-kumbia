@@ -155,6 +155,14 @@
 - Portada propia desde archivo, con vuelta a la del audio; en vertical, encuadre y zoom manuales ([D-T30](51-decisiones-tecnicas.md#d-t30)).
 - 105 pruebas de workspace y 6 de app.
 
+## 2026-11-29 — Familia Lyrics cinematográfica
+
+- Tres plantillas nuevas: **Lyrics Horizontal — Foto derecha**, **Foto izquierda** y **Lyrics Vertical — Foto superior**; el catálogo queda en 12.
+- Fondo degradado generado desde el color dominante de la foto, con presets manuales.
+- Foto a sangre con bordes fundidos, ficha y barra cinematográficas, y encuadre manual también en las horizontales.
+- Se reutilizan regiones, sincronización, ficha y export; la piel compartida vive en `templates/LYRICS_BASE`.
+- Detalle en [D-T31](51-decisiones-tecnicas.md#d-t31). 107 pruebas de workspace y 6 de app.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

@@ -51,6 +51,11 @@ embebido de T1.
 | **T3** | 1080×1920 | artwork, title, progress, lyric, wordmark |
 | **T3_PIZARRA** | 1080×1920 | artwork, title, progress, lyric, wordmark |
 | **T3_CARTEL** | 1080×1920 | ficha, progress, lyric, wordmark |
+| **LYRICS_H_DER** | 1920×1080 | artwork, lyric, ficha, progress, wordmark |
+| **LYRICS_H_IZQ** | 1920×1080 | artwork, lyric, ficha, progress, wordmark |
+| **LYRICS_V** | 1080×1920 | artwork, lyric, ficha, progress, wordmark |
+
+La familia Lyrics comparte piel en `templates/LYRICS_BASE` (board, nota, Archivo Black y Righteous); sus manifiestos solo cambian las regiones y el formato.
 
 ## Pendiente
 

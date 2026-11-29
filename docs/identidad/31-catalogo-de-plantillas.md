@@ -1,11 +1,11 @@
 # 31 · Catálogo de plantillas
 
-> Documento del catálogo. Lista las **9 plantillas** que viajan en el binario, qué las distingue y cómo se eligen.
+> Documento del catálogo. Lista las **12 plantillas** que viajan en el binario, qué las distingue y cómo se eligen.
 > El contrato técnico está en [14](../especificacion/14-contrato-de-plantilla.md); el estilo compartido, en [30](30-estilo-chicha.md).
 
 ## Composición del catálogo
 
-**6 horizontales (1920×1080) y 3 verticales (1080×1920).** Todas usan el mismo motor y la misma identidad; cambian la geometría y el vestido.
+**8 horizontales (1920×1080) y 4 verticales (1080×1920).** Todas usan el mismo motor y la misma identidad; cambian la geometría y el vestido.
 
 ### Horizontales
 
@@ -20,7 +20,7 @@
 
 ### Verticales
 
-El formato vertical se redujo a **tres diseños**: el player base, la pizarra limpia y el cartel sin portada. Los demás se retiraron para no fragmentar el estilo.
+El vertical chicha mantiene **tres diseños**: el player base, la pizarra limpia y el cartel sin portada. La cuarta vertical es la de la familia Lyrics.
 
 | ID | Nombre | Qué la distingue |
 |---|---|---|
@@ -28,15 +28,28 @@ El formato vertical se redujo a **tres diseños**: el player base, la pizarra li
 | `T3_PIZARRA` | Vertical Pizarra Limpia | Pizarra vertical sin collage y un solo acento. |
 | `T3_CARTEL` | Vertical Cartel (sin portada) | Sin `artwork` ni `title`: pizarra y letra grande; ficha centrada. |
 
+### Familia Lyrics cinematográfica
+
+Tres composiciones con la misma identidad: fondo degradado derivado de la foto, foto integrada con bordes fundidos, letra protagonista y metadatos debajo.
+
+| ID | Nombre | Composición |
+|---|---|---|
+| `LYRICS_H_DER` | Lyrics Horizontal — Foto derecha | Foto a la derecha, letra y metadatos a la izquierda. |
+| `LYRICS_H_IZQ` | Lyrics Horizontal — Foto izquierda | Espejo de la anterior: foto a la izquierda, texto a la derecha. |
+| `LYRICS_V` | Lyrics Vertical — Foto superior | Foto arriba, letra al centro y metadatos al pie, con zona segura de Shorts. |
+
+Las tres comparten fuente display Archivo Black, letra Righteous por defecto, paleta `cine`, resaltado con barrido y encuadre manual de la foto.
+
 ## Parámetros por familia
 
 | Parámetro | Quién lo declara |
 |---|---|
-| `ficha` | T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3_CARTEL |
-| `lyric_style`, `palette`, `underline` | Solo T1 los declara en el manifiesto; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 9 ([14](../especificacion/14-contrato-de-plantilla.md)) |
-| `font` | Parámetro de aplicación que la ventana inyecta; ningún manifiesto lo fija hoy. El fallback de app y CLI es Lilita One |
+| `ficha` | T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3_CARTEL, LYRICS_* |
+| `lyric_style`, `palette`, `underline` | T1 y las Lyrics los declaran; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 12 ([14](../especificacion/14-contrato-de-plantilla.md)) |
+| `font` | Las Lyrics declaran `righteous`; el resto usa el fallback Lilita One |
 | `highlight` | Parámetro de aplicación: `wipe` (barrido) o `full` (completo) |
-| `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Parámetros de aplicación para el encuadre de portada; solo se usan en vertical |
+| `backdrop_palette` | Parámetro de aplicación: `auto` o un color manual; solo lo usan las Lyrics |
+| `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Parámetros de aplicación para el encuadre de portada; en vertical y en las Lyrics horizontales |
 | `fps` | Global: 30/60, limitado por `format.fps` |
 
 La animación de portada (`still`/`breathe`) se retiró: la portada se dibuja quieta en todas las plantillas.
@@ -65,6 +78,7 @@ Todas se renderizaron y se revisaron en contacto (2026-11-28). Correcciones apli
 - Las tres verticales usan `x 0.10 · w 0.80` para no tocar el borde de la pizarra.
 - T2 estrechó la ficha para dejar libre la columna del logo; T5_SPLIT terminó su ficha antes de esa columna.
 - El validador rechaza solapes del logo con ficha, letra, título o barra, y lo exige dentro de la zona segura.
+- La familia Lyrics se revisó en preview con la portada embebida y con el fondo violeta manual; el fondo automático depende de la foto.
 
 **Pendiente de criterio, no de código:**
 

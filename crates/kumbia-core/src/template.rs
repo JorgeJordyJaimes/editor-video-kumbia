@@ -152,6 +152,8 @@ pub enum BackdropMode {
     Solid,
     /// Usa la portada ampliada, desenfocada y oscurecida debajo del marco SVG.
     AmbientArtwork,
+    /// Degradado generado a partir de la portada o de una paleta manual.
+    Gradient,
 }
 
 /// Estilo de encuadre de la portada.
@@ -165,6 +167,28 @@ pub enum ArtworkStyle {
     Bleed,
     /// Tarjeta polaroid crema con pie amplio y cinta adhesiva chicha.
     Polaroid,
+    /// Foto a sangre con bordes fundidos en el fondo.
+    Cinematic,
+}
+
+/// Estilo de la ficha documental.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FichaStyle {
+    #[default]
+    Chicha,
+    /// Metadatos compactos en blanco/gris, estilo editorial.
+    Cinematic,
+}
+
+/// Estilo de la barra de progreso.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProgressStyle {
+    #[default]
+    Chicha,
+    /// Línea fina y tiempos discretos.
+    Cinematic,
 }
 
 /// Alineación horizontal de texto en la ficha.
@@ -210,6 +234,15 @@ pub struct Template {
     /// Cómo se enmarca la portada dentro de su región.
     #[serde(default)]
     pub artwork_style: ArtworkStyle,
+    /// Estilo de la ficha documental.
+    #[serde(default)]
+    pub ficha_style: FichaStyle,
+    /// Estilo de la barra de progreso.
+    #[serde(default)]
+    pub progress_style: ProgressStyle,
+    /// Si la portada permite encuadre manual también en horizontal.
+    #[serde(default)]
+    pub framing: bool,
     /// Alineación horizontal de las filas de la ficha.
     #[serde(default)]
     pub ficha_align: TextAlign,
@@ -364,6 +397,9 @@ mod tests {
             skin: SkinSpec::default(),
             backdrop: BackdropMode::Solid,
             artwork_style: ArtworkStyle::Framed,
+            ficha_style: FichaStyle::Chicha,
+            progress_style: ProgressStyle::Chicha,
+            framing: false,
             ficha_align: TextAlign::Left,
             sticker: true,
             manual_wordmark: false,

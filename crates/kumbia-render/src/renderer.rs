@@ -13,7 +13,8 @@ use std::sync::Arc;
 
 use kumbia_core::timeline::{active_line_progress, display_at, Display, OUTRO_MS};
 use kumbia_core::{
-    ArtworkStyle, BackdropMode, Cue, LyricDoc, Meta, Region, RenderSpec, Template, TextAlign,
+    ArtworkStyle, BackdropMode, Cue, FichaStyle, LyricDoc, Meta, ProgressStyle, Region, RenderSpec,
+    Template, TextAlign,
 };
 use kumbia_paint::{rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
 
@@ -192,6 +193,14 @@ pub const PALETTES: &[Palette] = &[
         c: "#B8860B",
         ink: "#2A1F00",
     },
+    Palette {
+        id: "cine",
+        label: "Cine",
+        a: "#FFFFFF",
+        b: "#F3EEFF",
+        c: "#A78BFA",
+        ink: "#07060D",
+    },
 ];
 
 /// Cómo se ve la línea activa: estilo, paleta y subrayado.
@@ -281,8 +290,16 @@ pub struct Renderer {
     lyric_font: crate::LyricFont,
     /// Modo de fondo (sólido o portada difuminada).
     backdrop: BackdropMode,
+    /// Paleta manual del degradado; `auto` usa los colores de la portada.
+    backdrop_palette: String,
     /// Estilo de marco para la portada.
     artwork_style: ArtworkStyle,
+    /// Estilo de la ficha.
+    ficha_style: FichaStyle,
+    /// Estilo de la barra de progreso.
+    progress_style: ProgressStyle,
+    /// Si la portada admite encuadre manual en horizontal.
+    framing: bool,
     /// Alineación de la ficha.
     ficha_align: TextAlign,
     /// Si se muestra el sticker `LETRA`.
@@ -394,7 +411,11 @@ impl Renderer {
             breathe: false,
             lyric_font: crate::LyricFont::default(),
             backdrop: template.backdrop,
+            backdrop_palette: "auto".into(),
             artwork_style: template.artwork_style,
+            ficha_style: template.ficha_style,
+            progress_style: template.progress_style,
+            framing: template.framing,
             ficha_align: template.ficha_align,
             show_sticker: template.sticker,
             board_svg: skin.board_svg.clone(),
@@ -447,6 +468,9 @@ impl Renderer {
     /// Ambos son opcionales y se resuelven una sola vez: la ficha se reacomoda
     /// según los datos que existan y la portada se encuadra a su región.
     pub fn with_media(mut self, meta: &Meta, artwork: Option<&[u8]>) -> Self {
+        if self.backdrop == BackdropMode::Gradient {
+            self.board = self.build_gradient_board(artwork);
+        }
         if self.backdrop == BackdropMode::AmbientArtwork {
             if let Some(bytes) = artwork {
                 if let Some(ambient) = self.build_ambient_board(bytes) {
@@ -493,6 +517,12 @@ impl Renderer {
     /// Elige entre barrido progresivo y resaltado completo.
     pub fn with_wipe(mut self, wipe: bool) -> Self {
         self.wipe = wipe;
+        self
+    }
+
+    /// Elige el color del degradado de fondo; `auto` extrae de la portada.
+    pub fn with_backdrop_palette(mut self, palette: String) -> Self {
+        self.backdrop_palette = palette;
         self
     }
 
@@ -574,12 +604,24 @@ impl Renderer {
         // Encuadre tipo "cover": escala al mayor de los dos ejes y recorta.
         // El zoom y el punto focal permiten elegir qué parte de la imagen se ve
         // cuando la proporción original no coincide con la región. En
-        // horizontal se ignora el encuadre manual: los controles son solo para
-        // vertical.
+        // horizontal solo se aplican si la plantilla lo permite.
         let vertical = self.spec.height > self.spec.width;
-        let focus_x = if vertical { self.artwork_focus_x } else { 0.5 };
-        let focus_y = if vertical { self.artwork_focus_y } else { 0.5 };
-        let zoom = if vertical { self.artwork_zoom } else { 1.0 };
+        let apply_framing = vertical || self.framing;
+        let focus_x = if apply_framing {
+            self.artwork_focus_x
+        } else {
+            0.5
+        };
+        let focus_y = if apply_framing {
+            self.artwork_focus_y
+        } else {
+            0.5
+        };
+        let zoom = if apply_framing {
+            self.artwork_zoom
+        } else {
+            1.0
+        };
         let scale = f32::max(
             region.w / image.width() as f32,
             region.h / image.height() as f32,
@@ -589,7 +631,55 @@ impl Renderer {
         let center_x = region.w / 2.0 + (0.5 - focus_x) * drawn_w;
         let center_y = region.h / 2.0 + (0.5 - focus_y) * drawn_h;
         layer.draw_centered(&image, center_x, center_y, scale, 1.0);
+        if self.artwork_style == ArtworkStyle::Cinematic {
+            self.apply_cinematic_mask(&mut layer, region);
+        }
         Some(layer)
+    }
+
+    /// Funde los bordes de la foto con el fondo para que no parezca un rectángulo.
+    fn apply_cinematic_mask(&self, layer: &mut Raster, region: Pixels) {
+        let width = layer.width() as f32;
+        let height = layer.height() as f32;
+        if width <= 0.0 || height <= 0.0 {
+            return;
+        }
+        let smooth = |t: f32| {
+            let t = t.clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let photo_right = region.x > self.spec.width as f32 * 0.25;
+        let photo_left = region.x + region.w < self.spec.width as f32 * 0.75;
+        let side_fade = (width * 0.30).max(1.0);
+        let bottom_fade = (height * 0.16).max(1.0);
+        let edge_fade = (width * 0.06).max(1.0);
+
+        for y in 0..layer.height() {
+            for x in 0..layer.width() {
+                let mut alpha = 1.0f32;
+                if photo_right {
+                    alpha *= smooth(x as f32 / side_fade);
+                    alpha *= smooth((height - 1.0 - y as f32) / bottom_fade);
+                } else if photo_left {
+                    alpha *= smooth((width - 1.0 - x as f32) / side_fade);
+                    alpha *= smooth((height - 1.0 - y as f32) / bottom_fade);
+                } else {
+                    // Foto superior a todo el ancho: funde el pie y los lados.
+                    alpha *= smooth((height - 1.0 - y as f32) / (height * 0.30).max(1.0));
+                    alpha *= smooth(x as f32 / edge_fade);
+                    alpha *= smooth((width - 1.0 - x as f32) / edge_fade);
+                }
+                if alpha >= 0.999 {
+                    continue;
+                }
+                let index = (y as usize * layer.width() as usize + x as usize) * 4;
+                let data = layer.pixmap.data_mut();
+                data[index] = (data[index] as f32 * alpha) as u8;
+                data[index + 1] = (data[index + 1] as f32 * alpha) as u8;
+                data[index + 2] = (data[index + 2] as f32 * alpha) as u8;
+                data[index + 3] = (data[index + 3] as f32 * alpha) as u8;
+            }
+        }
     }
 
     /// Rasteriza el título y el artista del formato vertical.
@@ -656,6 +746,9 @@ impl Renderer {
 
     /// Rasteriza la ficha documental, omitiendo lo que no existe.
     fn build_ficha(&self, meta: &Meta, region: Pixels) -> Option<Raster> {
+        if self.ficha_style == FichaStyle::Cinematic {
+            return self.build_cinematic_ficha(meta, region);
+        }
         let rows = ficha_rows(meta, self.ficha_level);
         if rows.is_empty() {
             return None;
@@ -678,6 +771,54 @@ impl Renderer {
             ));
         }
 
+        let svg = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\">\n{body}</svg>",
+            region.w as u32, region.h as u32
+        );
+        rasterize(&self.fonts, &svg).ok()
+    }
+
+    /// Ficha compacta de las plantillas cinematográficas.
+    fn build_cinematic_ficha(&self, meta: &Meta, region: Pixels) -> Option<Raster> {
+        let mut rows: Vec<(String, &str)> = Vec::new();
+        if let Some(artist) = clean(&meta.artist) {
+            rows.push((artist.to_uppercase(), "#E9E4F5"));
+        }
+        if let Some(title) = clean(&meta.title) {
+            rows.push((title.to_uppercase(), "#FFFFFF"));
+        }
+        if self.ficha_level == FichaLevel::Full {
+            if let Some(album) = clean(&meta.album) {
+                rows.push((album.to_uppercase(), "#BDB6CC"));
+            }
+            let mut bottom = Vec::new();
+            if let Some(label) = clean(&meta.label) {
+                bottom.push(label.to_string());
+            }
+            if let Some(year) = meta.year {
+                bottom.push(year.to_string());
+            }
+            if !bottom.is_empty() {
+                rows.push((bottom.join(" · "), "#8B849C"));
+            }
+        }
+        if rows.is_empty() {
+            return None;
+        }
+
+        let size = (region.h / (rows.len() as f32 * 1.5 + 0.35)).clamp(10.0, 28.0);
+        let step = size * 1.5;
+        let mut body = String::new();
+        for (i, (line, color)) in rows.iter().enumerate() {
+            let y = size * 1.15 + step * i as f32;
+            body.push_str(&format!(
+                "<text x=\"0\" y=\"{y}\" font-family=\"{}\" font-weight=\"{}\" font-size=\"{size}\" \
+                 letter-spacing=\"1.6\" fill=\"{color}\">{}</text>\n",
+                escape_xml(&self.lyric_font.family),
+                self.lyric_font.weight,
+                escape_xml(line),
+            ));
+        }
         let svg = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\">\n{body}</svg>",
             region.w as u32, region.h as u32
@@ -793,6 +934,7 @@ impl Renderer {
                     );
                 }
                 ArtworkStyle::Bleed => {}
+                ArtworkStyle::Cinematic => {}
             }
 
             if self.breathe {
@@ -825,6 +967,10 @@ impl Renderer {
     }
 
     fn draw_progress(&mut self, t_ms: i64) {
+        if self.progress_style == ProgressStyle::Cinematic {
+            self.draw_cinematic_progress(t_ms);
+            return;
+        }
         let p = self.progress_at(t_ms);
         let region = self.progress;
 
@@ -869,6 +1015,53 @@ impl Renderer {
             let y = region.y + (region.h - art.height() as f32) / 2.0;
             self.canvas.draw(&art, x, y as i32, 0.9);
         }
+    }
+
+    /// Barra discreta: una línea fina y los tiempos, sin onda.
+    fn draw_cinematic_progress(&mut self, t_ms: i64) {
+        let p = self.progress_at(t_ms);
+        let region = self.progress;
+        let line_y = region.y + region.h * 0.82;
+        let thickness = (region.h * 0.09).max(1.5);
+        self.canvas
+            .fill_rect(region.x, line_y, region.w, thickness, [255, 255, 255, 38]);
+        self.canvas.fill_rect(
+            region.x,
+            line_y,
+            region.w * p,
+            thickness,
+            hex_rgba(self.look.palette.c),
+        );
+        if let Some(art) = self.cinematic_text(&clock(t_ms.max(0))) {
+            let y = region.y + (region.h * 0.55 - art.height() as f32).max(0.0) / 2.0;
+            self.canvas.draw(&art, region.x as i32, y as i32, 0.85);
+        }
+        let total = clock(self.duration_ms);
+        if let Some(art) = self.cinematic_text(&total) {
+            let x = (region.x + region.w - art.width() as f32) as i32;
+            let y = region.y + (region.h * 0.55 - art.height() as f32).max(0.0) / 2.0;
+            self.canvas.draw(&art, x, y as i32, 0.55);
+        }
+    }
+
+    /// Texto pequeño con la tipografía de la letra, para la barra cinematográfica.
+    fn cinematic_text(&mut self, text: &str) -> Option<Arc<Raster>> {
+        let size = (self.clock_size() * 0.8).clamp(10.0, 24.0);
+        let key = format!("c{}|{text}", size.round() as i32);
+        if !self.cache.contains_key(&key) {
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="600" height="80"><text x="2" y="{}" font-family="{}" font-weight="{}" font-size="{size}" letter-spacing="1.5" fill="#D8D2E8">{}</text></svg>"##,
+                size * 1.25,
+                escape_xml(&self.lyric_font.family),
+                self.lyric_font.weight,
+                escape_xml(text)
+            );
+            let full = rasterize(&self.fonts, &svg).ok()?;
+            let (bx, by, bw, bh) = full.ink_bbox()?;
+            let cropped = full.crop(bx as i32, by as i32, bw, bh)?;
+            self.cache.insert(key.clone(), Arc::new(cropped));
+        }
+        self.cache.get(&key).cloned()
     }
 
     /// Texto pequeño y estático, como los tiempos de la barra.
@@ -1146,6 +1339,70 @@ impl Renderer {
     }
 
     /// Compone el fondo ambiental usando la portada difuminada debajo de la piel SVG.
+    /// Construye el fondo degradado de las plantillas cinematográficas.
+    ///
+    /// Si la paleta es `auto`, intenta sacar el color dominante de la portada;
+    /// si no hay portada o la extracción no da un color útil, cae al violeta
+    /// oscuro del sistema.
+    fn build_gradient_board(&self, artwork: Option<&[u8]>) -> Raster {
+        let (top, glow) = if let Some(preset) = gradient_preset(&self.backdrop_palette) {
+            preset
+        } else if let Some(bytes) = artwork {
+            Raster::from_image_bytes(bytes)
+                .ok()
+                .and_then(|image| dominant_color(&image))
+                .map(accent_colors)
+                .unwrap_or_else(default_gradient)
+        } else {
+            default_gradient()
+        };
+        let (cx, cy) = self
+            .artwork_region
+            .map(|r| {
+                (
+                    ((r.x + r.w / 2.0) / self.spec.width as f32).clamp(0.1, 0.9),
+                    ((r.y + r.h / 2.0) / self.spec.height as f32).clamp(0.1, 0.9),
+                )
+            })
+            .unwrap_or((0.62, 0.4));
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0.65" y2="1">
+      <stop offset="0%" stop-color="{top}"/>
+      <stop offset="55%" stop-color="#0A0712"/>
+      <stop offset="100%" stop-color="#030208"/>
+    </linearGradient>
+    <radialGradient id="r" cx="{cx}" cy="{cy}" r="0.78">
+      <stop offset="0%" stop-color="{glow}" stop-opacity="0.58"/>
+      <stop offset="62%" stop-color="{glow}" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="{glow}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="v" cx="0.5" cy="0.45" r="0.8">
+      <stop offset="55%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.55"/>
+    </radialGradient>
+  </defs>
+  <rect width="{w}" height="{h}" fill="url(#g)"/>
+  <rect width="{w}" height="{h}" fill="url(#r)"/>
+  <rect width="{w}" height="{h}" fill="url(#v)"/>
+</svg>"##,
+            w = self.spec.width,
+            h = self.spec.height,
+            top = top,
+            glow = glow,
+            cx = cx,
+            cy = cy,
+        );
+        match rasterize_sized(&self.fonts, &svg, self.spec.width, self.spec.height) {
+            Ok(board) => board,
+            Err(_) => {
+                self.warn("el fondo degradado no se pudo rasterizar; se usa el fondo liso");
+                self.fallback_board()
+            }
+        }
+    }
+
     fn build_ambient_board(&self, bytes: &[u8]) -> Option<Raster> {
         let mut bg = Raster::blurred_cover(bytes, self.spec.width, self.spec.height, 14.0).ok()?;
         bg.fill_rect(
@@ -1743,6 +2000,138 @@ fn escape_xml(text: &str) -> String {
 ///
 /// Nunca deja un rótulo vacío: si no queda nada, devuelve una lista vacía y la
 /// plantilla no dibuja la ficha.
+/// Paletas manuales del fondo degradado.
+fn gradient_preset(name: &str) -> Option<(String, String)> {
+    let (top, glow) = match name {
+        "violeta" => ("#2A0E4F", "#8B5CF6"),
+        "azul" => ("#0B1D3A", "#3B82F6"),
+        "rojo" => ("#2A0A12", "#E11D48"),
+        "naranja" => ("#2A1206", "#F97316"),
+        "verde" => ("#06201B", "#10B981"),
+        "neutro" => ("#15151C", "#6B7280"),
+        _ => return None,
+    };
+    Some((top.to_string(), glow.to_string()))
+}
+
+fn default_gradient() -> (String, String) {
+    ("#1B0B33".to_string(), "#7C3AED".to_string())
+}
+
+/// Color dominante aproximado de una portada.
+///
+/// Pondera por saturación y brillo para que el acento salga de la parte con
+/// color de la foto y no del fondo oscuro. Es determinista: mismo archivo,
+/// mismo color.
+fn dominant_color(image: &Raster) -> Option<[u8; 3]> {
+    let width = image.width() as usize;
+    let height = image.height() as usize;
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let step = (width.min(height) / 80).max(1);
+    let data = image.data();
+    let mut sum = [0.0f32; 3];
+    let mut weight = 0.0f32;
+    for y in (0..height).step_by(step) {
+        for x in (0..width).step_by(step) {
+            let index = (y * width + x) * 4;
+            let alpha = data[index + 3] as f32 / 255.0;
+            if alpha < 0.1 {
+                continue;
+            }
+            let rgb = [
+                data[index] as f32 / 255.0,
+                data[index + 1] as f32 / 255.0,
+                data[index + 2] as f32 / 255.0,
+            ];
+            let max = rgb[0].max(rgb[1]).max(rgb[2]);
+            let min = rgb[0].min(rgb[1]).min(rgb[2]);
+            if max < 0.08 {
+                continue;
+            }
+            let saturation = (max - min) / max;
+            let w = (saturation * max).max(0.01) * alpha;
+            sum[0] += rgb[0] * w;
+            sum[1] += rgb[1] * w;
+            sum[2] += rgb[2] * w;
+            weight += w;
+        }
+    }
+    if weight <= 0.0 {
+        return None;
+    }
+    let avg = [
+        ((sum[0] / weight) * 255.0).clamp(0.0, 255.0) as u8,
+        ((sum[1] / weight) * 255.0).clamp(0.0, 255.0) as u8,
+        ((sum[2] / weight) * 255.0).clamp(0.0, 255.0) as u8,
+    ];
+    let max = avg[0].max(avg[1]).max(avg[2]) as f32;
+    let min = avg[0].min(avg[1]).min(avg[2]) as f32;
+    // Una foto en blanco y negro no debe terminar en un degradado rojo.
+    if max <= 1.0 || (max - min) / max < 0.15 {
+        return None;
+    }
+    Some(avg)
+}
+
+/// Convierte el color dominante en un par (fondo, resplandor) con saturación
+/// suficiente para que el degradado se note.
+fn accent_colors([r, g, b]: [u8; 3]) -> (String, String) {
+    let (h, _, _) = rgb_to_hsv(r, g, b);
+    let top = hsv_to_rgb(h, 0.55, 0.24);
+    let glow = hsv_to_rgb(h, 0.68, 0.72);
+    (rgb_hex(top), rgb_hex(glow))
+}
+
+fn rgb_to_hsv(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
+    let (r, g, b) = (r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0);
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let delta = max - min;
+    let hue = if delta <= f32::EPSILON {
+        0.0
+    } else if (max - r).abs() <= f32::EPSILON {
+        ((g - b) / delta).rem_euclid(6.0) / 6.0
+    } else if (max - g).abs() <= f32::EPSILON {
+        ((b - r) / delta + 2.0) / 6.0
+    } else {
+        ((r - g) / delta + 4.0) / 6.0
+    };
+    let saturation = if max <= f32::EPSILON {
+        0.0
+    } else {
+        delta / max
+    };
+    (hue, saturation, max)
+}
+
+fn hsv_to_rgb(h: f32, s: f32, v: f32) -> [u8; 3] {
+    let h = (h.rem_euclid(1.0)) * 6.0;
+    let sector = h.floor() as i32;
+    let f = h - sector as f32;
+    let p = v * (1.0 - s);
+    let q = v * (1.0 - s * f);
+    let t = v * (1.0 - s * (1.0 - f));
+    let (r, g, b) = match sector.rem_euclid(6) {
+        0 => (v, t, p),
+        1 => (q, v, p),
+        2 => (p, v, t),
+        3 => (p, q, v),
+        4 => (t, p, v),
+        _ => (v, p, q),
+    };
+    [
+        (r * 255.0).round().clamp(0.0, 255.0) as u8,
+        (g * 255.0).round().clamp(0.0, 255.0) as u8,
+        (b * 255.0).round().clamp(0.0, 255.0) as u8,
+    ]
+}
+
+fn rgb_hex([r, g, b]: [u8; 3]) -> String {
+    format!("#{r:02X}{g:02X}{b:02X}")
+}
+
 fn ficha_rows(meta: &Meta, level: FichaLevel) -> Vec<(String, &'static str)> {
     if level == FichaLevel::Hidden {
         return Vec::new();
@@ -1837,6 +2226,14 @@ mod tests {
     }
 
     #[test]
+    fn extrae_el_color_dominante_de_una_imagen() {
+        let mut image = Raster::new(40, 40);
+        image.fill_rect(0.0, 0.0, 40.0, 40.0, [200, 30, 30, 255]);
+        let color = dominant_color(&image).expect("debe extraer un color");
+        assert!(color[0] > color[1] && color[0] > color[2]);
+    }
+
+    #[test]
     fn una_linea_de_un_renglon_no_tiene_hueco() {
         let mut art = Raster::new(100, 60);
         art.fill_rect(0.0, 20.0, 100.0, 20.0, [255, 255, 255, 255]);
@@ -1852,6 +2249,13 @@ mod tests {
         let after = r.wordmark.as_ref().expect("sigue teniendo logo").1.x;
         assert!(after < before, "el logo debe moverse a la izquierda");
         r.compose(1_000);
+    }
+
+    #[test]
+    fn el_texto_de_la_barra_cinematografica_se_rasteriza() {
+        let doc = doc();
+        let mut r = build(&doc, 10_000);
+        assert!(r.cinematic_text("0:31").is_some());
     }
 
     #[test]
