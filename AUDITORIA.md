@@ -279,3 +279,223 @@ Sugerencias para el auditor, en orden de impacto:
 | `docs/plan-implementacion.md` | fases y criterios de cierre |
 | `docs/bitacora.md` | decisiones, bugs y mediciones por fecha |
 | `docs/uso.md` | guía de uso diario |
+
+---
+
+## 15. Bitácora de mejoras — 2026-11-28
+
+> Registro de la ronda de correcciones posterior a la auditoría (§13). Para cada
+> cambio: **cómo estaba antes**, **cómo quedó** y **por qué**. El propósito de esta
+> sección es que el «por qué» sobreviva al diff: sin esto, en seis meses un
+> refactor puede deshacer una decisión que costó un bug real.
+
+### 15.1 Mover el logo restablecía estilo, paleta y subrayado — 🔴
+
+- **Antes:** `currentParams()` (frontend) enviaba solo cinco de los ocho campos de
+  `Params`; el backend declara `lyric_style`, `palette` y `underline` con
+  `#[serde(default = ...)]`, así que al soltar el logo la app aplicaba
+  `gradient/chicha/brush`, redibujaba con esos valores y **los escribía en el
+  sidecar**. Quien eligió Neón/Fuego/Línea fina y luego ajustó el logo, perdió
+  sus tres elecciones al cerrar.
+- **Ahora:** `currentParams()` devuelve los ocho campos y es la única fábrica de
+  parámetros: el autoguardado y el arrastre del logo usan el mismo objeto
+  completo. Un comentario en la función explica por qué nunca debe volver a ser
+  parcial.
+- **Por qué:** es el clásico «objeto parcial donde el backend espera uno
+  completo». El `#[serde(default)]` es correcto para tolerar sidecars viejos;
+  lo incorrecto era llamarlo desde la UI viva.
+
+### 15.2 El panel «Revisar letra» moría tras el primer uso — 🔴
+
+- **Antes:** el cierre añadía una clase CSS `hidden` (`display:none !important`)
+  sin llamar a `dialog.close()`, y la apertura llamaba `showModal()` sin quitar
+  la clase. Cerrar con el botón dejaba el diálogo invisible pero **atrapando el
+  foco**; cerrar con clic en el fondo lo dejaba nativamente abierto y el
+  siguiente `showModal()` lanzaba `InvalidStateError`. Una función entera muerta
+  a partir del primer uso.
+- **Ahora:** un solo mecanismo de cierre, el nativo: `closeLint()` llama a
+  `dialog.close()` y la clase `hidden` quedó fuera del ciclo del panel (un
+  `<dialog>` cerrado ya está oculto por defecto).
+- **Por qué:** mezclar cierre nativo con visibilidad CSS son dos fuentes de
+  verdad para el mismo estado. Con `closedby="any"` el navegador ya cierra por
+  Escape y clic en el fondo; el JS solo tiene que no contradecirlo.
+
+### 15.3 Exportar usaba parámetros viejos; cerrar perdía la última edición — 🔴
+
+- **Antes:** el autoguardado tiene 400 ms de retardo y nada forzaba esa escritura
+  pendiente: exportar dentro de la ventana perdía el último cambio en el MP4 sin
+  aviso, y cerrar la ventana lo perdía del sidecar.
+- **Ahora:** el botón Exportar hace `flushSave()` (guarda ya mismo si hay un
+  timer pendiente) y la ventana escucha `onCloseRequested`: si hay escritura
+  pendiente, la vuelca antes de cerrar (se añadió `core:window:allow-close` a la
+  capability para poder cerrar programáticamente tras el flush).
+- **Por qué:** un autoguardado con retardo necesita puntos de barrera
+  explícitos en cada acción que dependa del estado guardado (exportar) y en
+  cada salida del programa (cerrar).
+
+### 15.4 Tubería FFmpeg: cuatro fallos en el spawn — 🔴
+
+Verificado en render real (§15.9).
+
+- **Antes (cuatro problemas en `pipeline.rs`):**
+  1. `-shortest` + stdin roto → FFmpeg sale con estado 0 tras cortar el video
+     al largo del audio: se devolvía `Ok` con `frames` = los **pedidos** y
+     estadísticas falsas (un MP4 de 3 s reportado como éxito de 30 s).
+  2. stderr enchufado a un pipe que nadie leía hasta después del bucle: si
+     FFmpeg escribía >64 KB de errores, se bloqueaba, dejaba de leer stdin y el
+     export **colgaba para siempre**, con Cancelar atendiendo solo cada 24
+     fotogramas entre escrituras — ni cancelar lo rescataba.
+  3. El MP4 a medias se borraba solo al cancelar: si FFmpeg moría por su cuenta
+     (disco lleno, destino no escribible), el archivo roto quedaba en la carpeta
+     del usuario.
+  4. La ruta de salida iba como último argumento sin `--`: un nombre legal como
+     `-clip.mp4` se interpretaba como opción y la exportación fallaba críptica.
+- **Ahora:**
+  1. Se cuentan los fotogramas **escritos**; `ClipSummary` lleva
+     `frames_expected` y la UI avisa «el audio termina antes» en vez de
+     mentir con el total.
+  2. stderr se drena en un hilo dedicado (y su texto alimenta el mensaje de
+     error real de FFmpeg).
+  3. `remove_partial()` (con reintentos, por antivirus/explorador de Windows)
+     limpia el destino en **todo** camino de error.
+  4. `--` antes del destino.
+  5. Bonus: al cancelar se hace `child.kill()` — antes se esperaba el flush
+     completo de x264 con la UI en «Cancelando…».
+- **Por qué:** es el único lugar de la app que puede colgarse para siempre, y
+  colgarse del peor modo: con la bandera de exportación tomada, bloqueando
+  toda exportación futura con «ya hay una exportación en curso».
+
+### 15.5 `fps` sin cota: render de facto infinito — 🔴
+
+- **Antes:** cualquier `u32` llegado por IPC o del sidecar era aceptado; el
+  pipeline solo hacía `fps.max(1)`. Un sidecar editado a mano con
+  `fps: 4000000000` producía un bucle de billones de fotogramas, solo
+  escapable con Cancelar.
+- **Ahora:** `clamp(1, 240)` en los tres niveles que lo reciben:
+  `apply_params` (lo que se guarda), `export_clip` (lo que se renderiza) y
+  `pipeline.rs` (defensa final). También `t_ms` (IPC) y `x`/`y` del logo se
+  acotan a su rango válido en el borde de entrada.
+- **Por qué:** la regla general que estos tres casos fijan es que **el borde IPC
+  valida**: lo que entra desde JS o de un archivo editable a mano no es
+  confiable. En release un pánico dentro del lock del hilo de exportación
+  aborta el proceso entero, así que cada pánico alcanzable por entrada es un
+  bug grave.
+
+### 15.6 Parser LRC: cuatro vías de pérdida silenciosa — 🟠
+
+Todas con test nuevo en `lrc.rs`, incluida la ida y vuelta byte a byte de cada
+caso (la garantía más importante del módulo sigue intacta).
+
+| Caso | Antes | Ahora |
+|---|---|---|
+| **BOM UTF-8** | `U+FEFF` no es espacio según Rust: la primera marca no se veía y el corchete entraba **dentro del texto cantado**. | El BOM se salta al extraer marcas y al reconocer encabezados; la escritura conserva el archivo byte a byte, BOM incluido. |
+| **Multi-marca** `[00:12.45][00:20.00] Coro` | La segunda marca se descartaba en silencio: esa vuelta del coro no existía en el modelo. | Cada marca es un verso; el parcheo consume por línea tantos cues como marcas tenía, para no desalinear el resto del documento. |
+| **Encabezados falsos** `[Verse 1: Intro]` | `is_tag_line` tragaba cualquier `[...:...]`: la línea desaparecía del modelo sin registro. | Lista blanca de encabezados estándar (`ar, ti, al, au, by, length, offset`); lo demás se trata como letra o etiqueta. |
+| **Marca malformada** `[12:70.00] texto` | El corchete crudo quedaba dentro del verso y **se cantaba**. | El corchete se aparta del texto (nunca se convierte en tiempo); una etiqueta a secas (`[Estribillo]`) ya no se canta ni se come el cue de la línea siguiente. |
+| **Overflow** `[4294967295:00.00]` | Desbordaba `u32`: pánico en debug, tiempo envuelto aceptado en release. | Aritmética `checked` con tope absoluto; la basura se rechaza. |
+
+- **Por qué:** el LRC es el único dato del usuario que esta app no puede
+  regenerar. Cada caso de la tabla era una entrada legítima que se degradaba sin
+  ningún síntoma — exactamente lo contrario de la garantía «nunca se pierde
+  nada» del módulo.
+- **Decisión registrada sobre `[offset:]`:** es un encabezado estándar que
+  desplaza todos los tiempos, pero las convenciones de signo varían entre
+  herramientas. Aplicarlo **sin la referencia de KumbiaTag** rompería la regla
+  de oro «misma activación en ambas apps» (RF-10). Se reconoce (para no
+  cantarlo) pero **no se aplica**; si aparece, el LRC viene de afuera y hay que
+  re-sincronizarlo en KumbiaTag. Revisar si algún día KumbiaTag define su
+  propia convención.
+
+### 15.7 La nota musical parpadeaba en huecos realmente cortos — 🟠
+
+- **Antes:** `show_note` se decidía con el intervalo entre **inicios** de verso
+  (`next_start - start > threshold`). Una frase larga (≈7,6 s cantados) con el
+  siguiente verso a 9 s tenía un hueco real de 1,3 s… y encendía la nota un
+  instante para apagarla al vuelo — el parpadeo que la propia constante
+  `NOTE_MIN_GAP_MS` dice querer evitar.
+- **Ahora:** se mide el hueco real (`next_start - end >= threshold`), con `>=`
+  unificado con la rama instrumental.
+- **Por qué:** contradecía la motivación explícita del código; el test nuevo
+  (`la_nota_no_parpadea_en_un_hueco_realmente_corto`) fallaba contra el código
+  viejo.
+- **Decisión registrada sobre la intro:** el hueco inicial nunca muestra la nota
+  (`show_note: false`). Es una decisión de diseño, no un descuido: antes del
+  primer verso la pantalla es de la ficha y la portada. Ahora está documentada
+  en el código y **fijada por prueba** (`el_hueco_inicial_no_muestra_la_nota`),
+  para que nadie la «arregle» por accidente.
+
+### 15.8 Sidecar corrupto: silencio y luego destrucción — 🟠
+
+- **Antes:** un `.kumbia.json` dañado caía a defaults **sin aviso**, y el primer
+  autoguardado (400 ms después de cualquier cambio) lo pisaba, destruyendo lo
+  poco recuperable. Un sidecar con `schema` de una versión futura se aceptaba
+  sin transformar nada.
+- **Ahora:** `load_project` avisa (la barra de estado muestra qué pasó y dónde
+  quedó la copia), **respalda el archivo dañado a `.kumbia.json.bak` antes de
+  que nada lo pise** y rechaza schemas distintos de 1 con un mensaje legible.
+- **Por qué:** mismo principio que el contrato de tags (NFR-11): antes de
+  sobreescribir algo dudoso, respaldar. «Silencioso y destructivo» es la peor
+  combinación posible para un archivo del usuario.
+
+### 15.9 Detalles de UX de escritorio — 🔵
+
+Todos arreglos de pocas líneas, ninguno cosmético:
+
+| Cambio | Antes |
+|---|---|
+| Barra espaciadora con `event.repeat` | Mantenerla pulsada alternaba play/pause ~30 veces/s con el audio entrecortado. |
+| Flag `scrubbing` en el deslizador | El reproductor reescribía la posición mientras el usuario arrastraba: el pulso peleaba con el cursor. |
+| Promesas con `catch` (diálogos, `openPath`, `cancel_export`, `listen` de progreso) | Un fallo del plugin-dialog o del canal de eventos era una rejection invisible sin feedback. |
+| `aria-label` en el botón ▶ | El botón más usado de la app era un glifo sin nombre accesible. |
+
+### 15.10 Verificación de esta ronda
+
+- `cargo test --workspace`: **94 pruebas** en verde (antes: 83); todas las
+  nuevas son de los casos límite que la auditoría marcó como no probados
+  (BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la
+  nota, intro, sidecar corrupto con respaldo).
+- `cargo clippy -D warnings` y `cargo fmt --check` limpios en el workspace y en
+  la app; `tsc` + `vite build` limpios.
+- **Render real (regla de §AGENTS: tocar el render exige mirar el resultado):**
+  - Rango normal (`Los obreros`, 10 s → 6 s de clip): 180/180 fotogramas,
+    ffprobe informa 6,000 s, 1920×1080, h264+aac.
+  - Rango que pide más de lo que hay (`--from 215 --seconds 30` con el audio
+    terminando en 217,86 s): **93 fotogramas escritos de 900 pedidos**, el MP4
+    es válido con 3,04 s — antes este caso reportaba «900 fotogramas, éxito»
+    con estadísticas falsas.
+
+### 15.11 Deuda que queda (recomendada, no ejecutada)
+
+Lo que la auditoría encontró y **esta ronda no toca**, en orden de valor:
+
+1. **Solapes de plantillas verificados en manifiesto** (T2 y T5_SPLIT: wordmark
+   dentro de la caja de ficha; T3_ASIMETRICA: logo en su propia zona insegura).
+   Requiere decisión visual en fotograma real, no solo geometría.
+2. **`safe_area`, `checksum` y `format.fps` declarados sin enforcement**:
+   contratos de papel en los manifiestos. O se hacen cumplir (test del
+   catálogo) o se eliminan.
+3. **WYSIWYG roto entre puertas:** `kumbia preview` no usa los
+   `param_default` del manifiesto (ya diverge de `kumbia render` sin tocar
+   nada) y el CLI ignora `plantillas.json` (mismo proyecto, dos videos según
+   la puerta; rompe NFR-08).
+4. **Errores silenciados en el compositor:** la cadena de `.ok()?` en
+   `renderer.rs` puede evaporar una portada o una estrofa entera sin rastro;
+   la onda tragada (`pipeline.rs`) produce videos sin barra sin aviso.
+5. **Estrategia de pánico:** sigue sin haber recuperación si algo paniquea
+   dentro del lock (mutex envenenado en debug, abort del proceso en release).
+   La validación en el borde IPC de esta ronda cerró las entradas conocidas,
+   pero falta la red de seguridad.
+6. **Docs desactualizadas:** `uso.md` dice «solo dos plantillas» (son 14) y no
+   conoce «Revisar letra», «Ajustar logo» ni el volumen; el help del CLI y
+   `diseno-tecnico.md` (aac 256k vs 192k real) también desalineados.
+7. **Desbordes de layout en el compositor:** la línea «siguiente» partida en
+   dos puede pisar el logo; la ficha recorta texto largo a mitad de palabra
+   en vez de encogerlo.
+8. **Fuentes `system:`** frente a NFR-08 (mismo proyecto ≠ mismo video entre
+   máquinas): documentar la excepción o acotar el selector.
+9. **EQ-C01 sin medir:** la única máquina que define el presupuesto (NFR-03)
+   sigue sin un solo dato.
+
+**No recomendado y no hecho** (ya decidido con razón): paralelizar el render
+(medido, sobra holgura), deriva del fondo (descartada), rockola/mix/Whisper
+(fases 2–4), escritura de tags (diseñada, pendiente de fase).
