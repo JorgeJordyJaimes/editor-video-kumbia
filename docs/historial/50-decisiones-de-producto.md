@@ -21,7 +21,7 @@
 | [D-P12](#d-p12) | Sin paralelismo en el render |
 | [D-P13](#d-p13) | Fase 1 = dos familias; lo demás espera |
 | [D-P14](#d-p14) | El fragmento se elige a mano |
-| [D-P15](#d-p15) | La app no escribe tags ni LRC en la fase 1 |
+| [D-P15](#d-p15) | La app no escribe en el audio sin confirmación |
 | [D-P16](#d-p16) | Rockola en «modo TV», sin espectro |
 | [D-P17](#d-p17) | Fuentes empaquetadas; `system:` es una excepción |
 
@@ -182,13 +182,13 @@
 ---
 
 <a id="d-p15"></a>
-## D-P15 · La app no escribe en el audio
+## D-P15 · La app no escribe en el audio sin confirmación
 
 **Decisión original (fase 1):** la interfaz solo lee el audio y sus tags. El escritor de `kumbia-tags` no está implementado. El LRC se edita en KumbiaTag.
 
 **Por qué:** el audio original es irrecuperable si se corrompe. Añadir escritura de tags sin necesidad sería el peor riesgo posible.
 
-**Actualización 2026-11-29 (RF-44):** se agregó una **letra manual** para audios sin tag, pero vive en el sidecar, no en el audio. El tag original nunca se reescribe; exportar el `.lrc` permite llevarlo a KumbiaTag. La decisión de no escribir tags sigue vigente.
+**Actualización 2026-11-29 (RF-44/RF-46):** se agregó una **letra manual** para audios sin tag. Vive en el sidecar por defecto y solo se escribe en el audio desde **Guardar en el audio…**, con confirmación y copia `.kumbia-bak`. La regla ya no es «no escribir», sino **«no escribir sin una orden explícita y sin respaldo»**.
 
 **Dónde se cumple:** [23 · Integridad](../arquitectura/23-integridad-y-errores.md), [12 · Letra manual](../especificacion/12-contrato-lrc.md#letra-manual-para-audios-sin-tag).
 

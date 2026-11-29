@@ -15,6 +15,9 @@
 
 use std::path::Path;
 
+use std::path::PathBuf;
+
+use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::probe::Probe;
 use lofty::tag::{ItemKey, ItemValue, Tag};
@@ -63,6 +66,8 @@ impl Container {
 pub struct AudioInfo {
     /// Texto LRC tal cual está guardado, o `None` si el archivo no tiene letra.
     pub lrc: Option<String>,
+    /// JSON con las líneas completas del editor (fines manuales incluidos).
+    pub sync_json: Option<String>,
     /// Contenedor detectado.
     pub container: Container,
     /// Duración en milisegundos.
@@ -112,9 +117,78 @@ pub trait LyricsStore {
     fn write(&self, path: &Path, doc: &LyricDoc) -> Result<(), TagsError>;
 }
 
+/// Marca dentro del comentario que guarda las líneas completas del editor.
+const SYNC_MARKER: &str = "KUMBIA_EDITOR:";
+
 /// Implementación sobre `lofty`, que cubre ID3, Vorbis y MP4 con una sola API.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct FileStore;
+
+impl FileStore {
+    /// Escribe la letra estándar y el JSON de tiempos en el audio.
+    ///
+    /// Antes de tocar el archivo guarda una copia `<audio>.kumbia-bak`. El LRC
+    /// va al tag estándar (USLT / LYRICS / ©lyr) para que otras apps lo lean;
+    /// el JSON con los fines manuales va a un tag propio.
+    pub fn write_editor_tags(
+        &self,
+        path: &Path,
+        lrc: &str,
+        sync_json: Option<&str>,
+    ) -> Result<PathBuf, TagsError> {
+        if Container::from_path(path).is_none() {
+            return Err(TagsError::UnsupportedContainer(path.display().to_string()));
+        }
+
+        let backup = PathBuf::from(format!("{}.kumbia-bak", path.display()));
+        std::fs::copy(path, &backup)
+            .map_err(|e| TagsError::Write(format!("respaldo {}: {e}", backup.display())))?;
+
+        let mut tagged = Probe::open(path)
+            .map_err(|e| TagsError::Write(e.to_string()))?
+            .read()
+            .map_err(|e| TagsError::Write(e.to_string()))?;
+
+        let tag_type = tagged.primary_tag_type();
+        let mut tag = tagged
+            .primary_tag()
+            .cloned()
+            .or_else(|| tagged.first_tag().cloned())
+            .unwrap_or_else(|| Tag::new(tag_type));
+
+        if !tag.insert_text(ItemKey::Lyrics, lrc.to_string()) {
+            return Err(TagsError::Write(
+                "el formato no acepta el campo de letra".into(),
+            ));
+        }
+        if let Some(json) = sync_json {
+            let existing = tag.get_string(&ItemKey::Comment).unwrap_or("");
+            let kept = existing
+                .lines()
+                .filter(|line| !line.starts_with(SYNC_MARKER))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let mut comment = kept;
+            if !comment.is_empty() {
+                comment.push('\n');
+            }
+            comment.push_str(SYNC_MARKER);
+            comment.push_str(json);
+            if !tag.insert_text(ItemKey::Comment, comment) {
+                return Err(TagsError::Write(
+                    "el formato no acepta el tag de tiempos".into(),
+                ));
+            }
+        }
+
+        tagged.insert_tag(tag);
+        tagged
+            .save_to_path(path, WriteOptions::default())
+            .map_err(|e| TagsError::Write(e.to_string()))?;
+
+        Ok(backup)
+    }
+}
 
 impl LyricsStore for FileStore {
     fn read(&self, path: &Path) -> Result<AudioInfo, TagsError> {
@@ -135,6 +209,7 @@ impl LyricsStore for FileStore {
         let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
 
         let lrc = tag.and_then(find_lyrics);
+        let sync_json = tag.and_then(find_sync_json);
         let bpm = tag.and_then(find_bpm);
         let title = tag.and_then(|t| t.get_string(&ItemKey::TrackTitle).map(str::to_string));
         let artist = tag.and_then(|t| t.get_string(&ItemKey::TrackArtist).map(str::to_string));
@@ -150,6 +225,7 @@ impl LyricsStore for FileStore {
 
         Ok(AudioInfo {
             lrc,
+            sync_json,
             container,
             duration_ms,
             bpm,
@@ -163,9 +239,31 @@ impl LyricsStore for FileStore {
         })
     }
 
-    fn write(&self, _path: &Path, _doc: &LyricDoc) -> Result<(), TagsError> {
-        Err(TagsError::NotImplemented)
+    fn write(&self, path: &Path, doc: &LyricDoc) -> Result<(), TagsError> {
+        let lrc = kumbia_core::lrc::apply_timestamps(&doc.original, doc);
+        self.write_editor_tags(path, &lrc, None)?;
+        Ok(())
     }
+}
+
+/// Lee el JSON de tiempos del comentario reservado, si existe.
+fn find_sync_json(tag: &Tag) -> Option<String> {
+    for item in tag.items() {
+        if *item.key() != ItemKey::Comment {
+            continue;
+        }
+        let ItemValue::Text(text) = item.value() else {
+            continue;
+        };
+        for line in text.lines() {
+            if let Some(json) = line.strip_prefix(SYNC_MARKER) {
+                if !json.trim().is_empty() {
+                    return Some(json.to_string());
+                }
+            }
+        }
+    }
+    None
 }
 
 /// Busca la letra entre los ítems del tag.
@@ -280,6 +378,31 @@ mod tests {
             Some(Container::Flac)
         );
         assert_eq!(Container::from_path(Path::new("tema.ogg")), None);
+    }
+
+    #[test]
+    fn escribe_y_lee_letra_y_json_del_editor_si_hay_fixture() {
+        let source = Path::new("../../fixtures/cancion.mp3");
+        if !source.exists() {
+            return;
+        }
+        let temp =
+            std::env::temp_dir().join(format!("kumbia-tags-editor-{}.mp3", std::process::id()));
+        std::fs::copy(source, &temp).unwrap();
+
+        let lrc = "[00:01.00] Hola\n[00:03.00] Mundo\n";
+        let json = r#"[{"text":"Hola","start_ms":1000,"end_ms":2500,"blank":false}]"#;
+        let backup = FileStore
+            .write_editor_tags(&temp, lrc, Some(json))
+            .expect("debe escribir los tags");
+        assert!(backup.exists(), "falta el respaldo");
+
+        let info = FileStore.read(&temp).expect("debe releer");
+        assert_eq!(info.lrc.as_deref(), Some(lrc));
+        assert_eq!(info.sync_json.as_deref(), Some(json));
+
+        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(backup);
     }
 
     #[test]

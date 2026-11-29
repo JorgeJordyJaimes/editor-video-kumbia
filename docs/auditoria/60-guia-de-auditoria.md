@@ -15,9 +15,9 @@
 
 **Preguntas**
 
-- ¿Algún camino escribe en el audio o en sus tags? (Hoy: ninguno; el escritor no está implementado.)
+- ¿La única escritura al audio está detrás de **Guardar en el audio…**, con confirmación y copia `.kumbia-bak`?
 - ¿La escritura del sidecar es atómica? ¿Se respalda antes de pisar un archivo dañado?
-- ¿La letra manual queda en el sidecar y el tag del audio sigue intacto?
+- ¿La letra manual queda en el sidecar por defecto y el tag solo cambia cuando se ordena escribirlo?
 - ¿El parcheo del LRC preserva bytes, incluidos BOM, multi-marca y espacios?
 
 **Cómo comprobarlo**
@@ -174,11 +174,12 @@ cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42 --template "tem
 | Afirmación | Evidencia |
 |---|---|
 | El LRC no pierde bytes | tests de ida y vuelta + `kumbia check` |
-| El audio no se toca | no hay camino de escritura; revisar `kumbia-tags` |
+| El audio no se toca por defecto | revisar que solo `write_audio_tags` escriba y que respalde antes |
+| Los fines por línea se conservan | sidecar v3 + comentario `KUMBIA_EDITOR:` |
 | El render es determinista | `framemd5` de dos renders |
 | La geometría se cumple | test del catálogo + PNG reales |
 | El render cabe en el presupuesto | [41](../operacion/41-rendimiento.md) en EQ-D01; **EQ-C01 pendiente** |
-| La app no escribe tags | revisar comandos Tauri y `kumbia-tags` |
+| La app no escribe tags por defecto | revisar que solo `write_audio_tags` escriba, con confirmación y respaldo |
 
 ## Lo que el auditor no debería asumir
 

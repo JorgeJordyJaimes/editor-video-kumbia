@@ -88,10 +88,15 @@ struct Session {
     artwork: Option<Vec<u8>>,
     /// Letra original del tag, si existe.
     tag_lrc: Option<String>,
+    /// Líneas del tag con fines manuales, si el archivo las trae.
+    tag_lines: Option<Vec<EditorLine>>,
     /// Letra manual guardada en el sidecar, si existe.
     manual_lrc: Option<String>,
+    manual_lines: Option<Vec<EditorLine>>,
     /// Cuál de las dos se está usando.
     lyrics_source: LyricsSource,
+    /// Líneas seleccionadas, ya resueltas.
+    lyrics_lines: Vec<EditorLine>,
     /// LRC seleccionado, ya resuelto.
     lyrics_text: String,
 }
@@ -270,7 +275,7 @@ impl Default for Params {
 }
 
 /// Versión del archivo de proyecto que escribe esta app.
-const PROJECT_FILE_SCHEMA: u32 = 2;
+const PROJECT_FILE_SCHEMA: u32 = 3;
 
 /// Archivo de proyecto que se guarda junto al audio.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -282,6 +287,9 @@ struct ProjectFile {
     /// LRC escrito o corregido en la app. El audio y sus tags no se tocan.
     #[serde(default)]
     manual_lyrics: Option<String>,
+    /// Líneas completas, con fines manuales y separadores de estrofa.
+    #[serde(default)]
+    manual_lines: Option<Vec<EditorLine>>,
     #[serde(default)]
     lyrics_source: LyricsSource,
 }
@@ -291,6 +299,12 @@ struct ProjectFile {
 struct EditorLine {
     text: String,
     start_ms: Option<i64>,
+    /// Fin manual. `None` deja que el motor lo calcule contra la línea siguiente.
+    #[serde(default)]
+    end_ms: Option<i64>,
+    /// Fin efectivo (manual o automático), solo de salida hacia la ventana.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    effective_end_ms: Option<i64>,
     /// Separador de estrofa; no se puede marcar.
     blank: bool,
 }
@@ -372,6 +386,13 @@ struct ApplyResult {
     warnings: Vec<String>,
 }
 
+/// Resultado de escribir la letra en los tags del audio.
+#[derive(Serialize)]
+struct TagSaveResult {
+    state: LyricsState,
+    backup: String,
+}
+
 /// Resultado de volver una canción a sus valores por defecto.
 #[derive(Serialize)]
 struct ResetResult {
@@ -423,6 +444,7 @@ fn load_project(audio: &str, info: &AudioInfo) -> (ProjectFile, Option<String>) 
         params: Params::default(),
         fps: 30,
         manual_lyrics: None,
+        manual_lines: None,
         lyrics_source: LyricsSource::Tag,
     };
     let path = project_path(audio);
@@ -464,6 +486,7 @@ fn has_text(value: &Option<String>) -> bool {
 ///
 /// La preferencia guardada manda, salvo que esa fuente ya no exista: un audio
 /// sin tag no puede quedarse apuntando a una letra vacía.
+#[cfg(test)]
 fn select_lyrics(
     tag: &Option<String>,
     manual: &Option<String>,
@@ -490,6 +513,8 @@ fn lines_from_lrc(text: &str) -> Vec<EditorLine> {
             lines.push(EditorLine {
                 text: String::new(),
                 start_ms: None,
+                end_ms: None,
+                effective_end_ms: None,
                 blank: true,
             });
         }
@@ -497,6 +522,8 @@ fn lines_from_lrc(text: &str) -> Vec<EditorLine> {
             lines.push(EditorLine {
                 text: cue.text.clone(),
                 start_ms: cue.start_ms,
+                end_ms: cue.end_ms,
+                effective_end_ms: cue.start_ms.map(|_| kumbia_core::timeline::cue_end_ms(&doc, cue)),
                 blank: false,
             });
         }
@@ -545,13 +572,134 @@ fn lrc_from_lines(lines: &[EditorLine]) -> String {
     out
 }
 
+/// Construye el documento que consume el motor desde las líneas del editor.
+fn doc_from_lines(lines: &[EditorLine]) -> LyricDoc {
+    let mut stanzas: Vec<Vec<kumbia_core::Cue>> = Vec::new();
+    let mut current: Vec<kumbia_core::Cue> = Vec::new();
+
+    for line in lines {
+        if line.blank || line.text.trim().is_empty() {
+            if !current.is_empty() {
+                stanzas.push(std::mem::take(&mut current));
+            }
+            continue;
+        }
+        let text = line.text.trim();
+        let kind = if text == "♪" {
+            kumbia_core::CueKind::Instrumental
+        } else {
+            kumbia_core::CueKind::Lyric
+        };
+        let end_ms = match (line.start_ms, line.end_ms) {
+            (Some(start), Some(end)) if end > start => Some(end),
+            _ => None,
+        };
+        current.push(kumbia_core::Cue {
+            text: text.to_string(),
+            start_ms: line.start_ms,
+            end_ms,
+            kind,
+        });
+    }
+    if !current.is_empty() {
+        stanzas.push(current);
+    }
+
+    // Fin automático del editor: el inicio de la línea siguiente menos un
+    // margen corto. Así un hueco instrumental solo existe si el usuario puso
+    // un fin manual antes.
+    let starts: Vec<i64> = stanzas
+        .iter()
+        .flatten()
+        .filter_map(|cue| cue.start_ms)
+        .collect();
+    for cue in stanzas.iter_mut().flatten() {
+        if cue.end_ms.is_some() {
+            continue;
+        }
+        let Some(start) = cue.start_ms else {
+            continue;
+        };
+        let next = starts.iter().copied().filter(|&s| s > start).min();
+        if let Some(next) = next {
+            let end = (next - kumbia_core::timeline::AUTO_END_GAP_MS).max(start + 1);
+            cue.end_ms = Some(end);
+        }
+    }
+
+    LyricDoc {
+        stanzas,
+        original: lrc_from_lines(lines),
+    }
+}
+
+fn has_lines(lines: &[EditorLine]) -> bool {
+    lines
+        .iter()
+        .any(|line| !line.blank && !line.text.trim().is_empty())
+}
+
+fn parse_sync_lines(json: &str) -> Option<Vec<EditorLine>> {
+    let lines: Vec<EditorLine> = serde_json::from_str(json).ok()?;
+    has_lines(&lines).then_some(lines)
+}
+
+fn select_lines(
+    tag: &Option<Vec<EditorLine>>,
+    manual: &Option<Vec<EditorLine>>,
+    preferred: LyricsSource,
+) -> (LyricsSource, Vec<EditorLine>) {
+    if preferred == LyricsSource::Manual && manual.as_ref().is_some_and(|l| has_lines(l)) {
+        return (LyricsSource::Manual, manual.clone().unwrap_or_default());
+    }
+    if tag.as_ref().is_some_and(|l| has_lines(l)) {
+        return (LyricsSource::Tag, tag.clone().unwrap_or_default());
+    }
+    if manual.as_ref().is_some_and(|l| has_lines(l)) {
+        return (LyricsSource::Manual, manual.clone().unwrap_or_default());
+    }
+    (preferred, Vec::new())
+}
+
+/// Completa el fin efectivo de cada línea para mostrarlo en la ventana.
+fn with_effective_ends(mut lines: Vec<EditorLine>, doc: &LyricDoc) -> Vec<EditorLine> {
+    let cues: Vec<&kumbia_core::Cue> = doc.stanzas.iter().flatten().collect();
+    let mut cue_index = 0usize;
+    for line in &mut lines {
+        if line.blank || line.text.trim().is_empty() {
+            continue;
+        }
+        let Some(cue) = cues.get(cue_index) else {
+            break;
+        };
+        cue_index += 1;
+        line.effective_end_ms = cue
+            .start_ms
+            .map(|_| kumbia_core::timeline::cue_end_ms(doc, cue));
+    }
+    lines
+}
+
+fn selected_lines_view(session: &Session) -> Vec<EditorLine> {
+    with_effective_ends(session.lyrics_lines.clone(), &session.doc)
+}
+
+fn set_selected_lyrics(session: &mut Session, source: LyricsSource, lines: Vec<EditorLine>) {
+    session.lyrics_source = source;
+    session.lyrics_lines = lines;
+    session.lyrics_text = lrc_from_lines(&session.lyrics_lines);
+    session.doc = doc_from_lines(&session.lyrics_lines);
+}
+
 fn lyrics_view(session: &Session) -> LyricsState {
     LyricsState {
-        lines: lines_from_lrc(&session.lyrics_text),
+        lines: selected_lines_view(session),
         lyrics: session.lyrics_text.clone(),
         source: session.lyrics_source.as_str().to_string(),
-        has_tag: has_text(&session.tag_lrc),
-        has_manual: has_text(&session.manual_lrc),
+        has_tag: session.tag_lines.as_ref().is_some_and(|l| has_lines(l))
+            || has_text(&session.tag_lrc),
+        has_manual: session.manual_lines.as_ref().is_some_and(|l| has_lines(l))
+            || has_text(&session.manual_lrc),
         verses: session.doc.len(),
         synced: session
             .doc
@@ -978,6 +1126,7 @@ fn write_project(
     params: &Params,
     fps: u32,
     manual_lyrics: Option<&str>,
+    manual_lines: Option<&[EditorLine]>,
     lyrics_source: LyricsSource,
 ) -> Result<(), String> {
     let file = ProjectFile {
@@ -986,6 +1135,7 @@ fn write_project(
         params: params.clone(),
         fps,
         manual_lyrics: manual_lyrics.map(str::to_string),
+        manual_lines: manual_lines.map(<[EditorLine]>::to_vec),
         lyrics_source,
     };
     let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
@@ -1068,14 +1218,27 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
 
         let (mut saved, mut sidecar_warning) = load_project(&path, &info);
         let tag_lrc = info.lrc.clone().filter(|text| !text.trim().is_empty());
+        let tag_lines = info
+            .sync_json
+            .as_deref()
+            .and_then(parse_sync_lines)
+            .or_else(|| tag_lrc.as_deref().map(lines_from_lrc));
         let manual_lrc = saved
             .manual_lyrics
             .clone()
             .filter(|text| !text.trim().is_empty());
-        let (lyrics_source, text) = select_lyrics(&tag_lrc, &manual_lrc, saved.lyrics_source);
+        let manual_lines = saved
+            .manual_lines
+            .clone()
+            .filter(|lines| has_lines(lines))
+            .or_else(|| manual_lrc.as_deref().map(lines_from_lrc));
+        let (lyrics_source, lyrics_lines) =
+            select_lines(&tag_lines, &manual_lines, saved.lyrics_source);
+        let lyrics_text = lrc_from_lines(&lyrics_lines);
+        let doc = doc_from_lines(&lyrics_lines);
         saved.manual_lyrics = manual_lrc.clone();
+        saved.manual_lines = manual_lines.clone();
         saved.lyrics_source = lyrics_source;
-        let doc = lrc::parse(&text);
         let template = parse_template(&saved.params)?;
         let peaks =
             kumbia_render::waveform::analyze(std::path::Path::new(&path), 220).unwrap_or_default();
@@ -1116,7 +1279,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             path: path.clone(),
             title: info.title.clone(),
             duration_ms: info.duration_ms,
-            has_lyrics: !text.trim().is_empty(),
+            has_lyrics: has_lines(&lyrics_lines),
             has_cover: artwork.is_some(),
             verses: doc.len(),
             synced: doc
@@ -1136,8 +1299,8 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             fps: saved.fps,
             audio_bpm: info.bpm,
             lyrics_source: lyrics_source.as_str().to_string(),
-            has_tag_lyrics: has_text(&tag_lrc),
-            has_manual_lyrics: has_text(&manual_lrc),
+            has_tag_lyrics: tag_lines.as_ref().is_some_and(|l| has_lines(l)),
+            has_manual_lyrics: manual_lines.as_ref().is_some_and(|l| has_lines(l)),
             marks_ms,
             wordmark: template
                 .regions
@@ -1171,9 +1334,12 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             fps: saved.fps,
             artwork,
             tag_lrc,
+            tag_lines,
             manual_lrc,
+            manual_lines,
             lyrics_source,
-            lyrics_text: text,
+            lyrics_lines,
+            lyrics_text,
         });
 
         Ok(view)
@@ -1284,6 +1450,12 @@ fn parse_lyrics_text(text: String) -> Vec<EditorLine> {
     lines_from_lrc(&text)
 }
 
+/// Propone un corte en dos líneas equilibrado (puntuación, conectores, centro).
+#[tauri::command]
+fn split_line_text(text: String) -> Option<(String, String)> {
+    kumbia_core::lyrics::split_line(&text)
+}
+
 /// Guarda la letra manual, reconstruye la previsualización y persiste el sidecar.
 #[tauri::command]
 async fn apply_manual_lyrics(
@@ -1299,6 +1471,13 @@ async fn apply_manual_lyrics(
             if let Some(start) = line.start_ms {
                 line.start_ms = Some(start.clamp(0, session.info.duration_ms));
             }
+            if let Some(end) = line.end_ms {
+                line.end_ms = Some(end.clamp(0, session.info.duration_ms));
+            }
+            if matches!((line.start_ms, line.end_ms), (Some(start), Some(end)) if end <= start) {
+                line.end_ms = None;
+            }
+            line.effective_end_ms = None;
         }
         let lrc = lrc_from_lines(&lines);
         session.manual_lrc = if lrc.trim().is_empty() {
@@ -1306,11 +1485,14 @@ async fn apply_manual_lyrics(
         } else {
             Some(lrc)
         };
-        let (source, text) =
-            select_lyrics(&session.tag_lrc, &session.manual_lrc, LyricsSource::Manual);
-        session.lyrics_source = source;
-        session.lyrics_text = text;
-        session.doc = lrc::parse(&session.lyrics_text);
+        session.manual_lines = if has_lines(&lines) {
+            Some(lines.clone())
+        } else {
+            None
+        };
+        let (source, selected) =
+            select_lines(&session.tag_lines, &session.manual_lines, LyricsSource::Manual);
+        set_selected_lyrics(session, source, selected);
         refresh_preview(session)?;
         write_project(
             &session.audio,
@@ -1318,6 +1500,7 @@ async fn apply_manual_lyrics(
             &session.params,
             session.fps,
             session.manual_lrc.as_deref(),
+            session.manual_lines.as_deref(),
             session.lyrics_source,
         )?;
         Ok(lyrics_view(session))
@@ -1342,19 +1525,19 @@ async fn set_lyrics_source(
         let mut slot = lock_session(&session_lock)?;
         let session = slot.as_mut().ok_or("no hay canción abierta")?;
 
-        let text = match preferred {
-            LyricsSource::Tag if has_text(&session.tag_lrc) => {
-                session.tag_lrc.clone().unwrap_or_default()
+        let lines = match preferred {
+            LyricsSource::Tag if session.tag_lines.as_ref().is_some_and(|l| has_lines(l)) => {
+                session.tag_lines.clone().unwrap_or_default()
             }
-            LyricsSource::Manual if has_text(&session.manual_lrc) => {
-                session.manual_lrc.clone().unwrap_or_default()
+            LyricsSource::Manual
+                if session.manual_lines.as_ref().is_some_and(|l| has_lines(l)) =>
+            {
+                session.manual_lines.clone().unwrap_or_default()
             }
             LyricsSource::Tag => return Err("el audio no tiene letra en el tag".into()),
             LyricsSource::Manual => return Err("todavía no hay una letra manual".into()),
         };
-        session.lyrics_source = preferred;
-        session.lyrics_text = text;
-        session.doc = lrc::parse(&session.lyrics_text);
+        set_selected_lyrics(session, preferred, lines);
         refresh_preview(session)?;
         write_project(
             &session.audio,
@@ -1362,6 +1545,7 @@ async fn set_lyrics_source(
             &session.params,
             session.fps,
             session.manual_lrc.as_deref(),
+            session.manual_lines.as_deref(),
             session.lyrics_source,
         )?;
         Ok(lyrics_view(session))
@@ -1393,6 +1577,64 @@ async fn export_lrc(path: String, state: State<'_, AppState>) -> Result<(), Stri
     })
     .await
     .map_err(|e| format!("no se pudo exportar el LRC: {e}"))?
+}
+
+/// Escribe la letra y los tiempos en los tags del audio, con respaldo previo.
+#[tauri::command]
+async fn write_audio_tags(state: State<'_, AppState>) -> Result<TagSaveResult, String> {
+    if state.exporting.load(Ordering::Acquire) {
+        return Err("no se puede escribir el audio mientras se exporta".into());
+    }
+    let session_lock = Arc::clone(&state.session);
+    tauri::async_runtime::spawn_blocking(move || -> Result<TagSaveResult, String> {
+        let mut slot = lock_session(&session_lock)?;
+        let session = slot.as_mut().ok_or("no hay canción abierta")?;
+
+        if !has_lines(&session.lyrics_lines) {
+            return Err("no hay letra para escribir".into());
+        }
+        let synced = session
+            .lyrics_lines
+            .iter()
+            .any(|line| !line.blank && line.start_ms.is_some());
+        if !synced {
+            return Err("marca al menos una línea antes de guardar en el audio".into());
+        }
+
+        // El JSON del audio guarda también los fines efectivos, no solo los
+        // manuales: así el archivo conserva lo que se ve en pantalla.
+        let lines = with_effective_ends(session.lyrics_lines.clone(), &session.doc);
+        let lrc = lrc_from_lines(&lines);
+        let json = serde_json::to_string(&lines).map_err(|e| e.to_string())?;
+        let backup = kumbia_tags::FileStore
+            .write_editor_tags(
+                std::path::Path::new(&session.audio),
+                &lrc,
+                Some(&json),
+            )
+            .map_err(|e| e.to_string())?;
+
+        session.tag_lrc = Some(lrc);
+        session.tag_lines = Some(lines.clone());
+        set_selected_lyrics(session, LyricsSource::Tag, lines);
+        refresh_preview(session)?;
+        write_project(
+            &session.audio,
+            &session.meta,
+            &session.params,
+            session.fps,
+            session.manual_lrc.as_deref(),
+            session.manual_lines.as_deref(),
+            session.lyrics_source,
+        )?;
+
+        Ok(TagSaveResult {
+            state: lyrics_view(session),
+            backup: backup.display().to_string(),
+        })
+    })
+    .await
+    .map_err(|e| format!("no se pudo escribir la letra en el audio: {e}"))?
 }
 
 /// Reconstruye la previsualización con parámetros nuevos y guarda el proyecto.
@@ -1451,6 +1693,7 @@ async fn apply_params(
             &params,
             fps,
             session.manual_lrc.as_deref(),
+            session.manual_lines.as_deref(),
             session.lyrics_source,
         )?;
 
@@ -1534,6 +1777,7 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
             &params,
             30,
             session.manual_lrc.as_deref(),
+            session.manual_lines.as_deref(),
             session.lyrics_source,
         )?;
 
@@ -1700,10 +1944,12 @@ pub fn run() {
             preview_wordmark,
             lyrics_state,
             parse_lyrics_text,
+            split_line_text,
             apply_manual_lyrics,
             set_lyrics_source,
             read_lrc_file,
             export_lrc,
+            write_audio_tags,
             apply_params,
             reset_project,
             export_clip,
@@ -1790,21 +2036,29 @@ mod tests {
             EditorLine {
                 text: "Uno".into(),
                 start_ms: Some(1_000),
+                end_ms: None,
+                effective_end_ms: None,
                 blank: false,
             },
             EditorLine {
                 text: "Dos".into(),
                 start_ms: Some(4_500),
+                end_ms: None,
+                effective_end_ms: None,
                 blank: false,
             },
             EditorLine {
                 text: String::new(),
                 start_ms: None,
+                end_ms: None,
+                effective_end_ms: None,
                 blank: true,
             },
             EditorLine {
                 text: "Tres".into(),
                 start_ms: None,
+                end_ms: None,
+                effective_end_ms: None,
                 blank: false,
             },
         ];
@@ -1824,12 +2078,50 @@ mod tests {
     #[test]
     fn las_lineas_del_editor_llegan_por_ipc_con_sus_campos() {
         let raw = r#"[
-            {"text":"Uno","start_ms":1000,"blank":false},
-            {"text":"","start_ms":null,"blank":true},
-            {"text":"Dos","start_ms":null,"blank":false}
+            {"text":"Uno","start_ms":1000,"end_ms":2500,"blank":false},
+            {"text":"","start_ms":null,"end_ms":null,"blank":true},
+            {"text":"Dos","start_ms":null,"end_ms":null,"blank":false}
         ]"#;
         let lines: Vec<EditorLine> = serde_json::from_str(raw).expect("el IPC debe parsear");
+        assert_eq!(lines[0].end_ms, Some(2_500));
         assert_eq!(lrc_from_lines(&lines), "[00:01.00] Uno\n\nDos\n");
+    }
+
+    #[test]
+    fn el_doc_del_editor_calcula_fin_automatico_y_respeta_el_manual() {
+        let lines = vec![
+            EditorLine {
+                text: "Uno".into(),
+                start_ms: Some(1_000),
+                end_ms: None,
+                effective_end_ms: None,
+                blank: false,
+            },
+            EditorLine {
+                text: "Dos".into(),
+                start_ms: Some(5_000),
+                end_ms: Some(6_000),
+                effective_end_ms: None,
+                blank: false,
+            },
+            EditorLine {
+                text: "Tres".into(),
+                start_ms: Some(8_000),
+                end_ms: None,
+                effective_end_ms: None,
+                blank: false,
+            },
+        ];
+        let doc = doc_from_lines(&lines);
+        let cues: Vec<&kumbia_core::Cue> = doc.stanzas.iter().flatten().collect();
+        assert_eq!(cues[0].end_ms, Some(4_960));
+        assert_eq!(cues[1].end_ms, Some(6_000));
+        assert!(cues[2].end_ms.is_none(), "la última usa la estimación");
+
+        let view = with_effective_ends(lines, &doc);
+        assert_eq!(view[0].effective_end_ms, Some(4_960));
+        assert_eq!(view[1].effective_end_ms, Some(6_000));
+        assert!(view[2].effective_end_ms.is_some_and(|end| end > 8_000));
     }
 
     #[test]
@@ -1876,6 +2168,7 @@ mod tests {
 
         let info = AudioInfo {
             lrc: None,
+            sync_json: None,
             container: kumbia_tags::Container::Mp3,
             duration_ms: 120_000,
             bpm: None,
@@ -1897,16 +2190,24 @@ mod tests {
     }
 
     #[test]
-    fn guardar_letra_manual_escribe_esquema_dos() {
+    fn guardar_letra_manual_escribe_el_esquema_actual() {
         let audio = std::env::temp_dir().join(format!("kumbia-manual-{}.mp3", std::process::id()));
         let audio_str = audio.to_str().unwrap();
         let sidecar = project_path(audio_str);
+        let lines = vec![EditorLine {
+            text: "Hola".into(),
+            start_ms: Some(1_000),
+            end_ms: Some(2_500),
+            effective_end_ms: None,
+            blank: false,
+        }];
         write_project(
             audio_str,
             &Meta::default(),
             &Params::default(),
             30,
             Some("[00:01.00] Hola\n"),
+            Some(&lines),
             LyricsSource::Manual,
         )
         .unwrap();
@@ -1915,6 +2216,7 @@ mod tests {
         let file: ProjectFile = serde_json::from_str(&raw).unwrap();
         assert_eq!(file.schema, PROJECT_FILE_SCHEMA);
         assert_eq!(file.manual_lyrics.as_deref(), Some("[00:01.00] Hola\n"));
+        assert_eq!(file.manual_lines.unwrap()[0].end_ms, Some(2_500));
         assert_eq!(file.lyrics_source, LyricsSource::Manual);
 
         let _ = std::fs::remove_file(sidecar);
@@ -1937,6 +2239,7 @@ mod tests {
     fn proyecto_inexistente_o_corrupto_cae_a_metadatos_del_audio() {
         let info = AudioInfo {
             lrc: None,
+            sync_json: None,
             container: kumbia_tags::Container::Mp3,
             duration_ms: 120_000,
             bpm: Some(104),
@@ -1964,6 +2267,7 @@ mod tests {
 
         let info = AudioInfo {
             lrc: None,
+            sync_json: None,
             container: kumbia_tags::Container::Mp3,
             duration_ms: 120_000,
             bpm: None,

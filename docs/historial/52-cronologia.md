@@ -189,9 +189,17 @@
 - Nuevo botón **Letra…** y editor modal para audios sin letra: pegar/cargar texto, preparar líneas, reproducir y **Marcar línea** con el reloj de audio.
 - Edición completa: deshacer la última marca, ajustar ±50 ms, borrar/insertar líneas, exportar e importar `.lrc`.
 - El sidecar pasa a **esquema 2** con `manual_lyrics` y `lyrics_source`; los sidecars v1 siguen abriendo.
-- Se puede alternar entre la letra del tag y la manual sin borrar ninguna; el audio y sus tags no se tocan.
+- Se puede alternar entre la letra del tag y la manual sin borrar ninguna; en esa versión el audio y sus tags no se tocan (la escritura explícita llegó después).
 - Exportar se habilita cuando hay al menos una línea con tiempo. 111 pruebas de workspace y 16 de app.
 - Verificado con la app real: abrir un MP3 sin letra, guardar tres líneas, reabrir y exportar un clip de 2 s.
+
+## 2026-11-29 — Editor de letra completo: fines, transporte y tags
+
+- Cada línea tiene **inicio y fin**. El fin manual es opcional; si falta, se calcula como el inicio siguiente menos 40 ms. El barrido termina en ese fin.
+- El editor incorpora **línea de tiempo y volumen**, y permite dividir/unir líneas además de editar y borrar.
+- El sidecar sube a **esquema 3** con `manual_lines`; los fines manuales se conservan y los automáticos se recalculan.
+- **Guardar en el audio…** escribe el LRC estándar y un comentario `KUMBIA_EDITOR:` con el JSON de líneas, previa confirmación y copia `.kumbia-bak`. Ida y vuelta verificada en MP3, FLAC y M4A; WAV queda por validar.
+- 114 pruebas de workspace y 17 de app.
 
 ## Relacionado
 

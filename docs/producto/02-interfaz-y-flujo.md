@@ -73,15 +73,19 @@ Se abre con **Letra…** y no bloquea el audio: la canción puede seguir sonando
 | Texto | **Preparar líneas** | parsea LRC o texto plano y conserva los tiempos de las líneas con el mismo texto |
 | Texto | **Cargar .lrc…** / **Exportar .lrc…** | lee o escribe un archivo de letra |
 | Texto | **Usar letra del audio** / **Usar letra manual** | cambia la fuente sin borrar la otra |
-| Tiempos | **▶ / ❚❚** y tiempo | reproduce la canción y muestra el reloj |
-| Tiempos | **Marcar línea** | asigna el segundo actual a la línea seleccionada y avanza |
-| Tiempos | **Deshacer** | quita la última marca |
-| Lista | ▶ / −50 / +50 / ✕ | ir al tiempo, ajustar 50 ms o borrar la línea |
+| Tiempos | **▶ / ❚❚**, tiempo, línea de tiempo y volumen | reproduce, pausa, salta a cualquier segundo y ajusta el volumen sin salir del editor |
+| Tiempos | **Marcar inicio** | asigna el segundo actual al inicio de la línea seleccionada y avanza |
+| Tiempos | **Marcar fin** | asigna el fin de la línea que se está cantando; si no se marca, se calcula solo |
+| Tiempos | **Deshacer** | quita la última marca de inicio o fin |
+| Lista | `Inicio` / `Fin` | muestra ambos tiempos; el fin automático va en cursiva y el manual en teal |
+| Lista | ▶ / −50 / +50 / **Fin** / **Auto** | ir al inicio, ajustar 50 ms, marcar fin o volver al fin automático |
+| Lista | **÷** / **∪** | dividir la línea en dos o unirla con la siguiente |
 | Lista | clic en una fila | selecciona la línea para marcarla o ajustarla |
 | Lista | **＋ Añadir línea** | inserta una línea después de la seleccionada |
+| Pie | **Guardar en el audio…** | escribe LRC y los fines en los tags, con confirmación y respaldo `.kumbia-bak` |
 | Pie | **Guardar** | autoguarda además con cada marca; escribe el sidecar |
 
-La letra manual va al `.kumbia.json`; **nunca** se escribe en el audio. Si hay letra en el tag y manual, la app recuerda cuál está activa.
+La letra manual va al `.kumbia.json`; el audio solo se escribe si se pulsa **Guardar en el audio…** y se confirma. Si hay letra en el tag y manual, la app recuerda cuál está activa. El fin manual es opcional; sin él, el barrido termina en el inicio siguiente menos 40 ms.
 
 ### Revisión de líneas largas
 
@@ -107,7 +111,7 @@ El renderizador sigue partiendo solo las líneas que no entran, con la misma reg
 ## Qué NO tiene la interfaz
 
 - Gestión de plantillas: las 12 viajan dentro del binario y son de solo lectura.
-- Escritura en los tags del audio: la letra manual vive en el sidecar y no se guarda en el MP3/FLAC/M4A.
+- Edición de los tags del audio fuera de **Guardar en el audio…**: el flujo normal es el sidecar; la escritura al audio es explícita y con respaldo.
 - Deshacer paso a paso: **Restablecer valores…** es un reinicio total, no hay historial de cambios.
 - Mover o escalar la portada a mano **en las horizontales chicha** (las Lyrics horizontales sí lo permiten; ver [05 · Deuda](../producto/05-deuda-tecnica.md)).
 - Reproducción de video pregrabado: la previsualización compone cada fotograma al vuelo.

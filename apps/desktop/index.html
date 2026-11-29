@@ -259,7 +259,24 @@
             <div class="sync-transport">
               <button id="lyrics-play" class="play" aria-label="Reproducir o pausar">▶</button>
               <span id="lyrics-time" class="mono">0:00</span>
-              <button id="lyrics-mark" class="primary" disabled>Marcar línea</button>
+              <input
+                id="lyrics-scrub"
+                type="range"
+                min="0"
+                max="1000"
+                value="0"
+                step="10"
+                aria-label="Posición del audio en el editor"
+                disabled
+              />
+              <div class="volume">
+                <button id="lyrics-mute" class="icon" title="Silenciar" aria-label="Silenciar o activar el sonido">🔊</button>
+                <input id="lyrics-volume" type="range" min="0" max="100" value="100" aria-label="Volumen" />
+              </div>
+            </div>
+            <div class="sync-actions">
+              <button id="lyrics-mark" class="primary" disabled>Marcar inicio</button>
+              <button id="lyrics-mark-end" class="secondary" disabled>Marcar fin</button>
               <button id="lyrics-undo" class="secondary" disabled>Deshacer</button>
             </div>
             <p id="lyrics-hint" class="note">Prepara las líneas para empezar.</p>
@@ -272,6 +289,7 @@
 
         <footer class="modal-foot">
           <span id="lyrics-status" class="status"></span>
+          <button id="lyrics-to-audio" class="secondary" disabled>Guardar en el audio…</button>
           <button id="lyrics-save" class="primary" disabled>Guardar</button>
         </footer>
       </div>

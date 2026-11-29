@@ -121,8 +121,8 @@ Mismo proyecto + misma versión = mismo video. Es la base de NFR-08 y de cualqui
 
 - No reproduce video: la previsualización compone fotogramas a pedido.
 - No paraleliza: un hilo basta para el presupuesto medido ([D-P12](../historial/50-decisiones-de-producto.md#d-p12)).
-- No escribe en el audio ni en el LRC.
-- No inventa tiempos ni líneas.
+- No escribe en el audio ni en el LRC: la escritura de tags es una acción explícita de la app, no del motor.
+- No inventa tiempos ni líneas; usa los inicios/fines que recibe.
 
 ## Relacionado
 

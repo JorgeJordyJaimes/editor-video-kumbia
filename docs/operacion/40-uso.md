@@ -59,19 +59,19 @@ Detalles que no están en el flujo principal:
 2. Pulsar **Letra…** en la barra superior.
 3. Pegar la letra (una línea por verso, línea en blanco entre estrofas) o cargar un `.lrc`.
 4. Pulsar **Preparar líneas**. Se crea una fila por verso, sin tiempos.
-5. Pulsar **▶** y, cuando empiece cada verso, **Marcar línea**. La marca usa el segundo actual y avanza sola.
-6. Corregir lo que haga falta: **Deshacer**, **−50 / +50 ms**, clic en una fila para volver a marcarla, borrar o añadir líneas.
-7. **Guardar** (también se autoguarda con cada marca). Exportar se habilita cuando hay al menos una línea con tiempo.
+5. Pulsar **▶** y, cuando empiece cada verso, **Marcar inicio**. La marca usa el segundo actual y avanza sola. Si el verso termina antes de una pausa instrumental, pulsa **Marcar fin** en ese momento; si no, el fin se calcula con el inicio siguiente.
+6. Corregir lo que haga falta: **Deshacer**, **−50 / +50 ms**, clic en una fila para volver a marcarla, **÷** para dividir, **∪** para unir, borrar o añadir líneas. La línea de tiempo y el volumen están dentro del editor.
+7. **Guardar** (también se autoguarda con cada marca). **Guardar en el audio…** escribe LRC y fines en los tags, con confirmación y respaldo. Exportar se habilita cuando hay al menos una línea con tiempo.
 
-Si el audio ya trae letra, **Letra…** abre esa letra para revisarla. Al guardar se crea una copia manual; el tag original no se toca. **Usar letra del audio** vuelve a la original y **Usar letra manual** regresa a la copia.
+Si el audio ya trae letra, **Letra…** abre esa letra para revisarla. Al guardar se crea una copia manual; el tag original no se toca hasta pulsar **Guardar en el audio…**. **Usar letra del audio** vuelve a la original y **Usar letra manual** regresa a la copia.
 
-**Exportar .lrc…** guarda la letra activa como archivo para llevarla a KumbiaTag.
+**Exportar .lrc…** guarda la letra activa como archivo para llevarla a KumbiaTag. Los fines manuales viajan en el JSON de tiempos del sidecar y del comentario del audio; el LRC estándar conserva los inicios.
 
 ## Qué se guarda y qué no
 
 - La ficha, los parámetros y la **letra manual** se guardan solos en **`<audio>.kumbia.json`**, al lado del archivo de música.
-- **El audio y sus etiquetas nunca se tocan.** La letra del tag solo se lee.
-- Si borras el `.kumbia.json`, la próxima apertura vuelve a leer todo de los tags.
+- **El audio no se toca automáticamente.** Solo **Guardar en el audio…** escribe la letra y los tiempos en los tags, con confirmación y copia `<audio>.kumbia-bak`.
+- Si borras el `.kumbia.json`, la próxima apertura vuelve a leer todo de los tags. Si usaste **Guardar en el audio…**, la letra y los fines también se recuperan del propio archivo.
 - La posición del logo se guarda aparte, en `%APPDATA%\EditorVideoKumbia\plantillas.json`. **Restablecer valores…** borra la posición manual de la plantilla actual; las demás plantillas conservan la suya.
 
 Detalle en [13 · Modelo de datos](../especificacion/13-modelo-de-datos.md).
@@ -129,7 +129,7 @@ cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --s
 
 - **Sin gestión de plantillas en la interfaz.** Las 12 viajan dentro del programa; retocarlas exige recompilar.
 - **Sin detección automática de letra.** Si el tag no tiene LRC, hay que escribir la letra manualmente o no habrá video.
-- **La app no escribe ningún tag del audio.** La letra manual va al sidecar y se puede exportar como `.lrc`. El corte de líneas largas se resuelve al renderizar.
+- **La escritura en el audio es explícita y según formato.** La letra manual vive en el sidecar; **Guardar en el audio…** intenta el LRC estándar y el comentario de tiempos, y avisa si el contenedor no lo permite. El corte de líneas largas se resuelve al renderizar.
 - **En horizontal la portada se recorta automáticamente**, salvo en las Lyrics horizontales, que permiten encuadre manual.
 - **T3 y T3_PIZARRA pueden dejar la mitad inferior vacía**; es composición de la plantilla.
 

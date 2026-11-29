@@ -9,7 +9,7 @@ Aplicación de escritorio para **Windows 11 x64** que convierte **una canción c
 
 - **Salidas:** tema 16:9 (3–5 min) y short 9:16 (30–60 s). Rockola y mix son fases 2 y 3.
 - **Restricción:** sin suscripciones, sin red, procesamiento local.
-- **Regla de oro:** el audio y sus tags **no se tocan**; la app solo lee. La letra manual, si existe, vive en el sidecar del proyecto.
+- **Regla de oro:** el audio y sus tags **no se tocan automáticamente**. La letra manual vive en el sidecar; solo **Guardar en el audio…**, con confirmación y copia `.kumbia-bak`, escribe LRC y tiempos en el tag.
 
 ## Estado
 

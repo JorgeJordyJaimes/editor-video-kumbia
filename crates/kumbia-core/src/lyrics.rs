@@ -30,6 +30,10 @@ pub struct Cue {
     pub text: String,
     /// Inicio en milisegundos. `None` significa verso sin sincronizar.
     pub start_ms: Option<i64>,
+    /// Fin explícito en milisegundos. `None` deja que el motor lo estime con
+    /// el verso siguiente y el largo del texto.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_ms: Option<i64>,
     /// Clase de verso.
     pub kind: CueKind,
 }
@@ -40,6 +44,7 @@ impl Cue {
         Self {
             text: text.into(),
             start_ms: Some(start_ms),
+            end_ms: None,
             kind: CueKind::Lyric,
         }
     }
@@ -49,8 +54,15 @@ impl Cue {
         Self {
             text: text.into(),
             start_ms: None,
+            end_ms: None,
             kind: CueKind::Lyric,
         }
+    }
+
+    /// Fija el fin explícito del verso.
+    pub fn with_end(mut self, end_ms: i64) -> Self {
+        self.end_ms = Some(end_ms);
+        self
     }
 
     /// Indica si el verso tiene marca de tiempo.
@@ -341,6 +353,7 @@ mod tests {
                 Cue {
                     text: "♪".into(),
                     start_ms: Some(15_000),
+                    end_ms: None,
                     kind: CueKind::Instrumental,
                 },
             ]],

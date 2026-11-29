@@ -62,6 +62,7 @@ pub fn parse(text: &str) -> LyricDoc {
             current.push(Cue {
                 text: text_body.to_string(),
                 start_ms: None,
+                end_ms: None,
                 kind,
             });
         } else {
@@ -72,6 +73,7 @@ pub fn parse(text: &str) -> LyricDoc {
                 current.push(Cue {
                     text: text_body.to_string(),
                     start_ms: Some(ms),
+                    end_ms: None,
                     kind,
                 });
             }

@@ -510,6 +510,18 @@ button.icon:hover {
   min-width: 60px;
 }
 
+.sync-transport input[type="range"] {
+  flex: 1 1 140px;
+  min-width: 100px;
+}
+
+.sync-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .lyrics-lines {
   flex: 1;
   min-height: 240px;
@@ -526,7 +538,7 @@ button.icon:hover {
 
 .lyric-row {
   display: grid;
-  grid-template-columns: 66px minmax(0, 1fr) auto;
+  grid-template-columns: 126px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 4px 6px;
@@ -544,7 +556,7 @@ button.icon:hover {
 }
 
 .lyric-row.blank {
-  grid-template-columns: 66px minmax(0, 1fr) auto;
+  grid-template-columns: 126px minmax(0, 1fr) auto;
   color: var(--muted);
   font-size: 11px;
 }
@@ -556,9 +568,26 @@ button.icon:hover {
 }
 
 .lyric-time {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--muted);
+  line-height: 1.25;
+}
+
+.lyric-time .end {
+  color: #7f7f78;
+  font-size: 10.5px;
+}
+
+.lyric-time .end.auto {
+  font-style: italic;
+}
+
+.lyric-time .end.manual {
+  color: var(--teal);
 }
 
 .lyric-row.current .lyric-time {

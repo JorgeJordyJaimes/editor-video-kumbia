@@ -27,6 +27,10 @@ pub const OUTRO_MS: i64 = 8_000;
 /// Factor sobre la mediana para considerar que un intervalo es "largo".
 pub const GAP_FACTOR: f64 = 2.5;
 
+/// Margen que el editor descuenta al calcular el fin automático de una línea
+/// contra el inicio de la siguiente. Evita que dos barridos se toquen.
+pub const AUTO_END_GAP_MS: i64 = 40;
+
 /// Mediana usada cuando no hay suficientes versos para calcularla.
 const FALLBACK_MEDIAN_MS: i64 = 3_000;
 
@@ -113,6 +117,24 @@ fn estimated_end(start_ms: i64, next_start_ms: Option<i64>, median_ms: i64, char
     }
 }
 
+/// Fin efectivo de un verso: el manual si existe; si no, la estimación.
+///
+/// El editor guarda fines manuales cuando hay una pausa instrumental. El LRC
+/// del tag no tiene ese dato y sigue usando la estimación por texto/intervalos.
+pub fn cue_end_ms(doc: &LyricDoc, cue: &Cue) -> i64 {
+    let start = cue.start_ms.unwrap_or(0);
+    let next = doc
+        .stanzas
+        .iter()
+        .flatten()
+        .filter_map(|c| c.start_ms)
+        .filter(|&s| s > start)
+        .min();
+    let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS);
+    let estimated = estimated_end(start, next, median, cue.text.chars().count());
+    cue.end_ms.filter(|&end| end > start).unwrap_or(estimated)
+}
+
 /// Decide qué se muestra en `t_ms`.
 pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
     let mut cues: Vec<&Cue> = doc
@@ -145,7 +167,6 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
     let cue = cues[index];
     let start = cue.start_ms.unwrap_or(0);
     let next = cues.get(index + 1).map(|c| c.start_ms.unwrap_or(0));
-    let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS);
     let threshold = note_threshold_ms(doc);
 
     // Una marca instrumental explícita (`♪`) nunca se muestra como verso.
@@ -163,7 +184,7 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
         };
     }
 
-    let end = estimated_end(start, next, median, cue.text.chars().count());
+    let end = cue_end_ms(doc, cue);
 
     if t_ms < end {
         return Display::Active(cue.clone());
@@ -194,15 +215,7 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
 /// de estados para decidir cuándo empieza el hueco.
 pub fn active_line_progress(doc: &LyricDoc, cue: &Cue, t_ms: i64) -> f32 {
     let start = cue.start_ms.unwrap_or(0);
-    let next = doc
-        .stanzas
-        .iter()
-        .flatten()
-        .filter_map(|c| c.start_ms)
-        .filter(|&s| s > start)
-        .min();
-    let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS);
-    let end = estimated_end(start, next, median, cue.text.chars().count());
+    let end = cue_end_ms(doc, cue);
     if end <= start {
         return 1.0;
     }
@@ -379,6 +392,33 @@ mod tests {
             }
             other => panic!("esperaba hueco inicial, llegó {other:?}"),
         }
+    }
+
+    #[test]
+    fn el_fin_manual_termina_el_verso_antes_del_siguiente() {
+        let mut d = doc();
+        d.stanzas[0][0].end_ms = Some(10_600);
+        assert!(matches!(display_at(&d, 60_000, 10_500), Display::Active(_)));
+        match display_at(&d, 60_000, 10_700) {
+            Display::Gap {
+                since_ms,
+                until_ms,
+                show_note,
+            } => {
+                assert_eq!((since_ms, until_ms), (10_600, 11_000));
+                assert!(!show_note);
+            }
+            other => panic!("esperaba hueco, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn el_barrido_respeta_el_fin_manual() {
+        let mut d = doc();
+        d.stanzas[0][0].end_ms = Some(10_500);
+        let cue = d.stanzas[0][0].clone();
+        assert!((active_line_progress(&d, &cue, 10_250) - 0.5).abs() < 1e-6);
+        assert_eq!(active_line_progress(&d, &cue, 10_500), 1.0);
     }
 
     #[test]

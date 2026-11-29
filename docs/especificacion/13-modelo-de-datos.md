@@ -19,7 +19,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 
 ```json
 {
-  "schema": 2,
+  "schema": 3,
   "meta": {
     "title": "Los obreros",
     "artist": "Grupo Celeste",
@@ -60,6 +60,10 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
   },
   "fps": 30,
   "manual_lyrics": "[00:01.00] Los obreros\n[00:05.20] vuelven al solar\n",
+  "manual_lines": [
+    { "text": "Los obreros", "start_ms": 1000, "end_ms": null, "blank": false },
+    { "text": "vuelven al solar", "start_ms": 5200, "end_ms": 8000, "blank": false }
+  ],
   "lyrics_source": "manual"
 }
 ```
@@ -68,7 +72,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 
 | Campo | Tipo | Notas |
 |---|---|---|
-| `schema` | entero | Se aceptan `1` y `2`. Un esquema más nuevo → se respalda y se avisa. |
+| `schema` | entero | Se aceptan `1`, `2` y `3`. Un esquema más nuevo → se respalda y se avisa. |
 | `meta.title` | texto o `null` | El dato principal del formato vertical. |
 | `meta.artist` | texto o `null` | |
 | `meta.album` | texto o `null` | |
@@ -104,8 +108,13 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.artwork_h_focus_y` | número o `null` | Punto focal vertical del **horizontal**. |
 | `params.artwork_h_zoom` | número o `null` | Zoom del encuadre horizontal. |
 | `fps` | entero | Se acota a `1..=240` en el borde IPC. |
-| `manual_lyrics` | texto LRC o `null` | Letra creada/corregida en la app. El audio y sus tags no se tocan. |
+| `manual_lyrics` | texto LRC o `null` | Letra creada/corregida en la app; los inicios en LRC. |
+| `manual_lines` | lista de líneas o `null` | Texto, inicio, fin manual y separadores. Es lo que conserva los fines. |
 | `lyrics_source` | `tag` / `manual` | Cuál de las dos letras se usa. Si la elegida no existe, cae a la otra. |
+
+`effective_end_ms` no se guarda: se calcula al mostrar. Los fines manuales sí (`end_ms`).
+El JSON completo de líneas también se escribe, si el formato lo permite, en el
+comentario `KUMBIA_EDITOR:` del audio; el LRC estándar guarda solo los inicios.
 
 Los valores desconocidos no rompen: `Look::from_ids` cae a `gradient/chicha/brush`, `FichaLevel::parse` cae a `full` y la plantilla desconocida cae a `T1`/`T3` según el formato.
 
@@ -119,8 +128,8 @@ La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o bo
 |---|---|
 | El sidecar no existe | Se usan los metadatos del audio y los valores por defecto. Sin aviso: es el caso normal la primera vez. |
 | JSON inválido | Se copia a `<audio>.kumbia.bak`, se avisa en la barra de estado y se usan los tags. |
-| `schema` mayor que `2` | Se copia `.bak`, se avisa y se usan los tags. |
-| `schema` 1 | Se acepta: no tiene `manual_lyrics` ni `lyrics_source`; quedan en `null` y `tag`. Al guardar se escribe esquema 2. |
+| `schema` mayor que `3` | Se copia `.bak`, se avisa y se usan los tags. |
+| `schema` 1 o 2 | Se aceptan: los campos nuevos quedan en `null`/`tag`. Al guardar se escribe esquema 3. |
 | Campos faltantes | `serde` aplica los valores por defecto; un sidecar viejo sigue abriendo. |
 | Audio sin letra | Se abre igual. Se puede crear una letra manual; sin líneas con tiempo, exportar queda bloqueado. |
 | Fuente elegida sin contenido | Cae a la otra fuente disponible; si no hay ninguna, queda vacía. |
@@ -130,8 +139,9 @@ La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o bo
 - **Autoguardado con 400 ms de retardo** desde el frontend, tras cualquier cambio de ficha o parámetro.
 - **Escritura atómica:** archivo temporal → `rename` sobre el destino. Un corte a mitad no deja un JSON a medias.
 - **Barreras explícitas:** exportar hace `flushSave()` antes de leer los parámetros, y cerrar la ventana vuelca la escritura pendiente. Sin esto se perdía el último cambio (ver [D-T03](../historial/51-decisiones-tecnicas.md#d-t03)).
-- **Nunca se escribe en el audio** ni en sus tags.
+- **Nunca se escribe en el audio de forma automática.** Solo el botón **Guardar en el audio…**, con confirmación, escribe LRC y el comentario de tiempos; antes copia `<audio>.kumbia-bak`.
 - La letra manual se guarda en el sidecar con el resto del proyecto; cada marca del editor se autoguarda.
+- Si el contenedor no admite los campos, la escritura falla con mensaje y el sidecar sigue siendo la fuente.
 
 ## Ajustes globales: posición del logo
 

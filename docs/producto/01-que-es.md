@@ -20,7 +20,7 @@ Una aplicación de escritorio para Windows que convierte **una canción con su l
 - **No es un editor de letras completo.** Importa el LRC del tag y, si falta, permite escribir una letra manual con sus tiempos; **nunca inventa tiempos** ni reescribe el audio.
 - **No es una app de catálogo.** No gestiona una biblioteca de miles de temas: trabaja de una canción a la vez.
 - **No es multiplataforma ni 4K.** Solo Windows 11 x64, 1080p. Ver [03 · Entorno](03-entorno-y-equipos.md).
-- **No escribe en los archivos de música.** El audio y sus etiquetas se leen; la letra manual vive en el sidecar. La escritura de tags existe como capacidad de la capa `kumbia-tags`, pero no está implementada ni expuesta. Ver [23 · Integridad](../arquitectura/23-integridad-y-errores.md).
+- **No escribe en los archivos de música sin ordenarlo.** El audio y sus etiquetas se leen; la letra manual vive en el sidecar. Solo **Guardar en el audio…** escribe LRC y tiempos en el tag, con confirmación y respaldo. Ver [23 · Integridad](../arquitectura/23-integridad-y-errores.md).
 
 ## Usuario y salidas
 
