@@ -111,7 +111,7 @@
 - **Antes:** `kumbia preview` resolvía ficha/estilo/tipografía por su cuenta, mientras `kumbia render` leía el manifiesto. La posición del logo ajustada en la ventana no existía para la CLI: mismo proyecto, dos videos.
 - **Ahora:** `manifest_look()` es el único punto de decisión de ficha/portada/estilo/paleta/subrayado/tipografía, y lo usan `render` y `preview`. La posición del logo vive en `kumbia_render::overrides`, compartida.
 - **Por qué:** dos formas de resolver lo mismo son dos formas de contradecirse. La A/B entre CLI y ventana solo vale si ambas ven el mismo proyecto.
-- **Límite:** la grieta de los parámetros no declarados se cerró en [D-T20](#d-t20); queda la tipografía por defecto ([05 §6](../producto/05-deuda-tecnica.md)).
+- **Límite:** la grieta de los parámetros no declarados se cerró en [D-T20](#d-t20); la tipografía por defecto, en [D-T21](#d-t21). Queda la excepción `system:` ([05 §7](../producto/05-deuda-tecnica.md)).
 
 <a id="d-t14"></a>
 ### D-T14 · La CLI ya no traga errores de tipeo
@@ -164,10 +164,17 @@
 - **Ahora:** `apply_ui_params` vuelca ficha, portada, estilo, paleta, subrayado y tipografía en el manifiesto; `build_preview` y `export_clip` pasan por `manifest_look`. Hay prueba con T3 (que no declara esos parámetros) y un preview real con paleta Fuego y estilo Neón.
 - **Por qué:** dos mapeos de los mismos parámetros son dos formas de contradecirse. «Lo que ves es lo que exportas» no puede depender de qué claves declaró el manifiesto.
 
+<a id="d-t21"></a>
+### D-T21 · La CLI y la app no coincidían en la tipografía por defecto
+
+- **Antes:** `manifest_look` pasaba `None` si el manifiesto no declaraba `font`, y `resolve_lyric_font(None)` caía a **Sniglet**. La ventana inyecta `font` y arranca con **Lilita One**. El mismo proyecto producía dos tipografías según la puerta.
+- **Ahora:** el fallback de `manifest_look` es `"lilita_one"`; app y CLI coinciden. `LyricFont::default()` sigue siendo Sniglet como red de seguridad para un identificador inválido, pero no es el camino del producto.
+- **Por qué:** el default del producto vive en `manifest_look`, no en el `Default` de la biblioteca. Así la elección es explícita, está en un solo lugar y tiene prueba.
+
 ## Verificación de la ronda
 
-- `cargo test --workspace`: **99 pruebas** en verde (83 antes de la ronda 1), incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto y validación de geometría.
-- `cargo test` de la app: **5 pruebas**, una nueva para el look inyectado en T3.
+- `cargo test --workspace`: **100 pruebas** en verde (99 antes de D-T21), incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría y paridad de la tipografía por defecto.
+- `cargo test` de la app: **5 pruebas**, una para el look inyectado en T3.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
 - **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); T2, T5_SPLIT y T3_ASIMETRICA a 120/120 fotogramas con las resoluciones correctas; preview de T3 con Neón/Fuego/Línea fina revisado en PNG.
 

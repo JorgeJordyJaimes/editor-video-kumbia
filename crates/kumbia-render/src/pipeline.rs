@@ -73,6 +73,14 @@ pub struct ManifestLook {
 /// esta función: si cada puerta resolviera por su cuenta, el preview mostraría
 /// una cosa y el video saldría con otra.
 pub fn manifest_look(template: &Template) -> ManifestLook {
+    // El fallback es el mismo que el de la app (`Params::default().font`).
+    // Antes era `None`, que caía a Sniglet: la CLI y la ventana producían
+    // videos con distinta tipografía para el mismo proyecto.
+    let font = template
+        .param_default("font")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("lilita_one");
     ManifestLook {
         ficha: FichaLevel::parse(template.param_default("ficha").and_then(|v| v.as_str())),
         breathe: matches!(
@@ -93,9 +101,7 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
                 .and_then(|v| v.as_str())
                 .unwrap_or("brush"),
         ),
-        lyric_font: crate::resolve_lyric_font(
-            template.param_default("font").and_then(|v| v.as_str()),
-        ),
+        lyric_font: crate::resolve_lyric_font(Some(font)),
     }
 }
 
@@ -287,5 +293,23 @@ fn remove_partial(path: &Path) {
         if attempt < 2 {
             std::thread::sleep(Duration::from_millis(50));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn el_look_por_defecto_usa_la_misma_fuente_que_la_app() {
+        // La ventana inyecta `font`; la CLI no. Si el fallback del manifiesto
+        // no coincide con `Params::default().font`, el mismo proyecto produce
+        // dos videos según la puerta.
+        let template = crate::embedded_template("T3").unwrap();
+        let look = manifest_look(&template);
+        let app_default = crate::resolve_lyric_font(Some("lilita_one"));
+        assert_eq!(look.lyric_font.family, app_default.family);
+        assert_eq!(look.lyric_font.weight, app_default.weight);
+        assert_eq!(look.lyric_font.extra_bytes, app_default.extra_bytes);
     }
 }

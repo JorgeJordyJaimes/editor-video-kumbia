@@ -132,6 +132,12 @@
 - Se consolidaron las dos bitácoras de `AUDITORIA.md` en [50](50-decisiones-de-producto.md) / [51](51-decisiones-tecnicas.md) y esta cronología.
 - `AUDITORIA.md` queda como puerta de entrada para un auditor externo.
 
+## 2026-11-29 — La tipografía por defecto coincide entre app y CLI
+
+- `manifest_look` caía a Sniglet si el manifiesto no declaraba `font`; la ventana arrancaba con Lilita One.
+- El fallback es ahora `lilita_one` en `manifest_look`, el único punto de decisión del producto. Prueba nueva en `pipeline.rs`.
+- Detalle en [D-T21](51-decisiones-tecnicas.md#d-t21).
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

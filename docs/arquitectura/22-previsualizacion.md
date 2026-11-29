@@ -39,7 +39,7 @@ IPC binario  →  Blob  →  <img>
 
 La posición manual del logo vive en `kumbia_render::overrides` y la leen **la ventana y la CLI**. Es la misma razón: la misma canción no puede producir dos videos según la puerta (NFR-08).
 
-> **Estado:** estilo, paleta, subrayado y tipografía ya se exportan en las 14 plantillas, aunque el manifiesto no los declare ([D-T20](../historial/51-decisiones-tecnicas.md#d-t20)). Queda una grieta entre puertas: la tipografía por defecto de la app (Lilita One) no coincide con la de la CLI (Sniglet), documentada en [05 §6](../producto/05-deuda-tecnica.md).
+> **Estado:** estilo, paleta, subrayado y tipografía ya se resuelven igual en app y CLI: `apply_ui_params` vuelca la elección de la ventana y el fallback de `manifest_look` es Lilita One ([D-T20](../historial/51-decisiones-tecnicas.md#d-t20), [D-T21](../historial/51-decisiones-tecnicas.md#d-t21)). Queda la excepción `system:` ([05 §7](../producto/05-deuda-tecnica.md)).
 
 ## Panel «Revisar letra»
 

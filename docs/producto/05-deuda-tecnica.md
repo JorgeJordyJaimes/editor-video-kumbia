@@ -10,10 +10,10 @@
 3. **No hay escritura de tags.** La capa `kumbia-tags` sabe leer; el escritor no está implementado ni expuesto. Cualquier función de «exportar el timing editado» (RF-14) queda para otra fase.
 4. **El proyecto no guarda la letra.** Es deliberado: el LRC vive en el tag. Si el tag cambia por fuera, el proyecto no lo detecta.
 
-## WYSIWYG entre puertas
+## Interfaz y determinismo
 
 5. **El ajuste manual del logo no se revalida.** `overrides::apply` mueve la región después de `Template::validate`, así que el usuario puede dejarla fuera de la zona segura o encima de la ficha, la letra o la barra. Es una decisión explícita con la previsualización delante, pero no hay aviso ni deshacer. *Dónde:* `overrides.rs`, `set_wordmark`.
-6. **La tipografía de la CLI y la de la app no coinciden por defecto.** La app inyecta `font` como parámetro de aplicación y arranca con **Lilita One**; la CLI resuelve `font` desde el manifiesto y, si no existe, cae a **Sniglet**. Mismo proyecto, dos tipografías según la puerta. *Dónde:* `export_clip` vs `manifest_look`.
+6. **El inspector ofrece Ficha y Portada en plantillas que no tienen esa región.** T2 y T3_CARTEL no dibujan portada; varias verticales no tienen ficha. El valor se guarda para otra plantilla, pero en la actual el control no hace nada. *Dónde:* inspector + regiones del manifiesto.
 7. **Las fuentes `system:` rompen el determinismo.** El selector permite familias de Windows; dos máquinas pueden tener versiones distintas. Contradice NFR-08. La decisión es documentar la excepción o acotar el selector a las empaquetadas.
 8. **`build_title` solo controla el ancho**, no la altura: una plantilla futura con región de título alta puede desbordar.
 

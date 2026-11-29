@@ -53,8 +53,8 @@ E2 ya valida la regla: las líneas de arriba y abajo están en gris liso, sin ef
 ### Fuentes empaquetadas
 
 - **Display:** Bungee.
-- **Letra:** familia redonda de peso alto. El motor cae a **Sniglet** si nadie elige; la app arranca con **Lilita One**.
-- El selector ofrece 10 presets empaquetados (Lilita One, Shrikhand, Chicle, Titan One, Luckiest Guy, Bangers, Knewave, Permanent Marker, Paytone One, Righteous) y las familias instaladas de Windows con el prefijo `system:`.
+- **Letra:** familia redonda de peso alto. Si el proyecto no elige otra, **app y CLI usan Lilita One**; Sniglet sigue empaquetada como fuente de la piel de T1.
+- El selector ofrece 14 presets empaquetados (Lilita One, Shrikhand, Chicle, Titan One, Luckiest Guy, Bangers, Knewave, Permanent Marker, Paytone One, Righteous, Archivo Black, Anton, Bungee, Sniglet) y las familias instaladas de Windows con el prefijo `system:`.
 
 Las fuentes del sistema son una grieta del determinismo: ver [05 §7](../producto/05-deuda-tecnica.md). La tipografía no es un adorno: es la mitad del look.
 
