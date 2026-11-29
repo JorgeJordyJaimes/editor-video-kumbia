@@ -16,7 +16,7 @@ use tauri::{Emitter, State};
 use kumbia_core::lrc;
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 use kumbia_render::overrides::{self, WordmarkPos};
-use kumbia_render::{FichaLevel, Renderer, Skin};
+use kumbia_render::{Renderer, Skin};
 use kumbia_tags::{AudioInfo, LyricsStore};
 
 /// Estado compartido de la ventana.
@@ -316,6 +316,74 @@ fn export_spec(format: &str, fps: u32) -> RenderSpec {
     }
 }
 
+/// Vuelca las elecciones de la ventana en el manifiesto.
+///
+/// La ventana y la exportación deben resolver el mismo look. En vez de
+/// mantener dos mapeos (`Params` → `Renderer` en preview y `Params` →
+/// `Template` en export), se aplican aquí y **ambos pasan por
+/// `manifest_look`**. Insertar los parámetros siempre —aunque el manifiesto no
+/// los declare— evita que el MP4 salga con un estilo distinto al preview.
+fn apply_ui_params(template: &mut Template, params: &Params) {
+    let choices = [
+        (
+            "ficha",
+            params.ficha.as_str(),
+            "Ficha",
+            &["full", "minimal", "hidden"][..],
+        ),
+        (
+            "artwork",
+            params.artwork.as_str(),
+            "Portada",
+            &["still", "breathe"][..],
+        ),
+        (
+            "lyric_style",
+            params.lyric_style.as_str(),
+            "Estilo de letra",
+            &["gradient", "solid", "neon", "shadow"][..],
+        ),
+        (
+            "palette",
+            params.palette.as_str(),
+            "Paleta",
+            &["chicha", "fuego", "lima", "oceano", "violeta", "dorado"][..],
+        ),
+        (
+            "underline",
+            params.underline.as_str(),
+            "Subrayado",
+            &["brush", "thin", "none"][..],
+        ),
+    ];
+    for (key, value, label, options) in choices {
+        template.params.insert(
+            key.to_string(),
+            kumbia_core::ParamSpec {
+                kind: kumbia_core::template::ParamKind::Choice {
+                    options: options.iter().map(|s| (*s).to_string()).collect(),
+                },
+                default: serde_json::json!(value),
+                label: label.to_string(),
+            },
+        );
+    }
+
+    // La tipografía es un catálogo dinámico (empaquetadas + sistema), no una
+    // lista fija del manifiesto; el tipo `choice` sin opciones solo documenta
+    // que se elige de una lista.
+    template.params.insert(
+        "font".into(),
+        kumbia_core::ParamSpec {
+            kind: kumbia_core::template::ParamKind::Choice {
+                options: Vec::new(),
+            },
+            default: serde_json::json!(params.font),
+            label: "Tipografía".into(),
+        },
+    );
+}
+
 fn build_preview(
     doc: &LyricDoc,
     template: &Template,
@@ -327,27 +395,25 @@ fn build_preview(
 ) -> Result<Renderer, String> {
     let spec = preview_spec(&params.format, width);
     let skin = Skin::embedded_for(&template.id);
-    let lyric_font = kumbia_render::resolve_lyric_font(Some(&params.font));
+
+    // Mismo camino que la exportación: `Params` → manifiesto → `manifest_look`.
+    let mut template = template.clone();
+    apply_ui_params(&mut template, params);
+    let look = kumbia_render::manifest_look(&template);
+
     let mut renderer = Renderer::new(
-        skin.fonts_for(&lyric_font),
+        skin.fonts_for(&look.lyric_font),
         spec,
-        template,
+        &template,
         doc,
         info.duration_ms,
         &skin,
     )
     .map_err(|e| e.to_string())?
     .with_bpm(meta.bpm.or(info.bpm))
-    .with_lyric_font(lyric_font)
-    .with_options(
-        FichaLevel::parse(Some(&params.ficha)),
-        params.artwork == "breathe",
-    )
-    .with_look(kumbia_render::Look::from_ids(
-        &params.lyric_style,
-        &params.palette,
-        &params.underline,
-    ))
+    .with_lyric_font(look.lyric_font)
+    .with_options(look.ficha, look.breathe)
+    .with_look(look.look)
     .with_media(meta, info.artwork.as_deref());
 
     if !peaks.is_empty() {
@@ -584,29 +650,8 @@ async fn export_clip(
     };
 
     // Las elecciones del usuario pisan los valores por defecto del manifiesto.
-    if let Some(spec) = template.params.get_mut("ficha") {
-        spec.default = serde_json::json!(params.ficha);
-    }
-    if let Some(spec) = template.params.get_mut("artwork") {
-        spec.default = serde_json::json!(params.artwork);
-    }
-    for (key, value) in [
-        ("lyric_style", &params.lyric_style),
-        ("palette", &params.palette),
-        ("underline", &params.underline),
-    ] {
-        if let Some(spec) = template.params.get_mut(key) {
-            spec.default = serde_json::json!(value);
-        }
-    }
-    template.params.insert(
-        "font".into(),
-        kumbia_core::ParamSpec {
-            kind: kumbia_core::template::ParamKind::Bool,
-            default: serde_json::json!(params.font),
-            label: "Tipografía".into(),
-        },
-    );
+    // El preview usa el mismo helper, así que ambos resuelven igual.
+    apply_ui_params(&mut template, &params);
 
     // Cota defensiva: el fps puede venir de un sidecar editado a mano y sin
     // ella el bucle de fotogramas se vuelve de facto infinito.
@@ -876,5 +921,28 @@ mod tests {
 
         std::fs::remove_file(&sidecar).ok();
         std::fs::remove_file(sidecar.with_extension("bak")).ok();
+    }
+
+    #[test]
+    fn el_export_respeta_el_look_elegido_aunque_el_manifiesto_no_lo_declare() {
+        // T3 no declara lyric_style/palette/underline: era el caso que hacía
+        // que el preview mostrara Neón y el MP4 saliera con degradado.
+        let mut template = kumbia_render::embedded_template("T3").unwrap();
+        assert!(template.param_default("lyric_style").is_none());
+
+        let params = Params {
+            lyric_style: "neon".into(),
+            palette: "fuego".into(),
+            underline: "thin".into(),
+            ..Params::default()
+        };
+        apply_ui_params(&mut template, &params);
+
+        let look = kumbia_render::manifest_look(&template);
+        assert_eq!(look.look.style, kumbia_render::LyricStyle::Neon);
+        assert_eq!(look.look.palette.id, "fuego");
+        assert_eq!(look.look.underline, kumbia_render::Underline::Thin);
+        assert_eq!(look.ficha, kumbia_render::FichaLevel::Full);
+        assert!(look.breathe);
     }
 }

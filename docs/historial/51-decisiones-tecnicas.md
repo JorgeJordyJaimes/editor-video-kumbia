@@ -111,7 +111,7 @@
 - **Antes:** `kumbia preview` resolvía ficha/estilo/tipografía por su cuenta, mientras `kumbia render` leía el manifiesto. La posición del logo ajustada en la ventana no existía para la CLI: mismo proyecto, dos videos.
 - **Ahora:** `manifest_look()` es el único punto de decisión de ficha/portada/estilo/paleta/subrayado/tipografía, y lo usan `render` y `preview`. La posición del logo vive en `kumbia_render::overrides`, compartida.
 - **Por qué:** dos formas de resolver lo mismo son dos formas de contradecirse. La A/B entre CLI y ventana solo vale si ambas ven el mismo proyecto.
-- **Límite:** la deuda de [05 §5–6](../producto/05-deuda-tecnica.md) muestra que la promesa aún tiene dos grietas (parámetros no declarados y tipografía por defecto).
+- **Límite:** la grieta de los parámetros no declarados se cerró en [D-T20](#d-t20); queda la tipografía por defecto ([05 §6](../producto/05-deuda-tecnica.md)).
 
 <a id="d-t14"></a>
 ### D-T14 · La CLI ya no traga errores de tipeo
@@ -157,11 +157,19 @@
 - **Ahora:** [un índice](../README.md), un tema por documento y contratos con dueño único. Las páginas se citan por ruta y por ID (`RF-*`, `NFR-*`, `D-P*`, `D-T*`).
 - **Por qué:** un documento que repite un contrato se convierte en una segunda fuente de verdad y tarde o temprano miente.
 
+<a id="d-t20"></a>
+### D-T20 · Fuera de T1, el export ignoraba estilo, paleta y subrayado
+
+- **Antes:** la ventana aplicaba estilo, paleta y subrayado siempre al preview, pero `export_clip` solo actualizaba las claves que el manifiesto declaraba. Solo T1 las declaraba: en las otras 13, elegir Neón / Fuego / Línea fina cambiaba el preview y el MP4 salía con `gradient/chicha/brush`. Además, preview y export resolvían el look por caminos distintos (`with_look` vs `manifest_look`), que es lo que permitió la divergencia.
+- **Ahora:** `apply_ui_params` vuelca ficha, portada, estilo, paleta, subrayado y tipografía en el manifiesto; `build_preview` y `export_clip` pasan por `manifest_look`. Hay prueba con T3 (que no declara esos parámetros) y un preview real con paleta Fuego y estilo Neón.
+- **Por qué:** dos mapeos de los mismos parámetros son dos formas de contradecirse. «Lo que ves es lo que exportas» no puede depender de qué claves declaró el manifiesto.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **99 pruebas** en verde (83 antes de la ronda 1), incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto y validación de geometría.
+- `cargo test` de la app: **5 pruebas**, una nueva para el look inyectado en T3.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
-- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); T2, T5_SPLIT y T3_ASIMETRICA a 120/120 fotogramas con las resoluciones correctas.
+- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); T2, T5_SPLIT y T3_ASIMETRICA a 120/120 fotogramas con las resoluciones correctas; preview de T3 con Neón/Fuego/Línea fina revisado en PNG.
 
 ## Relacionado
 

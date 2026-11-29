@@ -37,7 +37,7 @@
 |---|---|
 | `ficha` | T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3_CARTEL |
 | `artwork` (still/breathe) | Todas las que tienen región de portada |
-| `lyric_style`, `palette`, `underline` | **Solo T1** en el manifiesto; la ventana las ofrece para todas, pero el export solo las aplica donde existen (ver [05 §5](../producto/05-deuda-tecnica.md)) |
+| `lyric_style`, `palette`, `underline` | Solo T1 los declara en el manifiesto; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 14 ([14](../especificacion/14-contrato-de-plantilla.md)) |
 | `font` | Parámetro de aplicación que la ventana inyecta; ningún manifiesto lo fija hoy |
 | `fps` | Global: 30/60, limitado por `format.fps` |
 

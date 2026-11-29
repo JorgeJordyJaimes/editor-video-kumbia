@@ -67,7 +67,8 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 out/audit.mp4
 
 ## Lo que ya se sabe (no es un hallazgo nuevo)
 
-- **Estilo, paleta y subrayado no se exportan en plantillas que no los declaran** (solo T1 los declara): el preview cambia, el MP4 no. [05 §5](docs/producto/05-deuda-tecnica.md).
+El look —estilo, paleta y subrayado— ya se exporta en las 14 plantillas aunque el manifiesto no lo declare ([D-T20](docs/historial/51-decisiones-tecnicas.md#d-t20)). Lo que sigue abierto:
+
 - **La tipografía por defecto de la app (Lilita One) no coincide con la de la CLI (Sniglet).** [05 §6](docs/producto/05-deuda-tecnica.md).
 - **EQ-C01 sin medir**; NFR-03 se extrapola. [41](docs/operacion/41-rendimiento.md).
 - **Sin caché de onda/capas** (NFR-05) y **sin paralelismo** (decisión medida). [05 §19](docs/producto/05-deuda-tecnica.md).

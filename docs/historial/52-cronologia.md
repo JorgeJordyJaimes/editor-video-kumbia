@@ -120,6 +120,12 @@
 - Detalle completo en [51 · Ronda 2](51-decisiones-tecnicas.md#d-t10).
 - 99 pruebas en verde; renders reales de las plantillas corregidas.
 
+## 2026-11-28 — El look elegido llega al MP4
+
+- Fuera de T1, el export ignoraba estilo, paleta y subrayado: el preview los aplicaba y el manifiesto no los declaraba.
+- `apply_ui_params` vuelca ahora todas las elecciones de la ventana; preview y export pasan por `manifest_look`.
+- Prueba nueva con T3 y preview real con Neón/Fuego/Línea fina. Detalle en [D-T20](51-decisiones-tecnicas.md#d-t20).
+
 ## 2026-11-28 — Documentación atomizada
 
 - Este árbol: un tema por documento, índice en [docs/README.md](../README.md), contratos con dueño único y citas por ruta e ID.

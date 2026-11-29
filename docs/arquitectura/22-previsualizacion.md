@@ -35,11 +35,11 @@ IPC binario  →  Blob  →  <img>
 
 ## Un solo punto de decisión
 
-`manifest_look(template)` resuelve ficha, portada, estilo, paleta, subrayado y tipografía desde el manifiesto. Lo usan `kumbia render` y `kumbia preview`; si cada puerta resolviera por su cuenta, el preview mostraría una cosa y el video saldría con otra.
+`manifest_look(template)` resuelve ficha, portada, estilo, paleta, subrayado y tipografía desde el manifiesto. La ventana vuelca primero las elecciones del usuario con `apply_ui_params`, y **el preview y el export usan ese mismo camino**. La CLI, sin ventana, resuelve solo desde el manifiesto. Si cada puerta resolviera por su cuenta, el preview mostraría una cosa y el video saldría con otra.
 
 La posición manual del logo vive en `kumbia_render::overrides` y la leen **la ventana y la CLI**. Es la misma razón: la misma canción no puede producir dos videos según la puerta (NFR-08).
 
-> **Límite conocido:** la ventana aplica estilo, paleta y subrayado siempre, pero el export solo los pisa si la plantilla declara esas claves; y la tipografía por defecto de la app (Lilita One) no coincide con la de la CLI (Sniglet). Está documentado en [05 §5–6](../producto/05-deuda-tecnica.md) y es la deuda más importante de esta promesa.
+> **Estado:** estilo, paleta, subrayado y tipografía ya se exportan en las 14 plantillas, aunque el manifiesto no los declare ([D-T20](../historial/51-decisiones-tecnicas.md#d-t20)). Queda una grieta entre puertas: la tipografía por defecto de la app (Lilita One) no coincide con la de la CLI (Sniglet), documentada en [05 §6](../producto/05-deuda-tecnica.md).
 
 ## Panel «Revisar letra»
 

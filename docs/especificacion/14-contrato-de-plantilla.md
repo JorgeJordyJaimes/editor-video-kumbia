@@ -73,7 +73,7 @@ Un parámetro es un valor **tipado y cerrado**:
 
 Tipos admitidos: `bool`, `choice` (lista cerrada) y `number` (rango). Si un ajuste no está en el esquema, no existe para esa plantilla.
 
-La ventana expone un conjunto curado —ficha, portada, formato, tipografía, estilo, paleta, subrayado y fps— pero **solo los que la plantilla declara** se aplican al exportar. La tipografía es un parámetro de aplicación que la ventana inyecta; el manifiesto puede declararla con `"font"` si quiere fijar un valor propio (ver [05 §5–6](../producto/05-deuda-tecnica.md)).
+La ventana expone un conjunto curado —ficha, portada, formato, tipografía, estilo, paleta, subrayado y fps— y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). Ficha y portada se ignoran si la plantilla no tiene la región; estilo, paleta, subrayado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI, en cambio, resuelve solo desde el manifiesto; su tipografía por defecto difiere ([05 §6](../producto/05-deuda-tecnica.md)).
 
 ## Validación
 

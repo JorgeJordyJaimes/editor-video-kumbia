@@ -12,7 +12,7 @@
 
 ## WYSIWYG entre puertas
 
-5. **Estilo, paleta y subrayado solo se exportan en plantillas que los declaran.** La ventana aplica esos tres parámetros siempre a la previsualización, pero `export_clip` solo pisa el manifiesto si la plantilla declara la clave. Solo **T1** las declara; en **T1_PIZARRA, T1_POLAROID, T2, T5, T6 y las ocho verticales**, elegir «Neón / Fuego / Línea fina» cambia el preview y **el MP4 sale con el valor por defecto**. Reproducción: abrir una canción con T3, elegir Neón, exportar. *Confirmado por lectura de `export_clip` + `manifest_look`; no corregido en esta pasada.*
+5. **El ajuste manual del logo no se revalida.** `overrides::apply` mueve la región después de `Template::validate`, así que el usuario puede dejarla fuera de la zona segura o encima de la ficha, la letra o la barra. Es una decisión explícita con la previsualización delante, pero no hay aviso ni deshacer. *Dónde:* `overrides.rs`, `set_wordmark`.
 6. **La tipografía de la CLI y la de la app no coinciden por defecto.** La app inyecta `font` como parámetro de aplicación y arranca con **Lilita One**; la CLI resuelve `font` desde el manifiesto y, si no existe, cae a **Sniglet**. Mismo proyecto, dos tipografías según la puerta. *Dónde:* `export_clip` vs `manifest_look`.
 7. **Las fuentes `system:` rompen el determinismo.** El selector permite familias de Windows; dos máquinas pueden tener versiones distintas. Contradice NFR-08. La decisión es documentar la excepción o acotar el selector a las empaquetadas.
 8. **`build_title` solo controla el ancho**, no la altura: una plantilla futura con región de título alta puede desbordar.
