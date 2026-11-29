@@ -1,10 +1,10 @@
 //! Tubería de exportación: fotogramas → FFmpeg → MP4.
 
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 
@@ -67,7 +67,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         return Err(RenderError::AudioMissing(job.audio.display().to_string()));
     }
 
-    let fps = job.spec.fps.max(1);
+    let fps = job.spec.fps.clamp(1, 240);
     let frames = ((job.to_ms - job.from_ms) as i128 * fps as i128 / 1000) as u64;
     if frames == 0 {
         return Err(RenderError::InvalidRange {
@@ -160,6 +160,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
             "-b:a".to_string(),
             "192k".to_string(),
             "-shortest".to_string(),
+            "--".to_string(),
             job.out.display().to_string(),
         ])
         .stdin(Stdio::piped())
@@ -168,8 +169,25 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         .map_err(|_| RenderError::FfmpegMissing)?;
 
     let mut stdin = child.stdin.take().ok_or(RenderError::FfmpegMissing)?;
+    // El stderr de FFmpeg se drena en un hilo aparte. Si nadie lo lee y el
+    // proceso escribe más de lo que cabe en el pipe (un audio problemático
+    // que emite un error por paquete), se bloquea escribiendo, deja de leer
+    // stdin y el export queda colgado para siempre — con la cancelación
+    // atendiendo solo cada 24 fotogramas, ni siquiera Cancelar lo rescataba.
+    let stderr_thread = child.stderr.take().map(|mut pipe| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = pipe.read_to_end(&mut buf);
+            buf
+        })
+    });
+
     let start = Instant::now();
     let mut cancelled = false;
+    // Fotogramas realmente escritos: si FFmpeg deja de leer antes (con
+    // `-shortest`, cuando el audio termina antes que el rango pedido), el
+    // video queda válido pero más corto, y las estadísticas deben decirlo.
+    let mut written: u64 = 0;
 
     for i in 0..frames {
         if i % 24 == 0 {
@@ -189,30 +207,56 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         if stdin.write_all(raster.data()).is_err() {
             break;
         }
+        written += 1;
     }
 
     drop(stdin);
+    // Cancelar no espera el flush de x264: el archivo se descarta igual, y
+    // matar el proceso devuelve el control casi al instante.
+    if cancelled {
+        let _ = child.kill();
+    }
+
     let output = child
         .wait_with_output()
         .map_err(|e| RenderError::FfmpegFailed(e.to_string()))?;
+    let stderr = stderr_thread
+        .and_then(|t| t.join().ok())
+        .unwrap_or_default();
 
     if cancelled {
-        let _ = std::fs::remove_file(job.out);
+        remove_partial(job.out);
         return Err(RenderError::Cancelled);
     }
 
     if !output.status.success() {
+        // Un MP4 a medias que no se reproduce es peor que ningún archivo:
+        // en todo camino de error se limpia el destino.
+        remove_partial(job.out);
         return Err(RenderError::FfmpegFailed(
-            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+            String::from_utf8_lossy(&stderr).trim().to_string(),
         ));
     }
 
     if let Some(report) = job.progress {
-        report(frames, frames);
+        report(written, frames);
     }
 
     Ok(RenderStats {
-        frames,
+        frames: written,
         elapsed_s: start.elapsed().as_secs_f64(),
     })
+}
+
+/// Borra el archivo a medias, con reintentos: en Windows, un antivirus o el
+/// explorador con el archivo en vista pueden retenerlo un instante.
+fn remove_partial(path: &Path) {
+    for attempt in 0..3 {
+        if std::fs::remove_file(path).is_ok() {
+            return;
+        }
+        if attempt < 2 {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
 }
