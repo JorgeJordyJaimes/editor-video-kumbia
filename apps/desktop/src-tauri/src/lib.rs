@@ -139,6 +139,8 @@ struct ProjectView {
     marks_ms: Vec<i64>,
     /// Región del logo en la plantilla, en coordenadas 0–1, para poder moverla.
     wordmark: RegionBox,
+    /// Aviso sobre el proyecto guardado junto al audio, si no se pudo leer.
+    sidecar_warning: Option<String>,
 }
 
 /// Caja normalizada de un elemento de la plantilla.
@@ -154,7 +156,11 @@ struct RegionBox {
 #[derive(Serialize)]
 struct ClipSummary {
     out: String,
+    /// Fotogramas realmente escritos. Puede ser menor que `frames_expected`
+    /// si el audio termina antes que el rango pedido (`-shortest`).
     frames: u64,
+    /// Fotogramas que se pidieron. Sirve para avisar el recorte.
+    frames_expected: u64,
     elapsed_s: f64,
     fps: f64,
     size_bytes: u64,
@@ -171,17 +177,47 @@ fn project_path(audio: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(format!("{audio}.kumbia.json"))
 }
 
-fn load_project(audio: &str, info: &AudioInfo) -> ProjectFile {
+/// Proyecto guardado, o el motivo por el que no se pudo leer.
+///
+/// Un sidecar dañado **no** se silencia: se avisa y se respalda antes de que
+/// el próximo autoguardado lo pise, porque pisarlo destruiría lo único
+/// recuperable que queda.
+fn load_project(audio: &str, info: &AudioInfo) -> (ProjectFile, Option<String>) {
     let fallback = ProjectFile {
         schema: 1,
         meta: info.meta(),
         params: Params::default(),
         fps: 30,
     };
-    let Ok(raw) = std::fs::read_to_string(project_path(audio)) else {
-        return fallback;
+    let path = project_path(audio);
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return (fallback, None);
     };
-    serde_json::from_str(&raw).unwrap_or(fallback)
+    match serde_json::from_str::<ProjectFile>(&raw) {
+        Ok(file) if file.schema == 1 => (file, None),
+        Ok(_) => {
+            let _ = std::fs::copy(&path, path.with_extension("bak"));
+            let bak = path.with_extension("bak").display().to_string();
+            (
+                fallback,
+                Some(format!(
+                    "El proyecto guardado junto al audio es de una versión que esta \
+                     app no conoce; se usaron los tags. Hay una copia en {bak}."
+                )),
+            )
+        }
+        Err(_) => {
+            let _ = std::fs::copy(&path, path.with_extension("bak"));
+            let bak = path.with_extension("bak").display().to_string();
+            (
+                fallback,
+                Some(format!(
+                    "El proyecto guardado junto al audio está dañado; se usaron los \
+                     tags. Hay una copia en {bak}."
+                )),
+            )
+        }
+    }
 }
 
 fn resolve_template_id(params: &Params) -> &str {
@@ -247,6 +283,10 @@ fn parse_template(params: &Params) -> Result<Template, String> {
 /// con los parámetros actuales y el ajuste se aplica al reparsear la plantilla.
 #[tauri::command]
 fn set_wordmark(template: String, x: f32, y: f32) -> Result<(), String> {
+    // Las coordenadas llegan por IPC: se acotan al cuadro para que un valor
+    // fuera de rango no pueda fijar el logo fuera del lienzo.
+    let x = x.clamp(0.0, 1.0);
+    let y = y.clamp(0.0, 1.0);
     let mut map = load_overrides();
     map.insert(template, WordmarkPos { x, y });
 
@@ -338,7 +378,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
 
         let text = info.lrc.clone().unwrap_or_default();
         let doc = lrc::parse(&text);
-        let saved = load_project(&path, &info);
+        let (saved, sidecar_warning) = load_project(&path, &info);
         let template = parse_template(&saved.params)?;
         let peaks =
             kumbia_render::waveform::analyze(std::path::Path::new(&path), 220).unwrap_or_default();
@@ -386,8 +426,19 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             wordmark: template
                 .regions
                 .get("wordmark")
-                .map(|r| RegionBox { x: r.x, y: r.y, w: r.w, h: r.h })
-                .unwrap_or(RegionBox { x: 0.895, y: 0.065, w: 0.06, h: 0.095 }),
+                .map(|r| RegionBox {
+                    x: r.x,
+                    y: r.y,
+                    w: r.w,
+                    h: r.h,
+                })
+                .unwrap_or(RegionBox {
+                    x: 0.895,
+                    y: 0.065,
+                    w: 0.06,
+                    h: 0.095,
+                }),
+            sidecar_warning,
         };
 
         let mut slot = session_lock.lock().map_err(|e| e.to_string())?;
@@ -421,6 +472,10 @@ async fn preview_frame(
     tauri::async_runtime::spawn_blocking(move || -> Result<tauri::ipc::Response, String> {
         let mut slot = session_lock.lock().map_err(|e| e.to_string())?;
         let session = slot.as_mut().ok_or("no hay canción abierta")?;
+
+        // El instante llega por IPC y puede ser cualquier i64: sin acotarlo,
+        // un valor extremo entraba a la aritmética de composición.
+        let t_ms = t_ms.max(0);
 
         // La previsualización se ajusta al tamaño real que ocupa en pantalla: si el
         // usuario maximiza, se recompone a más resolución en vez de estirar un PNG
@@ -480,6 +535,9 @@ async fn apply_params(
             session.preview_width,
         )?;
 
+        // El fps llega por IPC y del sidecar: sin cota, un valor disparado
+        // haría un render de billones de fotogramas.
+        let fps = fps.clamp(1, 240);
         session.params = params.clone();
         session.meta = meta.clone();
         session.fps = fps;
@@ -562,6 +620,13 @@ async fn export_clip(
         },
     );
 
+    // Cota defensiva: el fps puede venir de un sidecar editado a mano y sin
+    // ella el bucle de fotogramas se vuelve de facto infinito.
+    let fps = fps.clamp(1, 240);
+    let from_ms = (from_s * 1000.0) as i64;
+    let to_ms = from_ms + (seconds * 1000.0) as i64;
+    let frames_expected = ((to_ms - from_ms) as u128 * fps as u128 / 1000) as u64;
+
     let cancel = Arc::clone(&state.cancel);
     cancel.store(false, Ordering::Relaxed);
 
@@ -570,7 +635,6 @@ async fn export_clip(
         let skin = Skin::embedded_for(&template.id);
         let spec = export_spec(&params.format, fps);
 
-        let from_ms = (from_s * 1000.0) as i64;
         let job = kumbia_render::RenderJob {
             audio: std::path::Path::new(&audio),
             lyrics: &doc,
@@ -578,7 +642,7 @@ async fn export_clip(
             spec,
             audio_duration_ms: info.duration_ms,
             from_ms,
-            to_ms: from_ms + (seconds * 1000.0) as i64,
+            to_ms,
             bpm: meta.bpm.or(info.bpm),
             meta: &meta,
             artwork: info.artwork.as_deref(),
@@ -596,6 +660,7 @@ async fn export_clip(
         Ok(ClipSummary {
             out: out_clone,
             frames: stats.frames,
+            frames_expected,
             elapsed_s: stats.elapsed_s,
             fps: stats.fps(),
             size_bytes,
@@ -785,8 +850,42 @@ mod tests {
             title: Some("Los obreros".into()),
             artist: Some("Grupo Celeste".into()),
         };
-        let loaded = load_project("no-existe-este-archivo.mp3", &info);
+        let (loaded, warning) = load_project("no-existe-este-archivo.mp3", &info);
         assert_eq!(loaded.meta.title.as_deref(), Some("Los obreros"));
         assert_eq!(loaded.fps, 30);
+        assert!(warning.is_none());
+    }
+
+    #[test]
+    fn sidecar_corrupto_avisa_y_se_respalda_antes_de_pisarlo() {
+        let dir = std::env::temp_dir();
+        let audio = dir.join(format!("kumbia-test-{}.mp3", std::process::id()));
+        let audio = audio.to_str().unwrap();
+        let sidecar = project_path(audio);
+        std::fs::write(&sidecar, "{ esto no es json").unwrap();
+
+        let info = AudioInfo {
+            lrc: None,
+            container: kumbia_tags::Container::Mp3,
+            duration_ms: 120_000,
+            bpm: None,
+            album: None,
+            year: None,
+            label: None,
+            catalog: None,
+            artwork: None,
+            title: Some("Título del tag".into()),
+            artist: None,
+        };
+
+        let (loaded, warning) = load_project(audio, &info);
+        // Se avisó y se usaron los tags…
+        assert!(warning.is_some());
+        assert_eq!(loaded.meta.title.as_deref(), Some("Título del tag"));
+        // …pero el original dañado sobrevive en el respaldo.
+        assert!(sidecar.with_extension("bak").exists());
+
+        std::fs::remove_file(&sidecar).ok();
+        std::fs::remove_file(sidecar.with_extension("bak")).ok();
     }
 }

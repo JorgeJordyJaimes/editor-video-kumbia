@@ -2,6 +2,7 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 type Meta = {
   title: string | null;
@@ -51,11 +52,13 @@ type ProjectView = {
   audio_bpm: number | null;
   marks_ms: number[];
   wordmark: { x: number; y: number; w: number; h: number };
+  sidecar_warning: string | null;
 };
 
 type ClipSummary = {
   out: string;
   frames: number;
+  frames_expected: number;
   elapsed_s: number;
   fps: number;
   size_bytes: number;
@@ -217,36 +220,40 @@ function scheduleSave() {
   if (!project) return;
   syncFormatUi();
   if (saving !== null) window.clearTimeout(saving);
-  saving = window.setTimeout(async () => {
+  saving = window.setTimeout(() => {
     saving = null;
-    if (!project) return;
-    const params: Params = {
-      ficha: el.pFicha.value,
-      artwork: el.pArtwork.value,
-      format: el.pFormat.value,
-      template: el.pTemplate.value || null,
-      font: el.pFont.value,
-      lyric_style: el.pStyle.value,
-      palette: el.pPalette.value,
-      underline: el.pUnderline.value,
-    };
-    const meta = readMeta();
-    const fps = Number(el.pFps.value);
-    try {
-      await invoke("apply_params", {
-        params,
-        meta,
-        fps,
-      });
-      project.params = params;
-      project.meta = meta;
-      project.fps = fps;
-      await requestFrame(Number(el.scrub.value), true);
-      setStatus("Guardado.", "ok");
-    } catch (e) {
-      setStatus(`Error al guardar: ${e}`, "error");
-    }
+    void saveNow();
   }, 400);
+}
+
+/** Guarda el proyecto ya mismo. Nunca lanza: el error va a la barra de estado. */
+async function saveNow() {
+  if (!project) return;
+  const params: Params = currentParams();
+  const meta = readMeta();
+  const fps = Number(el.pFps.value);
+  try {
+    await invoke("apply_params", {
+      params,
+      meta,
+      fps,
+    });
+    project.params = params;
+    project.meta = meta;
+    project.fps = fps;
+    await requestFrame(Number(el.scrub.value), true);
+    setStatus("Guardado.", "ok");
+  } catch (e) {
+    setStatus(`Error al guardar: ${e}`, "error");
+  }
+}
+
+/** Guarda ya mismo si hay una escritura pendiente, antes de exportar o cerrar. */
+async function flushSave() {
+  if (saving === null) return;
+  window.clearTimeout(saving);
+  saving = null;
+  await saveNow();
 }
 
 function readMeta(): Meta {
@@ -298,6 +305,14 @@ function stopPlayback() {
   void requestFrame(Number(el.scrub.value));
 }
 
+let scrubbing = false;
+el.scrub.addEventListener("pointerdown", () => {
+  scrubbing = true;
+});
+window.addEventListener("pointerup", () => {
+  scrubbing = false;
+});
+
 function startPlayback() {
   if (!project) return;
   if (Number(el.scrub.value) >= project.duration_ms - 100) {
@@ -324,7 +339,11 @@ function startPlayback() {
       stopPlayback();
     }
 
-    el.scrub.value = String(Math.round(t));
+    // Mientras el usuario arrastra el deslizador, el pulso no le pisa el valor
+    // al cursor: la posición la manda su dedo, no el reloj.
+    if (!scrubbing) {
+      el.scrub.value = String(Math.round(t));
+    }
     el.time.textContent = mmss(t);
     void requestFrame(t);
 
@@ -343,11 +362,17 @@ audio.addEventListener("ended", () => stopPlayback());
 // --- eventos --------------------------------------------------------------
 
 el.pick.addEventListener("click", async () => {
-  const path = await open({
-    multiple: false,
-    directory: false,
-    filters: [{ name: "Audio", extensions: ["mp3", "flac", "m4a", "wav"] }],
-  });
+  let path: unknown;
+  try {
+    path = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: "Audio", extensions: ["mp3", "flac", "m4a", "wav"] }],
+    });
+  } catch (e) {
+    setStatus(`No se pudo abrir el diálogo de archivo: ${e}`, "error");
+    return;
+  }
   if (typeof path !== "string") return;
 
   stopPlayback();
@@ -399,10 +424,16 @@ el.pick.addEventListener("click", async () => {
     el.time.textContent = mmss(start);
 
     await requestFrame(start);
-    setStatus(
-      `${view.synced} de ${view.verses} versos sincronizados, ${view.stanzas} estrofas.`,
-      "ok",
-    );
+    if (view.sidecar_warning) {
+      // El proyecto guardado junto al audio no se pudo leer: avisa en la
+      // barra de estado (hay una copia .bak resguardada por el backend).
+      setStatus(view.sidecar_warning, "error");
+    } else {
+      setStatus(
+        `${view.synced} de ${view.verses} versos sincronizados, ${view.stanzas} estrofas.`,
+        "ok",
+      );
+    }
   } catch (e) {
     el.empty.textContent = "No se pudo abrir";
     el.empty.classList.remove("hidden");
@@ -452,6 +483,10 @@ window.addEventListener("resize", () => {
 el.export.addEventListener("click", async () => {
   if (!project || exporting) return;
 
+  // Lo editado en los últimos 400 ms todavía no está guardado: sin este
+  // flush, el MP4 salía con la configuración anterior sin que nadie avisara.
+  await flushSave();
+
   const fromS = Number(el.from.value);
   const toS = Number(el.to.value);
   if (!Number.isFinite(fromS) || !Number.isFinite(toS) || fromS < 0) {
@@ -465,10 +500,16 @@ el.export.addEventListener("click", async () => {
   }
 
   const base = (project.meta.title ?? project.title ?? "clip").replace(/[\\/:*?"<>|]/g, "_");
-  const out = await save({
-    defaultPath: `${base}.mp4`,
-    filters: [{ name: "Video", extensions: ["mp4"] }],
-  });
+  let out: string | null = null;
+  try {
+    out = await save({
+      defaultPath: `${base}.mp4`,
+      filters: [{ name: "Video", extensions: ["mp4"] }],
+    });
+  } catch (e) {
+    setStatus(`No se pudo abrir el diálogo de guardado: ${e}`, "error");
+    return;
+  }
   if (!out) return;
 
   stopPlayback();
@@ -489,11 +530,21 @@ el.export.addEventListener("click", async () => {
     lastOut = clip.out;
     el.open.classList.remove("hidden");
     el.progress.style.width = "100%";
-    setStatus(
-      `Listo: ${clip.frames} fotogramas en ${clip.elapsed_s.toFixed(1)} s ` +
-        `(${clip.fps.toFixed(0)} fps), ${kb(clip.size_bytes)}.`,
-      "ok",
-    );
+    // Si el audio termina antes que el rango pedido, FFmpeg corta ahí
+    // (`-shortest`): el video es válido pero más corto, y hay que decirlo
+    // en vez de reportar como éxito el total pedido.
+    const truncated = clip.frames < clip.frames_expected;
+    const detail =
+      `${clip.frames} fotogramas en ${clip.elapsed_s.toFixed(1)} s ` +
+      `(${clip.fps.toFixed(0)} fps), ${kb(clip.size_bytes)}.`;
+    if (truncated) {
+      setStatus(
+        `Listo, pero el audio termina antes: ${detail} — se pidieron ${clip.frames_expected}.`,
+        "info",
+      );
+    } else {
+      setStatus(`Listo: ${detail}`, "ok");
+    }
   } catch (e) {
     setStatus(`Error: ${e}`, "error");
     el.progress.style.width = "0%";
@@ -506,24 +557,39 @@ el.export.addEventListener("click", async () => {
 });
 
 el.cancel.addEventListener("click", async () => {
-  await invoke("cancel_export");
-  setStatus("Cancelando…");
+  try {
+    await invoke("cancel_export");
+    setStatus("Cancelando…");
+  } catch (e) {
+    setStatus(`No se pudo cancelar: ${e}`, "error");
+  }
 });
 
 el.open.addEventListener("click", async () => {
-  if (lastOut) await openPath(lastOut);
+  if (!lastOut) return;
+  try {
+    await openPath(lastOut);
+  } catch (e) {
+    setStatus(`No se pudo abrir el video: ${e}`, "error");
+  }
 });
 
-listen<{ done: number; total: number }>("export-progress", (event) => {
+void listen<{ done: number; total: number }>("export-progress", (event) => {
   if (!exporting) return;
   const { done, total } = event.payload;
   const pct = total > 0 ? (done / total) * 100 : 0;
   el.progress.style.width = `${pct.toFixed(1)}%`;
   setStatus(`Renderizando… ${pct.toFixed(0)} %`);
+}).catch(() => {
+  // Sin el canal de progreso el render igual avisa al terminar; no se
+  // interrumpe nada por no poder dibujar la barra.
 });
 
 window.addEventListener("keydown", (event) => {
   if (event.code !== "Space" || !project) return;
+  // Mantener la tecla pulsada no debe alternar play/pause al ritmo del
+  // autorepeat del teclado, con el audio entrecortándose.
+  if (event.repeat) return;
 
   const target = event.target as HTMLElement | null;
   const tag = target?.tagName ?? "";
@@ -642,7 +708,11 @@ const lintTitle = document.getElementById("lint-title");
 const lintClose = document.getElementById("lint-close");
 
 function closeLint() {
-  lintPanel?.classList.add("hidden");
+  // Cierre nativo del <dialog>. Antes se añadía una clase `hidden` y nunca se
+  // llamaba a close(): el botón y Escape dejaban el diálogo invisible pero con
+  // el foco atrapado, y el clic en el fondo lo dejaba abierto para que el
+  // próximo showModal() lanzara InvalidStateError.
+  lintPanel?.close();
 }
 
 function seekTo(ms: number) {
@@ -766,13 +836,19 @@ const logoHandle = document.getElementById("logo-handle") as HTMLDivElement | nu
 let adjustingLogo = false;
 let drag: { x: number; y: number; left: number; top: number } | null = null;
 
-function currentParams() {
+function currentParams(): Params {
+  // Debe llevar TODOS los campos de Params: el backend rellena los que falten
+  // con sus valores por defecto y los persiste en el sidecar. Enviarlo
+  // parcial hacía que mover el logo restableciera estilo, paleta y subrayado.
   return {
     ficha: el.pFicha.value,
     artwork: el.pArtwork.value,
     format: el.pFormat.value,
-    template: el.pTemplate.value,
+    template: el.pTemplate.value || null,
     font: el.pFont.value,
+    lyric_style: el.pStyle.value,
+    palette: el.pPalette.value,
+    underline: el.pUnderline.value,
   };
 }
 
@@ -850,4 +926,17 @@ logoHandle?.addEventListener("pointerup", async (event) => {
 
 window.addEventListener("resize", () => {
   if (adjustingLogo) placeHandle();
+});
+
+// Al cerrar la ventana no se pierde la última edición: si hay una escritura
+// pendiente (los 400 ms del autoguardado), se guarda antes de cerrar.
+const win = getCurrentWindow();
+void win.onCloseRequested((event) => {
+  if (saving === null) return;
+  event.preventDefault();
+  window.clearTimeout(saving);
+  saving = null;
+  void saveNow().then(() => {
+    void win.close();
+  });
 });
