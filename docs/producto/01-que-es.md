@@ -9,7 +9,7 @@ Una aplicación de escritorio para Windows que convierte **una canción con su l
 
 ## Qué es
 
-- Un **renderizador de plantillas**. Entra un audio con su LRC, salen fotogramas y un MP4. El usuario elige canción, plantilla y unos pocos parámetros; el motor dibuja el resto.
+- Un **renderizador de plantillas**. Entra un audio con su LRC —o con una letra manual creada en la app—, salen fotogramas y un MP4. El usuario elige canción, plantilla y unos pocos parámetros; el motor dibuja el resto.
 - Un **motor determinista**. Mismo proyecto + misma versión = mismo video. Las fuentes viajan empaquetadas y no hay reloj, azar ni rutas absolutas en la composición.
 - Una **herramienta personal**. Un usuario principal (el dueño del canal) y, ocasionalmente, un colaborador que arma videos desde cero en su máquina.
 - Un programa **local**. Sin cuentas, sin telemetría, sin suscripciones y sin subir el audio a ninguna parte.
@@ -17,10 +17,10 @@ Una aplicación de escritorio para Windows que convierte **una canción con su l
 ## Qué no es
 
 - **No es un editor de video.** No hay timeline libre, ni tijeras, ni efectos por clip, ni capas manuales. La estructura la decide la plantilla.
-- **No es un editor de letras.** El LRC se escribe en KumbiaTag; esta app lo importa y **nunca inventa tiempos**.
+- **No es un editor de letras completo.** Importa el LRC del tag y, si falta, permite escribir una letra manual con sus tiempos; **nunca inventa tiempos** ni reescribe el audio.
 - **No es una app de catálogo.** No gestiona una biblioteca de miles de temas: trabaja de una canción a la vez.
 - **No es multiplataforma ni 4K.** Solo Windows 11 x64, 1080p. Ver [03 · Entorno](03-entorno-y-equipos.md).
-- **No escribe en los archivos de música.** El audio y sus etiquetas se leen; la escritura de tags existe como capacidad de la capa `kumbia-tags`, pero no está implementada ni expuesta. Ver [23 · Integridad](../arquitectura/23-integridad-y-errores.md).
+- **No escribe en los archivos de música.** El audio y sus etiquetas se leen; la letra manual vive en el sidecar. La escritura de tags existe como capacidad de la capa `kumbia-tags`, pero no está implementada ni expuesta. Ver [23 · Integridad](../arquitectura/23-integridad-y-errores.md).
 
 ## Usuario y salidas
 

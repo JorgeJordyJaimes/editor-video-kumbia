@@ -184,6 +184,15 @@
 - Conserva canción, letra, formato y diseño. Borra solo la posición manual del logo de la plantilla actual.
 - 111 pruebas de workspace y 11 de app.
 
+## 2026-11-29 — Letra manual y editor de tiempos
+
+- Nuevo botón **Letra…** y editor modal para audios sin letra: pegar/cargar texto, preparar líneas, reproducir y **Marcar línea** con el reloj de audio.
+- Edición completa: deshacer la última marca, ajustar ±50 ms, borrar/insertar líneas, exportar e importar `.lrc`.
+- El sidecar pasa a **esquema 2** con `manual_lyrics` y `lyrics_source`; los sidecars v1 siguen abriendo.
+- Se puede alternar entre la letra del tag y la manual sin borrar ninguna; el audio y sus tags no se tocan.
+- Exportar se habilita cuando hay al menos una línea con tiempo. 111 pruebas de workspace y 16 de app.
+- Verificado con la app real: abrir un MP3 sin letra, guardar tres líneas, reabrir y exportar un clip de 2 s.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

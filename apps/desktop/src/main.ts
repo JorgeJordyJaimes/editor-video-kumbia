@@ -65,6 +65,18 @@ type FontOption = { id: string; label: string };
 type FontCatalog = { bundled: FontOption[]; system: string[] };
 
 type RegionBox = { x: number; y: number; w: number; h: number };
+type EditorLine = { text: string; start_ms: number | null; blank: boolean };
+type LyricsState = {
+  lines: EditorLine[];
+  lyrics: string;
+  source: "tag" | "manual";
+  has_tag: boolean;
+  has_manual: boolean;
+  verses: number;
+  synced: number;
+  stanzas: number;
+  first_line: string | null;
+};
 type ApplyResult = { wordmark: RegionBox; warnings: string[] };
 type ResetResult = {
   meta: Meta;
@@ -89,6 +101,9 @@ type ProjectView = {
   params: Params;
   fps: number;
   audio_bpm: number | null;
+  lyrics_source: "tag" | "manual";
+  has_tag_lyrics: boolean;
+  has_manual_lyrics: boolean;
   marks_ms: number[];
   wordmark: { x: number; y: number; w: number; h: number };
   sidecar_warning: string | null;
@@ -109,6 +124,26 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const el = {
   pick: $<HTMLButtonElement>("pick"),
   reset: $<HTMLButtonElement>("reset-defaults"),
+  lyricsOpen: $<HTMLButtonElement>("lyrics-open"),
+  lyricsModal: $<HTMLDivElement>("lyrics-modal"),
+  lyricsClose: $<HTMLButtonElement>("lyrics-close"),
+  lyricsSourceLabel: $<HTMLSpanElement>("lyrics-source-label"),
+  lyricsTextarea: $<HTMLTextAreaElement>("lyrics-textarea"),
+  lyricsPrepare: $<HTMLButtonElement>("lyrics-prepare"),
+  lyricsLoad: $<HTMLButtonElement>("lyrics-load"),
+  lyricsExport: $<HTMLButtonElement>("lyrics-export"),
+  lyricsUseTag: $<HTMLButtonElement>("lyrics-use-tag"),
+  lyricsUseManual: $<HTMLButtonElement>("lyrics-use-manual"),
+  lyricsEditStatus: $<HTMLParagraphElement>("lyrics-edit-status"),
+  lyricsPlay: $<HTMLButtonElement>("lyrics-play"),
+  lyricsTime: $<HTMLSpanElement>("lyrics-time"),
+  lyricsMark: $<HTMLButtonElement>("lyrics-mark"),
+  lyricsUndo: $<HTMLButtonElement>("lyrics-undo"),
+  lyricsHint: $<HTMLParagraphElement>("lyrics-hint"),
+  lyricsLines: $<HTMLDivElement>("lyrics-lines"),
+  lyricsAdd: $<HTMLButtonElement>("lyrics-add"),
+  lyricsSave: $<HTMLButtonElement>("lyrics-save"),
+  lyricsStatus: $<HTMLParagraphElement>("lyrics-status"),
   file: $<HTMLSpanElement>("file"),
   banner: $<HTMLDivElement>("env-banner"),
   preview: $<HTMLImageElement>("preview"),
@@ -178,6 +213,17 @@ let playing = false;
 let lastFrameUrl: string | null = null;
 let ffmpegOk = true;
 
+let editorLines: EditorLine[] = [];
+let editorSource: "tag" | "manual" = "tag";
+let editorHasTag = false;
+let editorHasManual = false;
+let editorCurrent = -1;
+let markHistory: number[] = [];
+let lyricsDirty = false;
+let lyricsTimer: number | null = null;
+let lyricsSaveChain: Promise<void> = Promise.resolve();
+let lyricsClock: number | null = null;
+
 const mmss = (ms: number) => {
   const total = Math.floor(Math.max(0, ms) / 1000);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
@@ -203,6 +249,11 @@ const kb = (bytes: number) =>
 function setStatus(text: string, kind: "info" | "error" | "ok" = "info") {
   el.status.textContent = text;
   el.status.dataset.kind = kind;
+}
+
+function updateExportEnabled() {
+  el.export.disabled =
+    !project || !project.has_lyrics || project.synced === 0 || !ffmpegOk;
 }
 
 /** Ancho real de la previsualización en píxeles de pantalla. */
@@ -590,15 +641,20 @@ el.pick.addEventListener("click", async () => {
 
     el.play.disabled = false;
     el.reset.disabled = false;
-    el.export.disabled = !view.has_lyrics || !ffmpegOk;
+    el.lyricsOpen.disabled = false;
+    updateExportEnabled();
 
     // Fuente de audio de la previsualización.
     audio.src = convertFileSrc(path);
 
     if (!view.has_lyrics) {
-      el.empty.textContent = "Ese archivo no tiene letra en el tag";
+      el.scrub.value = "0";
+      audio.currentTime = 0;
+      updateTime(0);
+      el.empty.textContent =
+        "Este audio no tiene letra. Usa «Letra…» para escribirla y sincronizarla.";
       el.empty.classList.remove("hidden");
-      setStatus("El archivo no tiene letra sincronizada.", "error");
+      setStatus("El archivo no tiene letra: puedes escribirla en «Letra…».", "info");
       return;
     }
 
@@ -812,6 +868,7 @@ el.export.addEventListener("click", async () => {
   exporting = true;
   el.pick.disabled = true;
   el.reset.disabled = true;
+  el.lyricsOpen.disabled = true;
   el.export.disabled = true;
   el.cancel.classList.remove("hidden");
   el.open.classList.add("hidden");
@@ -853,7 +910,8 @@ el.export.addEventListener("click", async () => {
     exporting = false;
     el.pick.disabled = false;
     el.reset.disabled = !project;
-    el.export.disabled = !project || !project.has_lyrics || !ffmpegOk;
+    el.lyricsOpen.disabled = !project;
+    updateExportEnabled();
     el.cancel.classList.add("hidden");
   }
 });
@@ -888,6 +946,7 @@ void listen<{ done: number; total: number }>("export-progress", (event) => {
 });
 
 window.addEventListener("keydown", (event) => {
+  if (!el.lyricsModal.classList.contains("hidden")) return;
   if (event.code !== "Space" || !project) return;
   // Mantener la tecla pulsada no debe alternar play/pause al ritmo del
   // autorepeat del teclado, con el audio entrecortándose.
@@ -1172,6 +1231,511 @@ logoHandle?.addEventListener("pointerup", async (event) => {
 
 window.addEventListener("resize", () => {
   if (adjustingLogo) placeHandle();
+});
+
+// --- editor de letra --------------------------------------------------------
+
+function mmssPrecise(ms: number): string {
+  const value = Math.max(0, Math.round(ms));
+  const total = Math.floor(value / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}.${String(
+    Math.floor((value % 1000) / 10),
+  ).padStart(2, "0")}`;
+}
+
+function setLyricsStatus(text: string, kind: "info" | "error" | "ok" = "info") {
+  el.lyricsStatus.textContent = text;
+  el.lyricsStatus.dataset.kind = kind;
+}
+
+function plainTextFromLines(lines: EditorLine[]): string {
+  return lines.map((line) => (line.blank ? "" : line.text)).join("\n");
+}
+
+function firstPendingIndex(): number {
+  const pending = editorLines.findIndex(
+    (line) => !line.blank && line.text.trim() !== "" && line.start_ms === null,
+  );
+  if (pending >= 0) return pending;
+  return editorLines.findIndex((line) => !line.blank && line.text.trim() !== "");
+}
+
+function nextTextIndex(from: number, step: 1 | -1): number {
+  let index = from + step;
+  while (index >= 0 && index < editorLines.length) {
+    if (!editorLines[index].blank && editorLines[index].text.trim() !== "") {
+      return index;
+    }
+    index += step;
+  }
+  return -1;
+}
+
+function updateLyricsAvailability() {
+  el.lyricsSourceLabel.textContent =
+    !editorHasTag && !editorHasManual
+      ? "Sin letra"
+      : editorSource === "manual"
+        ? "Letra manual"
+        : "Letra del audio";
+  el.lyricsUseTag.disabled = !editorHasTag || editorSource === "tag";
+  el.lyricsUseManual.disabled = !editorHasManual || editorSource === "manual";
+  el.lyricsMark.disabled = !project || editorCurrent < 0;
+  el.lyricsUndo.disabled = markHistory.length === 0;
+  el.lyricsExport.disabled = !editorLines.some(
+    (line) => !line.blank && line.text.trim() !== "",
+  );
+  el.lyricsAdd.disabled = !project;
+  el.lyricsSave.disabled = !project;
+}
+
+function updateLyricsHint() {
+  if (editorLines.length === 0) {
+    el.lyricsHint.textContent = "Pega la letra y prepara las líneas para empezar.";
+    return;
+  }
+  if (editorCurrent < 0) {
+    el.lyricsHint.textContent =
+      "Todas las líneas están marcadas. Puedes ajustar un tiempo o elegir otra línea.";
+    return;
+  }
+  const line = editorLines[editorCurrent];
+  el.lyricsHint.textContent = `Siguiente: «${line?.text ?? ""}»`;
+}
+
+function renderEditorLines() {
+  el.lyricsLines.replaceChildren();
+  if (editorLines.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "note";
+    empty.textContent = "Todavía no hay líneas. Pega la letra y usa «Preparar líneas».";
+    el.lyricsLines.appendChild(empty);
+    updateLyricsHint();
+    updateLyricsAvailability();
+    return;
+  }
+
+  editorLines.forEach((line, index) => {
+    const row = document.createElement("div");
+    row.className = "lyric-row";
+    if (line.blank) row.classList.add("blank");
+    if (index === editorCurrent) row.classList.add("current");
+
+    const time = document.createElement("span");
+    time.className = "lyric-time";
+    time.textContent = line.start_ms === null ? "—" : mmssPrecise(line.start_ms);
+
+    if (line.blank) {
+      const label = document.createElement("em");
+      label.textContent = "separador / línea vacía";
+      const actions = document.createElement("div");
+      actions.className = "lyric-actions";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "✕";
+      remove.title = "Eliminar esta línea";
+      remove.addEventListener("click", () => {
+        editorLines.splice(index, 1);
+        editorCurrent = firstPendingIndex();
+        markHistory = [];
+        el.lyricsTextarea.value = plainTextFromLines(editorLines);
+        renderEditorLines();
+        void saveLyricsNow();
+      });
+      actions.appendChild(remove);
+      row.append(time, label, actions);
+      el.lyricsLines.appendChild(row);
+      return;
+    }
+
+    const input = document.createElement("input");
+    input.className = "lyric-text";
+    input.value = line.text;
+    input.setAttribute("aria-label", `Texto de la línea ${index + 1}`);
+    input.addEventListener("input", () => {
+      line.text = input.value;
+      el.lyricsTextarea.value = plainTextFromLines(editorLines);
+      updateLyricsHint();
+      scheduleLyricsSave();
+    });
+
+    const actions = document.createElement("div");
+    actions.className = "lyric-actions";
+
+    const seek = document.createElement("button");
+    seek.type = "button";
+    seek.textContent = "▶";
+    seek.title = "Ir a este tiempo";
+    seek.disabled = line.start_ms === null;
+    seek.addEventListener("click", () => {
+      editorCurrent = index;
+      if (line.start_ms !== null) seekEditor(line.start_ms);
+      renderEditorLines();
+    });
+
+    const earlier = document.createElement("button");
+    earlier.type = "button";
+    earlier.textContent = "−50";
+    earlier.title = "Adelantar 50 ms";
+    earlier.disabled = line.start_ms === null;
+    earlier.addEventListener("click", () => {
+      if (line.start_ms === null) return;
+      line.start_ms = Math.max(0, line.start_ms - 50);
+      editorCurrent = index;
+      renderEditorLines();
+      void saveLyricsNow();
+    });
+
+    const later = document.createElement("button");
+    later.type = "button";
+    later.textContent = "+50";
+    later.title = "Atrasar 50 ms";
+    later.disabled = line.start_ms === null;
+    later.addEventListener("click", () => {
+      if (line.start_ms === null) return;
+      const limit = project?.duration_ms ?? line.start_ms + 50;
+      line.start_ms = Math.min(limit, line.start_ms + 50);
+      editorCurrent = index;
+      renderEditorLines();
+      void saveLyricsNow();
+    });
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "✕";
+    remove.title = "Eliminar esta línea";
+    remove.addEventListener("click", () => {
+      editorLines.splice(index, 1);
+      editorCurrent = firstPendingIndex();
+      markHistory = [];
+      el.lyricsTextarea.value = plainTextFromLines(editorLines);
+      renderEditorLines();
+      void saveLyricsNow();
+    });
+
+    actions.append(seek, earlier, later, remove);
+    row.append(time, input, actions);
+    row.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement;
+      if (target.tagName === "INPUT" || target.tagName === "BUTTON") return;
+      editorCurrent = index;
+      renderEditorLines();
+    });
+    el.lyricsLines.appendChild(row);
+  });
+
+  const current = el.lyricsLines.querySelector<HTMLElement>(".lyric-row.current");
+  current?.scrollIntoView({ block: "nearest" });
+  updateLyricsHint();
+  updateLyricsAvailability();
+}
+
+function editorTimeMs(): number {
+  if (!audio.paused && audio.readyState >= 2) return audio.currentTime * 1000;
+  return Number(el.scrub.value);
+}
+
+function seekEditor(ms: number) {
+  if (!project) return;
+  const t = Math.max(0, Math.min(project.duration_ms, ms));
+  audio.currentTime = t / 1000;
+  el.scrub.value = String(Math.round(t));
+  updateTime(t);
+  el.lyricsTime.textContent = mmssPrecise(t);
+  void requestFrame(t, true);
+}
+
+function applyLyricsState(state: LyricsState, resetText = true) {
+  editorLines = state.lines.map((line) => ({ ...line }));
+  editorSource = state.source;
+  editorHasTag = state.has_tag;
+  editorHasManual = state.has_manual;
+  editorCurrent = firstPendingIndex();
+  markHistory = [];
+  if (resetText) el.lyricsTextarea.value = plainTextFromLines(editorLines);
+  if (project) {
+    project.has_lyrics = state.verses > 0;
+    project.synced = state.synced;
+    project.stanzas = state.stanzas;
+    project.first_line = state.first_line;
+    project.lyrics_source = state.source;
+    project.has_tag_lyrics = state.has_tag;
+    project.has_manual_lyrics = state.has_manual;
+  }
+  updateExportEnabled();
+  renderEditorLines();
+  updateLyricsAvailability();
+}
+
+function scheduleLyricsSave() {
+  if (!project) return;
+  lyricsDirty = true;
+  el.lyricsEditStatus.textContent = "Cambios sin guardar…";
+  if (lyricsTimer !== null) window.clearTimeout(lyricsTimer);
+  lyricsTimer = window.setTimeout(() => {
+    lyricsTimer = null;
+    void saveLyricsNow();
+  }, 250);
+}
+
+function saveLyricsNow(): Promise<void> {
+  const current = project;
+  if (!current) return Promise.resolve();
+  if (lyricsTimer !== null) {
+    window.clearTimeout(lyricsTimer);
+    lyricsTimer = null;
+  }
+  lyricsDirty = false;
+  const snapshot = editorLines.map((line) => ({ ...line }));
+  const task = lyricsSaveChain.then(async () => {
+    try {
+      const state = await invoke<LyricsState>("apply_manual_lyrics", {
+        lines: snapshot,
+      });
+      editorSource = state.source;
+      editorHasTag = state.has_tag;
+      editorHasManual = state.has_manual;
+      current.has_lyrics = state.verses > 0;
+      current.synced = state.synced;
+      current.stanzas = state.stanzas;
+      current.first_line = state.first_line;
+      current.lyrics_source = state.source;
+      current.has_tag_lyrics = state.has_tag;
+      current.has_manual_lyrics = state.has_manual;
+      // Si se vació la letra manual, el backend cae a la del tag: mostrarla.
+      if (
+        !snapshot.some((line) => !line.blank && line.text.trim() !== "") &&
+        state.lines.length > 0
+      ) {
+        editorLines = state.lines.map((line) => ({ ...line }));
+        editorCurrent = firstPendingIndex();
+        el.lyricsTextarea.value = plainTextFromLines(editorLines);
+        renderEditorLines();
+      }
+      updateLyricsAvailability();
+      updateExportEnabled();
+      await requestFrame(Number(el.scrub.value), true);
+      el.lyricsEditStatus.textContent = "Guardado.";
+      setLyricsStatus("Letra guardada.", "ok");
+    } catch (e) {
+      lyricsDirty = true;
+      el.lyricsEditStatus.textContent = "Sin guardar.";
+      setLyricsStatus(`No se pudo guardar la letra: ${e}`, "error");
+    }
+  });
+  lyricsSaveChain = task;
+  return task;
+}
+
+async function prepareLyrics() {
+  setLyricsStatus("Leyendo líneas…");
+  try {
+    const parsed = await invoke<EditorLine[]>("parse_lyrics_text", {
+      text: el.lyricsTextarea.value,
+    });
+    // Conserva los tiempos de las líneas cuyo texto no cambió.
+    const previous = new Map<string, number[]>();
+    for (const line of editorLines) {
+      if (line.blank || line.start_ms === null || line.text.trim() === "") continue;
+      const queue = previous.get(line.text) ?? [];
+      queue.push(line.start_ms);
+      previous.set(line.text, queue);
+    }
+    editorLines = parsed.map((line) => {
+      if (line.blank) return { ...line };
+      const queue = previous.get(line.text);
+      return {
+        ...line,
+        start_ms: line.start_ms ?? (queue?.shift() ?? null),
+      };
+    });
+    editorCurrent = firstPendingIndex();
+    markHistory = [];
+    el.lyricsTextarea.value = plainTextFromLines(editorLines);
+    renderEditorLines();
+    updateLyricsAvailability();
+    const timed = editorLines.filter(
+      (line) => !line.blank && line.start_ms !== null,
+    ).length;
+    setLyricsStatus(
+      `${editorLines.filter((line) => !line.blank && line.text.trim() !== "").length} líneas, ${timed} con tiempo.`,
+      "ok",
+    );
+    await saveLyricsNow();
+  } catch (e) {
+    setLyricsStatus(`No se pudieron preparar las líneas: ${e}`, "error");
+  }
+}
+
+async function openLyricsEditor() {
+  if (!project) return;
+  el.lyricsModal.classList.remove("hidden");
+  setLyricsStatus("Cargando letra…");
+  el.lyricsEditStatus.textContent = "";
+  try {
+    const state = await invoke<LyricsState>("lyrics_state");
+    lyricsDirty = false;
+    applyLyricsState(state);
+    setLyricsStatus(
+      state.verses === 0
+        ? "Pega la letra y prepara las líneas."
+        : `${state.verses} versos, ${state.synced} con tiempo.`,
+      "info",
+    );
+  } catch (e) {
+    setLyricsStatus(`No se pudo cargar la letra: ${e}`, "error");
+  }
+
+  if (lyricsClock !== null) window.clearInterval(lyricsClock);
+  lyricsClock = window.setInterval(() => {
+    el.lyricsTime.textContent = mmssPrecise(editorTimeMs());
+    el.lyricsPlay.textContent = playing ? "❚❚" : "▶";
+  }, 100);
+
+  if (el.lyricsTextarea.value.trim() === "") el.lyricsTextarea.focus();
+  else el.lyricsMark.focus();
+}
+
+async function closeLyricsEditor() {
+  await lyricsSaveChain;
+  if (lyricsDirty) await saveLyricsNow();
+  if (lyricsDirty) return;
+  if (lyricsClock !== null) {
+    window.clearInterval(lyricsClock);
+    lyricsClock = null;
+  }
+  el.lyricsModal.classList.add("hidden");
+  await requestFrame(Number(el.scrub.value), true);
+}
+
+el.lyricsOpen.addEventListener("click", () => void openLyricsEditor());
+el.lyricsClose.addEventListener("click", () => void closeLyricsEditor());
+el.lyricsSave.addEventListener("click", () => void saveLyricsNow());
+el.lyricsPrepare.addEventListener("click", () => void prepareLyrics());
+
+el.lyricsLoad.addEventListener("click", async () => {
+  let path: unknown;
+  try {
+    path = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: "Letra LRC", extensions: ["lrc", "txt"] }],
+    });
+  } catch (e) {
+    setLyricsStatus(`No se pudo abrir el diálogo: ${e}`, "error");
+    return;
+  }
+  if (typeof path !== "string") return;
+  try {
+    el.lyricsTextarea.value = await invoke<string>("read_lrc_file", { path });
+    await prepareLyrics();
+  } catch (e) {
+    setLyricsStatus(`No se pudo leer el LRC: ${e}`, "error");
+  }
+});
+
+el.lyricsExport.addEventListener("click", async () => {
+  if (!project) return;
+  if (lyricsDirty) await saveLyricsNow();
+  if (lyricsDirty) return;
+  const base = (project.meta.title ?? project.title ?? "letra").replace(
+    /[\\/:*?"<>|]/g,
+    "_",
+  );
+  let path: string | null = null;
+  try {
+    path = await save({
+      defaultPath: `${base}.lrc`,
+      filters: [{ name: "Letra LRC", extensions: ["lrc"] }],
+    });
+  } catch (e) {
+    setLyricsStatus(`No se pudo abrir el diálogo: ${e}`, "error");
+    return;
+  }
+  if (!path) return;
+  try {
+    await invoke("export_lrc", { path });
+    setLyricsStatus(`LRC exportado en ${path}.`, "ok");
+  } catch (e) {
+    setLyricsStatus(`No se pudo exportar: ${e}`, "error");
+  }
+});
+
+async function switchLyricsSource(source: "tag" | "manual") {
+  if (lyricsDirty) await saveLyricsNow();
+  if (lyricsDirty) return;
+  try {
+    const state = await invoke<LyricsState>("set_lyrics_source", { source });
+    applyLyricsState(state);
+    await requestFrame(Number(el.scrub.value), true);
+    setLyricsStatus("Fuente de letra cambiada.", "ok");
+  } catch (e) {
+    setLyricsStatus(`No se pudo cambiar la letra: ${e}`, "error");
+  }
+}
+
+el.lyricsUseTag.addEventListener("click", () => void switchLyricsSource("tag"));
+el.lyricsUseManual.addEventListener("click", () =>
+  void switchLyricsSource("manual"),
+);
+
+el.lyricsPlay.addEventListener("click", () => {
+  if (playing) stopPlayback();
+  else startPlayback();
+  el.lyricsPlay.textContent = playing ? "❚❚" : "▶";
+});
+
+el.lyricsMark.addEventListener("click", () => {
+  if (!project) return;
+  if (editorCurrent < 0) editorCurrent = firstPendingIndex();
+  const line = editorLines[editorCurrent];
+  if (!line) {
+    setLyricsStatus("No quedan líneas por marcar.", "info");
+    return;
+  }
+  const at = Math.round(editorTimeMs());
+  line.start_ms = at;
+  markHistory.push(editorCurrent);
+  editorCurrent = nextTextIndex(editorCurrent, 1);
+  renderEditorLines();
+  updateLyricsAvailability();
+  void saveLyricsNow();
+  setLyricsStatus(`Línea marcada en ${mmssPrecise(at)}.`, "ok");
+});
+
+el.lyricsUndo.addEventListener("click", () => {
+  const index = markHistory.pop();
+  if (index === undefined) return;
+  editorLines[index].start_ms = null;
+  editorCurrent = index;
+  renderEditorLines();
+  updateLyricsAvailability();
+  void saveLyricsNow();
+  setLyricsStatus("Última marca deshecha.", "info");
+});
+
+el.lyricsAdd.addEventListener("click", () => {
+  if (!project) return;
+  const index = editorCurrent >= 0 ? editorCurrent + 1 : editorLines.length;
+  editorLines.splice(index, 0, {
+    text: "",
+    start_ms: null,
+    blank: false,
+  });
+  editorCurrent = index;
+  el.lyricsTextarea.value = plainTextFromLines(editorLines);
+  renderEditorLines();
+  updateLyricsAvailability();
+  scheduleLyricsSave();
+  const row = el.lyricsLines.children[index] as HTMLElement | undefined;
+  row?.querySelector<HTMLInputElement>(".lyric-text")?.focus();
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (el.lyricsModal.classList.contains("hidden")) return;
+  event.preventDefault();
+  void closeLyricsEditor();
 });
 
 // --- valores por defecto ----------------------------------------------------

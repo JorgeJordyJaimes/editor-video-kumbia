@@ -29,8 +29,9 @@
 | RF-12 | Entrada de línea: **fundido + desplazamiento ~200 ms**; la anterior sube y se atenúa. Fijo, no parámetro. | 1 | confirmado |
 | RF-13 | **Dos roles tipográficos**: display (título, artista, stickers) y letra (sin degradado ni rotación). Solo la línea activa lleva el tratamiento completo. | 1 | confirmado |
 | RF-14 | Exportar el timing editado de vuelta al archivo o a la app de metadatos, sin pérdida. | 4 | confirmado |
+| RF-44 | **Letra manual:** si el audio no trae tag, pegar o cargar la letra, marcar los inicios mientras suena, ajustar/deshacer tiempos, cambiar entre letra del tag y manual, y exportar el LRC. Se guarda en el sidecar; el audio no se toca. | 1 | confirmado |
 
-> RF-05 y RF-07 describen la capacidad completa del sistema. En la fase 1 la app **importa y lee**; no edita tiempos ni escribe tags. El detalle del contrato de lectura está en [12 · Contrato LRC](../especificacion/12-contrato-lrc.md).
+> RF-05 y RF-07 describen la capacidad completa del sistema. La app **importa y lee** tags, y desde RF-44 puede crear una letra manual en el sidecar; **no escribe tags**. El detalle del contrato de lectura y de la letra manual está en [12 · Contrato LRC](../especificacion/12-contrato-lrc.md).
 
 ## 3. Ficha y marca
 

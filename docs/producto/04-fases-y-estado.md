@@ -10,7 +10,9 @@
 - **Tema 16:9** (T1 y sus variantes).
 - **Short 9:16** (T3 y sus variantes).
 
-No entran en la fase 1: rockola, mix multicámara, detección automática de letra, edición de tiempos, escritura de tags ni 4K. Ver [54 · Alternativas evaluadas](../historial/54-alternativas-evaluadas.md) para el alcance decidido y [10 · Requerimientos](../especificacion/10-requerimientos-funcionales.md) para el detalle.
+No entran en la fase 1: rockola, mix multicámara, detección automática de letra, escritura de tags ni 4K. Ver [54 · Alternativas evaluadas](../historial/54-alternativas-evaluadas.md) para el alcance decidido y [10 · Requerimientos](../especificacion/10-requerimientos-funcionales.md) para el detalle.
+
+La **letra manual** (RF-44) se incorporó después del cierre de la fase: resuelve audios sin tag y se guarda en el sidecar, sin escribir en el audio.
 
 ## Pasos de la fase 1
 

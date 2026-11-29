@@ -14,6 +14,14 @@
       </div>
       <div class="topbar-actions">
         <button
+          id="lyrics-open"
+          class="secondary"
+          disabled
+          title="Escribir, corregir o sincronizar la letra de esta canción"
+        >
+          Letra…
+        </button>
+        <button
           id="reset-defaults"
           class="secondary"
           disabled
@@ -206,6 +214,68 @@
         <button id="logo-adjust" class="secondary">Ajustar logo…</button>
       </aside>
     </main>
+
+    <div
+      id="lyrics-modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lyrics-title"
+    >
+      <div class="modal-card">
+        <header class="modal-head">
+          <div>
+            <h2 id="lyrics-title">Letra y sincronización</h2>
+            <span id="lyrics-source-label" class="muted">Letra del audio</span>
+          </div>
+          <button id="lyrics-close" class="secondary">Cerrar</button>
+        </header>
+
+        <div class="lyrics-grid">
+          <section class="lyrics-edit">
+            <label for="lyrics-textarea">Letra</label>
+            <textarea
+              id="lyrics-textarea"
+              spellcheck="false"
+              placeholder="Pega aquí la letra, una línea por verso. Una línea en blanco separa estrofas."
+            ></textarea>
+            <p class="note">
+              Preparar líneas conserva los tiempos de las líneas cuyo texto no
+              cambia. El audio y sus etiquetas nunca se tocan.
+            </p>
+            <div class="row">
+              <button id="lyrics-prepare" class="secondary">Preparar líneas</button>
+              <button id="lyrics-load" class="secondary">Cargar .lrc…</button>
+              <button id="lyrics-export" class="secondary" disabled>Exportar .lrc…</button>
+            </div>
+            <div class="row">
+              <button id="lyrics-use-tag" class="secondary" disabled>Usar letra del audio</button>
+              <button id="lyrics-use-manual" class="secondary" disabled>Usar letra manual</button>
+            </div>
+            <p id="lyrics-edit-status" class="note"></p>
+          </section>
+
+          <section class="lyrics-sync">
+            <div class="sync-transport">
+              <button id="lyrics-play" class="play" aria-label="Reproducir o pausar">▶</button>
+              <span id="lyrics-time" class="mono">0:00</span>
+              <button id="lyrics-mark" class="primary" disabled>Marcar línea</button>
+              <button id="lyrics-undo" class="secondary" disabled>Deshacer</button>
+            </div>
+            <p id="lyrics-hint" class="note">Prepara las líneas para empezar.</p>
+            <div id="lyrics-lines" class="lyrics-lines"></div>
+            <div class="row">
+              <button id="lyrics-add" class="secondary" disabled>＋ Añadir línea</button>
+            </div>
+          </section>
+        </div>
+
+        <footer class="modal-foot">
+          <span id="lyrics-status" class="status"></span>
+          <button id="lyrics-save" class="primary" disabled>Guardar</button>
+        </footer>
+      </div>
+    </div>
 
     <footer class="exportbar">
       <label class="inline">Desde (s) <input id="from" type="number" value="0" min="0" step="0.5" /></label>

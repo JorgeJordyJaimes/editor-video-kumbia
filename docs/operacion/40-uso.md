@@ -8,8 +8,8 @@
 |---|---|
 | Sistema | Windows 11 de 64 bits |
 | FFmpeg | **en el `PATH`**. La app lo detecta al arrancar y avisa si falta |
-| Audio | MP3, FLAC, M4A o WAV **con la letra en el tag** |
-| Letra | LRC sincronizado, como lo escribe KumbiaTag |
+| Audio | MP3, FLAC, M4A o WAV, **con letra en el tag o sin ella** |
+| Letra | LRC sincronizado, como lo escribe KumbiaTag, o una letra manual creada en la app |
 
 Si falta FFmpeg se puede abrir y previsualizar, pero no exportar. Se instala con `winget install Gyan.FFmpeg` y hay que reiniciar la aplicación.
 
@@ -33,7 +33,7 @@ npm run installer
 
 ## El flujo normal
 
-1. **Elegir canción…** — la app muestra cuántos versos encontró y cuántos están sincronizados. Si no hay letra, lo dice y no deja exportar.
+1. **Elegir canción…** — la app muestra cuántos versos encontró y cuántos están sincronizados. Si no hay letra, lo dice y ofrece crearla con **Letra…**.
 2. **Reproducir o recorrer** — play o barra espaciadora; el deslizador salta a cualquier instante sin cortar el audio.
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Lo que falte no se dibuja.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
@@ -53,10 +53,24 @@ Detalles que no están en el flujo principal:
 - **Letra:** grosor (normal, semibold, bold), tamaño, color manual o de la paleta, alineación, interlineado, cuántos bloques se ven (1–3) y aire entre bloques. El tamaño se acota a la región para no invadir la foto ni la ficha. Estos controles solo se activan en las plantillas Lyrics; las chicha conservan su composición.
 - **Fondo:** «Automático» extrae los colores de la foto; también hay presets. En «Manual» eliges los dos colores, la dirección y la intensidad. Solo aplica a las plantillas Lyrics.
 
+## Si el audio no tiene letra
+
+1. Abrir la canción: la app avisa que el archivo no tiene letra.
+2. Pulsar **Letra…** en la barra superior.
+3. Pegar la letra (una línea por verso, línea en blanco entre estrofas) o cargar un `.lrc`.
+4. Pulsar **Preparar líneas**. Se crea una fila por verso, sin tiempos.
+5. Pulsar **▶** y, cuando empiece cada verso, **Marcar línea**. La marca usa el segundo actual y avanza sola.
+6. Corregir lo que haga falta: **Deshacer**, **−50 / +50 ms**, clic en una fila para volver a marcarla, borrar o añadir líneas.
+7. **Guardar** (también se autoguarda con cada marca). Exportar se habilita cuando hay al menos una línea con tiempo.
+
+Si el audio ya trae letra, **Letra…** abre esa letra para revisarla. Al guardar se crea una copia manual; el tag original no se toca. **Usar letra del audio** vuelve a la original y **Usar letra manual** regresa a la copia.
+
+**Exportar .lrc…** guarda la letra activa como archivo para llevarla a KumbiaTag.
+
 ## Qué se guarda y qué no
 
-- La ficha y los parámetros se guardan solos en **`<audio>.kumbia.json`**, al lado del archivo de música.
-- **El audio y sus etiquetas nunca se tocan.**
+- La ficha, los parámetros y la **letra manual** se guardan solos en **`<audio>.kumbia.json`**, al lado del archivo de música.
+- **El audio y sus etiquetas nunca se tocan.** La letra del tag solo se lee.
 - Si borras el `.kumbia.json`, la próxima apertura vuelve a leer todo de los tags.
 - La posición del logo se guarda aparte, en `%APPDATA%\EditorVideoKumbia\plantillas.json`. **Restablecer valores…** borra la posición manual de la plantilla actual; las demás plantillas conservan la suya.
 
@@ -103,7 +117,7 @@ cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --s
 
 | Síntoma | Qué hacer |
 |---|---|
-| «Ese archivo no tiene letra» | El tag no tiene LRC. Sincronízalo en KumbiaTag y vuelve a abrirlo |
+| «Este audio no tiene letra» | El tag no tiene LRC. Usa **Letra…** para escribirla y sincronizarla en la app |
 | «No encuentro ffmpeg» | Instálalo y reinicia la app |
 | La exportación no avanza | Cancela y revisa que el destino no esté abierto en otro programa |
 | La previsualización se ve vacía | Mueve el cabezal: al abrir se coloca antes de la primera línea |
@@ -114,8 +128,8 @@ cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --s
 ## Limitaciones conocidas
 
 - **Sin gestión de plantillas en la interfaz.** Las 12 viajan dentro del programa; retocarlas exige recompilar.
-- **Sin detección automática de letra.** Si el tag no tiene LRC, no hay video.
-- **La app no escribe el LRC ni ningún tag del audio.** El corte de líneas largas se resuelve al renderizar.
+- **Sin detección automática de letra.** Si el tag no tiene LRC, hay que escribir la letra manualmente o no habrá video.
+- **La app no escribe ningún tag del audio.** La letra manual va al sidecar y se puede exportar como `.lrc`. El corte de líneas largas se resuelve al renderizar.
 - **En horizontal la portada se recorta automáticamente**, salvo en las Lyrics horizontales, que permiten encuadre manual.
 - **T3 y T3_PIZARRA pueden dejar la mitad inferior vacía**; es composición de la plantilla.
 

@@ -7,7 +7,7 @@
 
 ### El audio no se toca
 
-- La app **lee** tags y portada. No hay ningún camino de escritura abierto desde la interfaz.
+- La app **lee** tags y portada. No hay ningún camino de escritura hacia el audio desde la interfaz.
 - El escritor de `kumbia-tags` **no está implementado**; la capacidad existe como diseño para una fase futura ([D-P15](../historial/50-decisiones-de-producto.md#d-p15)).
 - Si otro crate abriera un audio para escritura, sería un bug de arquitectura ([20](20-repositorio.md)).
 
@@ -20,9 +20,10 @@
 
 ### La letra no se regenera
 
-- El LRC conserva el texto original y se parchea in situ ([12](../especificacion/12-contrato-lrc.md)).
+- El LRC **del tag** conserva el texto original y se parchea in situ ([12](../especificacion/12-contrato-lrc.md)).
 - Abrir y guardar sin cambios devuelve el mismo archivo, byte a byte.
 - La app no inserta `♪` ni tiempos en el archivo: los silencios los decide el render (RF-43).
+- La **letra manual** es otra cosa: vive en el sidecar, se serializa a LRC canónico desde el editor y nunca reemplaza el tag. Se autoguarda con el proyecto y se puede exportar a `.lrc` (RF-44).
 
 ## El borde IPC
 
@@ -65,7 +66,7 @@ Un video «exitoso» pero sin una estrofa, publicado sin que nadie lo sepa, es p
 | Situación | Comportamiento |
 |---|---|
 | FFmpeg ausente | `system_check` lo detecta al arrancar; aviso con el comando de instalación; exportar bloqueado |
-| Sin letra | se abre y previsualiza; exportar bloqueado con mensaje |
+| Sin letra | se abre y previsualiza; se puede crear una letra manual con **Letra…**; sin líneas con tiempo, exportar queda bloqueado |
 | Destino no escribible | error legible; el archivo a medias se borra |
 | Exportación en curso | una sola a la vez; el resto de la UI sigue usable |
 | Pánico dentro del `Mutex` de sesión | `lock_session` recupera el dato; la app sigue viva |

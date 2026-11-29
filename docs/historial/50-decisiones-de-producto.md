@@ -182,13 +182,15 @@
 ---
 
 <a id="d-p15"></a>
-## D-P15 · La app no escribe tags ni LRC en la fase 1
+## D-P15 · La app no escribe en el audio
 
-**Decisión:** la interfaz solo lee el audio y sus tags. El escritor de `kumbia-tags` no está implementado. El LRC se edita en KumbiaTag.
+**Decisión original (fase 1):** la interfaz solo lee el audio y sus tags. El escritor de `kumbia-tags` no está implementado. El LRC se edita en KumbiaTag.
 
-**Por qué:** el audio original es irrecuperable si se corrompe. La fase 1 no necesita escribir para producir videos; añadir esa superficie sin necesidad sería el peor riesgo posible.
+**Por qué:** el audio original es irrecuperable si se corrompe. Añadir escritura de tags sin necesidad sería el peor riesgo posible.
 
-**Dónde se cumple:** [23 · Integridad](../arquitectura/23-integridad-y-errores.md), [12 · Escritura](../especificacion/12-contrato-lrc.md).
+**Actualización 2026-11-29 (RF-44):** se agregó una **letra manual** para audios sin tag, pero vive en el sidecar, no en el audio. El tag original nunca se reescribe; exportar el `.lrc` permite llevarlo a KumbiaTag. La decisión de no escribir tags sigue vigente.
+
+**Dónde se cumple:** [23 · Integridad](../arquitectura/23-integridad-y-errores.md), [12 · Letra manual](../especificacion/12-contrato-lrc.md#letra-manual-para-audios-sin-tag).
 
 ---
 

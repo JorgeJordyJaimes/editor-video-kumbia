@@ -57,6 +57,24 @@ Esta regla se implementa como función pura en `kumbia-core` y se prueba sin aud
 - Las líneas en blanco, los encabezados y las etiquetas se copian intactos.
 - Editar el **texto** de un verso exige re-serializar, que es otra operación y todavía no existe.
 
+## Letra manual para audios sin tag
+
+La app puede crear una letra desde cero cuando el audio no trae tag. No toca el
+archivo de música: guarda el resultado en el sidecar del proyecto.
+
+| Regla | Comportamiento |
+|---|---|
+| Origen | Texto pegado, LRC cargado o líneas escritas en la app. |
+| Marcas | Se toman del reloj de reproducción con **«Marcar línea»**; son por línea, no por palabra. |
+| Serialización | LRC canónico `[MM:SS.cc]`; las líneas en blanco separan estrofas. |
+| Edición de tiempos | ±50 ms, deshacer la última marca y borrar/insertar líneas. |
+| Ida y vuelta | La letra manual **no** promete conservar el formato original: es una letra nueva. El LRC del tag nunca se reescribe. |
+| Exportación | Se puede guardar el LRC manual en un archivo `.lrc` para llevarlo a KumbiaTag. |
+| Fuente activa | Si hay tag y letra manual, la app recuerda cuál se usa; ninguna se borra al cambiar de fuente. |
+
+El motor consume el LRC resultante igual que el del tag: misma regla de
+activación, mismo render, mismos huecos.
+
 ## Casos que antes se perdían (y hoy tienen prueba)
 
 | Caso | Qué pasaba | Qué hace hoy |
@@ -71,7 +89,7 @@ Esta regla se implementa como función pura en `kumbia-core` y se prueba sin aud
 ## Decisiones registradas
 
 - **`[offset:]` no se aplica.** Las convenciones de signo varían entre herramientas; aplicarlo sin la referencia de KumbiaTag rompería la regla «misma activación en ambas apps». Si aparece, el LRC viene de afuera y conviene re-sincronizarlo en KumbiaTag. Ver [D-P10](../historial/50-decisiones-de-producto.md#d-p10).
-- **La app no escribe el LRC desde la interfaz.** La fase 1 solo lee. El parcheo existe y se prueba porque es la base de cualquier edición futura (RF-14), no porque la UI lo use hoy (ver [D-P15](../historial/50-decisiones-de-producto.md#d-p15)).
+- **La app no escribe tags.** Sí puede crear una letra manual en el sidecar; el LRC original del audio queda intacto. El parcheo de tags sigue siendo una capacidad futura (RF-07/RF-14).
 - **Los tiempos son por línea, no por palabra.** El karaoke palabra a palabra no forma parte de este contrato.
 
 ## Pruebas que lo protegen
@@ -85,6 +103,6 @@ Esta regla se implementa como función pura en `kumbia-core` y se prueba sin aud
 ## Relacionado
 
 - [10 · Requerimientos funcionales](./10-requerimientos-funcionales.md) — RF-05 a RF-10.
-- [13 · Modelo de datos](./13-modelo-de-datos.md) — dónde vive la letra (en el tag, no en el sidecar).
+- [13 · Modelo de datos](./13-modelo-de-datos.md) — dónde vive la letra del tag y dónde la manual.
 - [21 · Motor de render](../arquitectura/21-motor-de-render.md) — cómo se usa el timing para decidir qué se dibuja.
 - [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t06) — la ronda que cerró las cuatro vías de pérdida.

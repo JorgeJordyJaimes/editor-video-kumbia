@@ -5,7 +5,7 @@
 
 ## El flujo normal
 
-1. **Elegir canción…** — diálogo nativo (MP3/FLAC/M4A/WAV). Se lee el audio, su portada y su letra. La app informa cuántos versos encontró y cuántos están sincronizados.
+1. **Elegir canción…** — diálogo nativo (MP3/FLAC/M4A/WAV). Se lee el audio, su portada y su letra. La app informa cuántos versos encontró y cuántos están sincronizados. Si no hay letra, se puede crear desde **Letra…**.
 2. **Previsualizar y recorrer** — el fotograma real se compone en el cabezal. Play (o la barra espaciadora) reproduce el audio y el video avanza con él; el deslizador permite saltar a cualquier instante.
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Se leen de los tags y se pueden corregir a mano. Lo que falta se omite; no hay rótulos vacíos.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
@@ -26,6 +26,7 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 |---|---|
 | Título de la app | — |
 | Nombre del archivo cargado | texto truncado con elipsis |
+| **Letra…** | abre el editor de letra y sincronización: pegar/cargar, marcar líneas mientras suena, ajustar tiempos y elegir entre letra del tag y manual |
 | **Restablecer valores…** | pide confirmación; devuelve estilo, tipografía, colores, fondo, ficha, portada, encuadre, fps y logo de esta plantilla a sus valores de fábrica. Conserva canción, letra, formato y diseño; la ficha vuelve a los tags |
 | **Elegir canción…** | diálogo nativo, filtros MP3/FLAC/M4A/WAV |
 
@@ -62,6 +63,26 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 | Barra de progreso | avanza con eventos del motor cada 24 fotogramas |
 | Estado | mensajes de una línea, con color según resultado |
 
+### Editor de letra y sincronización
+
+Se abre con **Letra…** y no bloquea el audio: la canción puede seguir sonando.
+
+| Zona | Control | Comportamiento |
+|---|---|---|
+| Texto | área de letra | una línea por verso; la línea en blanco separa estrofas |
+| Texto | **Preparar líneas** | parsea LRC o texto plano y conserva los tiempos de las líneas con el mismo texto |
+| Texto | **Cargar .lrc…** / **Exportar .lrc…** | lee o escribe un archivo de letra |
+| Texto | **Usar letra del audio** / **Usar letra manual** | cambia la fuente sin borrar la otra |
+| Tiempos | **▶ / ❚❚** y tiempo | reproduce la canción y muestra el reloj |
+| Tiempos | **Marcar línea** | asigna el segundo actual a la línea seleccionada y avanza |
+| Tiempos | **Deshacer** | quita la última marca |
+| Lista | ▶ / −50 / +50 / ✕ | ir al tiempo, ajustar 50 ms o borrar la línea |
+| Lista | clic en una fila | selecciona la línea para marcarla o ajustarla |
+| Lista | **＋ Añadir línea** | inserta una línea después de la seleccionada |
+| Pie | **Guardar** | autoguarda además con cada marca; escribe el sidecar |
+
+La letra manual va al `.kumbia.json`; **nunca** se escribe en el audio. Si hay letra en el tag y manual, la app recuerda cuál está activa.
+
 ### Revisión de líneas largas
 
 La ventana ya no tiene panel de revisión. La misma comprobación vive en la consola:
@@ -76,7 +97,7 @@ El renderizador sigue partiendo solo las líneas que no entran, con la misma reg
 
 | Situación | Qué ve el usuario |
 |---|---|
-| Archivo sin letra | aviso; no se puede exportar |
+| Archivo sin letra | aviso; se abre el editor con **Letra…**; sin líneas con tiempo no se puede exportar |
 | FFmpeg ausente | aviso al arrancar con el comando de instalación; exportar bloqueado |
 | Sidecar corrupto o de versión futura | aviso en la barra de estado, con la ruta de la copia `.bak` |
 | Render con capas degradadas | «Listo con avisos: …» (ver [23 · Integridad](../arquitectura/23-integridad-y-errores.md)) |
@@ -86,7 +107,7 @@ El renderizador sigue partiendo solo las líneas que no entran, con la misma reg
 ## Qué NO tiene la interfaz
 
 - Gestión de plantillas: las 12 viajan dentro del binario y son de solo lectura.
-- Edición de tiempos de la letra: el LRC se edita en KumbiaTag.
+- Escritura en los tags del audio: la letra manual vive en el sidecar y no se guarda en el MP3/FLAC/M4A.
 - Deshacer paso a paso: **Restablecer valores…** es un reinicio total, no hay historial de cambios.
 - Mover o escalar la portada a mano **en las horizontales chicha** (las Lyrics horizontales sí lo permiten; ver [05 · Deuda](../producto/05-deuda-tecnica.md)).
 - Reproducción de video pregrabado: la previsualización compone cada fotograma al vuelo.

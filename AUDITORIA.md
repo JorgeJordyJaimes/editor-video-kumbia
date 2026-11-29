@@ -5,11 +5,11 @@
 
 ## Qué es, en treinta segundos
 
-Aplicación de escritorio para **Windows 11 x64** que convierte **una canción con su letra sincronizada (LRC)** en un video terminado, con la identidad visual del canal **Kumbia Sound** (estética de cartel chicha). No es un editor de video: es un **renderizador de plantillas**. El usuario elige canción, plantilla y unos pocos parámetros; el motor compone cada fotograma y lo entrega a FFmpeg.
+Aplicación de escritorio para **Windows 11 x64** que convierte **una canción con su letra sincronizada (LRC del tag o letra manual creada en la app)** en un video terminado, con la identidad visual del canal **Kumbia Sound** (estética de cartel chicha). No es un editor de video: es un **renderizador de plantillas**. El usuario elige canción, plantilla y unos pocos parámetros; el motor compone cada fotograma y lo entrega a FFmpeg.
 
 - **Salidas:** tema 16:9 (3–5 min) y short 9:16 (30–60 s). Rockola y mix son fases 2 y 3.
 - **Restricción:** sin suscripciones, sin red, procesamiento local.
-- **Regla de oro:** el audio y sus tags **no se tocan**; la app solo lee.
+- **Regla de oro:** el audio y sus tags **no se tocan**; la app solo lee. La letra manual, si existe, vive en el sidecar del proyecto.
 
 ## Estado
 

@@ -6,9 +6,9 @@
 ## Datos y archivos del usuario
 
 1. **La ficha recorta texto largo a mitad de palabra.** Es el único bloque de texto sin ajuste automático ni elipsis. Un álbum o sello largo se corta seco. *Dónde:* composición de la ficha en `kumbia-render`.
-2. **El sidecar solo entiende `schema: 1`.** Un archivo de una versión futura se rechaza con aviso y copia `.bak`; no hay migración. Es correcto hoy, pero la primera migración habrá que escribirla.
-3. **No hay escritura de tags.** La capa `kumbia-tags` sabe leer; el escritor no está implementado ni expuesto. Cualquier función de «exportar el timing editado» (RF-14) queda para otra fase.
-4. **El proyecto no guarda la letra.** Es deliberado: el LRC vive en el tag. Si el tag cambia por fuera, el proyecto no lo detecta.
+2. **El sidecar acepta `schema: 1` y `2`, pero no hay migraciones más allá de la lectura.** Un archivo de una versión futura se rechaza con aviso y copia `.bak`. La primera migración (v1 → v2) ya se escribe al guardar.
+3. **No hay escritura de tags.** La capa `kumbia-tags` sabe leer; el escritor no está implementado ni expuesto. La letra manual se guarda en el sidecar y se exporta a `.lrc`; escribir el tag (RF-07/RF-14) queda para otra fase.
+4. **La letra manual no se sincroniza con el tag.** Si el tag cambia por fuera, la copia manual no se actualiza; la app conserva la fuente elegida. Es deliberado: el audio nunca se reescribe.
 
 ## Interfaz y determinismo
 

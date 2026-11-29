@@ -52,6 +52,26 @@ fn lock_session(
     }
 }
 
+/// De dónde sale la letra que se está usando.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+enum LyricsSource {
+    /// Letra guardada en el tag del audio.
+    #[default]
+    Tag,
+    /// Letra escrita o corregida en la app, guardada en el sidecar.
+    Manual,
+}
+
+impl LyricsSource {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Tag => "tag",
+            Self::Manual => "manual",
+        }
+    }
+}
+
 /// Todo lo que la ventana necesita de la canción abierta.
 struct Session {
     audio: String,
@@ -66,6 +86,14 @@ struct Session {
     fps: u32,
     /// Portada activa: la elegida a mano o la embebida en el audio.
     artwork: Option<Vec<u8>>,
+    /// Letra original del tag, si existe.
+    tag_lrc: Option<String>,
+    /// Letra manual guardada en el sidecar, si existe.
+    manual_lrc: Option<String>,
+    /// Cuál de las dos se está usando.
+    lyrics_source: LyricsSource,
+    /// LRC seleccionado, ya resuelto.
+    lyrics_text: String,
 }
 
 /// Parámetros que el usuario puede cambiar sin romper la identidad.
@@ -241,6 +269,9 @@ impl Default for Params {
     }
 }
 
+/// Versión del archivo de proyecto que escribe esta app.
+const PROJECT_FILE_SCHEMA: u32 = 2;
+
 /// Archivo de proyecto que se guarda junto al audio.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ProjectFile {
@@ -248,6 +279,34 @@ struct ProjectFile {
     meta: Meta,
     params: Params,
     fps: u32,
+    /// LRC escrito o corregido en la app. El audio y sus tags no se tocan.
+    #[serde(default)]
+    manual_lyrics: Option<String>,
+    #[serde(default)]
+    lyrics_source: LyricsSource,
+}
+
+/// Una línea del editor de letra.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct EditorLine {
+    text: String,
+    start_ms: Option<i64>,
+    /// Separador de estrofa; no se puede marcar.
+    blank: bool,
+}
+
+/// Estado completo del editor de letra para la ventana.
+#[derive(Serialize)]
+struct LyricsState {
+    lines: Vec<EditorLine>,
+    lyrics: String,
+    source: String,
+    has_tag: bool,
+    has_manual: bool,
+    verses: usize,
+    synced: usize,
+    stanzas: usize,
+    first_line: Option<String>,
 }
 
 /// Lo que la UI recibe al abrir una canción.
@@ -267,6 +326,10 @@ struct ProjectView {
     params: Params,
     fps: u32,
     audio_bpm: Option<u32>,
+    /// Fuente de la letra activa: `tag` o `manual`.
+    lyrics_source: String,
+    has_tag_lyrics: bool,
+    has_manual_lyrics: bool,
     /// Marcas de tiempo de los versos, para dibujar el timeline.
     marks_ms: Vec<i64>,
     /// Región del logo en la plantilla, en coordenadas 0–1, para poder moverla.
@@ -355,17 +418,19 @@ fn project_path(audio: &str) -> std::path::PathBuf {
 /// recuperable que queda.
 fn load_project(audio: &str, info: &AudioInfo) -> (ProjectFile, Option<String>) {
     let fallback = ProjectFile {
-        schema: 1,
+        schema: PROJECT_FILE_SCHEMA,
         meta: info.meta(),
         params: Params::default(),
         fps: 30,
+        manual_lyrics: None,
+        lyrics_source: LyricsSource::Tag,
     };
     let path = project_path(audio);
     let Ok(raw) = std::fs::read_to_string(&path) else {
         return (fallback, None);
     };
     match serde_json::from_str::<ProjectFile>(&raw) {
-        Ok(file) if file.schema == 1 => (file, None),
+        Ok(file) if (1..=PROJECT_FILE_SCHEMA).contains(&file.schema) => (file, None),
         Ok(_) => {
             let _ = std::fs::copy(&path, path.with_extension("bak"));
             let bak = path.with_extension("bak").display().to_string();
@@ -388,6 +453,120 @@ fn load_project(audio: &str, info: &AudioInfo) -> (ProjectFile, Option<String>) 
                 )),
             )
         }
+    }
+}
+
+fn has_text(value: &Option<String>) -> bool {
+    value.as_deref().is_some_and(|text| !text.trim().is_empty())
+}
+
+/// Decide qué LRC se usa y devuelve su fuente efectiva.
+///
+/// La preferencia guardada manda, salvo que esa fuente ya no exista: un audio
+/// sin tag no puede quedarse apuntando a una letra vacía.
+fn select_lyrics(
+    tag: &Option<String>,
+    manual: &Option<String>,
+    preferred: LyricsSource,
+) -> (LyricsSource, String) {
+    if preferred == LyricsSource::Manual && has_text(manual) {
+        return (LyricsSource::Manual, manual.clone().unwrap_or_default());
+    }
+    if has_text(tag) {
+        return (LyricsSource::Tag, tag.clone().unwrap_or_default());
+    }
+    if has_text(manual) {
+        return (LyricsSource::Manual, manual.clone().unwrap_or_default());
+    }
+    (preferred, String::new())
+}
+
+/// Convierte un LRC (o texto plano) a líneas del editor.
+fn lines_from_lrc(text: &str) -> Vec<EditorLine> {
+    let doc = lrc::parse(text);
+    let mut lines = Vec::new();
+    for (index, stanza) in doc.stanzas.iter().enumerate() {
+        if index > 0 {
+            lines.push(EditorLine {
+                text: String::new(),
+                start_ms: None,
+                blank: true,
+            });
+        }
+        for cue in stanza {
+            lines.push(EditorLine {
+                text: cue.text.clone(),
+                start_ms: cue.start_ms,
+                blank: false,
+            });
+        }
+    }
+    lines
+}
+
+fn timestamp(ms: i64) -> String {
+    let ms = ms.max(0);
+    let total = ms / 1000;
+    format!(
+        "{:02}:{:02}.{:02}",
+        total / 60,
+        total % 60,
+        (ms % 1000) / 10
+    )
+}
+
+/// Serializa las líneas del editor a un LRC canónico.
+///
+/// Es la única salida manual: no reescribe headers ni formatos raros del LRC
+/// original; el original del tag nunca se toca.
+fn lrc_from_lines(lines: &[EditorLine]) -> String {
+    let mut rows: Vec<String> = Vec::new();
+    for line in lines {
+        if line.blank || line.text.trim().is_empty() {
+            if rows.last().is_some_and(|row| !row.is_empty()) {
+                rows.push(String::new());
+            }
+            continue;
+        }
+        let text = line.text.trim();
+        let row = match line.start_ms {
+            Some(ms) => format!("[{}] {text}", timestamp(ms)),
+            None => text.to_string(),
+        };
+        rows.push(row);
+    }
+    while rows.last().is_some_and(String::is_empty) {
+        rows.pop();
+    }
+    let mut out = rows.join("\n");
+    if !out.is_empty() {
+        out.push('\n');
+    }
+    out
+}
+
+fn lyrics_view(session: &Session) -> LyricsState {
+    LyricsState {
+        lines: lines_from_lrc(&session.lyrics_text),
+        lyrics: session.lyrics_text.clone(),
+        source: session.lyrics_source.as_str().to_string(),
+        has_tag: has_text(&session.tag_lrc),
+        has_manual: has_text(&session.manual_lrc),
+        verses: session.doc.len(),
+        synced: session
+            .doc
+            .stanzas
+            .iter()
+            .flatten()
+            .filter(|cue| cue.is_synced())
+            .count(),
+        stanzas: session.doc.stanzas.len(),
+        first_line: session
+            .doc
+            .stanzas
+            .first()
+            .and_then(|stanza| stanza.first())
+            .map(|cue| cue.text.clone()),
     }
 }
 
@@ -793,12 +972,21 @@ fn default_params_for(template: &Template, format: &str) -> Params {
 }
 
 /// Escribe el sidecar del proyecto de forma atómica.
-fn write_project(audio: &str, meta: &Meta, params: &Params, fps: u32) -> Result<(), String> {
+fn write_project(
+    audio: &str,
+    meta: &Meta,
+    params: &Params,
+    fps: u32,
+    manual_lyrics: Option<&str>,
+    lyrics_source: LyricsSource,
+) -> Result<(), String> {
     let file = ProjectFile {
-        schema: 1,
+        schema: PROJECT_FILE_SCHEMA,
         meta: meta.clone(),
         params: params.clone(),
         fps,
+        manual_lyrics: manual_lyrics.map(str::to_string),
+        lyrics_source,
     };
     let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
     let target = project_path(audio);
@@ -855,6 +1043,21 @@ fn build_preview(
     Ok(renderer)
 }
 
+/// Reconstruye la previsualización con la letra y parámetros actuales.
+fn refresh_preview(session: &mut Session) -> Result<(), String> {
+    session.preview = build_preview(
+        &session.doc,
+        &session.template,
+        &session.info,
+        session.artwork.as_deref(),
+        &session.peaks,
+        &session.params,
+        &session.meta,
+        session.preview_width,
+    )?;
+    Ok(())
+}
+
 #[tauri::command]
 async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectView, String> {
     let session_lock = Arc::clone(&state.session);
@@ -863,9 +1066,16 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             .read(std::path::Path::new(&path))
             .map_err(|e| e.to_string())?;
 
-        let text = info.lrc.clone().unwrap_or_default();
-        let doc = lrc::parse(&text);
         let (mut saved, mut sidecar_warning) = load_project(&path, &info);
+        let tag_lrc = info.lrc.clone().filter(|text| !text.trim().is_empty());
+        let manual_lrc = saved
+            .manual_lyrics
+            .clone()
+            .filter(|text| !text.trim().is_empty());
+        let (lyrics_source, text) = select_lyrics(&tag_lrc, &manual_lrc, saved.lyrics_source);
+        saved.manual_lyrics = manual_lrc.clone();
+        saved.lyrics_source = lyrics_source;
+        let doc = lrc::parse(&text);
         let template = parse_template(&saved.params)?;
         let peaks =
             kumbia_render::waveform::analyze(std::path::Path::new(&path), 220).unwrap_or_default();
@@ -906,7 +1116,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             path: path.clone(),
             title: info.title.clone(),
             duration_ms: info.duration_ms,
-            has_lyrics: info.lrc.is_some(),
+            has_lyrics: !text.trim().is_empty(),
             has_cover: artwork.is_some(),
             verses: doc.len(),
             synced: doc
@@ -925,6 +1135,9 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             params: saved.params.clone(),
             fps: saved.fps,
             audio_bpm: info.bpm,
+            lyrics_source: lyrics_source.as_str().to_string(),
+            has_tag_lyrics: has_text(&tag_lrc),
+            has_manual_lyrics: has_text(&manual_lrc),
             marks_ms,
             wordmark: template
                 .regions
@@ -957,6 +1170,10 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             meta: saved.meta,
             fps: saved.fps,
             artwork,
+            tag_lrc,
+            manual_lrc,
+            lyrics_source,
+            lyrics_text: text,
         });
 
         Ok(view)
@@ -1049,6 +1266,135 @@ async fn preview_wordmark(
     .map_err(|e| format!("no se pudo previsualizar el logo: {e}"))?
 }
 
+#[tauri::command]
+async fn lyrics_state(state: State<'_, AppState>) -> Result<LyricsState, String> {
+    let session_lock = Arc::clone(&state.session);
+    tauri::async_runtime::spawn_blocking(move || -> Result<LyricsState, String> {
+        let slot = lock_session(&session_lock)?;
+        let session = slot.as_ref().ok_or("no hay canción abierta")?;
+        Ok(lyrics_view(session))
+    })
+    .await
+    .map_err(|e| format!("no se pudo leer la letra: {e}"))?
+}
+
+/// Convierte texto pegado (LRC o plano) en líneas editables.
+#[tauri::command]
+fn parse_lyrics_text(text: String) -> Vec<EditorLine> {
+    lines_from_lrc(&text)
+}
+
+/// Guarda la letra manual, reconstruye la previsualización y persiste el sidecar.
+#[tauri::command]
+async fn apply_manual_lyrics(
+    mut lines: Vec<EditorLine>,
+    state: State<'_, AppState>,
+) -> Result<LyricsState, String> {
+    let session_lock = Arc::clone(&state.session);
+    tauri::async_runtime::spawn_blocking(move || -> Result<LyricsState, String> {
+        let mut slot = lock_session(&session_lock)?;
+        let session = slot.as_mut().ok_or("no hay canción abierta")?;
+
+        for line in &mut lines {
+            if let Some(start) = line.start_ms {
+                line.start_ms = Some(start.clamp(0, session.info.duration_ms));
+            }
+        }
+        let lrc = lrc_from_lines(&lines);
+        session.manual_lrc = if lrc.trim().is_empty() {
+            None
+        } else {
+            Some(lrc)
+        };
+        let (source, text) =
+            select_lyrics(&session.tag_lrc, &session.manual_lrc, LyricsSource::Manual);
+        session.lyrics_source = source;
+        session.lyrics_text = text;
+        session.doc = lrc::parse(&session.lyrics_text);
+        refresh_preview(session)?;
+        write_project(
+            &session.audio,
+            &session.meta,
+            &session.params,
+            session.fps,
+            session.manual_lrc.as_deref(),
+            session.lyrics_source,
+        )?;
+        Ok(lyrics_view(session))
+    })
+    .await
+    .map_err(|e| format!("no se pudo guardar la letra: {e}"))?
+}
+
+/// Cambia entre la letra del tag y la manual sin borrar ninguna de las dos.
+#[tauri::command]
+async fn set_lyrics_source(
+    source: String,
+    state: State<'_, AppState>,
+) -> Result<LyricsState, String> {
+    let preferred = match source.as_str() {
+        "tag" => LyricsSource::Tag,
+        "manual" => LyricsSource::Manual,
+        other => return Err(format!("fuente de letra desconocida: {other}")),
+    };
+    let session_lock = Arc::clone(&state.session);
+    tauri::async_runtime::spawn_blocking(move || -> Result<LyricsState, String> {
+        let mut slot = lock_session(&session_lock)?;
+        let session = slot.as_mut().ok_or("no hay canción abierta")?;
+
+        let text = match preferred {
+            LyricsSource::Tag if has_text(&session.tag_lrc) => {
+                session.tag_lrc.clone().unwrap_or_default()
+            }
+            LyricsSource::Manual if has_text(&session.manual_lrc) => {
+                session.manual_lrc.clone().unwrap_or_default()
+            }
+            LyricsSource::Tag => return Err("el audio no tiene letra en el tag".into()),
+            LyricsSource::Manual => return Err("todavía no hay una letra manual".into()),
+        };
+        session.lyrics_source = preferred;
+        session.lyrics_text = text;
+        session.doc = lrc::parse(&session.lyrics_text);
+        refresh_preview(session)?;
+        write_project(
+            &session.audio,
+            &session.meta,
+            &session.params,
+            session.fps,
+            session.manual_lrc.as_deref(),
+            session.lyrics_source,
+        )?;
+        Ok(lyrics_view(session))
+    })
+    .await
+    .map_err(|e| format!("no se pudo cambiar la letra: {e}"))?
+}
+
+#[tauri::command]
+async fn read_lrc_file(path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::read_to_string(&path).map_err(|e| format!("no se pudo leer «{path}»: {e}"))
+    })
+    .await
+    .map_err(|e| format!("no se pudo leer el LRC: {e}"))?
+}
+
+#[tauri::command]
+async fn export_lrc(path: String, state: State<'_, AppState>) -> Result<(), String> {
+    let session_lock = Arc::clone(&state.session);
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let slot = lock_session(&session_lock)?;
+        let session = slot.as_ref().ok_or("no hay canción abierta")?;
+        if session.lyrics_text.trim().is_empty() {
+            return Err("no hay letra para exportar".into());
+        }
+        std::fs::write(&path, &session.lyrics_text)
+            .map_err(|e| format!("no se pudo escribir «{path}»: {e}"))
+    })
+    .await
+    .map_err(|e| format!("no se pudo exportar el LRC: {e}"))?
+}
+
 /// Reconstruye la previsualización con parámetros nuevos y guarda el proyecto.
 #[tauri::command]
 async fn apply_params(
@@ -1099,7 +1445,14 @@ async fn apply_params(
         session.meta = meta.clone();
         session.fps = fps;
 
-        write_project(&session.audio, &meta, &params, fps)?;
+        write_project(
+            &session.audio,
+            &meta,
+            &params,
+            fps,
+            session.manual_lrc.as_deref(),
+            session.lyrics_source,
+        )?;
 
         // La ventana necesita la región resuelta para colocar el recuadro del
         // logo: si cambia el formato o la plantilla, no puede seguir usando la
@@ -1175,7 +1528,14 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
             &meta,
             session.preview_width,
         )?;
-        write_project(&session.audio, &meta, &params, 30)?;
+        write_project(
+            &session.audio,
+            &meta,
+            &params,
+            30,
+            session.manual_lrc.as_deref(),
+            session.lyrics_source,
+        )?;
 
         Ok(ResetResult {
             meta,
@@ -1338,6 +1698,12 @@ pub fn run() {
             open_audio,
             preview_frame,
             preview_wordmark,
+            lyrics_state,
+            parse_lyrics_text,
+            apply_manual_lyrics,
+            set_lyrics_source,
+            read_lrc_file,
+            export_lrc,
             apply_params,
             reset_project,
             export_clip,
@@ -1415,6 +1781,143 @@ mod tests {
         assert_eq!(params.artwork_focus_x, 0.5);
         assert_eq!(params.artwork_focus_y, 0.5);
         assert_eq!(params.artwork_zoom, 1.0);
+    }
+
+    #[test]
+    fn el_lrc_del_editor_va_y_vuelve() {
+        assert_eq!(timestamp(65_230), "01:05.23");
+        let lines = vec![
+            EditorLine {
+                text: "Uno".into(),
+                start_ms: Some(1_000),
+                blank: false,
+            },
+            EditorLine {
+                text: "Dos".into(),
+                start_ms: Some(4_500),
+                blank: false,
+            },
+            EditorLine {
+                text: String::new(),
+                start_ms: None,
+                blank: true,
+            },
+            EditorLine {
+                text: "Tres".into(),
+                start_ms: None,
+                blank: false,
+            },
+        ];
+        let lrc = lrc_from_lines(&lines);
+        assert_eq!(lrc, "[00:01.00] Uno\n[00:04.50] Dos\n\nTres\n");
+
+        let back = lines_from_lrc(&lrc);
+        assert_eq!(back.len(), 4);
+        assert_eq!(back[0].text, "Uno");
+        assert_eq!(back[0].start_ms, Some(1_000));
+        assert_eq!(back[1].start_ms, Some(4_500));
+        assert!(back[2].blank);
+        assert_eq!(back[3].text, "Tres");
+        assert_eq!(back[3].start_ms, None);
+    }
+
+    #[test]
+    fn las_lineas_del_editor_llegan_por_ipc_con_sus_campos() {
+        let raw = r#"[
+            {"text":"Uno","start_ms":1000,"blank":false},
+            {"text":"","start_ms":null,"blank":true},
+            {"text":"Dos","start_ms":null,"blank":false}
+        ]"#;
+        let lines: Vec<EditorLine> = serde_json::from_str(raw).expect("el IPC debe parsear");
+        assert_eq!(lrc_from_lines(&lines), "[00:01.00] Uno\n\nDos\n");
+    }
+
+    #[test]
+    fn la_fuente_de_letra_cae_a_la_que_existe() {
+        let tag_text = "[00:01.00] Del tag\n".to_string();
+        let manual_text = "[00:02.00] Manual\n".to_string();
+        let tag = Some(tag_text.clone());
+        let manual = Some(manual_text.clone());
+        assert_eq!(
+            select_lyrics(&tag, &manual, LyricsSource::Manual),
+            (LyricsSource::Manual, manual_text.clone())
+        );
+        assert_eq!(
+            select_lyrics(&tag, &manual, LyricsSource::Tag),
+            (LyricsSource::Tag, tag_text.clone())
+        );
+        assert_eq!(
+            select_lyrics(&None, &manual, LyricsSource::Tag),
+            (LyricsSource::Manual, manual_text)
+        );
+        assert_eq!(
+            select_lyrics(&tag, &None, LyricsSource::Manual),
+            (LyricsSource::Tag, tag_text)
+        );
+        assert_eq!(
+            select_lyrics(&None, &None, LyricsSource::Manual),
+            (LyricsSource::Manual, String::new())
+        );
+    }
+
+    #[test]
+    fn un_sidecar_viejo_sin_letra_manual_migra() {
+        let audio = std::env::temp_dir().join(format!("kumbia-migra-{}.mp3", std::process::id()));
+        let audio_str = audio.to_str().unwrap();
+        let sidecar = project_path(audio_str);
+        let raw = serde_json::json!({
+            "schema": 1,
+            "meta": Meta::default(),
+            "params": Params::default(),
+            "fps": 30,
+        })
+        .to_string();
+        std::fs::write(&sidecar, raw).unwrap();
+
+        let info = AudioInfo {
+            lrc: None,
+            container: kumbia_tags::Container::Mp3,
+            duration_ms: 120_000,
+            bpm: None,
+            album: None,
+            year: None,
+            label: None,
+            catalog: None,
+            artwork: None,
+            title: Some("Vieja".into()),
+            artist: None,
+        };
+        let (file, warning) = load_project(audio_str, &info);
+        assert!(warning.is_none());
+        assert_eq!(file.schema, 1);
+        assert!(file.manual_lyrics.is_none());
+        assert_eq!(file.lyrics_source, LyricsSource::Tag);
+
+        let _ = std::fs::remove_file(sidecar);
+    }
+
+    #[test]
+    fn guardar_letra_manual_escribe_esquema_dos() {
+        let audio = std::env::temp_dir().join(format!("kumbia-manual-{}.mp3", std::process::id()));
+        let audio_str = audio.to_str().unwrap();
+        let sidecar = project_path(audio_str);
+        write_project(
+            audio_str,
+            &Meta::default(),
+            &Params::default(),
+            30,
+            Some("[00:01.00] Hola\n"),
+            LyricsSource::Manual,
+        )
+        .unwrap();
+
+        let raw = std::fs::read_to_string(&sidecar).unwrap();
+        let file: ProjectFile = serde_json::from_str(&raw).unwrap();
+        assert_eq!(file.schema, PROJECT_FILE_SCHEMA);
+        assert_eq!(file.manual_lyrics.as_deref(), Some("[00:01.00] Hola\n"));
+        assert_eq!(file.lyrics_source, LyricsSource::Manual);
+
+        let _ = std::fs::remove_file(sidecar);
     }
 
     #[test]

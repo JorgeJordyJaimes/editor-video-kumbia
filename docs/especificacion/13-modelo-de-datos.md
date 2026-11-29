@@ -8,10 +8,10 @@
 | Plano | Dónde vive | Quién escribe | Qué contiene |
 |---|---|---|---|
 | **Audio y tags** | El archivo de música | **Nadie en esta app** | Letra LRC, metadatos, portada |
-| **Proyecto de la canción** | `<audio>.kumbia.json`, al lado del audio | La app (autoguardado) | Ficha corregida y parámetros elegidos |
+| **Proyecto de la canción** | `<audio>.kumbia.json`, al lado del audio | La app (autoguardado) | Ficha corregida, parámetros elegidos y letra manual |
 | **Ajustes globales** | `%APPDATA%\EditorVideoKumbia\plantillas.json` | La app (al soltar el logo) | Posición del logo por plantilla |
 
-La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar guarda decisiones de presentación, no contenido.
+La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el audio. La letra **manual** sí vive en el sidecar, porque no tiene otro hogar y el audio nunca se reescribe.
 
 ## Sidecar por canción
 
@@ -19,7 +19,7 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "meta": {
     "title": "Los obreros",
     "artist": "Grupo Celeste",
@@ -58,7 +58,9 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
     "artwork_h_focus_y": null,
     "artwork_h_zoom": null
   },
-  "fps": 30
+  "fps": 30,
+  "manual_lyrics": "[00:01.00] Los obreros\n[00:05.20] vuelven al solar\n",
+  "lyrics_source": "manual"
 }
 ```
 
@@ -66,7 +68,7 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
 
 | Campo | Tipo | Notas |
 |---|---|---|
-| `schema` | entero | Hoy solo se acepta `1`. Otro valor → se respalda y se avisa. |
+| `schema` | entero | Se aceptan `1` y `2`. Un esquema más nuevo → se respalda y se avisa. |
 | `meta.title` | texto o `null` | El dato principal del formato vertical. |
 | `meta.artist` | texto o `null` | |
 | `meta.album` | texto o `null` | |
@@ -102,6 +104,8 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
 | `params.artwork_h_focus_y` | número o `null` | Punto focal vertical del **horizontal**. |
 | `params.artwork_h_zoom` | número o `null` | Zoom del encuadre horizontal. |
 | `fps` | entero | Se acota a `1..=240` en el borde IPC. |
+| `manual_lyrics` | texto LRC o `null` | Letra creada/corregida en la app. El audio y sus tags no se tocan. |
+| `lyrics_source` | `tag` / `manual` | Cuál de las dos letras se usa. Si la elegida no existe, cae a la otra. |
 
 Los valores desconocidos no rompen: `Look::from_ids` cae a `gradient/chicha/brush`, `FichaLevel::parse` cae a `full` y la plantilla desconocida cae a `T1`/`T3` según el formato.
 
@@ -115,9 +119,11 @@ La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o bo
 |---|---|
 | El sidecar no existe | Se usan los metadatos del audio y los valores por defecto. Sin aviso: es el caso normal la primera vez. |
 | JSON inválido | Se copia a `<audio>.kumbia.bak`, se avisa en la barra de estado y se usan los tags. |
-| `schema` distinto de `1` | Igual: copia `.bak`, aviso y tags. No se intenta migrar. |
+| `schema` mayor que `2` | Se copia `.bak`, se avisa y se usan los tags. |
+| `schema` 1 | Se acepta: no tiene `manual_lyrics` ni `lyrics_source`; quedan en `null` y `tag`. Al guardar se escribe esquema 2. |
 | Campos faltantes | `serde` aplica los valores por defecto; un sidecar viejo sigue abriendo. |
-| Audio sin letra | Se abre igual; exportar queda bloqueado. |
+| Audio sin letra | Se abre igual. Se puede crear una letra manual; sin líneas con tiempo, exportar queda bloqueado. |
+| Fuente elegida sin contenido | Cae a la otra fuente disponible; si no hay ninguna, queda vacía. |
 
 ### Reglas de guardado
 
@@ -125,6 +131,7 @@ La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o bo
 - **Escritura atómica:** archivo temporal → `rename` sobre el destino. Un corte a mitad no deja un JSON a medias.
 - **Barreras explícitas:** exportar hace `flushSave()` antes de leer los parámetros, y cerrar la ventana vuelca la escritura pendiente. Sin esto se perdía el último cambio (ver [D-T03](../historial/51-decisiones-tecnicas.md#d-t03)).
 - **Nunca se escribe en el audio** ni en sus tags.
+- La letra manual se guarda en el sidecar con el resto del proyecto; cada marca del editor se autoguarda.
 
 ## Ajustes globales: posición del logo
 
@@ -143,7 +150,7 @@ La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o bo
 
 ## Lo que no se guarda
 
-- La letra (vive en el tag).
+- La letra **del tag** (vive en el audio; la manual sí se guarda en el sidecar).
 - El video exportado (va donde el usuario elija).
 - Los cambios de plantilla (son de solo lectura).
 - El historial de deshacer.

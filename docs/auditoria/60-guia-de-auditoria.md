@@ -17,6 +17,7 @@
 
 - ¿Algún camino escribe en el audio o en sus tags? (Hoy: ninguno; el escritor no está implementado.)
 - ¿La escritura del sidecar es atómica? ¿Se respalda antes de pisar un archivo dañado?
+- ¿La letra manual queda en el sidecar y el tag del audio sigue intacto?
 - ¿El parcheo del LRC preserva bytes, incluidos BOM, multi-marca y espacios?
 
 **Cómo comprobarlo**

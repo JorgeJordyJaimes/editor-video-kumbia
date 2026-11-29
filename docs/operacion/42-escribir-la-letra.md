@@ -63,7 +63,7 @@ Con `--max 24` sube al ~45 % en Los obreros: la regla es más estricta que lo qu
 
 ## Lo que la app no hace
 
-- No edita tiempos ni texto del LRC.
+- No edita el LRC **del tag**: eso se hace en KumbiaTag. La app puede crear una letra manual en el sidecar y exportarla a `.lrc` (ver [40 · Uso](40-uso.md#si-el-audio-no-tiene-letra)).
 - No inserta `♪` en los silencios: el render decide qué dibujar ([RF-43](../especificacion/10-requerimientos-funcionales.md)).
 - No detecta letra automáticamente (fase 4).
 - No exporta SRT/ASS.
