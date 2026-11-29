@@ -1019,13 +1019,21 @@ window.addEventListener("resize", () => {
 
 // Al cerrar la ventana no se pierde la última edición: si hay una escritura
 // pendiente (los 400 ms del autoguardado), se guarda antes de cerrar.
+// El cierre nunca queda bloqueado: si el guardado tarda o falla, se destruye
+// la ventana igual pasado un plazo corto.
 const win = getCurrentWindow();
-void win.onCloseRequested((event) => {
-  if (saving === null) return;
+let closing = false;
+void win.onCloseRequested(async (event) => {
+  // Un segundo cierre mientras se vacía la escritura pasa directo al cierre
+  // nativo, para que nunca quede una ventana atascada.
+  if (closing || saving === null) return;
   event.preventDefault();
+  closing = true;
   window.clearTimeout(saving);
   saving = null;
-  void saveNow().then(() => {
-    void win.close();
-  });
+  await Promise.race([
+    saveNow().catch(() => false),
+    new Promise((resolve) => window.setTimeout(resolve, 1500)),
+  ]);
+  await win.destroy();
 });

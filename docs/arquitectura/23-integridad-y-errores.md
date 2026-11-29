@@ -16,6 +16,7 @@
 - JSON inválido o `schema` desconocido → copia a `<audio>.kumbia.bak`, aviso en la barra de estado y carga desde los tags.
 - La escritura es **atómica**: temporal → `rename`. Un corte no deja un JSON a medias.
 - El autoguardado tiene 400 ms de retardo; exportar y cerrar hacen `flushSave()` para no perder el último cambio ([D-T03](../historial/51-decisiones-tecnicas.md#d-t03)).
+- Cerrar con una escritura pendiente la vuelca antes de destruir la ventana, pero **el cierre no espera indefinidamente**: a los 1,5 s se destruye igual. El cierre depende de `core:window:allow-destroy`, porque la API de Tauri destruye la ventana después de `onCloseRequested` ([D-T32](../historial/51-decisiones-tecnicas.md#d-t32)).
 
 ### La letra no se regenera
 

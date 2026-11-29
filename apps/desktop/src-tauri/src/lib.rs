@@ -1131,4 +1131,15 @@ mod tests {
 
         let _ = std::fs::remove_file(path);
     }
+
+    #[test]
+    fn el_cierre_tiene_permiso_para_destruir_la_ventana() {
+        // `onCloseRequested` destruye la ventana por dentro; sin este permiso
+        // la X no cierra nada y el proceso queda vivo.
+        let caps = include_str!("../capabilities/default.json");
+        assert!(
+            caps.contains("core:window:allow-destroy"),
+            "falta core:window:allow-destroy en las capacidades"
+        );
+    }
 }

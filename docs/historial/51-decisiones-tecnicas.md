@@ -243,6 +243,13 @@
 - **Fondo:** en `auto` se extrae un color dominante de la foto (muestreo determinista ponderado por saturación) y se construye un degradado lineal + resplandor; los presets manuales cubren el caso de una foto sin color útil.
 - **Por qué:** la referencia pide una identidad editorial, no una interfaz web. Las regiones existentes ya permiten esa composición; crear un motor aparte habría duplicado la sincronización y el export.
 
+<a id="d-t32"></a>
+### D-T32 · El cierre de la ventana no podía destruirla
+
+- **Antes:** al pulsar la X la ventana no se cerraba nunca y había que matar el proceso. `onCloseRequested` se registraba y, cuando no había escritura pendiente, el manejador volvía sin `preventDefault`; la API de Tauri entonces llama a `destroy()` para cerrar. Esa llamada no estaba en la ACL (`Command plugin:window|destroy not allowed by ACL`), así que la promesa se rechazaba dentro del listener y la ventana quedaba abierta.
+- **Ahora:** `capabilities/default.json` concede `core:window:allow-destroy`. El manejador además vacía la escritura pendiente con un tope de 1,5 s y destruye la ventana aunque el guardado falle o tarde, para que el cierre no dependa de un IPC sano.
+- **Por qué:** el permiso es la causa raíz, pero cerrar la app no puede quedar a merced de una escritura lenta o de un render bloqueado. Un cierre que a veces funciona es peor que uno que avisa.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **107 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo y color dominante.

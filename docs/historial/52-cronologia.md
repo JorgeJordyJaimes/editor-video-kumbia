@@ -163,6 +163,12 @@
 - Se reutilizan regiones, sincronización, ficha y export; la piel compartida vive en `templates/LYRICS_BASE`.
 - Detalle en [D-T31](51-decisiones-tecnicas.md#d-t31). 107 pruebas de workspace y 6 de app.
 
+## 2026-11-29 — La X no cerraba la ventana
+
+- `onCloseRequested` terminaba llamando a `destroy()`, pero la ACL no concedía `core:window:allow-destroy`: cada intento de cierre se rechazaba y el proceso había que matarlo ([D-T32](51-decisiones-tecnicas.md#d-t32)).
+- Se concede el permiso y el manejador vuelca la escritura pendiente con un tope de 1,5 s antes de destruir.
+- Verificado con WebView2 y CDP: cierre sin canción, con canción abierta y con autoguardado pendiente; los tres terminan el proceso.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.
