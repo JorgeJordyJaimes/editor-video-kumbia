@@ -449,6 +449,12 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     renderer = renderer
         .with_options(look.ficha, look.breathe)
         .with_look(look.look)
+        .with_wipe(look.wipe)
+        .with_artwork_framing(
+            look.artwork_focus_x,
+            look.artwork_focus_y,
+            look.artwork_zoom,
+        )
         .with_media(&meta, info.artwork.as_deref());
 
     eprintln!("[5] analizando onda");

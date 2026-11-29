@@ -79,7 +79,7 @@ Tronco común: stack de letra, barra con progreso y tiempos, wordmark, datos des
 ## Lo que quedó pendiente en el diseño
 
 - La composición vertical deja la mitad inferior vacía en varias plantillas: es criterio de composición, no un bug ([05 §21](../producto/05-deuda-tecnica.md)).
-- El encuadre de la portada es automático; no hay punto focal manual.
+- En horizontal el encuadre de la portada es automático; en vertical hay punto focal y zoom manuales.
 
 ## Relacionado
 

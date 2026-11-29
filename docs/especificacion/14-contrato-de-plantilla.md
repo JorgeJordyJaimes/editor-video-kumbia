@@ -73,7 +73,7 @@ Un parámetro es un valor **tipado y cerrado**:
 
 Tipos admitidos: `bool`, `choice` (lista cerrada) y `number` (rango). Si un ajuste no está en el esquema, no existe para esa plantilla.
 
-La ventana expone un conjunto curado —ficha, formato, tipografía, estilo, paleta, subrayado y fps— y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). La ficha se ignora si la plantilla no tiene la región; estilo, paleta, subrayado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI resuelve desde el manifiesto con el mismo fallback (Lilita One) que la app.
+La ventana expone un conjunto curado —ficha, formato, tipografía, estilo, paleta, subrayado, resaltado y fps— y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). En vertical añade el encuadre y el zoom de la portada. La ficha se ignora si la plantilla no tiene la región; estilo, paleta, subrayado, resaltado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI resuelve desde el manifiesto con el mismo fallback (Lilita One) que la app.
 
 ## Validación
 
@@ -90,7 +90,7 @@ La ventana expone un conjunto curado —ficha, formato, tipografía, estilo, pal
 
 Estas reglas corren en el test del catálogo: las 9 plantillas se validan en CI, así que ninguna futura puede reincidir sin romper el build.
 
-El **ajuste manual del logo** se aplica después de la validación y no se revalida: es una decisión explícita del usuario con la previsualización delante. El tamaño lo sigue decidiendo el manifiesto; el ajuste solo mueve la esquina.
+El **ajuste manual del logo** se aplica después de la validación: se salta el solape con datos y la zona segura, porque es una decisión explícita del usuario con la previsualización delante. Las coordenadas se acotan al cuadro; el tamaño lo sigue decidiendo el manifiesto.
 
 ## Zonas seguras
 

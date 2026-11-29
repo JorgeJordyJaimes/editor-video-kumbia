@@ -147,6 +147,14 @@
 - La línea activa se pinta con barrido de karaoke por caracteres, en orden de lectura si hay dos renglones ([D-T26](51-decisiones-tecnicas.md#d-t26)).
 - Nuevo botón **«Usar este segundo»** en vertical para fijar el inicio del clip. 102 pruebas de workspace y 5 de app.
 
+## 2026-11-29 — Dos renglones, resaltado, logo y portada propia
+
+- El barrido corta por el hueco real entre renglones: el superior se completa antes de empezar el inferior ([D-T27](51-decisiones-tecnicas.md#d-t27)).
+- Selector **Resaltado**: barrido progresivo o completo, guardado por proyecto ([D-T28](51-decisiones-tecnicas.md#d-t28)).
+- El logo manual ya se guarda aunque salga de la zona segura; se acota al cuadro y se salta la validación de manifiesto ([D-T29](51-decisiones-tecnicas.md#d-t29)).
+- Portada propia desde archivo, con vuelta a la del audio; en vertical, encuadre y zoom manuales ([D-T30](51-decisiones-tecnicas.md#d-t30)).
+- 104 pruebas de workspace y 6 de app.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

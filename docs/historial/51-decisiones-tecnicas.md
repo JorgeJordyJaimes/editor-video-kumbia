@@ -206,12 +206,40 @@
 - **Ahora:** se compone una capa atenuada de la línea completa y encima la misma textura recortada por ancho. El progreso va de 0 a 1 entre el inicio y el fin estimado del verso; si el render partió la línea en dos renglones, el avance se reparte por caracteres para respetar el orden de lectura. El subrayado crece con el progreso.
 - **Por qué:** KumbiaTag ya usa este enfoque con el mismo LRC de línea; no hacen falta tiempos por palabra. La prueba de `active_line_progress` fija el 0/0,5/1 y el preview de T3 se revisó en PNG.
 
+<a id="d-t27"></a>
+### D-T27 · El barrido de dos renglones pintaba ambos a la vez
+
+- **Antes:** el corte entre renglones se decidía comparando la altura del raster con el tamaño de fuente. Al escalar una línea larga, dos renglones podían quedar por debajo de ese umbral y el barrido se aplicaba al bloque completo: se coloreaban los dos a la vez.
+- **Ahora:** `row_split` busca el **hueco real de filas vacías** del raster y corta ahí; el renglón superior se completa antes de empezar el inferior. La proporción entre renglones se calcula por caracteres.
+- **Por qué:** el hueco es independiente del escalado y del tamaño de fuente. Un umbral de altura no podía distinguir «dos renglones pequeños» de «uno grande».
+
+<a id="d-t28"></a>
+### D-T28 · Selector entre barrido y resaltado completo
+
+- **Antes:** el barrido era el único comportamiento; el resaltado completo anterior se perdió.
+- **Ahora:** `params.highlight` guarda `wipe` o `full`. La ventana lo inyecta como parámetro de aplicación, `manifest_look` lo resuelve y `Renderer` elige el modo. Por defecto: `wipe`.
+- **Por qué:** son dos formas válidas de presentar la misma letra y el usuario quiere elegir por video sin tocar el manifiesto.
+
+<a id="d-t29"></a>
+### D-T29 · El logo manual chocaba con el validador de la plantilla
+
+- **Antes:** mover el logo guardaba la posición, pero al reparsear la plantilla `Template::validate` rechazaba el logo por invadir la zona segura. El preview no se actualizaba y el logo quedaba en su sitio.
+- **Ahora:** `overrides::apply` marca la plantilla como `manual_wordmark`; la validación se salta solape y zona segura, y `set_wordmark` acota la posición al cuadro según el tamaño real de la región. La prueba de overrides verifica que un logo fuera de la zona segura es válido tras el ajuste manual.
+- **Por qué:** la regla de zona segura protege los manifiestos; una posición elegida a mano con la previsualización delante es una decisión explícita. Sin el flag, la función que existía desde el principio era inutilizable.
+
+<a id="d-t30"></a>
+### D-T30 · Portada propia y encuadre vertical
+
+- **Antes:** la portada salía solo de los tags; sin imagen embebida no había nada. El encuadre era *cover* centrado y no se podía elegir qué parte se veía.
+- **Ahora:** `params.artwork_path` permite elegir una imagen; si falta o no se puede leer, se avisa y se usa la del audio. `resolve_artwork` es el único punto de lectura y el export usa la misma imagen que el preview. En vertical, `artwork_focus_x/y` y `artwork_zoom` permiten mover y ampliar dentro de la región; en horizontal se ignora el encuadre manual.
+- **Por qué:** los vinilos digitalizados no siempre traen portada, y una imagen cuadrada en una banda vertical se recorta. El control es solo vertical porque ahí el recorte es el problema; en horizontal el *cover* centrado alcanza.
+
 ## Verificación de la ronda
 
-- `cargo test --workspace`: **102 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido y recorte de la capa pintada.
-- `cargo test` de la app: **5 pruebas**, una para el look inyectado en T3.
+- `cargo test --workspace`: **104 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones y recorte de la capa pintada.
+- `cargo test` de la app: **6 pruebas**, incluida la paridad de look/resaltado y la prioridad de la portada elegida.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
-- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido y la paleta.
+- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido, el modo completo y el encuadre de portada.
 
 ## Relacionado
 

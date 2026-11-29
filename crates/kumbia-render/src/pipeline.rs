@@ -65,6 +65,11 @@ pub struct ManifestLook {
     pub breathe: bool,
     pub look: Look,
     pub lyric_font: crate::LyricFont,
+    /// `true` = barrido de karaoke; `false` = resaltado completo.
+    pub wipe: bool,
+    pub artwork_focus_x: f32,
+    pub artwork_focus_y: f32,
+    pub artwork_zoom: f32,
 }
 
 /// Resuelve ficha/portada/estilo/paleta/subrayado/tipografía del manifiesto.
@@ -81,6 +86,13 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         .and_then(|v| v.as_str())
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("lilita_one");
+    let number = |key: &str, fallback: f32| {
+        template
+            .param_default(key)
+            .and_then(|v| v.as_f64())
+            .map(|v| v as f32)
+            .unwrap_or(fallback)
+    };
     ManifestLook {
         ficha: FichaLevel::parse(template.param_default("ficha").and_then(|v| v.as_str())),
         breathe: matches!(
@@ -102,6 +114,14 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
                 .unwrap_or("brush"),
         ),
         lyric_font: crate::resolve_lyric_font(Some(font)),
+        wipe: template
+            .param_default("highlight")
+            .and_then(|v| v.as_str())
+            .map(|s| s != "full")
+            .unwrap_or(true),
+        artwork_focus_x: number("artwork_focus_x", 0.5).clamp(0.0, 1.0),
+        artwork_focus_y: number("artwork_focus_y", 0.5).clamp(0.0, 1.0),
+        artwork_zoom: number("artwork_zoom", 1.0).clamp(1.0, 3.0),
     }
 }
 
@@ -140,6 +160,12 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     .with_lyric_font(look.lyric_font)
     .with_options(look.ficha, look.breathe)
     .with_look(look.look)
+    .with_wipe(look.wipe)
+    .with_artwork_framing(
+        look.artwork_focus_x,
+        look.artwork_focus_y,
+        look.artwork_zoom,
+    )
     .with_media(job.meta, job.artwork);
 
     // La onda se analiza una sola vez por render, no por fotograma. Si falla,

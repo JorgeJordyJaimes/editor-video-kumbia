@@ -64,6 +64,8 @@ struct Session {
     params: Params,
     meta: Meta,
     fps: u32,
+    /// Portada activa: la elegida a mano o la embebida en el audio.
+    artwork: Option<Vec<u8>>,
 }
 
 /// Parámetros que el usuario puede cambiar sin romper la identidad.
@@ -89,6 +91,21 @@ struct Params {
     /// Subrayado de la línea activa: `brush`, `thin` o `none`.
     #[serde(default = "default_underline")]
     underline: String,
+    /// Resaltado de la línea activa: `wipe` (barrido) o `full` (completo).
+    #[serde(default = "default_highlight")]
+    highlight: String,
+    /// Ruta de una imagen elegida a mano; si falta, se usa la portada del audio.
+    #[serde(default)]
+    artwork_path: Option<String>,
+    /// Punto focal horizontal de la portada (0–1).
+    #[serde(default = "default_half")]
+    artwork_focus_x: f32,
+    /// Punto focal vertical de la portada (0–1).
+    #[serde(default = "default_half")]
+    artwork_focus_y: f32,
+    /// Zoom de la portada; 1.0 cubre la región.
+    #[serde(default = "default_one")]
+    artwork_zoom: f32,
 }
 
 fn default_format() -> String {
@@ -107,6 +124,18 @@ fn default_underline() -> String {
     "brush".into()
 }
 
+fn default_highlight() -> String {
+    "wipe".into()
+}
+
+fn default_half() -> f32 {
+    0.5
+}
+
+fn default_one() -> f32 {
+    1.0
+}
+
 fn default_font() -> String {
     "lilita_one".into()
 }
@@ -119,6 +148,11 @@ impl Default for Params {
             lyric_style: default_style(),
             palette: default_palette(),
             underline: default_underline(),
+            highlight: default_highlight(),
+            artwork_path: None,
+            artwork_focus_x: default_half(),
+            artwork_focus_y: default_half(),
+            artwork_zoom: default_one(),
             template: Some("T1".into()),
             font: default_font(),
         }
@@ -141,6 +175,8 @@ struct ProjectView {
     title: Option<String>,
     duration_ms: i64,
     has_lyrics: bool,
+    /// Hay una portada disponible (elegida a mano o embebida).
+    has_cover: bool,
     verses: usize,
     synced: usize,
     stanzas: usize,
@@ -164,6 +200,13 @@ struct RegionBox {
     y: f32,
     w: f32,
     h: f32,
+}
+
+/// Resultado de aplicar parámetros: región del logo y avisos no fatales.
+#[derive(Serialize)]
+struct ApplyResult {
+    wordmark: RegionBox,
+    warnings: Vec<String>,
 }
 
 /// Resultado de una exportación.
@@ -244,6 +287,34 @@ fn resolve_template_id(params: &Params) -> &str {
     }
 }
 
+/// Resuelve la portada activa: la elegida a mano o la embebida en el audio.
+///
+/// Un archivo elegido que ya no se puede leer no rompe la sesión: se avisa y
+/// se conserva la portada del audio.
+fn resolve_artwork(
+    path: Option<&str>,
+    embedded: Option<&[u8]>,
+) -> (Option<Vec<u8>>, Option<String>) {
+    let Some(path) = path.map(str::trim).filter(|p| !p.is_empty()) else {
+        return (embedded.map(|b| b.to_vec()), None);
+    };
+    match std::fs::read(path) {
+        Ok(bytes) if !bytes.is_empty() => (Some(bytes), None),
+        Ok(_) => (
+            embedded.map(|b| b.to_vec()),
+            Some(format!(
+                "La imagen elegida «{path}» está vacía; se usa la portada del audio."
+            )),
+        ),
+        Err(e) => (
+            embedded.map(|b| b.to_vec()),
+            Some(format!(
+                "No se pudo leer la imagen «{path}»: {e}. Se usa la portada del audio."
+            )),
+        ),
+    }
+}
+
 /// Posición del logo que el usuario fijó a mano, en coordenadas 0–1.
 ///
 /// Vive en `kumbia_render::overrides` para que la ventana y la CLI lean el
@@ -274,10 +345,14 @@ fn parse_template(params: &Params) -> Result<Template, String> {
 /// con los parámetros actuales y el ajuste se aplica al reparsear la plantilla.
 #[tauri::command]
 fn set_wordmark(template: String, x: f32, y: f32) -> Result<(), String> {
-    // Las coordenadas llegan por IPC: se acotan al cuadro para que un valor
-    // fuera de rango no pueda fijar el logo fuera del lienzo.
-    let x = x.clamp(0.0, 1.0);
-    let y = y.clamp(0.0, 1.0);
+    // Las coordenadas llegan por IPC: se acotan al cuadro y al tamaño real de
+    // la región, para que el logo no pueda quedar recortado por el borde.
+    let (w, h) = kumbia_render::embedded_template(&template)
+        .ok()
+        .and_then(|t| t.region("wordmark").map(|r| (r.w, r.h)))
+        .unwrap_or((0.06, 0.095));
+    let x = x.clamp(0.0, (1.0 - w).max(0.0));
+    let y = y.clamp(0.0, (1.0 - h).max(0.0));
     let mut map = overrides::load();
     map.insert(template, WordmarkPos { x, y });
     overrides::save(&map).map_err(|e| e.to_string())
@@ -346,6 +421,12 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "Subrayado",
             &["brush", "thin", "none"][..],
         ),
+        (
+            "highlight",
+            params.highlight.as_str(),
+            "Resaltado",
+            &["wipe", "full"][..],
+        ),
     ];
     for (key, value, label, options) in choices {
         template.params.insert(
@@ -354,6 +435,33 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
                 kind: kumbia_core::template::ParamKind::Choice {
                     options: options.iter().map(|s| (*s).to_string()).collect(),
                 },
+                default: serde_json::json!(value),
+                label: label.to_string(),
+            },
+        );
+    }
+
+    for (key, value, min, max, label) in [
+        (
+            "artwork_focus_x",
+            params.artwork_focus_x,
+            0.0,
+            1.0,
+            "Encuadre horizontal",
+        ),
+        (
+            "artwork_focus_y",
+            params.artwork_focus_y,
+            0.0,
+            1.0,
+            "Encuadre vertical",
+        ),
+        ("artwork_zoom", params.artwork_zoom, 1.0, 3.0, "Zoom de portada"),
+    ] {
+        template.params.insert(
+            key.to_string(),
+            kumbia_core::ParamSpec {
+                kind: kumbia_core::template::ParamKind::Number { min, max },
                 default: serde_json::json!(value),
                 label: label.to_string(),
             },
@@ -375,10 +483,12 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
     );
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_preview(
     doc: &LyricDoc,
     template: &Template,
     info: &AudioInfo,
+    artwork: Option<&[u8]>,
     peaks: &[f32],
     params: &Params,
     meta: &Meta,
@@ -405,7 +515,9 @@ fn build_preview(
     .with_lyric_font(look.lyric_font)
     .with_options(look.ficha, look.breathe)
     .with_look(look.look)
-    .with_media(meta, info.artwork.as_deref());
+    .with_wipe(look.wipe)
+    .with_artwork_framing(look.artwork_focus_x, look.artwork_focus_y, look.artwork_zoom)
+    .with_media(meta, artwork);
 
     if !peaks.is_empty() {
         renderer = renderer.with_waveform(peaks.to_vec());
@@ -423,10 +535,24 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
 
         let text = info.lrc.clone().unwrap_or_default();
         let doc = lrc::parse(&text);
-        let (saved, sidecar_warning) = load_project(&path, &info);
+        let (mut saved, mut sidecar_warning) = load_project(&path, &info);
         let template = parse_template(&saved.params)?;
         let peaks =
             kumbia_render::waveform::analyze(std::path::Path::new(&path), 220).unwrap_or_default();
+
+        // La portada elegida a mano gana; si no se puede leer, se avisa y se
+        // conserva la del audio para no dejar el proyecto sin imagen.
+        let (artwork, artwork_warning) = resolve_artwork(
+            saved.params.artwork_path.as_deref(),
+            info.artwork.as_deref(),
+        );
+        if let Some(msg) = artwork_warning {
+            saved.params.artwork_path = None;
+            sidecar_warning = Some(match sidecar_warning {
+                Some(prev) => format!("{prev} {msg}"),
+                None => msg,
+            });
+        }
 
         let marks_ms = doc
             .stanzas
@@ -439,6 +565,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             &doc,
             &template,
             &info,
+            artwork.as_deref(),
             &peaks,
             &saved.params,
             &saved.meta,
@@ -450,6 +577,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             title: info.title.clone(),
             duration_ms: info.duration_ms,
             has_lyrics: info.lrc.is_some(),
+            has_cover: artwork.is_some(),
             verses: doc.len(),
             synced: doc
                 .stanzas
@@ -498,6 +626,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             params: saved.params,
             meta: saved.meta,
             fps: saved.fps,
+            artwork,
         });
 
         Ok(view)
@@ -532,6 +661,7 @@ async fn preview_frame(
                     &session.doc,
                     &session.template,
                     &session.info,
+                    session.artwork.as_deref(),
                     &session.peaks,
                     &session.params,
                     &session.meta,
@@ -562,18 +692,36 @@ async fn apply_params(
     meta: Meta,
     fps: u32,
     state: State<'_, AppState>,
-) -> Result<RegionBox, String> {
+) -> Result<ApplyResult, String> {
     let session_lock = Arc::clone(&state.session);
-    tauri::async_runtime::spawn_blocking(move || -> Result<RegionBox, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<ApplyResult, String> {
         let mut slot = lock_session(&session_lock)?;
         let session = slot.as_mut().ok_or("no hay canción abierta")?;
 
+        let mut params = params;
+        params.artwork_focus_x = params.artwork_focus_x.clamp(0.0, 1.0);
+        params.artwork_focus_y = params.artwork_focus_y.clamp(0.0, 1.0);
+        params.artwork_zoom = params.artwork_zoom.clamp(1.0, 3.0);
+
         session.template = parse_template(&params)?;
+
+        // La portada activa puede ser la elegida a mano o la del audio. Se
+        // resuelve antes de reconstruir el compositor y se guarda en la sesión
+        // para que el export use exactamente la misma imagen que el preview.
+        let (artwork, artwork_warning) = resolve_artwork(
+            params.artwork_path.as_deref(),
+            session.info.artwork.as_deref(),
+        );
+        if artwork_warning.is_some() {
+            params.artwork_path = None;
+        }
+        session.artwork = artwork;
 
         session.preview = build_preview(
             &session.doc,
             &session.template,
             &session.info,
+            session.artwork.as_deref(),
             &session.peaks,
             &params,
             &meta,
@@ -619,7 +767,8 @@ async fn apply_params(
                 h: 0.0,
             });
 
-        Ok(wordmark)
+        let warnings = artwork_warning.into_iter().collect();
+        Ok(ApplyResult { wordmark, warnings })
     })
     .await
     .map_err(|e| format!("no se pudieron aplicar los parámetros: {e}"))?
@@ -646,7 +795,7 @@ async fn export_clip(
 
     // Se copia lo necesario y se suelta el candado: un render de minutos no debe
     // bloquear la previsualización.
-    let (audio, doc, mut template, info, meta, params, fps) = {
+    let (audio, doc, mut template, info, meta, params, fps, artwork) = {
         let slot = lock_session(&state.session)?;
         let s = slot.as_ref().ok_or("no hay canción abierta")?;
         (
@@ -657,6 +806,7 @@ async fn export_clip(
             s.meta.clone(),
             s.params.clone(),
             s.fps,
+            s.artwork.clone(),
         )
     };
 
@@ -689,7 +839,7 @@ async fn export_clip(
             to_ms,
             bpm: meta.bpm.or(info.bpm),
             meta: &meta,
-            artwork: info.artwork.as_deref(),
+            artwork: artwork.as_deref(),
             skin: &skin,
             cancel: Some(&cancel),
             progress: Some(&|done, total| {
@@ -883,11 +1033,16 @@ mod tests {
         // que el preview mostrara Neón y el MP4 saliera con degradado.
         let mut template = kumbia_render::embedded_template("T3").unwrap();
         assert!(template.param_default("lyric_style").is_none());
+        assert!(kumbia_render::manifest_look(&template).wipe);
 
         let params = Params {
             lyric_style: "neon".into(),
             palette: "fuego".into(),
             underline: "thin".into(),
+            highlight: "full".into(),
+            artwork_focus_x: 0.25,
+            artwork_focus_y: 0.75,
+            artwork_zoom: 1.5,
             ..Params::default()
         };
         apply_ui_params(&mut template, &params);
@@ -898,5 +1053,30 @@ mod tests {
         assert_eq!(look.look.underline, kumbia_render::Underline::Thin);
         assert_eq!(look.ficha, kumbia_render::FichaLevel::Full);
         assert!(!look.breathe);
+        assert!(!look.wipe);
+        assert_eq!(look.artwork_focus_x, 0.25);
+        assert_eq!(look.artwork_focus_y, 0.75);
+        assert_eq!(look.artwork_zoom, 1.5);
+    }
+
+    #[test]
+    fn la_portada_elegida_gana_y_si_falta_cae_a_la_embebida() {
+        let path = std::env::temp_dir().join(format!("kumbia-cover-{}.png", std::process::id()));
+        std::fs::write(&path, [1u8, 2, 3, 4]).unwrap();
+        let (artwork, warning) =
+            resolve_artwork(path.to_str(), Some(&[9u8, 9, 9]));
+        assert_eq!(artwork, Some(vec![1, 2, 3, 4]));
+        assert!(warning.is_none());
+
+        let (fallback, warning) =
+            resolve_artwork(Some("no-existe-esta-portada.png"), Some(&[9u8, 9, 9]));
+        assert_eq!(fallback, Some(vec![9, 9, 9]));
+        assert!(warning.is_some());
+
+        let (embedded, warning) = resolve_artwork(None, Some(&[7u8, 7]));
+        assert_eq!(embedded, Some(vec![7, 7]));
+        assert!(warning.is_none());
+
+        let _ = std::fs::remove_file(path);
     }
 }

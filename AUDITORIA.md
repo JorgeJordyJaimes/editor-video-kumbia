@@ -67,11 +67,11 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 out/audit.mp4
 
 ## Lo que ya se sabe (no es un hallazgo nuevo)
 
-El look —estilo, paleta y subrayado— ya se exporta en las 9 plantillas, y la tipografía por defecto coincide entre app y CLI ([D-T20](docs/historial/51-decisiones-tecnicas.md#d-t20), [D-T21](docs/historial/51-decisiones-tecnicas.md#d-t21)). Lo que sigue abierto:
+El look —estilo, paleta, subrayado y resaltado— ya se exporta en las 9 plantillas, y la tipografía por defecto coincide entre app y CLI ([D-T20](docs/historial/51-decisiones-tecnicas.md#d-t20), [D-T21](docs/historial/51-decisiones-tecnicas.md#d-t21)). Lo que sigue abierto:
 
 - **EQ-C01 sin medir**; NFR-03 se extrapola. [41](docs/operacion/41-rendimiento.md).
 - **Sin caché de onda/capas** (NFR-05) y **sin paralelismo** (decisión medida). [05 §19](docs/producto/05-deuda-tecnica.md).
-- **La portada no se mueve a mano**; el logo sí. [05 §10](docs/producto/05-deuda-tecnica.md).
+- **En horizontal el encuadre de portada es automático**; el punto focal y el zoom son solo verticales. [05 §10](docs/producto/05-deuda-tecnica.md).
 
 ## Regla para el auditor
 

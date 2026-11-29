@@ -216,6 +216,9 @@ pub struct Template {
     /// Si se dibuja la etiqueta `LETRA` encima de la región de letra.
     #[serde(default = "default_true")]
     pub sticker: bool,
+    /// La posición del logo se fijó a mano: se saltan solape y zona segura.
+    #[serde(skip)]
+    pub manual_wordmark: bool,
 }
 
 /// Regiones de contenido que la marca de esquina no puede tapar.
@@ -262,28 +265,32 @@ impl Template {
             return Err(TemplateError::MissingRegion("lyric".into()));
         }
 
-        // La marca de esquina no puede tapar datos ni la barra.
-        if let Some(mark) = self.region("wordmark") {
-            for name in WORDMARK_EXCLUSIONS {
-                if let Some(region) = self.region(name) {
-                    if overlaps(mark, region) {
-                        return Err(TemplateError::RegionOverlap(
-                            "wordmark".into(),
-                            (*name).into(),
-                        ));
+        // La marca de esquina no puede tapar datos ni la barra. Esta regla es
+        // para los manifiestos; el ajuste manual del usuario es una decisión
+        // explícita y se salta el chequeo.
+        if !self.manual_wordmark {
+            if let Some(mark) = self.region("wordmark") {
+                for name in WORDMARK_EXCLUSIONS {
+                    if let Some(region) = self.region(name) {
+                        if overlaps(mark, region) {
+                            return Err(TemplateError::RegionOverlap(
+                                "wordmark".into(),
+                                (*name).into(),
+                            ));
+                        }
                     }
                 }
-            }
-            // Y debe caber entera en la zona que ninguna interfaz del
-            // reproductor tapa (botones de Shorts, overscan de TV).
-            let safe = &self.safe_area;
-            let eps = 1e-4;
-            if mark.x < safe.left - eps
-                || mark.y < safe.top - eps
-                || mark.x + mark.w > 1.0 - safe.right + eps
-                || mark.y + mark.h > 1.0 - safe.bottom + eps
-            {
-                return Err(TemplateError::UnsafeRegion("wordmark".into()));
+                // Y debe caber entera en la zona que ninguna interfaz del
+                // reproductor tapa (botones de Shorts, overscan de TV).
+                let safe = &self.safe_area;
+                let eps = 1e-4;
+                if mark.x < safe.left - eps
+                    || mark.y < safe.top - eps
+                    || mark.x + mark.w > 1.0 - safe.right + eps
+                    || mark.y + mark.h > 1.0 - safe.bottom + eps
+                {
+                    return Err(TemplateError::UnsafeRegion("wordmark".into()));
+                }
             }
         }
         Ok(())
@@ -359,6 +366,7 @@ mod tests {
             artwork_style: ArtworkStyle::Framed,
             ficha_align: TextAlign::Left,
             sticker: true,
+            manual_wordmark: false,
         }
     }
 

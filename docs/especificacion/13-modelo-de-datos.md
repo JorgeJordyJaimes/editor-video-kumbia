@@ -36,7 +36,12 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
     "font": "lilita_one",
     "lyric_style": "gradient",
     "palette": "chicha",
-    "underline": "brush"
+    "underline": "brush",
+    "highlight": "wipe",
+    "artwork_path": null,
+    "artwork_focus_x": 0.5,
+    "artwork_focus_y": 0.5,
+    "artwork_zoom": 1.0
   },
   "fps": 30
 }
@@ -61,11 +66,18 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
 | `params.lyric_style` | `gradient` / `solid` / `neon` / `shadow` | |
 | `params.palette` | `chicha` / `fuego` / `lima` / `oceano` / `violeta` / `dorado` | |
 | `params.underline` | `brush` / `thin` / `none` | |
+| `params.highlight` | `wipe` / `full` | Barrido progresivo o resaltado completo. |
+| `params.artwork_path` | ruta o `null` | Imagen elegida a mano; `null` usa la del audio. |
+| `params.artwork_focus_x` | número 0–1 | Punto focal horizontal (solo vertical). |
+| `params.artwork_focus_y` | número 0–1 | Punto focal vertical (solo vertical). |
+| `params.artwork_zoom` | número 1–3 | Zoom del encuadre (solo vertical; 1 = cubrir). |
 | `fps` | entero | Se acota a `1..=240` en el borde IPC. |
 
 Los valores desconocidos no rompen: `Look::from_ids` cae a `gradient/chicha/brush`, `FichaLevel::parse` cae a `full` y la plantilla desconocida cae a `T1`/`T3` según el formato.
 
 Un sidecar viejo con `"artwork": "breathe"` sigue abriendo: el campo se ignora y la portada se dibuja quieta.
+
+La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o borró, la app avisa y usa la portada del audio; no rompe la sesión.
 
 ### Reglas de carga
 
@@ -105,7 +117,7 @@ Un sidecar viejo con `"artwork": "breathe"` sigue abriendo: el campo se ignora y
 - El video exportado (va donde el usuario elija).
 - Los cambios de plantilla (son de solo lectura).
 - El historial de deshacer.
-- La posición de la portada (no existe todavía; ver [05 · Deuda](../producto/05-deuda-tecnica.md)).
+- La posición del logo (vive en `plantillas.json`, no en el proyecto).
 
 ## Relacionado
 

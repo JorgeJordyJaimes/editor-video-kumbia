@@ -69,6 +69,7 @@ pub fn apply(template: &mut Template) {
         region.x = pos.x;
         region.y = pos.y;
     }
+    template.manual_wordmark = true;
 }
 
 #[cfg(test)]
@@ -84,6 +85,21 @@ mod tests {
             load().get("T1").copied(),
             Some(WordmarkPos { x: 0.5, y: 0.25 })
         );
+
+        // El ajuste manual puede salir de la zona segura: es una decisión
+        // explícita del usuario y el validador debe respetarla.
+        let mut template = crate::embedded_template("T3").expect("T3 debe existir");
+        template.regions.get_mut("wordmark").unwrap().y = 0.90;
+        assert!(
+            template.validate().is_err(),
+            "sin ajuste manual debe fallar"
+        );
+        map.insert("T3".to_string(), WordmarkPos { x: 0.5, y: 0.90 });
+        save(&map).expect("debe guardar");
+        apply(&mut template);
+        assert!(template.manual_wordmark);
+        assert!(template.validate().is_ok(), "el ajuste manual es válido");
+
         // Limpieza: el archivo de ajustes es del usuario, no de las pruebas.
         let _ = std::fs::remove_file(path());
     }

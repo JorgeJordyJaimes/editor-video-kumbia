@@ -29,7 +29,55 @@ struct Wipe<'a> {
     opacity: f32,
     progress: f32,
     text: &'a str,
-    size: f32,
+}
+
+/// Busca el hueco horizontal entre dos renglones de una línea rasterizada.
+///
+/// Devuelve la coordenada `y` donde empieza el renglón inferior. Se apoya en
+/// las filas realmente vacías del raster: es independiente del escalado y del
+/// tamaño de fuente, a diferencia de comparar la altura con el tamaño.
+fn row_split(art: &Raster) -> Option<u32> {
+    let width = art.width() as usize;
+    let height = art.height() as usize;
+    if width == 0 || height < 8 {
+        return None;
+    }
+    let data = art.data();
+    // Una fila cuenta como tinta si supera un umbral bajo: el halo o la sombra
+    // pueden dejar píxeles sueltos en el hueco entre renglones y no deben
+    // impedir que se detecte.
+    let min_ink = (width / 50).max(1);
+    let row_has_ink = |y: usize| {
+        let start = y * width * 4;
+        data[start..start + width * 4]
+            .chunks_exact(4)
+            .filter(|px| px[3] > 8)
+            .count()
+            > min_ink
+    };
+
+    let mut best: Option<(usize, usize)> = None; // (inicio, alto)
+    let mut run_start: Option<usize> = None;
+    for y in 0..=height {
+        let blank = y == height || !row_has_ink(y);
+        match (blank, run_start) {
+            (true, None) => run_start = Some(y),
+            (false, Some(start)) => {
+                let len = y - start;
+                // Solo interesan los huecos entre renglones, no los márgenes.
+                if len >= 2
+                    && start >= height / 5
+                    && y <= height * 4 / 5
+                    && best.map_or(true, |(_, best_len)| len > best_len)
+                {
+                    best = Some((start, len));
+                }
+                run_start = None;
+            }
+            _ => {}
+        }
+    }
+    best.map(|(start, len)| (start + len / 2) as u32)
 }
 
 /// Rectángulos ya resueltos a píxeles.
@@ -243,6 +291,13 @@ pub struct Renderer {
     scratch: Option<Raster>,
     /// Estilo, paleta y subrayado de la línea activa.
     look: Look,
+    /// `true` = barrido de karaoke; `false` = resaltado completo.
+    wipe: bool,
+    /// Punto focal de la portada dentro de su región (0–1).
+    artwork_focus_x: f32,
+    artwork_focus_y: f32,
+    /// Zoom de la portada sobre el encuadre base.
+    artwork_zoom: f32,
     /// Degradaciones silenciosas detectadas al componer (máximo 8, sin repetir).
     ///
     /// El contrato del producto es «lo que ves es lo que sale»: si una capa no
@@ -342,6 +397,10 @@ impl Renderer {
             board_svg: skin.board_svg.clone(),
             scratch: None,
             look: Look::default(),
+            wipe: true,
+            artwork_focus_x: 0.5,
+            artwork_focus_y: 0.5,
+            artwork_zoom: 1.0,
             warnings: RefCell::new(Vec::new()),
         };
         renderer.board = renderer.build_board(skin);
@@ -426,6 +485,20 @@ impl Renderer {
         self
     }
 
+    /// Elige entre barrido progresivo y resaltado completo.
+    pub fn with_wipe(mut self, wipe: bool) -> Self {
+        self.wipe = wipe;
+        self
+    }
+
+    /// Ajusta el encuadre de la portada dentro de su región.
+    pub fn with_artwork_framing(mut self, x: f32, y: f32, zoom: f32) -> Self {
+        self.artwork_focus_x = x.clamp(0.0, 1.0);
+        self.artwork_focus_y = y.clamp(0.0, 1.0);
+        self.artwork_zoom = zoom.clamp(1.0, 3.0);
+        self
+    }
+
     /// Registra una degradación para que el export la reporte en vez de
     /// tragársela. Se ignora si ya se avisó lo mismo o si hay demasiadas.
     fn warn(&self, msg: &str) {
@@ -468,11 +541,23 @@ impl Renderer {
         let mut layer = Raster::new(region.w as u32, region.h as u32);
 
         // Encuadre tipo "cover": escala al mayor de los dos ejes y recorta.
+        // El zoom y el punto focal permiten elegir qué parte de la imagen se ve
+        // cuando la proporción original no coincide con la región. En
+        // horizontal se ignora el encuadre manual: los controles son solo para
+        // vertical.
+        let vertical = self.spec.height > self.spec.width;
+        let focus_x = if vertical { self.artwork_focus_x } else { 0.5 };
+        let focus_y = if vertical { self.artwork_focus_y } else { 0.5 };
+        let zoom = if vertical { self.artwork_zoom } else { 1.0 };
         let scale = f32::max(
             region.w / image.width() as f32,
             region.h / image.height() as f32,
-        );
-        layer.draw_centered(&image, region.w / 2.0, region.h / 2.0, scale, 1.0);
+        ) * zoom;
+        let drawn_w = image.width() as f32 * scale;
+        let drawn_h = image.height() as f32 * scale;
+        let center_x = region.w / 2.0 + (0.5 - focus_x) * drawn_w;
+        let center_y = region.h / 2.0 + (0.5 - focus_y) * drawn_h;
+        layer.draw_centered(&image, center_x, center_y, scale, 1.0);
         Some(layer)
     }
 
@@ -811,21 +896,27 @@ impl Renderer {
             // Capa pendiente: la línea completa, atenuada. El barrido pinta
             // encima la misma textura, así que no hay desalineación entre la
             // parte cantada y la que falta.
-            self.canvas.draw(&art, x, y, p * 0.20);
-            self.draw_wipe_line(Wipe {
-                art: &art,
-                x,
-                y,
-                opacity: p,
-                progress,
-                text,
-                size,
-            });
+            // Capa pendiente: la línea completa, atenuada. El barrido pinta
+            // encima la misma textura, así que no hay desalineación entre la
+            // parte cantada y la que falta.
+            if self.wipe {
+                self.canvas.draw(&art, x, y, p * 0.20);
+                self.draw_wipe_line(Wipe {
+                    art: &art,
+                    x,
+                    y,
+                    opacity: p,
+                    progress,
+                    text,
+                });
+            } else {
+                self.canvas.draw(&art, x, y, p);
+            }
             bottom = y + art.height() as i32;
 
-            // El subrayado crece con el avance: aparece cuando la línea se va
-            // completando, no de golpe al entrar.
-            let underline_alpha = p * progress;
+            // El subrayado crece con el avance en el barrido; en el resaltado
+            // completo aparece con la línea, como antes.
+            let underline_alpha = if self.wipe { p * progress } else { p };
             if underline_alpha > 0.02 {
                 match self.look.underline {
                     Underline::None => {}
@@ -866,34 +957,31 @@ impl Renderer {
             opacity,
             progress,
             text,
-            size,
         } = wipe;
         if progress <= 0.0 {
             return;
         }
-        // Una línea de un renglón se barre en horizontal. Solo se parte en
-        // renglones cuando la altura revela que el render la envolvió; si no,
-        // recortar por mitades revelaría media línea de arriba en vez de
-        // avanzar de izquierda a derecha.
-        if art.height() as f32 <= size * 1.7 {
-            self.canvas.draw_wipe(art, x, y, opacity, progress);
-            return;
-        }
-        let Some((first, second)) = kumbia_core::lyrics::split_line(text) else {
+        // El corte se busca en el hueco real entre renglones, no por altura:
+        // al escalar una línea larga, dos renglones pueden quedar por debajo
+        // del umbral de altura y el barrido se aplicaba a ambos a la vez.
+        let Some(split) = row_split(art) else {
             self.canvas.draw_wipe(art, x, y, opacity, progress);
             return;
         };
-        let first_len = first.chars().count();
-        let second_len = second.chars().count();
-        let total = first_len + second_len;
-        if total == 0 || art.height() < 2 {
-            self.canvas.draw_wipe(art, x, y, opacity, progress);
-            return;
-        }
-        let share = (first_len as f32 / total as f32).clamp(0.05, 0.95);
-        let mid = ((art.height() as f32 * 0.5).round() as u32).clamp(1, art.height() - 1);
-        let top = art.crop(0, 0, art.width(), mid);
-        let bottom = art.crop(0, mid as i32, art.width(), art.height() - mid);
+        let share = kumbia_core::lyrics::split_line(text)
+            .map(|(first, second)| {
+                let first = first.chars().count();
+                let total = first + second.chars().count();
+                if total == 0 {
+                    0.5
+                } else {
+                    first as f32 / total as f32
+                }
+            })
+            .unwrap_or(0.5)
+            .clamp(0.05, 0.95);
+        let top = art.crop(0, 0, art.width(), split);
+        let bottom = art.crop(0, split as i32, art.width(), art.height() - split);
         let top_progress = (progress / share).clamp(0.0, 1.0);
         let bottom_progress = ((progress - share) / (1.0 - share)).clamp(0.0, 1.0);
         if let Some(top) = top {
@@ -901,7 +989,7 @@ impl Renderer {
         }
         if let Some(bottom) = bottom {
             self.canvas
-                .draw_wipe(&bottom, x, y + mid as i32, opacity, bottom_progress);
+                .draw_wipe(&bottom, x, y + split as i32, opacity, bottom_progress);
         }
     }
 
@@ -1706,6 +1794,22 @@ mod tests {
         assert_eq!(r.progress_at(20_000), 1.0);
         r.compose(-100);
         r.compose(99_999);
+    }
+
+    #[test]
+    fn detecta_el_hueco_entre_dos_renglones() {
+        let mut art = Raster::new(100, 60);
+        art.fill_rect(0.0, 8.0, 100.0, 12.0, [255, 255, 255, 255]);
+        art.fill_rect(0.0, 38.0, 100.0, 12.0, [255, 255, 255, 255]);
+        let split = super::row_split(&art).expect("debe encontrar el hueco");
+        assert!((20..=37).contains(&split), "split inesperado: {split}");
+    }
+
+    #[test]
+    fn una_linea_de_un_renglon_no_tiene_hueco() {
+        let mut art = Raster::new(100, 60);
+        art.fill_rect(0.0, 20.0, 100.0, 20.0, [255, 255, 255, 255]);
+        assert!(super::row_split(&art).is_none());
     }
 
     #[test]

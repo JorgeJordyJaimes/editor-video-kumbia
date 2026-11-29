@@ -22,6 +22,11 @@ type Params = {
   lyric_style: string;
   palette: string;
   underline: string;
+  highlight: string;
+  artwork_path: string | null;
+  artwork_focus_x: number;
+  artwork_focus_y: number;
+  artwork_zoom: number;
 };
 
 type TemplateOption = {
@@ -36,12 +41,14 @@ type FontOption = { id: string; label: string };
 type FontCatalog = { bundled: FontOption[]; system: string[] };
 
 type RegionBox = { x: number; y: number; w: number; h: number };
+type ApplyResult = { wordmark: RegionBox; warnings: string[] };
 
 type ProjectView = {
   path: string;
   title: string | null;
   duration_ms: number;
   has_lyrics: boolean;
+  has_cover: boolean;
   verses: number;
   synced: number;
   stanzas: number;
@@ -94,8 +101,17 @@ const el = {
   pFicha: $<HTMLSelectElement>("p-ficha"),
   pFps: $<HTMLSelectElement>("p-fps"),
   pStyle: $<HTMLSelectElement>("p-style"),
+  pHighlight: $<HTMLSelectElement>("p-highlight"),
   pPalette: $<HTMLSelectElement>("p-palette"),
   pUnderline: $<HTMLSelectElement>("p-underline"),
+  pArtworkX: $<HTMLInputElement>("p-artwork-x"),
+  pArtworkY: $<HTMLInputElement>("p-artwork-y"),
+  pArtworkZoom: $<HTMLInputElement>("p-artwork-zoom"),
+  artworkStatus: $<HTMLParagraphElement>("artwork-status"),
+  artworkFraming: $<HTMLDivElement>("artwork-framing"),
+  pickArtwork: $<HTMLButtonElement>("pick-artwork"),
+  resetArtwork: $<HTMLButtonElement>("reset-artwork"),
+  resetFraming: $<HTMLButtonElement>("reset-framing"),
   pFormat: $<HTMLSelectElement>("p-format"),
   pTemplate: $<HTMLSelectElement>("p-template"),
   pFont: $<HTMLSelectElement>("p-font"),
@@ -212,6 +228,23 @@ function syncFormatUi() {
   const vertical = format === "vertical";
   el.fromNow.classList.toggle("hidden", !vertical);
   el.fromNow.disabled = !project;
+  syncArtworkUi(false);
+}
+
+function syncArtworkUi(syncValues = true) {
+  const custom = !!(project?.params.artwork_path);
+  el.artworkStatus.textContent = custom
+    ? "Imagen personalizada."
+    : project?.has_cover
+      ? "Portada del audio."
+      : "Sin portada; elige una imagen.";
+  el.resetArtwork.disabled = !custom;
+  el.artworkFraming.classList.toggle("hidden", el.pFormat.value !== "vertical");
+  if (syncValues && project) {
+    el.pArtworkX.value = String(project.params.artwork_focus_x);
+    el.pArtworkY.value = String(project.params.artwork_focus_y);
+    el.pArtworkZoom.value = String(project.params.artwork_zoom);
+  }
 }
 
 function updateTime(t: number) {
@@ -229,14 +262,14 @@ function scheduleSave() {
   }, 400);
 }
 
-/** Guarda el proyecto ya mismo. Nunca lanza: el error va a la barra de estado. */
-async function saveNow() {
-  if (!project) return;
+/** Guarda el proyecto ya mismo. Devuelve si la escritura salió bien. */
+async function saveNow(): Promise<boolean> {
+  if (!project) return false;
   const params: Params = currentParams();
   const meta = readMeta();
   const fps = Number(el.pFps.value);
   try {
-    const region = await invoke<RegionBox>("apply_params", {
+    const result = await invoke<ApplyResult>("apply_params", {
       params,
       meta,
       fps,
@@ -244,12 +277,18 @@ async function saveNow() {
     project.params = params;
     project.meta = meta;
     project.fps = fps;
-    project.wordmark = region;
+    project.wordmark = result.wordmark;
     if (adjustingLogo) placeHandle();
     await requestFrame(Number(el.scrub.value), true);
-    setStatus("Guardado.", "ok");
+    if (result.warnings.length > 0) {
+      setStatus(`Guardado con avisos: ${result.warnings.join("; ")}`, "info");
+    } else {
+      setStatus("Guardado.", "ok");
+    }
+    return true;
   } catch (e) {
     setStatus(`Error al guardar: ${e}`, "error");
+    return false;
   }
 }
 
@@ -398,10 +437,15 @@ el.pick.addEventListener("click", async () => {
     ensureFontOption(view.params.font);
     el.pFont.value = view.params.font;
     el.pStyle.value = view.params.lyric_style;
+    el.pHighlight.value = view.params.highlight;
     el.pPalette.value = view.params.palette;
     el.pUnderline.value = view.params.underline;
+    el.pArtworkX.value = String(view.params.artwork_focus_x);
+    el.pArtworkY.value = String(view.params.artwork_focus_y);
+    el.pArtworkZoom.value = String(view.params.artwork_zoom);
     el.pFps.value = String(view.fps);
     syncFormatUi();
+    syncArtworkUi();
 
     el.scrub.max = String(view.duration_ms);
     el.scrub.disabled = false;
@@ -471,7 +515,49 @@ el.scrub.addEventListener("input", () => {
   el.pStyle,
   el.pPalette,
   el.pUnderline,
+  el.pHighlight,
+  el.pArtworkX,
+  el.pArtworkY,
+  el.pArtworkZoom,
 ].forEach((input) => input.addEventListener("change", scheduleSave));
+
+el.pickArtwork.addEventListener("click", async () => {
+  if (!project) return;
+  let path: unknown;
+  try {
+    path = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: "Imagen", extensions: ["png", "jpg", "jpeg", "webp"] }],
+    });
+  } catch (e) {
+    setStatus(`No se pudo abrir el diálogo de imagen: ${e}`, "error");
+    return;
+  }
+  if (typeof path !== "string") return;
+
+  const previous = project.params.artwork_path;
+  project.params.artwork_path = path;
+  const ok = await saveNow();
+  if (!ok) project.params.artwork_path = previous;
+  syncArtworkUi();
+});
+
+el.resetArtwork.addEventListener("click", async () => {
+  if (!project) return;
+  const previous = project.params.artwork_path;
+  project.params.artwork_path = null;
+  const ok = await saveNow();
+  if (!ok) project.params.artwork_path = previous;
+  syncArtworkUi();
+});
+
+el.resetFraming.addEventListener("click", () => {
+  el.pArtworkX.value = "0.5";
+  el.pArtworkY.value = "0.5";
+  el.pArtworkZoom.value = "1";
+  scheduleSave();
+});
 
 let resizeTimer: number | null = null;
 window.addEventListener("resize", () => {
@@ -763,6 +849,11 @@ function currentParams(): Params {
     lyric_style: el.pStyle.value,
     palette: el.pPalette.value,
     underline: el.pUnderline.value,
+    highlight: el.pHighlight.value,
+    artwork_path: project?.params.artwork_path ?? null,
+    artwork_focus_x: Number(el.pArtworkX.value),
+    artwork_focus_y: Number(el.pArtworkY.value),
+    artwork_zoom: Number(el.pArtworkZoom.value),
   };
 }
 
@@ -824,20 +915,31 @@ logoHandle?.addEventListener("pointerup", async (event) => {
   const left = parseFloat(logoHandle.style.left || "0") - (img.left - frame.left);
   const top = parseFloat(logoHandle.style.top || "0") - (img.top - frame.top);
 
-  const x = Math.max(0, Math.min(0.99, left / img.width));
-  const y = Math.max(0, Math.min(0.99, top / img.height));
+  const x = Math.max(
+    0,
+    Math.min(1 - project.wordmark.w, left / img.width),
+  );
+  const y = Math.max(
+    0,
+    Math.min(1 - project.wordmark.h, top / img.height),
+  );
 
   try {
     await invoke("set_wordmark", { template: el.pTemplate.value, x, y });
-    const region = await invoke<RegionBox>("apply_params", {
+    const result = await invoke<ApplyResult>("apply_params", {
       params: currentParams(),
       meta: readMeta(),
       fps: Number(el.pFps.value),
     });
-    project.wordmark = region;
+    project.wordmark = result.wordmark;
     await requestFrame(Number(el.scrub.value));
     placeHandle();
-    setStatus("Logo movido y guardado.", "ok");
+    setStatus(
+      result.warnings.length > 0
+        ? `Logo movido, con avisos: ${result.warnings.join("; ")}`
+        : "Logo movido y guardado.",
+      result.warnings.length > 0 ? "info" : "ok",
+    );
   } catch (e) {
     setStatus(`No se pudo mover el logo: ${e}`, "error");
   }

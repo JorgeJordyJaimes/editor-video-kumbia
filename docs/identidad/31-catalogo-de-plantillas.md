@@ -35,6 +35,8 @@ El formato vertical se redujo a **tres diseños**: el player base, la pizarra li
 | `ficha` | T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3_CARTEL |
 | `lyric_style`, `palette`, `underline` | Solo T1 los declara en el manifiesto; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 9 ([14](../especificacion/14-contrato-de-plantilla.md)) |
 | `font` | Parámetro de aplicación que la ventana inyecta; ningún manifiesto lo fija hoy. El fallback de app y CLI es Lilita One |
+| `highlight` | Parámetro de aplicación: `wipe` (barrido) o `full` (completo) |
+| `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Parámetros de aplicación para el encuadre de portada; solo se usan en vertical |
 | `fps` | Global: 30/60, limitado por `format.fps` |
 
 La animación de portada (`still`/`breathe`) se retiró: la portada se dibuja quieta en todas las plantillas.
@@ -44,7 +46,7 @@ La animación de portada (`still`/`breathe`) se retiró: la portada se dibuja qu
 - **Horizontales:** 6 % inferior (overscan de TV).
 - **Verticales:** 15 % inferior y 10 % derecha (botones de Shorts).
 - **Ninguna vertical lleva sticker `LETRA`**: choca con la barra y no aporta.
-- El logo debe caber entero dentro de la zona segura **en el manifiesto**; el validador lo hace cumplir. El ajuste manual posterior no se revalida: es una decisión explícita del usuario ([14](../especificacion/14-contrato-de-plantilla.md)).
+- El logo debe caber entero dentro de la zona segura **en el manifiesto**; el validador lo hace cumplir. El ajuste manual posterior se salta ese chequeo y se acota al cuadro: es una decisión explícita del usuario ([14](../especificacion/14-contrato-de-plantilla.md)).
 
 ## Cómo se elige
 
@@ -68,7 +70,7 @@ Todas se renderizaron y se revisaron en contacto (2026-11-28). Correcciones apli
 
 - T3 y T3_PIZARRA dejan la mitad inferior vacía porque la letra se ancla arriba. Bajarla o ampliar su altura es una decisión de composición.
 - El logo de T2 sigue montado sobre el borde superior: el validador no puede saber dónde está pintado el marco. Se corrige con «Ajustar logo».
-- El encuadre de la portada es automático (*cover*); no hay punto focal manual.
+- El encuadre de la portada es automático (*cover*) en horizontal; en vertical hay punto focal y zoom manuales.
 
 Ver [05 · Deuda](../producto/05-deuda-tecnica.md) y [52 · Cronología](../historial/52-cronologia.md).
 

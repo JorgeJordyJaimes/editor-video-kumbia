@@ -80,6 +80,9 @@ Compare-Object (Get-Content out/a.md5) (Get-Content out/b.md5)
 - ¿La letra toca el borde de la pizarra? ¿El stack se desborda sobre el logo?
 - ¿Los datos aparecen una sola vez? ¿La ficha omite campos ausentes sin dejar huecos?
 - ¿Las verticales respetan la zona segura de Shorts?
+- ¿El barrido de dos renglones completa el superior antes de empezar el inferior?
+- ¿El logo manual se guarda y aparece movido en el preview, aunque salga de la zona segura?
+- ¿La portada elegida reemplaza a la del audio y el encuadre vertical desplaza la imagen?
 
 **Cómo comprobarlo**
 
@@ -138,7 +141,7 @@ cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42 --template "tem
 
 **Cómo comprobarlo**
 
-- Recorre la app solo con Tab y espacio; usa el reproductor y el botón «Ajustar logo».
+- Recorre la app solo con Tab y espacio; usa el reproductor, «Ajustar logo» y los deslizadores de portada.
 - Inspecciona `aria-label` en los deslizadores y el botón de play.
 - Maximiza, achica y vuelve a maximizar.
 

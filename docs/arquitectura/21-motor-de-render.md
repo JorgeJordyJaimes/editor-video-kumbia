@@ -39,7 +39,7 @@ Los últimos **8 s** del tema son el cierre: la última línea se desvanece y ap
 `Renderer::compose(t)` compone siempre en el mismo orden:
 
 1. **Fondo** compuesto una sola vez (pizarra, collage, marco) y copiado con `memcpy`.
-2. **Portada** con su marco (*framed*, *bleed* o *polaroid*), ficha y título.
+2. **Portada** con su marco (*framed*, *bleed* o *polaroid*), ficha y título. En vertical, la portada se encuadra con un punto focal y zoom; en horizontal, el recorte es *cover* centrado.
 3. **Letra:** anterior atenuada, activa con tratamiento, siguiente atenuada; o nota/cierre según el estado.
 4. **Barra de progreso** con onda y tiempos.
 5. **Sticker `LETRA`** (solo horizontal) y **logo de esquina** (salvo en el cierre).
@@ -65,7 +65,9 @@ La línea activa se compone en dos capas con la **misma textura**:
 1. La línea completa, atenuada al 20 %, que muestra lo que falta cantar.
 2. La misma línea recortada por ancho según `active_line_progress`, que se pinta a plena opacidad.
 
-El progreso va de 0 a 1 entre el inicio del verso y su fin estimado (el mismo que usa la máquina de estados). No hay tiempos por palabra en el LRC: el recorte avanza por **ancho del texto** y, si el render partió la línea en dos renglones, el avance se reparte por **caracteres** para respetar el orden de lectura: primero arriba, después abajo.
+El progreso va de 0 a 1 entre el inicio del verso y su fin estimado (el mismo que usa la máquina de estados). No hay tiempos por palabra en el LRC: el recorte avanza por **ancho del texto** y, si el render partió la línea en dos renglones, el avance se reparte por **caracteres** para respetar el orden de lectura: primero arriba, después abajo. El corte entre renglones se busca en el hueco real de filas vacías del raster, no por una altura fija, para que el escalado no lo confunda.
+
+El parámetro `highlight` elige entre `wipe` (barrido) y `full` (toda la línea cambia a la vez).
 
 El subrayado crece con el progreso; deja de aparecer de golpe al entrar.
 
