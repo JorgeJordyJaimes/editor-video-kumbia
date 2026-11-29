@@ -22,7 +22,7 @@ COMANDOS:
         --t <seg>            Segundo del tema a componer (por defecto 0)
         --width <px>         Ancho de salida (por defecto 800; alto según plantilla)
         --template <ruta>    Manifiesto de plantilla (por defecto templates/T1/manifest.json)
-        --font <id>          Tipografía para la letra (por defecto lilita_one)
+        --font <id>          Tipografía para la letra (por defecto: la de la plantilla)
         --out <ruta>         Archivo de salida (por defecto out/preview.png)
     check <archivo.lrc>      Valida un LRC suelto e informa si la ida y vuelta es exacta
     lint <audio|.lrc>        Revisa el largo de las líneas y sugiere cortes
@@ -30,8 +30,8 @@ COMANDOS:
     render <audio> [opciones] Compone un clip de video desde el audio y su letra
         --from <seg>         Segundo del tema donde empieza el clip (por defecto 0)
         --seconds <n>        Duración del clip en segundos (por defecto 10)
-        --width <px>         Ancho de salida (por defecto 1920)
-        --height <px>        Alto de salida (por defecto 1080)
+        --width <px>         Ancho de salida (por defecto: el formato de la plantilla)
+        --height <px>        Alto de salida (por defecto: el formato de la plantilla)
         --fps <n>            Fotogramas por segundo (por defecto 30)
         --out <ruta>         Archivo de salida (por defecto out/render.mp4)
         --template <ruta>    Manifiesto de plantilla (por defecto templates/T1/manifest.json)
@@ -69,6 +69,47 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// Parsea el valor de una opción numérica, o explica qué llegó.
+///
+/// Antes, un `--from 2O` (o en vez de cero) caía en `unwrap_or(0)` y el clip
+/// salía desde el principio **con éxito**: minutos de proceso y una
+/// automatización equivocada sin síntoma alguno.
+fn parse_num<T: std::str::FromStr>(flag: &str, raw: Option<&String>) -> Result<T, ExitCode> {
+    let Some(raw) = raw else {
+        eprintln!("error: {flag} necesita un valor");
+        return Err(ExitCode::from(2));
+    };
+    match raw.parse() {
+        Ok(v) => Ok(v),
+        Err(_) => {
+            eprintln!("error: {flag} espera un número y llegó «{raw}»");
+            Err(ExitCode::FAILURE)
+        }
+    }
+}
+
+/// Parsea el valor de texto de una opción, exigiendo que esté.
+fn parse_str(flag: &str, raw: Option<&String>) -> Result<String, ExitCode> {
+    let Some(raw) = raw else {
+        eprintln!("error: {flag} necesita un valor");
+        return Err(ExitCode::from(2));
+    };
+    Ok(raw.clone())
+}
+
+/// Devuelve el valor o corta la ejecución con el código de error.
+///
+/// `?` no sirve con `ExitCode` (no implementa `FromResidual`), y esto es lo
+/// que hay que escribir en cada flag en su lugar.
+macro_rules! exit_on_err {
+    ($expr:expr) => {
+        match $expr {
+            Ok(v) => v,
+            Err(code) => return code,
+        }
+    };
 }
 
 fn cmd_info(path: Option<&str>) -> ExitCode {
@@ -170,7 +211,7 @@ fn cmd_lint(args: &[String]) -> ExitCode {
     while i < args.len() {
         match args[i].as_str() {
             "--max" => {
-                max = args.get(i + 1).and_then(|v| v.parse().ok()).unwrap_or(26);
+                max = exit_on_err!(parse_num("--max", args.get(i + 1)));
                 i += 2;
             }
             other => {
@@ -274,6 +315,10 @@ fn cmd_check(path: Option<&str>) -> ExitCode {
 }
 
 /// Diagnóstico: compone un solo fotograma con la plantilla pedida y lo escribe como PNG.
+///
+/// Resuelve ficha, portada, estilo, paleta y tipografía por el mismo camino
+/// que `render` (`manifest_look`): si el preview decidiera por su cuenta,
+/// mostraría una cosa y el video saldría con otra.
 fn cmd_preview(args: &[String]) -> ExitCode {
     let Some(audio) = args.first() else {
         eprintln!("error: falta la ruta del audio");
@@ -282,36 +327,33 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     let mut t_ms = 0i64;
     let mut width = 800u32;
     let mut template_path = std::path::PathBuf::from("templates/T1/manifest.json");
-    let mut font_id = String::from("lilita_one");
+    let mut font_id: Option<String> = None;
     let mut out = std::path::PathBuf::from("out/preview.png");
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
             "--t" => {
-                t_ms = args
-                    .get(i + 1)
-                    .and_then(|v| v.parse::<f64>().ok())
-                    .map(|s| (s * 1000.0) as i64)
-                    .unwrap_or(0);
+                let secs: f64 = exit_on_err!(parse_num("--t", args.get(i + 1)));
+                t_ms = (secs * 1000.0) as i64;
                 i += 2;
             }
             "--width" => {
-                width = args
-                    .get(i + 1)
-                    .and_then(|v| v.parse().ok())
-                    .unwrap_or(width);
+                width = exit_on_err!(parse_num("--width", args.get(i + 1)));
                 i += 2;
             }
             "--template" => {
-                template_path = args.get(i + 1).map(Into::into).unwrap_or(template_path);
+                template_path = std::path::PathBuf::from(exit_on_err!(parse_str(
+                    "--template",
+                    args.get(i + 1)
+                )));
                 i += 2;
             }
             "--font" => {
-                font_id = args.get(i + 1).cloned().unwrap_or(font_id);
+                font_id = Some(exit_on_err!(parse_str("--font", args.get(i + 1))));
                 i += 2;
             }
             "--out" => {
-                out = args.get(i + 1).map(Into::into).unwrap_or(out);
+                out = std::path::PathBuf::from(exit_on_err!(parse_str("--out", args.get(i + 1))));
                 i += 2;
             }
             other => {
@@ -341,16 +383,30 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     let doc = lrc::parse(&text);
 
     eprintln!("[3] plantilla");
-    let template: kumbia_core::Template = match std::fs::read_to_string(&template_path)
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-    {
-        Some(t) => t,
-        None => {
-            eprintln!("error: no se pudo leer la plantilla");
+    let raw = match std::fs::read_to_string(&template_path) {
+        Ok(raw) => raw,
+        Err(e) => {
+            eprintln!(
+                "error: no se pudo abrir la plantilla {}: {e}",
+                template_path.display()
+            );
             return ExitCode::FAILURE;
         }
     };
+    let mut template: kumbia_core::Template = match serde_json::from_str(&raw) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!(
+                "error: la plantilla {} no se pudo leer: {e}",
+                template_path.display()
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+    // La posición del logo que el usuario fijó a mano en la ventana se aplica
+    // también aquí: si no, el mismo proyecto producía dos videos distintos
+    // según la puerta de exportación.
+    kumbia_render::overrides::apply(&mut template);
 
     eprintln!("[4] construyendo renderer");
     let skin = match kumbia_render::Skin::load(&template, &template_path) {
@@ -360,7 +416,13 @@ fn cmd_preview(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let lyric_font = kumbia_render::resolve_lyric_font(Some(&font_id));
+    let look = kumbia_render::manifest_look(&template);
+    // `--font` explícito pisa la resolución del manifiesto: sirve para probar
+    // tipografías sin editar el manifiesto.
+    let lyric_font = match font_id.as_deref() {
+        Some(id) => kumbia_render::resolve_lyric_font(Some(id)),
+        None => look.lyric_font,
+    };
     let height =
         (width as u64 * template.format.height as u64 / template.format.width as u64) as u32;
     let spec = kumbia_core::RenderSpec {
@@ -385,12 +447,14 @@ fn cmd_preview(args: &[String]) -> ExitCode {
     };
     let meta = info.meta();
     renderer = renderer
-        .with_options(kumbia_render::FichaLevel::Full, true)
+        .with_options(look.ficha, look.breathe)
+        .with_look(look.look)
         .with_media(&meta, info.artwork.as_deref());
 
     eprintln!("[5] analizando onda");
-    if let Ok(peaks) = kumbia_render::waveform::analyze(std::path::Path::new(audio), 220) {
-        renderer = renderer.with_waveform(peaks);
+    match kumbia_render::waveform::analyze(std::path::Path::new(audio), 220) {
+        Ok(peaks) => renderer = renderer.with_waveform(peaks),
+        Err(_) => eprintln!("aviso: no se pudo analizar el audio; la barra sale sin onda"),
     }
 
     eprintln!("[6] componiendo t={t_ms}");
@@ -404,6 +468,12 @@ fn cmd_preview(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+
+    // Las degradaciones se reportan: un fotograma de diagnóstico que se calla
+    // una capa perdida no sirve para diagnosticar.
+    for warning in renderer.take_warnings() {
+        eprintln!("aviso: {warning}");
+    }
 
     eprintln!("[8] escribiendo {} ({} bytes)", out.display(), png.len());
     if let Some(parent) = out.parent() {
@@ -482,34 +552,36 @@ fn cmd_render(args: &[String]) -> ExitCode {
 
     let mut i = 1;
     while i < args.len() {
-        let need = |i: usize| -> Option<&String> { args.get(i + 1) };
         match args[i].as_str() {
             "--from" => {
-                from_s = need(i).and_then(|v| v.parse().ok()).unwrap_or(0.0);
+                from_s = exit_on_err!(parse_num("--from", args.get(i + 1)));
                 i += 2;
             }
             "--seconds" => {
-                seconds = need(i).and_then(|v| v.parse().ok()).unwrap_or(10.0);
+                seconds = exit_on_err!(parse_num("--seconds", args.get(i + 1)));
                 i += 2;
             }
             "--width" => {
-                width = need(i).and_then(|v| v.parse().ok());
+                width = Some(exit_on_err!(parse_num("--width", args.get(i + 1))));
                 i += 2;
             }
             "--height" => {
-                height = need(i).and_then(|v| v.parse().ok());
+                height = Some(exit_on_err!(parse_num("--height", args.get(i + 1))));
                 i += 2;
             }
             "--fps" => {
-                fps = need(i).and_then(|v| v.parse().ok()).unwrap_or(30);
+                fps = exit_on_err!(parse_num("--fps", args.get(i + 1)));
                 i += 2;
             }
             "--out" => {
-                out = need(i).map(Into::into).unwrap_or(out);
+                out = std::path::PathBuf::from(exit_on_err!(parse_str("--out", args.get(i + 1))));
                 i += 2;
             }
             "--template" => {
-                template_path = need(i).map(Into::into).unwrap_or(template_path);
+                template_path = std::path::PathBuf::from(exit_on_err!(parse_str(
+                    "--template",
+                    args.get(i + 1)
+                )));
                 i += 2;
             }
             other => {
@@ -539,13 +611,17 @@ fn cmd_render(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let template: kumbia_core::Template = match serde_json::from_str(&raw_template) {
+    let mut template: kumbia_core::Template = match serde_json::from_str(&raw_template) {
         Ok(t) => t,
         Err(e) => {
             eprintln!("error: la plantilla no se pudo leer: {e}");
             return ExitCode::FAILURE;
         }
     };
+    // La posición del logo que el usuario fijó a mano en la ventana se aplica
+    // también aquí: si no, el mismo proyecto producía dos videos distintos
+    // según la puerta de exportación.
+    kumbia_render::overrides::apply(&mut template);
     let skin = match kumbia_render::Skin::load(&template, &template_path) {
         Ok(skin) => skin,
         Err(e) => {
@@ -553,6 +629,16 @@ fn cmd_render(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+
+    // «Parámetros cerrados»: la plantilla declara qué tasas soporta y la CLI
+    // respeta el contrato en vez de renderizar cualquier número sin queja.
+    if !template.format.fps.contains(&fps) {
+        eprintln!(
+            "error: la plantilla {} no soporta {fps} fps (declara {:?})",
+            template.id, template.format.fps
+        );
+        return ExitCode::FAILURE;
+    }
 
     if let Some(parent) = out.parent() {
         let _ = std::fs::create_dir_all(parent);
@@ -594,6 +680,12 @@ fn cmd_render(args: &[String]) -> ExitCode {
 
     match kumbia_render::render(&job) {
         Ok(stats) => {
+            // Las degradaciones (capas perdidas, onda sin analizar) se
+            // reportan: un video «exitoso» pero incompleto, en silencio, es
+            // peor que un error.
+            for warning in &stats.warnings {
+                eprintln!("aviso: {warning}");
+            }
             println!(
                 "listo: {} fotogramas en {:.1} s ({:.1} fps)",
                 stats.frames,
