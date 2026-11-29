@@ -1,0 +1,171 @@
+# 51 · Decisiones técnicas
+
+> Documento de correcciones. Registra **qué estaba mal, qué se hizo y por qué**, para que el motivo sobreviva al diff. Las decisiones de producto están en [50](50-decisiones-de-producto.md); el orden cronológico, en [52](52-cronologia.md).
+> Cada entrada tiene un ancla `#d-tNN`.
+
+## Ronda 1 — auditoría de producto (2026-11-28)
+
+<a id="d-t01"></a>
+### D-T01 · Mover el logo restablecía estilo, paleta y subrayado
+
+- **Antes:** `currentParams()` enviaba solo cinco de los ocho campos; el backend declara los otros con `#[serde(default)]`, así que al soltar el logo aplicaba `gradient/chicha/brush`, redibujaba y **los escribía en el sidecar**.
+- **Ahora:** `currentParams()` devuelve los ocho campos y es la única fábrica de parámetros: autoguardado y arrastre usan el mismo objeto completo.
+- **Por qué:** es el clásico «objeto parcial donde el backend espera uno completo». El `default` es correcto para tolerar sidecars viejos; lo incorrecto era llamarlo desde la UI viva.
+
+<a id="d-t02"></a>
+### D-T02 · El panel «Revisar letra» moría tras el primer uso
+
+- **Antes:** el cierre añadía una clase CSS `hidden` sin llamar a `dialog.close()`; la apertura llamaba `showModal()` sin quitarla. Cerrar con el botón dejaba el diálogo invisible pero **atrapando el foco**; cerrar con clic en el fondo lo dejaba nativamente abierto y el siguiente `showModal()` lanzaba `InvalidStateError`.
+- **Ahora:** un solo mecanismo de cierre, el nativo: `closeLint()` llama a `dialog.close()`. El `<dialog>` cerrado ya está oculto por defecto.
+- **Por qué:** mezclar cierre nativo con visibilidad CSS son dos fuentes de verdad para el mismo estado.
+
+<a id="d-t03"></a>
+### D-T03 · Exportar usaba parámetros viejos; cerrar perdía la última edición
+
+- **Antes:** el autoguardado tiene 400 ms de retardo y nada forzaba esa escritura pendiente. Exportar dentro de la ventana perdía el último cambio en el MP4; cerrar lo perdía del sidecar.
+- **Ahora:** Exportar hace `flushSave()` y la ventana escucha `onCloseRequested` para volcar antes de cerrar (con `core:window:allow-close`).
+- **Por qué:** un autoguardado con retardo necesita barreras explícitas en cada acción que dependa del estado guardado y en cada salida.
+
+<a id="d-t04"></a>
+### D-T04 · Tubería FFmpeg: cuatro fallos en el spawn
+
+- **Antes:**
+  1. `-shortest` hacía salir a FFmpeg con estado 0 tras cortar el video: se devolvía `Ok` con los fotogramas **pedidos** y estadísticas falsas.
+  2. `stderr` iba a un pipe que nadie leía hasta el final: con >64 KB de errores, FFmpeg se bloqueaba y el export **colgaba para siempre**.
+  3. El MP4 roto solo se borraba al cancelar; si FFmpeg moría solo, quedaba basura.
+  4. La ruta de salida iba sin `--`: un archivo `-clip.mp4` se interpretaba como opción.
+- **Ahora:** se cuentan los fotogramas **escritos** (`frames_expected`); stderr se drena en un hilo; `remove_partial()` limpia en todo camino de error; `--` antes del destino; al cancelar se hace `kill()`.
+- **Por qué:** es el único lugar que puede colgarse para siempre, y con la bandera de exportación tomada, bloqueando toda exportación futura.
+
+<a id="d-t05"></a>
+### D-T05 · `fps` sin cota: render de facto infinito
+
+- **Antes:** cualquier `u32` era aceptado; el pipeline solo hacía `fps.max(1)`. Un sidecar con `fps: 4000000000` producía billones de fotogramas.
+- **Ahora:** `clamp(1, 240)` en `apply_params`, `export_clip` y `pipeline`; también se acotan `t_ms` y `x`/`y` del logo en el borde IPC.
+- **Por qué:** lo que entra desde JS o un archivo editable a mano no es confiable. En release un pánico dentro del lock de exportación aborta el proceso: cada pánico alcanzable por entrada es grave.
+
+<a id="d-t06"></a>
+### D-T06 · Parser LRC: cuatro vías de pérdida silenciosa
+
+| Caso | Antes | Ahora |
+|---|---|---|
+| BOM UTF-8 | El corchete entraba dentro del texto cantado | Se salta al extraer marcas; se conserva al escribir |
+| Multi-marca | La segunda marca se descartaba: el coro no volvía | Cada marca es un verso; el parcheo consume el grupo |
+| Encabezado falso `[Verse 1: Intro]` | Se tragaba cualquier `[...:...]` | Lista blanca de encabezados estándar |
+| Marca malformada `[12:70.00]` | El corchete se cantaba | Se aparta; nunca se convierte en tiempo |
+| Overflow | Pánico en debug / tiempo envuelto en release | Aritmética `checked` con tope absoluto |
+
+- **Por qué:** el LRC es el único dato que la app no puede regenerar. Cada caso era una entrada legítima que se degradaba sin síntoma. Todos tienen prueba de ida y vuelta.
+- **Decisión asociada:** `[offset:]` no se aplica ([D-P10](50-decisiones-de-producto.md#d-p10)).
+
+<a id="d-t07"></a>
+### D-T07 · La nota parpadeaba en huecos realmente cortos
+
+- **Antes:** `show_note` se decidía con el intervalo entre **inicios**. Una frase de 7,6 s con el siguiente verso a 9 s tenía un hueco real de 1,3 s y encendía la nota un instante.
+- **Ahora:** se mide el hueco real (`siguiente_inicio − fin_estimado`) con `>=` unificado. El hueco inicial nunca muestra nota, y está fijado por prueba.
+- **Por qué:** contradecía la motivación explícita de `NOTE_MIN_GAP_MS`; el test nuevo fallaba contra el código viejo.
+
+<a id="d-t08"></a>
+### D-T08 · Sidecar corrupto: silencio y luego destrucción
+
+- **Antes:** un `.kumbia.json` dañado caía a defaults **sin aviso**, y el primer autoguardado lo pisaba. Un `schema` futuro se aceptaba sin transformar.
+- **Ahora:** se avisa, se respalda a `.bak` antes de que nada lo pise y se rechazan schemas distintos de 1 con un mensaje legible.
+- **Por qué:** «silencioso y destructivo» es la peor combinación para un archivo del usuario. Antes de sobrescribir algo dudoso, respaldar.
+
+<a id="d-t09"></a>
+### D-T09 · Detalles de UX de escritorio
+
+| Cambio | Antes |
+|---|---|
+| Barra espaciadora con `event.repeat` | Mantenerla pulsada alternaba play/pausa ~30 veces/s |
+| Flag `scrubbing` | El reproductor reescribía la posición mientras el usuario arrastraba |
+| `catch` en promesas (diálogos, `openPath`, `cancel_export`, `listen`) | Fallos invisibles, sin feedback |
+| `aria-label` en el botón de play y en los deslizadores | Glifos sin nombre accesible |
+
+## Ronda 2 — deuda de la ronda 1 (2026-11-28)
+
+<a id="d-t10"></a>
+### D-T10 · La geometría de plantilla ahora se hace cumplir
+
+- **Antes:** `validate` solo comprobaba que las regiones cupieran. El logo podía vivir encima de la ficha, la letra, el título o la barra; la zona segura no la respetaba nadie; un manifiesto podía declarar `fps: 4000000000`.
+- **Ahora:** se rechazan solapes del `wordmark` con `ficha/lyric/title/progress`, se exige dentro de la zona segura y `fps` en `1..=240`. Se corrigió la geometría real de T2, T5_SPLIT, T3_ASIMETRICA, T3, T3_EDITORIAL y T3_SPLIT.
+- **Por qué:** «cada dato aparece una sola vez» es la regla número 1; ahora la garantiza el validador, no la buena voluntad del manifiesto. El test del catálogo audita las 14.
+
+<a id="d-t11"></a>
+### D-T11 · El compositor ya no se calla las capas perdidas
+
+- **Antes:** la cadena de `.ok()?` podía evaporar portada, ficha, título, una estrofa o la onda sin que preview ni export dijeran nada.
+- **Ahora:** el renderer acumula hasta 8 degradaciones distintas y las devuelve en `RenderStats.warnings`; la ventana muestra «Listo con avisos» y la CLI `aviso:`.
+- **Por qué:** un video «exitoso» sin una estrofa, publicado sin que nadie lo sepa, es peor que un error.
+
+<a id="d-t12"></a>
+### D-T12 · Desbordes del stack de letra
+
+- **Antes:** la línea siguiente partida en dos se pintaba aunque no cupiera (en T3 caía sobre el logo); la anterior partida se metía dentro de la activa.
+- **Ahora:** ambas se omiten con aviso cuando no caben. Con las regiones corregidas, el caso normal sigue mostrándolas.
+- **Por qué:** ningún elemento se dibuja fuera de su región; la marca del canal no vuelve a quedar debajo de la letra.
+
+<a id="d-t13"></a>
+### D-T13 · WYSIWYG de verdad entre las puertas
+
+- **Antes:** `kumbia preview` resolvía ficha/estilo/tipografía por su cuenta, mientras `kumbia render` leía el manifiesto. La posición del logo ajustada en la ventana no existía para la CLI: mismo proyecto, dos videos.
+- **Ahora:** `manifest_look()` es el único punto de decisión de ficha/portada/estilo/paleta/subrayado/tipografía, y lo usan `render` y `preview`. La posición del logo vive en `kumbia_render::overrides`, compartida.
+- **Por qué:** dos formas de resolver lo mismo son dos formas de contradecirse. La A/B entre CLI y ventana solo vale si ambas ven el mismo proyecto.
+- **Límite:** la deuda de [05 §5–6](../producto/05-deuda-tecnica.md) muestra que la promesa aún tiene dos grietas (parámetros no declarados y tipografía por defecto).
+
+<a id="d-t14"></a>
+### D-T14 · La CLI ya no traga errores de tipeo
+
+- **Antes:** `--from 2O` renderizaba desde 0 con éxito; `--fps 25` renderizaba aunque el manifiesto declarara `[30, 60]`; el help mentía sobre los defaults.
+- **Ahora:** cada flag numérico valida y explica qué llegó; el fps se valida contra la plantilla; el help dice la verdad; `preview` reporta la causa real.
+- **Por qué:** el objetivo de la CLI es la automatización; un clip equivocado con exit 0 es peor que un error.
+
+<a id="d-t15"></a>
+### D-T15 · `kumbia-tags`: fin de los datos fabricados
+
+- **Antes:** un frame guardado como binario se formateaba con `Debug` y el filtro de dígitos podía fabricar un BPM o un año desde basura.
+- **Ahora:** los frames binarios se descartan; solo se lee texto. El comentario describe la búsqueda real (`ItemKey::Lyrics`).
+- **Por qué:** un dato documental fabricado es peor que un dato ausente; el sistema está diseñado para tolerar lo que falta.
+
+<a id="d-t16"></a>
+### D-T16 · El candado ya no muere con un pánico
+
+- **Antes:** un pánico dentro del `Mutex` de sesión envenenaba el candado y todos los comandos devolvían `poisoned lock` hasta reiniciar.
+- **Ahora:** `lock_session` recupera el dato con `into_inner()`.
+- **Por qué:** el pánico ocurre antes de escribir; quedarse sin app entera por precaución era el peor de los dos males.
+
+## Correcciones anteriores (fase 1)
+
+<a id="d-t17"></a>
+### D-T17 · El verso anterior se duplicaba con el activo
+
+- **Antes:** `previous_of()` consultaba `active_at(start − 1)`, pero `active_at` suma 150 ms de anticipación y volvía a encontrar el verso que empezaba.
+- **Ahora:** retrocede `start − ANTICIPATION_MS − 1`.
+- **Por qué:** la anticipación es correcta para la línea activa; usarla sin corregirla para la anterior producía el mismo verso dos veces.
+
+<a id="d-t18"></a>
+### D-T18 · El crash de `tiny-skia` en debug
+
+- **Antes:** al abrir un audio, la ventana moría con `0xc0000409` (`STATUS_STACK_BUFFER_OVERRUN`) sin mensaje. `tiny-skia` 0.11 tiene un `debug_assert!(false)` en `scan/hairline_aa.rs` que salta con trazos de menos de un píxel; a 800×450 el borde de 2 px se convierte en 0,83 px.
+- **Ahora:** `[profile.dev.package."*"]` con `opt-level = 2` y `debug-assertions = false` para dependencias. Nuestro código conserva sus aserciones.
+- **Por qué:** no era nuestro bug, pero bloqueaba el desarrollo. Efecto secundario: la previsualización en debug dejó de ser ~100× más lenta.
+
+<a id="d-t19"></a>
+### D-T19 · La documentación tiene un dueño por tema
+
+- **Antes:** once documentos con solapes: dos bitácoras, requerimientos duplicados en los anexos, un `AUDITORIA.md` que mezclaba descripción, checklist e historial, y referencias cruzadas a medias.
+- **Ahora:** [un índice](../README.md), un tema por documento y contratos con dueño único. Las páginas se citan por ruta y por ID (`RF-*`, `NFR-*`, `D-P*`, `D-T*`).
+- **Por qué:** un documento que repite un contrato se convierte en una segunda fuente de verdad y tarde o temprano miente.
+
+## Verificación de la ronda
+
+- `cargo test --workspace`: **99 pruebas** en verde (83 antes de la ronda 1), incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto y validación de geometría.
+- `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
+- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); T2, T5_SPLIT y T3_ASIMETRICA a 120/120 fotogramas con las resoluciones correctas.
+
+## Relacionado
+
+- [50 · Decisiones de producto](50-decisiones-de-producto.md)
+- [05 · Deuda](../producto/05-deuda-tecnica.md) — lo que sigue abierto.
+- [52 · Cronología](52-cronologia.md) — el orden de los hechos.
+- [23 · Integridad](../arquitectura/23-integridad-y-errores.md) — las garantías que estas correcciones protegen.

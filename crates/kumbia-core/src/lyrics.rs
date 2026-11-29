@@ -1,7 +1,7 @@
 //! Documento de letra sincronizada.
 //!
 //! El origen es un texto LRC guardado en el campo de letra estándar del archivo
-//! de audio (ver `docs/requerimientos.md`, contrato con KumbiaTag). Este tipo
+//! de audio (ver `docs/especificacion/12-contrato-lrc.md`, contrato con KumbiaTag). Este tipo
 //! conserva tres cosas que se pierden si se re-serializa a la ligera:
 //!
 //! 1. **La línea en blanco** que separa estrofas.
@@ -75,7 +75,7 @@ impl LyricDoc {
     /// Anticipación visual del karaoke, en milisegundos.
     ///
     /// Debe coincidir con KumbiaTag o la previsualización miente respecto de la
-    /// app de tags. Ver `docs/requerimientos.md` (RF-10).
+    /// app de tags. Ver `docs/especificacion/12-contrato-lrc.md` (RF-10).
     pub const ANTICIPATION_MS: i64 = 150;
 
     /// Devuelve el verso activo en un instante dado.

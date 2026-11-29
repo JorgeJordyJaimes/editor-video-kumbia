@@ -1,6 +1,6 @@
 //! Motor de fotogramas.
 //!
-//! Orquesta el render en cinco pasadas (ver `docs/diseno-tecnico.md`):
+//! Orquesta el render en cinco pasadas (ver `docs/arquitectura/21-motor-de-render.md`):
 //!
 //! 1. **Resolver** el proyecto y la plantilla a un [`RenderPlan`].
 //! 2. **Rasterizar** las capas estáticas (delegado a `kumbia-paint`).

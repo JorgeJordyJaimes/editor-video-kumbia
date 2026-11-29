@@ -1,0 +1,59 @@
+# 03 · Entorno y equipos
+
+> Documento de entorno. Responde **dónde corre la app y en qué máquinas se mide**.
+> Las cifras de velocidad viven en [41 · Rendimiento](../operacion/41-rendimiento.md); los requisitos normativos, en [11 · No funcionales](../especificacion/11-requerimientos-no-funcionales.md).
+
+## Sistema soportado
+
+| Cosa | Detalle |
+|---|---|
+| Sistema | **Windows 11 x64** (único objetivo; no macOS ni Linux) |
+| FFmpeg | **En el `PATH`**. La app lo comprueba al arrancar y avisa si falta |
+| Audio de entrada | MP3, FLAC, M4A o WAV |
+| Letra | LRC en el tag estándar del audio (ver [12 · Contrato LRC](../especificacion/12-contrato-lrc.md)) |
+| Salida | 1920×1080 (16:9) o 1080×1920 (9:16), H.264 + AAC, 1080p fijo |
+
+FFmpeg se instala con `winget install Gyan.FFmpeg` y hay que reiniciar la aplicación. Sin FFmpeg se puede abrir y previsualizar, pero no exportar.
+
+## Para desarrollar
+
+| Herramienta | Versión mínima |
+|---|---|
+| Rust | 1.80+ (target MSVC) |
+| Node / npm | 20+ |
+| Visual Studio Build Tools 2022 | para el linker `link.exe` |
+| FFmpeg | en el `PATH` |
+
+- El puerto de desarrollo es **1430**, para convivir con **KumbiaTag**, que usa 1420.
+- `npm run dev` (en la raíz) abre la app; `npm run vite` levanta solo el servidor; `npm run installer` genera el NSIS.
+- El render siempre se mide con `--release`: en debug `resvg` y `tiny-skia` son ~100× más lentos y parece que el motor está roto.
+
+Comandos de verificación antes de dar algo por terminado:
+
+```powershell
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+## Equipos objetivo
+
+| | **EQ-D01** escritorio | **EQ-L01** laptop | **EQ-C01** colaborador |
+|---|---|---|---|
+| CPU | Ryzen 5 5600X (6C/12T) | Ryzen 5 7520U (4C/8T, 15 W) | Ryzen 5 2600 (6C/12T Zen+) |
+| GPU | RTX 3070 8 GB | Radeon 610M (2 CU) | RX 6500XT 4 GB |
+| RAM | 32 GB DDR4 | 16 GB LPDDR5 (~13,8 GB útiles) | 12 GB DDR4 |
+| Pantalla | 2560×1440 @ 100 % | 1920×1080 @ 125 % → **1536×864 lógicos** | — |
+| SO | Windows 11 Pro x64 | Windows 11 Pro x64 | Windows (asumido) |
+| Estado de medición | medido | medido | **sin medir** |
+
+**El techo de hardware es EQ-C01**: es la máquina más débil y la que define el presupuesto real de memoria y CPU. NFR-03 no se cierra hasta medir ahí (ver [41 · Rendimiento](../operacion/41-rendimiento.md)).
+
+- **Biblioteca (DSK-01):** HDD externo 2,5" 5400 RPM por USB 3.0, 1 TB. Solo guarda originales; la lectura aleatoria de video no va ahí.
+- **Equipo de desarrollo actual (EQ-LAP):** Lenovo 82YU, Ryzen 5 7520U, 13,8 GB útiles, Radeon 610M, SSD. Sus cifras son una **cota inferior**, no una validación de NFR-03.
+
+## Relacionado
+
+- [11 · Requerimientos no funcionales](../especificacion/11-requerimientos-no-funcionales.md) — qué se exige a estas máquinas.
+- [40 · Uso](../operacion/40-uso.md) — instalación y arranque.
+- [41 · Rendimiento](../operacion/41-rendimiento.md) — qué se midió en cada una.

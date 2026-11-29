@@ -40,10 +40,10 @@ sin estirar un PNG.
 - **Nunca** usar fuentes del sistema: se empaquetan para que el render sea idéntico en las tres máquinas.
 - Los SVG se rasterizan con `resvg`; nada de filtros que no soporte.
 - Los recortes de artistas (PNG con alfa) son **por canción**: no van acá, van a la carpeta del proyecto.
-- Texto dentro de un SVG: usar solo `Bungee` o `Sniglet`, que son las familias cargadas.
+- Texto dentro de un SVG: usar `Bungee` o una de las fuentes empaquetadas que carga el motor.
 
 ## Paleta de referencia
 
 `#141414` pizarra · `#E8326E` magenta · `#C6F24B` lima · `#00B3A4` teal · `#FF7A29` naranja · `#F5E663` amarillo · `#F4EFE2` crema.
 
-Detalle completo en [`docs/estilo-chicha.md`](../docs/estilo-chicha.md).
+Detalle completo en [`docs/identidad/30-estilo-chicha.md`](../docs/identidad/30-estilo-chicha.md).

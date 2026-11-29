@@ -6,7 +6,7 @@ publish = false
 
 # Spike desechable del paso 0. NO forma parte del workspace ni del producto:
 # existe para responder una sola pregunta y se borra o se reescribe.
-# Ver docs/plan-implementacion.md, "Paso 0".
+# Ver docs/historial/53-spike-0.md.
 
 [dependencies]
 resvg = "0.45"

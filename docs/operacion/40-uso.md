@@ -1,0 +1,122 @@
+# 40 · Uso diario
+
+> Guía práctica. Para el producto y la descripción de cada control, ver [02 · Interfaz](../producto/02-interfaz-y-flujo.md). Para escribir la letra, [42 · Escribir la letra](42-escribir-la-letra.md).
+
+## Requisitos
+
+| Cosa | Detalle |
+|---|---|
+| Sistema | Windows 11 de 64 bits |
+| FFmpeg | **en el `PATH`**. La app lo detecta al arrancar y avisa si falta |
+| Audio | MP3, FLAC, M4A o WAV **con la letra en el tag** |
+| Letra | LRC sincronizado, como lo escribe KumbiaTag |
+
+Si falta FFmpeg se puede abrir y previsualizar, pero no exportar. Se instala con `winget install Gyan.FFmpeg` y hay que reiniciar la aplicación.
+
+## Cómo se arranca
+
+**Con el instalador:** ejecutar `Editor de Video Kumbia_0.1.0_x64-setup.exe` y abrir la app desde el menú Inicio.
+
+**Desde el código**, en la raíz del repositorio:
+
+```powershell
+npm run dev
+```
+
+Los atajos están en el `package.json` de la raíz y apuntan a `apps/desktop`. El servidor de desarrollo usa el puerto **1430** (KumbiaTag usa 1420).
+
+Para generar un instalador nuevo:
+
+```powershell
+npm run installer
+```
+
+## El flujo normal
+
+1. **Elegir canción…** — la app muestra cuántos versos encontró y cuántos están sincronizados. Si no hay letra, lo dice y no deja exportar.
+2. **Reproducir o recorrer** — play o barra espaciadora; el deslizador salta a cualquier instante sin cortar el audio.
+3. **Revisar la ficha** — artista, título, álbum, sello y año. Lo que falte no se dibuja.
+4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
+5. **Ajustar parámetros** — diseño, ficha, portada, tipografía, estilo, paleta, subrayado y fps.
+6. **Elegir el fragmento** — *Desde* y *Hasta*; por defecto, todo el tema.
+7. **Exportar…** — elegir destino. La barra muestra el avance real y hay botón de cancelar.
+8. **Abrir video** — reproduce el resultado con el reproductor del sistema.
+
+Detalles que no están en el flujo principal:
+
+- **Volumen:** deslizador junto a la posición y botón de silencio.
+- **Ajustar logo:** arrastrar el logo sobre la previsualización. El ajuste es **global para la plantilla**: queda guardado para todas las canciones que la usen.
+- **Revisar letra:** lista las líneas largas con el corte que aplicará el video y salta a ese instante.
+
+## Qué se guarda y qué no
+
+- La ficha y los parámetros se guardan solos en **`<audio>.kumbia.json`**, al lado del archivo de música.
+- **El audio y sus etiquetas nunca se tocan.**
+- Si borras el `.kumbia.json`, la próxima apertura vuelve a leer todo de los tags.
+- La posición del logo se guarda aparte, en `%APPDATA%\EditorVideoKumbia\plantillas.json`.
+
+Detalle en [13 · Modelo de datos](../especificacion/13-modelo-de-datos.md).
+
+## Formatos de salida
+
+| Formato | Resolución | Uso |
+|---|---|---|
+| Horizontal | 1920×1080 | videos del canal |
+| Vertical | 1080×1920 | shorts y reels |
+
+30 fps por defecto; 60 fps duplica los fotogramas y sirve para piezas cortas, no para videos largos.
+
+Hay **14 plantillas: 6 horizontales y 8 verticales**. Cambiar de formato filtra el selector; la elección se guarda por canción.
+
+## Cuánto tarda
+
+En el equipo de escritorio (Ryzen 5 5600X):
+
+| Pieza | Tiempo aproximado |
+|---|---|
+| Tema de 4 minutos a 1080p | ~50–65 segundos |
+| Short de 30 segundos | ~10 segundos |
+| Rockola de 45 minutos | ~12 minutos (extrapolado; la rockola no existe todavía) |
+
+La previsualización es instantánea porque se compone a la resolución de pantalla. Las cifras completas y sus equipos están en [41 · Rendimiento](41-rendimiento.md).
+
+## Desde la consola
+
+```powershell
+cargo run -p kumbia-cli -- help
+cargo run -p kumbia-cli -- lyrics "fixtures/cancion.mp3"
+cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42
+cargo run -p kumbia-cli -- lint "fixtures/cancion.mp3" --max 24
+cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --seconds 8
+```
+
+`render` y `preview` siempre con `--release`: en debug el motor es ~100× más lento.
+
+## Cuando algo sale mal
+
+| Síntoma | Qué hacer |
+|---|---|
+| «Ese archivo no tiene letra» | El tag no tiene LRC. Sincronízalo en KumbiaTag y vuelve a abrirlo |
+| «No encuentro ffmpeg» | Instálalo y reinicia la app |
+| La exportación no avanza | Cancela y revisa que el destino no esté abierto en otro programa |
+| La previsualización se ve vacía | Mueve el cabezal: al abrir se coloca antes de la primera línea |
+| La letra se ve chica | Es la línea: el ajuste automático reduce el tamaño para que entre (ver [42](42-escribir-la-letra.md)) |
+| «Listo con avisos: …» | Alguna capa no se pudo dibujar; el aviso dice cuál. El video existe, pero conviene revisar la causa |
+| El sidecar avisa de una copia `.bak` | El proyecto guardado estaba dañado o era de otra versión; se usaron los tags |
+
+## Limitaciones conocidas
+
+- **Sin gestión de plantillas en la interfaz.** Las 14 viajan dentro del programa; retocarlas exige recompilar.
+- **Sin detección automática de letra.** Si el tag no tiene LRC, no hay video.
+- **La app no escribe el LRC ni ningún tag del audio.** El corte de líneas largas se resuelve al renderizar.
+- **La portada no se mueve ni se escala a mano** (el logo sí).
+- **Las verticales pueden dejar la mitad inferior vacía**; es composición de la plantilla.
+
+La lista completa está en [05 · Deuda técnica](../producto/05-deuda-tecnica.md).
+
+## Relacionado
+
+- [02 · Interfaz](../producto/02-interfaz-y-flujo.md) — cada control.
+- [42 · Escribir la letra](42-escribir-la-letra.md) — largos y cortes.
+- [41 · Rendimiento](41-rendimiento.md) — tiempos y equipos.
+- [13 · Modelo de datos](../especificacion/13-modelo-de-datos.md) — qué se guarda.

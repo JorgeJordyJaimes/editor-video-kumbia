@@ -1,0 +1,107 @@
+# 21 · Motor de render
+
+> Documento del motor. Responde **cómo se decide qué se dibuja en cada instante y cómo se convierte en un MP4**.
+> El contrato de letra está en [12](../especificacion/12-contrato-lrc.md); la identidad, en [30](../identidad/30-estilo-chicha.md); las mediciones, en [41](../operacion/41-rendimiento.md).
+
+## Máquina de estados temporales
+
+Una función pura (`kumbia_core::timeline`) decide, para cada instante, en cuál de estos estados está el video:
+
+| Estado | Cuándo | Qué se dibuja |
+|---|---|---|
+| **Activo** | `t` cae dentro de la duración estimada del verso | Línea activa con tratamiento completo; anterior y siguiente atenuadas |
+| **Hueco** | el verso terminó y falta el siguiente | Nada, o la **nota** si el hueco es largo |
+| **Cola** | ya no hay más versos | Nota hasta los últimos 8 s; después, **cierre** con wordmark grande |
+| **Idle** | no hay letra sincronizada | Solo fondo, ficha y portada |
+
+### Cómo se estima la duración de un verso
+
+El LRC no guarda el fin de cada línea. Se combinan dos señales:
+
+- la **mediana de los intervalos** entre inicios, que representa el ritmo;
+- el **largo del texto**: `max(800 ms, caracteres × 170 ms)`.
+
+Se toma el mayor de los dos y se recorta **500 ms antes del verso siguiente**. La nota debe entrar **después** de que la frase termina, nunca antes. Si el intervalo es menor de 900 ms, el verso dura hasta el siguiente.
+
+### Cuándo entra la nota
+
+- Umbral: `max(8 s, 2,5 × mediana de intervalos)`.
+- Se mide el **hueco real** (`siguiente_inicio − fin_estimado`), no el intervalo entre inicios. Medir entre inicios hacía parpadear la nota en frases largas (ver [D-T07](../historial/51-decisiones-tecnicas.md#d-t07)).
+- La **intro no muestra nota**: antes del primer verso la pantalla es de la ficha y la portada. Está fijado por prueba.
+- Una marca instrumental explícita (`♪`) nunca se dibuja como texto: entra en la misma lógica de hueco.
+
+### Cierre
+
+Los últimos **8 s** del tema son el cierre: la última línea se desvanece y aparece el wordmark grande al centro. El logo de esquina y el sticker `LETRA` se apagan: cada dato, una vez.
+
+## Capas de un fotograma
+
+`Renderer::compose(t)` compone siempre en el mismo orden:
+
+1. **Fondo** compuesto una sola vez (pizarra, collage, marco) y copiado con `memcpy`.
+2. **Portada** con su marco (*framed*, *bleed* o *polaroid*), ficha y título.
+3. **Letra:** anterior atenuada, activa con tratamiento, siguiente atenuada; o nota/cierre según el estado.
+4. **Barra de progreso** con onda y tiempos.
+5. **Sticker `LETRA`** (solo horizontal) y **logo de esquina** (salvo en el cierre).
+
+La portada puede *respirar*: zoom de 1,0 a 1,05 a lo largo del tema, dentro de su región.
+
+## Tipografía y estilos
+
+- **Dos roles:** display (títulos, stickers) y letra (legible). La misma familia, distinto tratamiento.
+- **Estilos de la activa:**
+  - `gradient`: relleno degradado, contorno y sombra de color.
+  - `solid`: color plano.
+  - `neon`: halo y relleno claro.
+  - `shadow`: sombra dura tipo imprenta.
+- **Paletas:** chicha, fuego, lima, océano, violeta, dorado. Afectan degradado, sombra, contorno, subrayado y título vertical.
+- **Subrayado:** pincelada dibujada, línea fina o ninguno.
+- **Entrada:** fundido y desplazamiento vertical de ~200 ms.
+
+### Ajuste y corte de línea
+
+Si una línea no entra en su región, se escala. Si para entrar tendría que encogerse **más de un 22 %** (`scale < 0,78`), se parte en dos renglones con `kumbia_core::lyrics::split_line`, la misma regla que usa `kumbia lint` y el panel «Revisar letra».
+
+La letra sigue viviendo en el archivo sin partir: el corte es una decisión de render, no del LRC.
+
+## Tubería a FFmpeg
+
+```
+plan → Renderer (1920×1080 o 1080×1920)
+     → compose(t) por fotograma
+     → rawvideo RGBA por stdin
+     → libx264 -preset veryfast -crf 20 -pix_fmt yuv420p
+     → AAC 192k + faststart
+     → out.mp4
+```
+
+- **Una sola pasada de composición por fotograma.** Las capas estáticas y las líneas se cachean en memoria.
+- **Progreso:** se emite cada 24 fotogramas.
+- **Cancelación:** cada 24 fotogramas; al cancelar se mata FFmpeg y se borra el archivo a medias.
+- **Audio que termina antes:** se cuentan los **fotogramas escritos** y se comparan con los pedidos; la UI avisa en vez de reportar un éxito falso.
+- **stderr** se drena en un hilo aparte para que FFmpeg nunca se bloquee por un pipe lleno.
+
+El detalle de los caminos de error está en [23 · Integridad](23-integridad-y-errores.md).
+
+## Determinismo
+
+- Fuentes **empaquetadas** (nunca del sistema, salvo que el usuario elija `system:`; ver [05 §7](../producto/05-deuda-tecnica.md)).
+- Sin aleatoriedad: las irregularidades de la línea activa se derivan del texto.
+- Sin reloj: todo se calcula desde `t_ms`.
+- Parámetros y plantilla fijos.
+
+Mismo proyecto + misma versión = mismo video. Es la base de NFR-08 y de cualquier A/B.
+
+## Lo que el motor no hace
+
+- No reproduce video: la previsualización compone fotogramas a pedido.
+- No paraleliza: un hilo basta para el presupuesto medido ([D-P12](../historial/50-decisiones-de-producto.md#d-p12)).
+- No escribe en el audio ni en el LRC.
+- No inventa tiempos ni líneas.
+
+## Relacionado
+
+- [12 · Contrato LRC](../especificacion/12-contrato-lrc.md) — de dónde salen los cues.
+- [14 · Contrato de plantilla](../especificacion/14-contrato-de-plantilla.md) — de dónde salen las regiones.
+- [22 · Previsualización](22-previsualizacion.md) — el mismo motor a otra resolución.
+- [41 · Rendimiento](../operacion/41-rendimiento.md) — cuánto tarda.

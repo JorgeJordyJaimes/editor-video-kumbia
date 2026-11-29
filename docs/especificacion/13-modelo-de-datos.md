@@ -1,0 +1,114 @@
+# 13 · Modelo de datos
+
+> **Documento canónico de lo que se persiste.** Define el sidecar por canción, el archivo global de posiciones y las reglas de carga y guardado. El manifiesto de plantilla tiene su propio contrato en [14](./14-contrato-de-plantilla.md).
+> Implementación: `apps/desktop/src-tauri/src/lib.rs` y `crates/kumbia-render/src/overrides.rs`.
+
+## Tres planos distintos
+
+| Plano | Dónde vive | Quién escribe | Qué contiene |
+|---|---|---|---|
+| **Audio y tags** | El archivo de música | **Nadie en esta app** | Letra LRC, metadatos, portada |
+| **Proyecto de la canción** | `<audio>.kumbia.json`, al lado del audio | La app (autoguardado) | Ficha corregida y parámetros elegidos |
+| **Ajustes globales** | `%APPDATA%\EditorVideoKumbia\plantillas.json` | La app (al soltar el logo) | Posición del logo por plantilla |
+
+La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar guarda decisiones de presentación, no contenido.
+
+## Sidecar por canción
+
+### Ejemplo
+
+```json
+{
+  "schema": 1,
+  "meta": {
+    "title": "Los obreros",
+    "artist": "Grupo Celeste",
+    "album": "Sentimientos",
+    "year": 1982,
+    "label": "Infopesa",
+    "catalog": null,
+    "bpm": 107
+  },
+  "params": {
+    "ficha": "full",
+    "artwork": "breathe",
+    "format": "landscape",
+    "template": "T1",
+    "font": "lilita_one",
+    "lyric_style": "gradient",
+    "palette": "chicha",
+    "underline": "brush"
+  },
+  "fps": 30
+}
+```
+
+### Campos
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `schema` | entero | Hoy solo se acepta `1`. Otro valor → se respalda y se avisa. |
+| `meta.title` | texto o `null` | El dato principal del formato vertical. |
+| `meta.artist` | texto o `null` | |
+| `meta.album` | texto o `null` | |
+| `meta.year` | entero o `null` | |
+| `meta.label` | texto o `null` | Sello. |
+| `meta.catalog` | texto o `null` | Nº de catálogo; no se dibuja en la ficha (RF-15). |
+| `meta.bpm` | entero o `null` | Gobierna el latido de la nota si el tag no lo trae. |
+| `params.ficha` | `full` / `minimal` / `hidden` | Nivel de ficha. |
+| `params.artwork` | `still` / `breathe` | Zoom lento dentro de la región. |
+| `params.format` | `landscape` / `vertical` | 16:9 o 9:16. |
+| `params.template` | id o `null` | Si falta, se resuelve por formato: `T3` si vertical, `T1` si horizontal. |
+| `params.font` | id | `lilita_one`, `shrikhand`, …, o `system:<Familia>`. |
+| `params.lyric_style` | `gradient` / `solid` / `neon` / `shadow` | |
+| `params.palette` | `chicha` / `fuego` / `lima` / `oceano` / `violeta` / `dorado` | |
+| `params.underline` | `brush` / `thin` / `none` | |
+| `fps` | entero | Se acota a `1..=240` en el borde IPC. |
+
+Los valores desconocidos no rompen: `Look::from_ids` cae a `gradient/chicha/brush`, `FichaLevel::parse` cae a `full` y la plantilla desconocida cae a `T1`/`T3` según el formato.
+
+### Reglas de carga
+
+| Situación | Comportamiento |
+|---|---|
+| El sidecar no existe | Se usan los metadatos del audio y los valores por defecto. Sin aviso: es el caso normal la primera vez. |
+| JSON inválido | Se copia a `<audio>.kumbia.bak`, se avisa en la barra de estado y se usan los tags. |
+| `schema` distinto de `1` | Igual: copia `.bak`, aviso y tags. No se intenta migrar. |
+| Campos faltantes | `serde` aplica los valores por defecto; un sidecar viejo sigue abriendo. |
+| Audio sin letra | Se abre igual; exportar queda bloqueado. |
+
+### Reglas de guardado
+
+- **Autoguardado con 400 ms de retardo** desde el frontend, tras cualquier cambio de ficha o parámetro.
+- **Escritura atómica:** archivo temporal → `rename` sobre el destino. Un corte a mitad no deja un JSON a medias.
+- **Barreras explícitas:** exportar hace `flushSave()` antes de leer los parámetros, y cerrar la ventana vuelca la escritura pendiente. Sin esto se perdía el último cambio (ver [D-T03](../historial/51-decisiones-tecnicas.md#d-t03)).
+- **Nunca se escribe en el audio** ni en sus tags.
+
+## Ajustes globales: posición del logo
+
+```json
+{
+  "T1": { "x": 0.895, "y": 0.065 },
+  "T3": { "x": 0.42, "y": 0.05 }
+}
+```
+
+- Ruta: `%APPDATA%\EditorVideoKumbia\plantillas.json`. Si `%APPDATA%` no existe, cae a `%TEMP%` para no romper el arranque.
+- Es **global por plantilla**, no por canción: mover el logo de T1 lo mueve en todas las canciones que usen T1.
+- Solo guarda la esquina superior izquierda de la región; el tamaño lo sigue decidiendo el manifiesto.
+- Lo leen **la ventana y la CLI** desde `kumbia_render::overrides`, para que la misma canción no produzca dos videos según la puerta (NFR-08). Ver [D-T13](../historial/51-decisiones-tecnicas.md#d-t13).
+- Los tests usan una carpeta aislada: el archivo real del usuario no se toca ni por accidente.
+
+## Lo que no se guarda
+
+- La letra (vive en el tag).
+- El video exportado (va donde el usuario elija).
+- Los cambios de plantilla (son de solo lectura).
+- El historial de deshacer.
+- La posición de la portada (no existe todavía; ver [05 · Deuda](../producto/05-deuda-tecnica.md)).
+
+## Relacionado
+
+- [12 · Contrato LRC](./12-contrato-lrc.md) — el contenido que no se copia al sidecar.
+- [14 · Contrato de plantilla](./14-contrato-de-plantilla.md) — los parámetros que el sidecar elige.
+- [23 · Integridad y errores](../arquitectura/23-integridad-y-errores.md) — respaldos, bordes y validación.

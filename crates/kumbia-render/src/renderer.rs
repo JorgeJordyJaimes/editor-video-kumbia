@@ -40,7 +40,7 @@ impl Pixels {
 /// Duración de la animación de entrada de una línea, en milisegundos.
 pub const ENTRY_MS: i64 = 200;
 
-/// Paleta de `docs/estilo-chicha.md`.
+/// Paleta de `docs/identidad/30-estilo-chicha.md`.
 const BG: [u8; 4] = [0x14, 0x14, 0x14, 0xFF];
 const BOARD: [u8; 4] = [0x1B, 0x1B, 0x1B, 0xFF];
 const LIME: [u8; 4] = [0xC6, 0xF2, 0x4B, 0xFF];

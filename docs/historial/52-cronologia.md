@@ -1,0 +1,134 @@
+# 52 · Cronología
+
+> Registro cronológico de lo construido y medido. **No sustituye a la especificación**: dice qué pasó y cuándo; el porqué de cada decisión está en [50](50-decisiones-de-producto.md) y [51](51-decisiones-tecnicas.md).
+> Las mediciones viven en [41 · Rendimiento](../operacion/41-rendimiento.md); el estado actual, en [04 · Fases](../producto/04-fases-y-estado.md).
+
+## 2026-11-24 — Entorno y primer render
+
+- Repositorio clonado; `cargo test --workspace`: 52 pruebas en verde.
+- `fmt` y `clippy -D warnings` limpios.
+- Primer render de punta a punta con un MP3 sintético: 8 s, 1080p30, H.264 + AAC.
+- Todavía no hay app Tauri: solo motor y CLI.
+
+## 2026-11-24 — Bug: el verso anterior se duplicaba
+
+- `previous_of()` no retrocedía más allá de la anticipación de 150 ms y encontraba el verso que empezaba.
+- Corrección y prueba `el_anterior_no_duplica_el_activo` ([D-T17](51-decisiones-tecnicas.md#d-t17)).
+
+## 2026-11-24 — Paso 4: piel chicha
+
+- `templates/T1`: pizarra, collage, borde pintado, textura, sticker `LETRA`, nota y **logo oficial** con alfa.
+- Manifiesto con `skin`; `Skin::load` resuelve rutas relativas. El renderizador deja de conocer nombres de archivo.
+- Bungee (display) y Sniglet (letra), ambas OFL, cargadas desde la piel.
+- Línea activa con degradado, contorno, sombra, baseline irregular, rotación por glifo y pincel.
+- **Rendimiento EQ-LAP:** 35,5 fps con fondo compuesto con alfa → 86,9–96,5 fps al copiarlo con `Raster::copy_from`. El fondo opaco se copia con `memcpy`.
+- 62 pruebas; legibilidad objetiva: 124 px de emé (11,5 % de la altura).
+
+## 2026-11-25 — Paso 2.5: ventana mínima
+
+- Tauri 2 + TypeScript. Ventana «Editor de Video Kumbia»: elegir audio, resumen de letra, exportar y abrir el MP4.
+- Comandos `load_audio` y `render_clip`; la UI no implementa reglas.
+- T1 embebida en el binario; el `RenderJob` gana el campo `skin`.
+- Arranque real comprobado; 139 fps en un clip de 8 s.
+
+## 2026-11-25 — Paso 5: layout T1
+
+- Portada desde el tag (`APIC`), recorte *cover* y borde crema; ficha documental que omite lo ausente.
+- `waveform::analyze`: FFmpeg decodifica a 200 Hz y reduce a 220 picos. La onda se dibuja una vez, no por fotograma.
+- Barra con tramo escuchado en lima y tiempos a los extremos.
+- **Decisiones:** se descarta la deriva del fondo ([D-P05](50-decisiones-de-producto.md#d-p05)); la portada respira; la ficha tiene tres niveles; los tiempos pasan dentro de la barra.
+- 68 pruebas; 110 fps con audio real.
+
+## 2026-11-25 — Paso 6: proyecto, previsualización y exportación
+
+- `Renderer` posee su `LyricDoc`; `RenderJob` acepta cancelación y progreso.
+- Preview a 800×450 sobre el cabezal; inspector de ficha y parámetros; autoguardado en `<audio>.kumbia.json` con 400 ms.
+- Exportación con progreso real cada 24 fotogramas, cancelación y borrado del archivo a medias.
+- Preview a 800×450: **473 fps** en EQ-D01.
+
+## 2026-11-25 — Crash de `tiny-skia` en debug
+
+- La ventana moría con `0xc0000409` al cargar un audio. Era un `debug_assert!(false)` de `tiny-skia` con trazos sub-píxel.
+- Se añadió `kumbia preview` para reproducir el camino sin UI y se corrigió con `[profile.dev.package."*"]` ([D-T18](51-decisiones-tecnicas.md#d-t18)).
+
+## 2026-11-25 — Paso 7: formato vertical
+
+- Piel propia de T3 (1080×1920), regiones de zona segura de Shorts, título y artista.
+- El logo se ajusta a su región; el sticker `LETRA` se omite en vertical.
+- Selector de formato en la ventana; exportación a 1080×1920.
+- Vertical a **95 fps**; preview 450×800 a **275 fps**.
+
+## 2026-11-26 — Paso 8: instalador y cierre de fase
+
+- Instalador NSIS: **2,90 MB**; el `.exe` de release arranca y responde.
+- `system_check` consulta FFmpeg al arrancar y bloquea exportar si falta.
+- `docs/operacion/40-uso.md` con flujo, requisitos, tiempos y limitaciones.
+- **Medición EQ-D01:** 16:9 111–140 fps; 9:16 95 fps; preview 473 fps. Falta EQ-C01.
+
+## 2026-11-26 — Correcciones de uso
+
+1. Reproducción con el audio como reloj y barra espaciadora.
+2. Maximizar ya no recorta la previsualización.
+3. «Desde / Hasta» con valores reales, no un clip de 10 s por defecto.
+4. Fuera BPM y nº de catálogo de la ficha y del inspector.
+5. Jerarquía de ficha: artista en lima, título en crema, álbum atenuado, sello · año en gris.
+6. Previsualización a la resolución real de pantalla (hasta 1600 px), no 800 fijos.
+
+## 2026-11-26 — Precisión de la nota y fluidez
+
+- La duración del verso combina mediana y largo del texto (~170 ms/carácter), recortada 500 ms antes del siguiente.
+- La barra espaciadora ya no se ignora por el foco en el deslizador.
+- Buscar en la pista ya no detiene la reproducción.
+- Los fotogramas viajan como bytes crudos (`tauri::ipc::Response`), no base64; al reproducir se baja a 960 px.
+
+## 2026-11-27 — Regla de escritura y comando `lint`
+
+- Se publica la regla de 24 caracteres en 16:9 y 18–20 en 9:16.
+- `kumbia lint <audio|.lrc> [--max N]` lista las líneas largas y propone el corte.
+- La lógica vive en `kumbia_core::lyrics::split_line`: la usan el comando y el panel.
+- Medición de fixtures: Recuerdos 9/29, Los obreros 8/30, Perdón amor 5/28 líneas largas.
+
+## 2026-11-28 — Ajustes de plantillas
+
+- Logo unificado en la esquina (`x 0.895 · y 0.065`) en T1, T1_PIZARRA, T1_POLAROID y T5_SPLIT.
+- T5_SPLIT: contenido centrado en el panel derecho.
+- Se eliminan T1_AMBIENTE y T7_EDITORIAL; el catálogo pasa de 16 a 14.
+- `KUMBIA_DEBUG=1` imprime la región resuelta del logo.
+
+## 2026-11-28 — Volumen y logo movible
+
+- Deslizador de volumen y botón de silencio.
+- «Ajustar logo…»: recuadro arrastrable, guardado global por plantilla en `%APPDATA%`.
+- Se corrige el logo de T1, que quedaba sobre el borde superior.
+
+## 2026-11-28 — Auditoría de las 14 plantillas
+
+- El CLI ignoraba el formato del manifiesto y deformaba las verticales; ahora manda `format`.
+- T3 deja de mostrar el sticker `LETRA`.
+- Siete verticales pasan de `x 0.08 · w 0.84` a `x 0.10 · w 0.80`.
+- Queda pendiente la composición vertical (mitad inferior vacía) y el logo de T2 sobre el borde.
+
+## 2026-11-28 — Ronda 1 de correcciones
+
+- Ocho frentes: parámetros completos, diálogo nativo, volcado al exportar/cerrar, cuatro fallos de FFmpeg, cota de fps, cuatro pérdidas de LRC, nota real y respaldo del sidecar.
+- Detalle completo en [51 · Ronda 1](51-decisiones-tecnicas.md#d-t01).
+- 94 pruebas en verde.
+
+## 2026-11-28 — Ronda 2 de correcciones
+
+- Geometría de plantilla validada; compositor con avisos de degradación; desbordes del stack; un solo punto de decisión visual; CLI estricta; tags sin datos fabricados; candado recuperable.
+- Detalle completo en [51 · Ronda 2](51-decisiones-tecnicas.md#d-t10).
+- 99 pruebas en verde; renders reales de las plantillas corregidas.
+
+## 2026-11-28 — Documentación atomizada
+
+- Este árbol: un tema por documento, índice en [docs/README.md](../README.md), contratos con dueño único y citas por ruta e ID.
+- Se consolidaron las dos bitácoras de `AUDITORIA.md` en [50](50-decisiones-de-producto.md) / [51](51-decisiones-tecnicas.md) y esta cronología.
+- `AUDITORIA.md` queda como puerta de entrada para un auditor externo.
+
+## Relacionado
+
+- [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.
+- [04 · Fases](../producto/04-fases-y-estado.md) — el estado, no el relato.
+- [50](50-decisiones-de-producto.md) / [51](51-decisiones-tecnicas.md) — el porqué.
+- [53 · Spike 0](53-spike-0.md) — la prueba que abrió el camino.

@@ -1,0 +1,118 @@
+# 14 · Contrato de plantilla
+
+> **Documento canónico del manifiesto.** Define qué es una plantilla, qué puede declarar, qué se valida y qué no se puede tocar. La lista concreta de las 14 está en [31 · Catálogo](../identidad/31-catalogo-de-plantillas.md); el estilo que comparten, en [30 · Estilo chicha](../identidad/30-estilo-chicha.md).
+> Implementación: `crates/kumbia-core/src/template.rs`, `kumbia-render/src/skin.rs`, `templates/*/manifest.json`.
+
+## Qué es una plantilla
+
+Una **carpeta**, no código:
+
+```
+T1/
+  manifest.json        id, formato, regiones, parámetros, piel
+  layers/board.svg     pizarra + collage + marco
+  layers/wordmark.png
+  layers/sticker-letra.svg
+  layers/note.svg
+  fonts/display.ttf
+  fonts/lyric.ttf
+```
+
+Las rutas de `skin` son **relativas a la carpeta del manifiesto**. Una plantilla vertical puede reutilizar los assets de T1 con `../T1/...` sin duplicar binarios.
+
+## Manifiesto
+
+### Campos
+
+| Campo | Tipo | Obligatorio | Qué hace |
+|---|---|---|---|
+| `schema` | entero | sí | Versión del contrato. Si es mayor que la soportada, se rechaza. |
+| `id` | texto | sí | Identificador único (`T1`, `T3_SPLIT`, …). |
+| `name` | texto | sí | Nombre visible en el selector. |
+| `version` | texto | sí | Versión de la plantilla. |
+| `checksum` | texto | no | **Reservado para fase 2.** Vacío mientras las plantillas viajen en el binario (ver [D-P11](../historial/50-decisiones-de-producto.md#d-p11)). |
+| `format.width`, `format.height` | enteros | sí | Resolución nativa (1920×1080 o 1080×1920). |
+| `format.fps` | enteros | sí | Tasas admitidas, en orden de preferencia. Se valida `1..=240`. |
+| `regions` | mapa nombre → región | sí | Rectángulos normalizados 0–1. |
+| `params` | mapa nombre → especificación | no | Parámetros que el usuario puede cambiar. |
+| `safe_area` | `{top,right,bottom,left}` | no | Margen que ninguna interfaz externa debe tapar. |
+| `fonts` | lista de roles | no | `display`, `lyric`. |
+| `skin` | `{board,wordmark,sticker,note,fonts}` | no | Assets de la piel. Sin `skin`, se usa el set embebido de T1. |
+| `backdrop` | `solid` / `ambient_artwork` | no | Fondo sólido o portada ampliada y desenfocada. |
+| `artwork_style` | `framed` / `bleed` / `polaroid` | no | Cómo se enmarca la portada dentro de su región. |
+| `ficha_align` | `left` / `center` | no | Alineación de las filas de la ficha. |
+| `sticker` | booleano | no | Dibuja la etiqueta `LETRA` sobre la región de letra (por defecto `true`). |
+
+### Regiones
+
+Coordenadas normalizadas: `(0,0)` arriba a la izquierda, `(1,1)` abajo a la derecha. Permiten que 16:9 y 9:16 compartan motor.
+
+| Región | Uso |
+|---|---|
+| `artwork` | Portada, foto o recorte. |
+| `title` | Título del tema (vertical). |
+| `ficha` | Artista, álbum, sello, año. |
+| `lyric` | **Obligatoria.** Línea activa y vecinas. |
+| `progress` | Onda y tiempos. |
+| `wordmark` | Logo del canal. |
+| `index`, `runway` | Reservadas para la rockola (fase 2). |
+
+Si una región no está declarada, esa capa no se dibuja. T2 y T3_CARTEL, por ejemplo, no tienen `artwork` por diseño.
+
+### Parámetros
+
+Un parámetro es un valor **tipado y cerrado**:
+
+```json
+"palette": {
+  "kind": { "type": "choice", "options": ["chicha", "fuego", "lima", "oceano", "violeta", "dorado"] },
+  "default": "chicha",
+  "label": "Paleta"
+}
+```
+
+Tipos admitidos: `bool`, `choice` (lista cerrada) y `number` (rango). Si un ajuste no está en el esquema, no existe para esa plantilla.
+
+La ventana expone un conjunto curado —ficha, portada, formato, tipografía, estilo, paleta, subrayado y fps— pero **solo los que la plantilla declara** se aplican al exportar. La tipografía es un parámetro de aplicación que la ventana inyecta; el manifiesto puede declararla con `"font"` si quiere fijar un valor propio (ver [05 §5–6](../producto/05-deuda-tecnica.md)).
+
+## Validación
+
+`Template::validate` rechaza:
+
+1. `schema` mayor que el soportado.
+2. `id` vacío.
+3. Formato con ancho/alto cero o `fps` vacío.
+4. Cualquier `fps` fuera de `1..=240` (un manifiesto que prometa más miente).
+5. Una región con área no positiva o que se salga del cuadro.
+6. Falta de la región `lyric`.
+7. **Solape del `wordmark`** con `ficha`, `lyric`, `title` o `progress`: la marca no puede tapar datos.
+8. **`wordmark` fuera de la zona segura** declarada por la propia plantilla.
+
+Estas reglas corren en el test del catálogo: las 14 plantillas se validan en CI, así que ninguna futura puede reincidir sin romper el build.
+
+El **ajuste manual del logo** se aplica después de la validación y no se revalida: es una decisión explícita del usuario con la previsualización delante. El tamaño lo sigue decidiendo el manifiesto; el ajuste solo mueve la esquina.
+
+## Zonas seguras
+
+| Formato | Margen |
+|---|---|
+| TV / horizontal | 6 % inferior |
+| Shorts / vertical | 15 % inferior y 10 % derecha |
+
+Están declaradas en el manifiesto (`safe_area`) y se usan para validar el logo. La composición de la letra y la barra las respeta por geometría, no por casualidad.
+
+## Agregar una plantilla
+
+1. Crear `templates/<ID>/manifest.json` con formato, regiones y parámetros.
+2. Agregar capas en `layers/` y fuentes en `fonts/`; declararlas en `skin` con rutas relativas.
+3. **No se toca código.** `Skin::load` resuelve el paquete.
+4. Como las plantillas viajan **compiladas** con `include_str!`, retocar una exige recompilar. Compartirlas como carpeta es fase 2.
+
+Si hace falta código para una plantilla nueva, el contrato está incompleto (ver [20 · Repositorio](../arquitectura/20-repositorio.md)).
+
+## Relacionado
+
+- [13 · Modelo de datos](./13-modelo-de-datos.md) — los parámetros que el sidecar guarda.
+- [30 · Estilo chicha](../identidad/30-estilo-chicha.md) — la identidad que toda plantilla comparte.
+- [31 · Catálogo](../identidad/31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
+- [32](../identidad/32-referencias-16x9.md) / [33](../identidad/33-referencias-9x16.md) — de dónde sale cada geometría.
