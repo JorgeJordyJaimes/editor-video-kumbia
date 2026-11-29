@@ -4,8 +4,11 @@
 //!
 //! 1. **Lectura tolerante.** Acepta las cinco formas de marca que usa KumbiaTag
 //!    (`[mm:ss.xx]`, `[mm:ss,xx]`, `[mm:ss:xx]`, `[mm:ss]`, `[hh:mm:ss.xx]`),
-//!    ignora los encabezados `[ar:]`, `[ti:]`, `[al:]` y respeta las líneas en
-//!    blanco como corte de estrofa y los versos sin corchete como "sin tiempo".
+//!    el BOM UTF-8 que Windows deja al inicio, las líneas multi-marca
+//!    (`[00:12.45][00:20.00] Coro`, el coro que se repite), ignora los
+//!    encabezados estándar (`[ar:]`, `[ti:]`, `[al:]`, `[au:]`, `[by:]`,
+//!    `[length:]`, `[offset:]`) y respeta las líneas en blanco como corte de
+//!    estrofa y los versos sin corchete como "sin tiempo".
 //! 2. **Escritura sin pérdida.** No se re-serializa el documento: se parchean
 //!    los corchetes sobre el texto original. Una línea cuyo tiempo no cambió se
 //!    copia **byte a byte**, incluida su marca original aunque sea no canónica.
@@ -14,6 +17,13 @@
 //! en `[00:12.45]`, `[00:12]` en `[00:12.00]` y borraría espacios que el usuario
 //! puso a mano. Con parcheo, abrir y guardar sin tocar nada devuelve el mismo
 //! archivo.
+//!
+//! Nota sobre `[offset:]`: es un encabezado estándar que desplaza todos los
+//! tiempos, pero las convenciones de signo varían entre herramientas. Aplicarlo
+//! sin la referencia de KumbiaTag rompería la regla de oro de este contrato
+//! ("misma activación en ambas apps"), así que se reconoce para no tratarlo
+//! como letra, pero **no se aplica**: si aparece, el LRC viene de afuera y hay
+//! que re-sincronizarlo en KumbiaTag.
 
 use crate::lyrics::{Cue, CueKind, LyricDoc, Stanza};
 
@@ -35,18 +45,37 @@ pub fn parse(text: &str) -> LyricDoc {
         if is_tag_line(line) {
             continue;
         }
-        let (start_ms, body) = split_leading_timestamps(line);
+        let (marks, body) = split_leading_marks(line);
         let text_body = body.trim();
+        // Línea que era solo corchetes: una etiqueta de estrofa como
+        // `[Estribillo]` o `[Verse 1: Intro]`. No es letra cantada y no debe
+        // aparecer en pantalla como verso basura.
+        if marks.is_empty() && text_body.is_empty() {
+            continue;
+        }
         let kind = if text_body == "♪" {
             CueKind::Instrumental
         } else {
             CueKind::Lyric
         };
-        current.push(Cue {
-            text: text_body.to_string(),
-            start_ms,
-            kind,
-        });
+        if marks.is_empty() {
+            current.push(Cue {
+                text: text_body.to_string(),
+                start_ms: None,
+                kind,
+            });
+        } else {
+            // LRC multi-marca: `[00:12.45][00:20.00] Coro` es la misma línea
+            // cantada dos veces. Cada marca es un verso; quedarse solo con la
+            // primera haría desaparecer el coro de la segunda vuelta.
+            for ms in marks {
+                current.push(Cue {
+                    text: text_body.to_string(),
+                    start_ms: Some(ms),
+                    kind,
+                });
+            }
+        }
     }
 
     if !current.is_empty() {
@@ -61,10 +90,11 @@ pub fn parse(text: &str) -> LyricDoc {
 
 /// Escribe el documento sobre su texto original, cambiando solo lo necesario.
 ///
-/// Recorre las líneas del original en el mismo orden en que [`parse`] produjo los
-/// versos. Para cada verso:
+/// Recorre las líneas del original en el mismo orden en que [`parse`] produjo
+/// los versos, **consumiendo por línea tantos cues como marcas tenía** (una
+/// línea multi-marca produjo varios versos). Para cada verso:
 ///
-/// - si el tiempo no cambió, **copia el prefijo original tal cual**;
+/// - si ningún tiempo cambió, **copia el prefijo original tal cual**;
 /// - si cambió, lo reemplaza por la forma canónica `[MM:SS.cc]`.
 ///
 /// Supone que el **texto** de los versos no se editó; solo los tiempos. Editar
@@ -79,12 +109,15 @@ pub fn apply_timestamps(original: &str, doc: &LyricDoc) -> String {
 
         let rebuilt = if line.trim().is_empty() || is_tag_line(line) {
             line.to_string()
-        } else if let Some(cue) = cues.get(cue_index) {
-            cue_index += 1;
-            patch_line(line, cue)
         } else {
-            // Más líneas en el original que versos en el modelo: se respeta.
-            line.to_string()
+            let (marks, body) = split_leading_marks(line);
+            if marks.is_empty() && body.trim().is_empty() {
+                // Etiqueta de estrofa: `parse` no le hizo caso, acá tampoco,
+                // para no comerse el cue de la línea siguiente.
+                line.to_string()
+            } else {
+                patch_line(line, marks, body, &cues, &mut cue_index)
+            }
         };
 
         out.push_str(&rebuilt);
@@ -94,21 +127,47 @@ pub fn apply_timestamps(original: &str, doc: &LyricDoc) -> String {
     out
 }
 
-/// Devuelve la línea con el corchete ajustado al tiempo del verso.
-fn patch_line(line: &str, cue: &Cue) -> String {
-    let (parsed_ms, body) = split_leading_timestamps(line);
+/// Devuelve la línea con los corchetes ajustados a los tiempos de los cues que
+/// le corresponden.
+fn patch_line(
+    line: &str,
+    marks: Vec<i64>,
+    body: &str,
+    cues: &[&Cue],
+    cue_index: &mut usize,
+) -> String {
+    // Una línea con N marcas produjo N cues al parsear: se consumen juntos
+    // para que el resto del documento siga emparejando con su línea.
+    let n = marks.len().max(1);
+    let Some(slice) = cues.get(*cue_index..*cue_index + n) else {
+        // Más líneas en el original que versos en el modelo: se respeta.
+        return line.to_string();
+    };
+    *cue_index += n;
 
-    match (parsed_ms, cue.start_ms) {
-        // Mismo tiempo: no se toca nada, ni siquiera el formato del corchete.
-        (Some(a), Some(b)) if a == b && !body.is_empty() => line.to_string(),
-        // Había marca y cambia.
-        (Some(_), Some(b)) => format!("{}{}", format_timestamp(b), body),
-        // Había marca y el verso quedó sin tiempo.
-        (Some(_), None) => body.trim_start().to_string(),
-        // No había marca y ahora tiene: se añade con un espacio de separación.
-        (None, Some(b)) => format!("{} {}", format_timestamp(b), line),
-        // Sin marca y sin tiempo: intacta.
-        (None, None) => line.to_string(),
+    // Ningún tiempo cambió y los versos conservan su texto: copia byte a byte.
+    let times_match = slice
+        .iter()
+        .enumerate()
+        .all(|(i, cue)| cue.start_ms == marks.get(i).copied());
+    let texts_match = body.trim().is_empty() || slice.iter().all(|cue| cue.text == body.trim());
+    if times_match && texts_match {
+        return line.to_string();
+    }
+
+    let mut rebuilt = String::new();
+    for cue in slice {
+        if let Some(ms) = cue.start_ms {
+            rebuilt.push_str(&format_timestamp(ms));
+        }
+    }
+    if rebuilt.is_empty() {
+        // Ningún cue conserva tiempo: queda el verso pelado, sin espacio.
+        body.trim().to_string()
+    } else if body.trim().is_empty() {
+        rebuilt
+    } else {
+        format!("{rebuilt} {}", body.trim())
     }
 }
 
@@ -123,42 +182,64 @@ fn split_terminator(chunk: &str) -> (&str, &str) {
     }
 }
 
-/// Indica si la línea es un encabezado tipo `[ar:...]` o `[offset:...]`.
+/// Encabezados LRC estándar. Todo lo demás que venga entre corchetes se trata
+/// como letra o como etiqueta de estrofa: nunca se descarta en silencio con la
+/// excusa de "parece un encabezado".
+const KNOWN_TAGS: &[&str] = &["ar", "ti", "al", "au", "by", "length", "offset"];
+
+/// Indica si la línea es un encabezado estándar tipo `[ar:...]` o `[offset:...]`.
 fn is_tag_line(line: &str) -> bool {
-    let t = line.trim_start();
+    // El BOM de Windows no es parte del contenido: no debe tapar la marca.
+    let t = line.trim_start().trim_start_matches('\u{FEFF}');
     let Some(inner) = t.strip_prefix('[') else {
         return false;
     };
     let Some(end) = inner.find(']') else {
         return false;
     };
-    let tag = &inner[..end];
-    // Un tiempo como `00:12.45` no es un encabezado.
-    if tag.starts_with(|c: char| c.is_ascii_digit()) {
-        return false;
-    }
-    tag.contains(':')
+    is_known_tag_key(&inner[..end])
 }
 
-/// Extrae el primer tiempo de una línea y devuelve el resto del texto.
-fn split_leading_timestamps(line: &str) -> (Option<i64>, &str) {
-    let mut rest = line.trim_start();
-    let mut first: Option<i64> = None;
+/// Indica si el contenido de un corchete es la clave de un encabezado estándar.
+///
+/// Un tiempo como `00:12.45` empieza por dígito y jamás coincide.
+fn is_known_tag_key(inner: &str) -> bool {
+    let key = inner
+        .split(':')
+        .next()
+        .unwrap_or(inner)
+        .trim()
+        .to_ascii_lowercase();
+    KNOWN_TAGS.contains(&key.as_str())
+}
+
+/// Extrae todas las marcas de una línea y devuelve el resto del texto.
+///
+/// Acepta varias marcas por línea (`[00:12.45][00:20.00] Coro`). Si el corchete
+/// inicial no es ni un tiempo ni un encabezado conocido, es una marca malformada
+/// (`[12:70.00]`) o una etiqueta (`[Estribillo]`): se aparta del texto, pero
+/// **nunca** se convierte en tiempo inventado.
+fn split_leading_marks(line: &str) -> (Vec<i64>, &str) {
+    // El BOM de Windows se queda al inicio del string leído y no es espacio
+    // según Rust: sin esto, la primera marca de un archivo con BOM no se ve.
+    let mut rest = line.trim_start().trim_start_matches('\u{FEFF}');
+    let mut marks: Vec<i64> = Vec::new();
 
     while let Some(after_open) = rest.strip_prefix('[') {
         let Some(end) = after_open.find(']') else {
             break;
         };
-        let Some(ms) = parse_timestamp(&after_open[..end]) else {
+        let inner = &after_open[..end];
+        if let Some(ms) = parse_timestamp(inner) {
+            marks.push(ms);
+        } else if !marks.is_empty() || is_known_tag_key(inner) {
+            // Corchete que ya no es marca: ahí termina lo que se consume.
             break;
-        };
-        if first.is_none() {
-            first = Some(ms);
         }
         rest = &after_open[end + 1..];
     }
 
-    (first, rest)
+    (marks, rest)
 }
 
 /// Interpreta el contenido de un corchete como tiempo en milisegundos.
@@ -167,7 +248,14 @@ fn split_leading_timestamps(line: &str) -> (Option<i64>, &str) {
 /// `[hh:mm:ss]` se resuelve así: tres partes **sin** fracción se leen como
 /// `mm:ss:centésimas`; tres partes **con** fracción se leen como
 /// `hh:mm:ss.fracción`.
+///
+/// Los componentes vienen del archivo y pueden ser basura: se calcula con
+/// aritmética acotada y un máximo absoluto, porque un desbordamiento acá era un
+/// pánico en debug y un tiempo envuelto aceptado en release.
 pub fn parse_timestamp(raw: &str) -> Option<i64> {
+    /// Tope absoluto: casi 25 días de audio. Lo que lo pase es basura.
+    const MAX_MS: u64 = i32::MAX as u64;
+
     let raw = raw.trim();
     if raw.is_empty() {
         return None;
@@ -219,16 +307,28 @@ pub fn parse_timestamp(raw: &str) -> Option<i64> {
         if s > 59 || cs > 99 {
             return None;
         }
-        return Some(((m * 60 + s) * 1000 + cs * 10) as i64);
+        let total = m
+            .checked_mul(60)?
+            .checked_add(s)?
+            .checked_mul(1000)?
+            .checked_add(cs.checked_mul(10)?)?;
+        return (total <= MAX_MS).then_some(total as i64);
     }
 
     if (parts.len() == 3 && m > 59) || s > 59 {
         return None;
     }
-    Some((((h * 60 + m) * 60 + s) * 1000 + frac_ms) as i64)
+    let total = h
+        .checked_mul(60)?
+        .checked_add(m)?
+        .checked_mul(60)?
+        .checked_add(s)?
+        .checked_mul(1000)?
+        .checked_add(frac_ms)?;
+    (total <= MAX_MS).then_some(total as i64)
 }
 
-fn num(s: &str) -> Option<u32> {
+fn num(s: &str) -> Option<u64> {
     s.parse().ok()
 }
 
@@ -358,5 +458,99 @@ mod tests {
         let doc = parse("");
         assert!(doc.is_empty());
         assert_eq!(apply_timestamps("", &doc), "");
+    }
+
+    #[test]
+    fn el_bom_utf8_no_tapa_la_primera_marca() {
+        // `read_to_string` conserva el BOM y U+FEFF no es espacio según Rust:
+        // sin este caso, la primera línea perdía su marca y el corchete
+        // entraba dentro del verso cantado.
+        let original = "\u{FEFF}[00:12.45] Primera línea\n[00:16.20] Segunda línea\n";
+        let doc = parse(original);
+        assert_eq!(doc.stanzas[0][0].text, "Primera línea");
+        assert_eq!(doc.stanzas[0][0].start_ms, Some(12_450));
+        // Y la escritura no lo destruye: copia byte a byte.
+        assert_eq!(apply_timestamps(original, &doc), original);
+    }
+
+    #[test]
+    fn una_linea_con_dos_marcas_da_dos_versos() {
+        // El coro que se repite: LRC estándar. Antes la segunda marca se
+        // descartaba en silencio y esa vuelta del coro no existía.
+        let original = "[00:12.45][00:20.00] Coro\n[00:30.00] Última\n";
+        let doc = parse(original);
+        let cue = &doc.stanzas[0][0];
+        assert_eq!(cue.text, "Coro");
+        assert_eq!(doc.stanzas[0][0].start_ms, Some(12_450));
+        assert_eq!(doc.stanzas[0][1].start_ms, Some(20_000));
+        assert_eq!(apply_timestamps(original, &doc), original);
+    }
+
+    #[test]
+    fn cambiar_un_tiempo_multi_marca_no_desalinea_el_documento() {
+        let original = "[00:12.45][00:20.00] Coro\n[00:30.00] Última\n";
+        let mut doc = parse(original);
+        // Segunda vuelta del coro: se adelanta un segundo.
+        doc.stanzas[0][1].start_ms = Some(19_000);
+        let out = apply_timestamps(original, &doc);
+        assert!(out.contains("[00:12.45][00:19.00] Coro"));
+        // La línea siguiente sigue emparejada con su propio cue.
+        assert!(out.contains("[00:30.00] Última"));
+    }
+
+    #[test]
+    fn una_marca_malformada_no_se_canta_con_corchete() {
+        // `70` segundos: typo típico de edición a mano. Antes el corchete
+        // crudo quedaba dentro del texto del verso y se veía en el karaoke.
+        let original = "[12:70.00] texto cantado\n";
+        let doc = parse(original);
+        assert_eq!(doc.stanzas[0][0].text, "texto cantado");
+        assert_eq!(doc.stanzas[0][0].start_ms, None);
+        assert_eq!(apply_timestamps(original, &doc), original);
+    }
+
+    #[test]
+    fn una_etiqueta_de_estrofa_no_se_canta_ni_come_el_cue_siguiente() {
+        let original = "[Estribillo]\n[00:10.00] Uno\n";
+        let doc = parse(original);
+        assert_eq!(doc.len(), 1);
+        assert_eq!(doc.stanzas[0][0].text, "Uno");
+        // La etiqueta sigue en el archivo original, intacta.
+        assert_eq!(apply_timestamps(original, &doc), original);
+    }
+
+    #[test]
+    fn un_encabezado_falso_no_traga_la_letra() {
+        // Antes `is_tag_line` descartaba cualquier `[...:...]`: esta línea
+        // desaparecía del modelo sin registro.
+        let original = "[Verse 1: Intro]\n[00:05.00] Hola\n";
+        let doc = parse(original);
+        assert_eq!(doc.len(), 1);
+        assert_eq!(doc.stanzas[0][0].text, "Hola");
+        assert_eq!(apply_timestamps(original, &doc), original);
+    }
+
+    #[test]
+    fn el_encabezado_offset_se_reconoce_pero_no_se_aplica() {
+        // Decisión documentada: aplicar `[offset:]` sin la referencia de
+        // KumbiaTag rompería la sincronía entre las dos apps. Se reconoce
+        // para que no se cante, pero no desplaza nada.
+        let original = "[offset:+500]\n[00:10.00] Uno\n";
+        let doc = parse(original);
+        assert_eq!(doc.len(), 1);
+        assert_eq!(doc.stanzas[0][0].start_ms, Some(10_000));
+        assert_eq!(apply_timestamps(original, &doc), original);
+    }
+
+    #[test]
+    fn rechaza_tiempos_gigantes() {
+        // Antes desbordaba la aritmética: pánico en debug, tiempo envuelto
+        // aceptado en release.
+        assert_eq!(parse_timestamp("4294967295:00.00"), None);
+        assert_eq!(parse_timestamp("999999999999:00.00"), None);
+        // Lo razonable sigue siendo válido. La fracción de más de tres
+        // dígitos se trunca a milisegundos: es la precisión del formato.
+        assert_eq!(parse_timestamp("9999:59.99"), Some(599_999_990));
+        assert_eq!(parse_timestamp("01:02:03.9999"), Some(3_723_999));
     }
 }

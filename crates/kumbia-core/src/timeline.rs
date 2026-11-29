@@ -132,6 +132,9 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
         .iter()
         .rposition(|c| c.start_ms.unwrap_or(i64::MAX) <= limit)
     else {
+        // Hueco inicial (intro). Decisión de diseño: la nota no entra aquí.
+        // Antes del primer verso la pantalla es de la ficha y la portada; una
+        // nota a los pocos segundos de arrancar competiría con la apertura.
         return Display::Gap {
             since_ms: 0,
             until_ms: cues[0].start_ms.unwrap_or(0),
@@ -170,7 +173,11 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
         Some(next_start) => Display::Gap {
             since_ms: end,
             until_ms: next_start,
-            show_note: next_start - start > threshold,
+            // El hueco es lo que queda *después* del verso, no el intervalo
+            // entre inicios: medir entre inicios hacía que una frase larga con
+            // hueco real de un segundo encendiera la nota un instante y la
+            // apagara al vuelo — el parpadeo que esta constante quiere evitar.
+            show_note: next_start - end >= threshold,
         },
         None => Display::Tail {
             since_ms: end,
@@ -315,6 +322,39 @@ mod tests {
                 assert_eq!((since_ms, until_ms), (14_000, 26_000));
             }
             other => panic!("esperaba hueco instrumental, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn la_nota_no_parpadea_en_un_hueco_realmente_corto() {
+        // Frase de 45 caracteres (≈7,65 s cantados) con el siguiente verso a
+        // 9 s del inicio: el hueco real es de ~1,3 s. Antes se medía el
+        // intervalo entre inicios (9 s > 8 s) y la nota entraba y salía en un
+        // parpadeo.
+        let frase = "c".repeat(45);
+        let lrc = format!("[00:00.00] a\n[00:01.00] b\n[00:02.00] {frase}\n[00:11.00] d\n");
+        let d = lrc::parse(&lrc);
+        match display_at(&d, 60_000, 9_800) {
+            Display::Gap { show_note, .. } => assert!(!show_note),
+            other => panic!("esperaba hueco, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn el_hueco_inicial_no_muestra_la_nota() {
+        // Intro instrumental de un minuto: la nota no entra, la apertura es
+        // de la ficha y la portada. Decisión de diseño fijada por prueba.
+        let d = lrc::parse("[01:00.00] Primera\n");
+        match display_at(&d, 70_000, 30_000) {
+            Display::Gap {
+                show_note,
+                since_ms,
+                until_ms,
+            } => {
+                assert!(!show_note);
+                assert_eq!((since_ms, until_ms), (0, 60_000));
+            }
+            other => panic!("esperaba hueco inicial, llegó {other:?}"),
         }
     }
 }
