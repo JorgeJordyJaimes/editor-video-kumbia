@@ -224,7 +224,7 @@
 ### D-T29 · El logo manual chocaba con el validador de la plantilla
 
 - **Antes:** mover el logo guardaba la posición, pero al reparsear la plantilla `Template::validate` rechazaba el logo por invadir la zona segura. El preview no se actualizaba y el logo quedaba en su sitio.
-- **Ahora:** `overrides::apply` marca la plantilla como `manual_wordmark`; la validación se salta solape y zona segura, y `set_wordmark` acota la posición al cuadro según el tamaño real de la región. La prueba de overrides verifica que un logo fuera de la zona segura es válido tras el ajuste manual.
+- **Ahora:** `overrides::apply` marca la plantilla como `manual_wordmark`; la validación se salta solape y zona segura, y `set_wordmark` acota la posición al cuadro según el tamaño real de la región. Durante el arrastre, `preview_wordmark` mueve el logo en el compositor en memoria y devuelve el fotograma; al soltar se guarda. La prueba de overrides verifica que un logo fuera de la zona segura es válido tras el ajuste manual.
 - **Por qué:** la regla de zona segura protege los manifiestos; una posición elegida a mano con la previsualización delante es una decisión explícita. Sin el flag, la función que existía desde el principio era inutilizable.
 
 <a id="d-t30"></a>
@@ -236,7 +236,7 @@
 
 ## Verificación de la ronda
 
-- `cargo test --workspace`: **104 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones y recorte de la capa pintada.
+- `cargo test --workspace`: **105 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada y movimiento del logo.
 - `cargo test` de la app: **6 pruebas**, incluida la paridad de look/resaltado y la prioridad de la portada elegida.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
 - **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido, el modo completo y el encuadre de portada.

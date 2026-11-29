@@ -157,6 +157,23 @@ function previewWidth(): number {
   return Math.min(cap, Math.max(400, full));
 }
 
+/** Muestra bytes PNG (o una data URL) en la previsualización. */
+function showPreviewBytes(bytes: ArrayBuffer | string) {
+  if (typeof bytes === "string") {
+    el.preview.src = bytes;
+  } else {
+    const data =
+      bytes instanceof ArrayBuffer
+        ? bytes
+        : new Uint8Array(bytes as unknown as number[]);
+    const url = URL.createObjectURL(new Blob([data], { type: "image/png" }));
+    el.preview.src = url;
+    if (lastFrameUrl) URL.revokeObjectURL(lastFrameUrl);
+    lastFrameUrl = url;
+  }
+  el.empty.classList.add("hidden");
+}
+
 /** Pide el fotograma del cabezal. Si `force` es true y hay uno en vuelo, encola el último. */
 async function requestFrame(t: number, force = false) {
   if (inFlight) {
@@ -171,22 +188,7 @@ async function requestFrame(t: number, force = false) {
       tMs: Math.round(t),
       width: previewWidth(),
     });
-    if (token === frameRequest) {
-      if (typeof bytes === "string") {
-        // Compatibilidad: si el backend devolviera una data URL.
-        el.preview.src = bytes;
-      } else {
-        const data =
-          bytes instanceof ArrayBuffer
-            ? bytes
-            : new Uint8Array(bytes as unknown as number[]);
-        const url = URL.createObjectURL(new Blob([data], { type: "image/png" }));
-        el.preview.src = url;
-        if (lastFrameUrl) URL.revokeObjectURL(lastFrameUrl);
-        lastFrameUrl = url;
-      }
-      el.empty.classList.add("hidden");
-    }
+    if (token === frameRequest) showPreviewBytes(bytes);
   } catch (e) {
     setStatus(`No se pudo previsualizar: ${e}`, "error");
   } finally {
@@ -196,6 +198,28 @@ async function requestFrame(t: number, force = false) {
       pendingFrame = null;
       void requestFrame(next);
     }
+  }
+}
+
+let wordmarkPreviewToken = 0;
+let wordmarkPreviewAt = 0;
+
+/** Pide un fotograma con el logo en una posición provisional (sin guardar). */
+async function requestWordmarkFrame(x: number, y: number) {
+  if (!adjustingLogo || !project) return;
+  const now = performance.now();
+  if (now - wordmarkPreviewAt < 70) return;
+  wordmarkPreviewAt = now;
+  const token = ++wordmarkPreviewToken;
+  try {
+    const bytes = await invoke<ArrayBuffer>("preview_wordmark", {
+      x,
+      y,
+      tMs: Number(el.scrub.value),
+    });
+    if (token === wordmarkPreviewToken) showPreviewBytes(bytes);
+  } catch {
+    // El ajuste final avisa si hay un error real.
   }
 }
 
@@ -903,6 +927,15 @@ logoHandle?.addEventListener("pointermove", (event) => {
   if (!drag || !logoHandle) return;
   logoHandle.style.left = `${drag.left + event.clientX - drag.x}px`;
   logoHandle.style.top = `${drag.top + event.clientY - drag.y}px`;
+  if (!project) return;
+  const img = el.preview.getBoundingClientRect();
+  const frame = el.frame.getBoundingClientRect();
+  if (img.width === 0) return;
+  const left = parseFloat(logoHandle.style.left || "0") - (img.left - frame.left);
+  const top = parseFloat(logoHandle.style.top || "0") - (img.top - frame.top);
+  const x = Math.max(0, Math.min(1 - project.wordmark.w, left / img.width));
+  const y = Math.max(0, Math.min(1 - project.wordmark.h, top / img.height));
+  void requestWordmarkFrame(x, y);
 });
 
 logoHandle?.addEventListener("pointerup", async (event) => {

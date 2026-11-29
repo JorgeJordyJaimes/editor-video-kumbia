@@ -153,7 +153,7 @@
 - Selector **Resaltado**: barrido progresivo o completo, guardado por proyecto ([D-T28](51-decisiones-tecnicas.md#d-t28)).
 - El logo manual ya se guarda aunque salga de la zona segura; se acota al cuadro y se salta la validación de manifiesto ([D-T29](51-decisiones-tecnicas.md#d-t29)).
 - Portada propia desde archivo, con vuelta a la del audio; en vertical, encuadre y zoom manuales ([D-T30](51-decisiones-tecnicas.md#d-t30)).
-- 104 pruebas de workspace y 6 de app.
+- 105 pruebas de workspace y 6 de app.
 
 ## Relacionado
 

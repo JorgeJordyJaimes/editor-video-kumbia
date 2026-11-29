@@ -685,6 +685,40 @@ async fn preview_frame(
     .map_err(|e| format!("no se pudo generar la vista previa: {e}"))?
 }
 
+/// Compone el fotograma actual con el logo en una posición provisional.
+///
+/// Solo mueve el logo del compositor en memoria: el ajuste se persiste al
+/// soltar, con `set_wordmark`.
+#[tauri::command]
+async fn preview_wordmark(
+    x: f32,
+    y: f32,
+    t_ms: i64,
+    state: State<'_, AppState>,
+) -> Result<tauri::ipc::Response, String> {
+    let session_lock = Arc::clone(&state.session);
+    tauri::async_runtime::spawn_blocking(move || -> Result<tauri::ipc::Response, String> {
+        let mut slot = lock_session(&session_lock)?;
+        let session = slot.as_mut().ok_or("no hay canción abierta")?;
+        let (w, h) = session
+            .template
+            .region("wordmark")
+            .map(|r| (r.w, r.h))
+            .unwrap_or((0.06, 0.095));
+        if !session.preview.move_wordmark(x, y, w, h) {
+            return Err("la plantilla no tiene logo para mover".into());
+        }
+        let raster = session.preview.compose(t_ms.max(0));
+        let png = raster
+            .pixmap
+            .encode_png()
+            .map_err(|e| format!("no se pudo codificar el fotograma: {e}"))?;
+        Ok(tauri::ipc::Response::new(png))
+    })
+    .await
+    .map_err(|e| format!("no se pudo previsualizar el logo: {e}"))?
+}
+
 /// Reconstruye la previsualización con parámetros nuevos y guarda el proyecto.
 #[tauri::command]
 async fn apply_params(
@@ -921,6 +955,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_audio,
             preview_frame,
+            preview_wordmark,
             apply_params,
             export_clip,
             cancel_export,

@@ -255,6 +255,8 @@ pub struct Renderer {
     note: Option<Arc<Raster>>,
     /// Wordmark de esquina, al tamaño de su región.
     wordmark: Option<(Raster, Pixels)>,
+    /// Logo original sin escalar, para poder moverlo en vivo durante el ajuste.
+    wordmark_base: Option<Arc<Raster>>,
     /// Etiqueta LETRA, derivada de la región de letra.
     sticker: Option<(Raster, Pixels)>,
     /// Wordmark grande del cierre.
@@ -378,6 +380,7 @@ impl Renderer {
             cache: HashMap::new(),
             note: None,
             wordmark: None,
+            wordmark_base: None,
             sticker: None,
             outro_wordmark: None,
             artwork: None,
@@ -420,14 +423,16 @@ impl Renderer {
             .as_deref()
             .map(Raster::from_png)
             .transpose()
-            .map_err(|e| RenderError::Asset(format!("wordmark: {e}")))?;
-        renderer.wordmark = match (brand.as_ref(), wordmark) {
+            .map_err(|e| RenderError::Asset(format!("wordmark: {e}")))?
+            .map(Arc::new);
+        renderer.wordmark = match (brand.as_deref(), wordmark) {
             (Some(base), Some(rect)) => renderer.build_wordmark(base, rect),
             _ => None,
         };
         renderer.outro_wordmark = brand
-            .as_ref()
+            .as_deref()
             .and_then(|base| renderer.build_outro_wordmark(base));
+        renderer.wordmark_base = brand;
         Ok(renderer)
     }
 
@@ -497,6 +502,32 @@ impl Renderer {
         self.artwork_focus_y = y.clamp(0.0, 1.0);
         self.artwork_zoom = zoom.clamp(1.0, 3.0);
         self
+    }
+
+    /// Mueve el logo en memoria para la previsualización del arrastre.
+    ///
+    /// No toca el manifiesto ni el sidecar: el ajuste se guarda al soltar.
+    pub fn move_wordmark(&mut self, x: f32, y: f32, w: f32, h: f32) -> bool {
+        let Some(base) = self.wordmark_base.as_deref() else {
+            return false;
+        };
+        let w = w.clamp(0.0, 1.0);
+        let h = h.clamp(0.0, 1.0);
+        let x = x.clamp(0.0, (1.0 - w).max(0.0));
+        let y = y.clamp(0.0, (1.0 - h).max(0.0));
+        let rect = Pixels {
+            x: x * self.spec.width as f32,
+            y: y * self.spec.height as f32,
+            w: w * self.spec.width as f32,
+            h: h * self.spec.height as f32,
+        };
+        match self.build_wordmark(base, rect) {
+            Some(moved) => {
+                self.wordmark = Some(moved);
+                true
+            }
+            None => false,
+        }
     }
 
     /// Registra una degradación para que el export la reporte en vez de
@@ -1810,6 +1841,17 @@ mod tests {
         let mut art = Raster::new(100, 60);
         art.fill_rect(0.0, 20.0, 100.0, 20.0, [255, 255, 255, 255]);
         assert!(super::row_split(&art).is_none());
+    }
+
+    #[test]
+    fn mover_el_logo_cambia_su_region_en_memoria() {
+        let doc = doc();
+        let mut r = build(&doc, 10_000);
+        let before = r.wordmark.as_ref().expect("T1 tiene logo").1.x;
+        assert!(r.move_wordmark(0.1, 0.8, 0.16, 0.115));
+        let after = r.wordmark.as_ref().expect("sigue teniendo logo").1.x;
+        assert!(after < before, "el logo debe moverse a la izquierda");
+        r.compose(1_000);
     }
 
     #[test]
