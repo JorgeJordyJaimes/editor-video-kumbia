@@ -198,6 +198,7 @@ pub enum TextAlign {
     #[default]
     Left,
     Center,
+    Right,
 }
 
 fn default_true() -> bool {

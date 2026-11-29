@@ -106,9 +106,49 @@ struct Params {
     /// Zoom de la portada; 1.0 cubre la región.
     #[serde(default = "default_one")]
     artwork_zoom: f32,
-    /// Paleta del fondo degradado: `auto` o un color manual.
+    /// Paleta del fondo degradado: `auto`, un preset o `manual`.
     #[serde(default = "default_auto")]
     backdrop_palette: String,
+    /// Color primario manual del degradado (`auto` usa preset/foto).
+    #[serde(default = "default_auto")]
+    backdrop_color: String,
+    /// Color del resplandor manual (`auto` usa preset/foto).
+    #[serde(default = "default_auto")]
+    backdrop_glow: String,
+    /// Presencia del degradado, de 0.15 a 1.0.
+    #[serde(default = "default_backdrop_intensity")]
+    backdrop_intensity: f32,
+    /// `diagonal`, `vertical`, `horizontal` o `diagonal_inv`.
+    #[serde(default = "default_diagonal")]
+    backdrop_direction: String,
+    /// Multiplicador del tamaño de letra (0.6–1.6).
+    #[serde(default = "default_one")]
+    lyric_size: f32,
+    /// `normal`, `semibold` o `bold`.
+    #[serde(default = "default_lyric_weight")]
+    lyric_weight: String,
+    /// Color manual de la letra (`auto` usa la paleta del estilo).
+    #[serde(default = "default_auto")]
+    lyric_color: String,
+    /// `left`, `center` o `right`.
+    #[serde(default = "default_lyric_align")]
+    lyric_align: String,
+    /// Multiplicador del interlineado (0.8–1.4).
+    #[serde(default = "default_one")]
+    lyric_line_height: f32,
+    /// Bloques visibles a la vez: 1, 2 o 3.
+    #[serde(default = "default_lyric_lines")]
+    lyric_lines: u32,
+    /// Multiplicador del aire entre bloques (0.5–2.0).
+    #[serde(default = "default_one")]
+    lyric_gap: f32,
+    /// Encuadre horizontal independiente del vertical.
+    #[serde(default)]
+    artwork_h_focus_x: Option<f32>,
+    #[serde(default)]
+    artwork_h_focus_y: Option<f32>,
+    #[serde(default)]
+    artwork_h_zoom: Option<f32>,
 }
 
 fn default_format() -> String {
@@ -143,6 +183,26 @@ fn default_auto() -> String {
     "auto".into()
 }
 
+fn default_backdrop_intensity() -> f32 {
+    0.6
+}
+
+fn default_diagonal() -> String {
+    "diagonal".into()
+}
+
+fn default_lyric_weight() -> String {
+    "normal".into()
+}
+
+fn default_lyric_align() -> String {
+    "center".into()
+}
+
+fn default_lyric_lines() -> u32 {
+    3
+}
+
 fn default_font() -> String {
     "lilita_one".into()
 }
@@ -161,6 +221,20 @@ impl Default for Params {
             artwork_focus_y: default_half(),
             artwork_zoom: default_one(),
             backdrop_palette: default_auto(),
+            backdrop_color: default_auto(),
+            backdrop_glow: default_auto(),
+            backdrop_intensity: default_backdrop_intensity(),
+            backdrop_direction: default_diagonal(),
+            lyric_size: default_one(),
+            lyric_weight: default_lyric_weight(),
+            lyric_color: default_auto(),
+            lyric_align: default_lyric_align(),
+            lyric_line_height: default_one(),
+            lyric_lines: default_lyric_lines(),
+            lyric_gap: default_one(),
+            artwork_h_focus_x: None,
+            artwork_h_focus_y: None,
+            artwork_h_zoom: None,
             template: Some("T1".into()),
             font: default_font(),
         }
@@ -403,6 +477,27 @@ fn export_spec(format: &str, fps: u32) -> RenderSpec {
 /// `Template` en export), se aplican aquí y **ambos pasan por
 /// `manifest_look`**. Insertar los parámetros siempre —aunque el manifiesto no
 /// los declare— evita que el MP4 salga con un estilo distinto al preview.
+/// Encuadre que corresponde al formato activo.
+///
+/// Horizontal y vertical guardan su propio punto focal y zoom: acercar el
+/// rostro en 9:16 no debe mover la foto del 16:9. `None` cae al valor legado,
+/// que es el que traían los proyectos anteriores.
+fn effective_framing(params: &Params) -> (f32, f32, f32) {
+    if params.format == "vertical" {
+        (
+            params.artwork_focus_x,
+            params.artwork_focus_y,
+            params.artwork_zoom,
+        )
+    } else {
+        (
+            params.artwork_h_focus_x.unwrap_or(params.artwork_focus_x),
+            params.artwork_h_focus_y.unwrap_or(params.artwork_focus_y),
+            params.artwork_h_zoom.unwrap_or(params.artwork_zoom),
+        )
+    }
+}
+
 fn apply_ui_params(template: &mut Template, params: &Params) {
     let choices = [
         (
@@ -421,7 +516,9 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "palette",
             params.palette.as_str(),
             "Paleta",
-            &["chicha", "fuego", "lima", "oceano", "violeta", "dorado"][..],
+            &[
+                "chicha", "fuego", "lima", "oceano", "violeta", "dorado", "cine",
+            ][..],
         ),
         (
             "underline",
@@ -439,7 +536,34 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "backdrop_palette",
             params.backdrop_palette.as_str(),
             "Fondo",
-            &["auto", "violeta", "azul", "rojo", "naranja", "verde", "neutro"][..],
+            &[
+                "auto",
+                "violeta",
+                "azul",
+                "rojo",
+                "naranja",
+                "verde",
+                "neutro",
+                "manual",
+            ][..],
+        ),
+        (
+            "backdrop_direction",
+            params.backdrop_direction.as_str(),
+            "Dirección del fondo",
+            &["diagonal", "vertical", "horizontal", "diagonal_inv"][..],
+        ),
+        (
+            "lyric_weight",
+            params.lyric_weight.as_str(),
+            "Grosor de letra",
+            &["normal", "semibold", "bold"][..],
+        ),
+        (
+            "lyric_align",
+            params.lyric_align.as_str(),
+            "Alineación de letra",
+            &["left", "center", "right"][..],
         ),
     ];
     for (key, value, label, options) in choices {
@@ -455,27 +579,70 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
         );
     }
 
+    let (focus_x, focus_y, zoom) = effective_framing(params);
     for (key, value, min, max, label) in [
+        ("artwork_focus_x", focus_x, 0.0, 1.0, "Encuadre horizontal"),
+        ("artwork_focus_y", focus_y, 0.0, 1.0, "Encuadre vertical"),
+        ("artwork_zoom", zoom, 1.0, 3.0, "Zoom de portada"),
         (
-            "artwork_focus_x",
-            params.artwork_focus_x,
-            0.0,
+            "backdrop_intensity",
+            params.backdrop_intensity.clamp(0.15, 1.0),
+            0.15,
             1.0,
-            "Encuadre horizontal",
+            "Intensidad del fondo",
         ),
         (
-            "artwork_focus_y",
-            params.artwork_focus_y,
-            0.0,
-            1.0,
-            "Encuadre vertical",
+            "lyric_size",
+            params.lyric_size.clamp(0.6, 1.6),
+            0.6,
+            1.6,
+            "Tamaño de letra",
         ),
-        ("artwork_zoom", params.artwork_zoom, 1.0, 3.0, "Zoom de portada"),
+        (
+            "lyric_line_height",
+            params.lyric_line_height.clamp(0.8, 1.4),
+            0.8,
+            1.4,
+            "Interlineado",
+        ),
+        (
+            "lyric_lines",
+            params.lyric_lines.clamp(1, 3) as f32,
+            1.0,
+            3.0,
+            "Líneas visibles",
+        ),
+        (
+            "lyric_gap",
+            params.lyric_gap.clamp(0.5, 2.0),
+            0.5,
+            2.0,
+            "Aire entre bloques",
+        ),
     ] {
         template.params.insert(
             key.to_string(),
             kumbia_core::ParamSpec {
                 kind: kumbia_core::template::ParamKind::Number { min, max },
+                default: serde_json::json!(value),
+                label: label.to_string(),
+            },
+        );
+    }
+
+    // Los colores no son una lista cerrada: se validan al renderizar. El tipo
+    // `choice` sin opciones solo documenta que la ventana los elige.
+    for (key, value, label) in [
+        ("backdrop_color", params.backdrop_color.as_str(), "Color del fondo"),
+        ("backdrop_glow", params.backdrop_glow.as_str(), "Color del resplandor"),
+        ("lyric_color", params.lyric_color.as_str(), "Color de la letra"),
+    ] {
+        template.params.insert(
+            key.to_string(),
+            kumbia_core::ParamSpec {
+                kind: kumbia_core::template::ParamKind::Choice {
+                    options: Vec::new(),
+                },
                 default: serde_json::json!(value),
                 label: label.to_string(),
             },
@@ -531,7 +698,8 @@ fn build_preview(
     .with_look(look.look)
     .with_wipe(look.wipe)
     .with_artwork_framing(look.artwork_focus_x, look.artwork_focus_y, look.artwork_zoom)
-    .with_backdrop_palette(look.backdrop_palette.clone())
+    .with_gradient(look.gradient.clone())
+    .with_lyric_layout(look.lyric_layout.clone())
     .with_media(meta, artwork);
 
     if !peaks.is_empty() {
@@ -1108,7 +1276,66 @@ mod tests {
         assert_eq!(look.artwork_focus_x, 0.25);
         assert_eq!(look.artwork_focus_y, 0.75);
         assert_eq!(look.artwork_zoom, 1.5);
-        assert_eq!(look.backdrop_palette, "violeta");
+        assert_eq!(look.gradient.palette, "violeta");
+    }
+
+    #[test]
+    fn el_encuadre_de_cada_formato_es_independiente() {
+        let horizontal = Params {
+            format: "landscape".into(),
+            artwork_focus_x: 0.4,
+            artwork_focus_y: 0.6,
+            artwork_zoom: 1.2,
+            artwork_h_focus_x: Some(0.2),
+            artwork_h_focus_y: Some(0.8),
+            artwork_h_zoom: Some(2.2),
+            ..Params::default()
+        };
+        assert_eq!(effective_framing(&horizontal), (0.2, 0.8, 2.2));
+
+        let vertical = Params {
+            format: "vertical".into(),
+            ..horizontal
+        };
+        assert_eq!(effective_framing(&vertical), (0.4, 0.6, 1.2));
+    }
+
+    #[test]
+    fn la_tipografia_y_el_fondo_elegidos_llegan_al_look() {
+        let mut template = kumbia_render::embedded_template("LYRICS_H_DER").unwrap();
+        let params = Params {
+            lyric_size: 1.3,
+            lyric_weight: "bold".into(),
+            lyric_color: "#FFD166".into(),
+            lyric_align: "right".into(),
+            lyric_line_height: 1.2,
+            lyric_lines: 2,
+            lyric_gap: 1.5,
+            backdrop_palette: "manual".into(),
+            backdrop_color: "#1B0B33".into(),
+            backdrop_glow: "#FF7A29".into(),
+            backdrop_intensity: 0.9,
+            backdrop_direction: "horizontal".into(),
+            ..Params::default()
+        };
+        apply_ui_params(&mut template, &params);
+
+        let look = kumbia_render::manifest_look(&template);
+        assert_eq!(look.lyric_layout.scale, 1.3);
+        assert_eq!(look.lyric_layout.weight, kumbia_render::LyricWeight::Bold);
+        assert_eq!(look.lyric_layout.color.as_deref(), Some("#FFD166"));
+        assert_eq!(look.lyric_layout.align, kumbia_core::TextAlign::Right);
+        assert_eq!(look.lyric_layout.line_height, 1.2);
+        assert_eq!(look.lyric_layout.lines, 2);
+        assert_eq!(look.lyric_layout.gap, 1.5);
+        assert_eq!(look.gradient.palette, "manual");
+        assert_eq!(look.gradient.color.as_deref(), Some("#1B0B33"));
+        assert_eq!(look.gradient.glow.as_deref(), Some("#FF7A29"));
+        assert_eq!(look.gradient.intensity, 0.9);
+        assert_eq!(
+            look.gradient.direction,
+            kumbia_render::GradientDirection::Horizontal
+        );
     }
 
     #[test]

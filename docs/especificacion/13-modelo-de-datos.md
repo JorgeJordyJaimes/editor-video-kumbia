@@ -39,10 +39,24 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
     "underline": "brush",
     "highlight": "wipe",
     "backdrop_palette": "auto",
+    "backdrop_color": "auto",
+    "backdrop_glow": "auto",
+    "backdrop_intensity": 0.6,
+    "backdrop_direction": "diagonal",
+    "lyric_size": 1.0,
+    "lyric_weight": "normal",
+    "lyric_color": "auto",
+    "lyric_align": "center",
+    "lyric_line_height": 1.0,
+    "lyric_lines": 3,
+    "lyric_gap": 1.0,
     "artwork_path": null,
     "artwork_focus_x": 0.5,
     "artwork_focus_y": 0.5,
-    "artwork_zoom": 1.0
+    "artwork_zoom": 1.0,
+    "artwork_h_focus_x": null,
+    "artwork_h_focus_y": null,
+    "artwork_h_zoom": null
   },
   "fps": 30
 }
@@ -68,11 +82,25 @@ La letra **no se copia al sidecar**: su fuente de verdad es el tag. El sidecar g
 | `params.palette` | `chicha` / `fuego` / `lima` / `oceano` / `violeta` / `dorado` / `cine` | |
 | `params.underline` | `brush` / `thin` / `none` | |
 | `params.highlight` | `wipe` / `full` | Barrido progresivo o resaltado completo. |
-| `params.backdrop_palette` | `auto` / `violeta` / `azul` / `rojo` / `naranja` / `verde` / `neutro` | Fondo de las plantillas Lyrics. |
+| `params.backdrop_palette` | `auto` / `violeta` / `azul` / `rojo` / `naranja` / `verde` / `neutro` / `manual` | Fondo de las plantillas Lyrics. `manual` usa los colores escritos a mano. |
+| `params.backdrop_color` | color o `auto` | Color primario del degradado; solo aplica en `manual`. |
+| `params.backdrop_glow` | color o `auto` | Color del resplandor; solo aplica en `manual`. |
+| `params.backdrop_intensity` | número 0.15–1 | Presencia del degradado; 0.6 es el valor de siempre. |
+| `params.backdrop_direction` | `diagonal` / `vertical` / `horizontal` / `diagonal_inv` | Dirección del degradado. |
+| `params.lyric_size` | número 0.6–1.6 | Multiplicador del tamaño de letra. |
+| `params.lyric_weight` | `normal` / `semibold` / `bold` | Grosor; se simula con dilatación cuando la fuente trae una sola cara. |
+| `params.lyric_color` | color o `auto` | Color manual de la letra; `auto` usa la paleta del estilo. |
+| `params.lyric_align` | `left` / `center` / `right` | Alineación dentro de la región de letra. |
+| `params.lyric_line_height` | número 0.8–1.4 | Interlineado de una línea partida en dos renglones. |
+| `params.lyric_lines` | entero 1–3 | Bloques visibles: activa; activa y siguiente; o anterior, activa y siguiente. |
+| `params.lyric_gap` | número 0.5–2 | Aire entre los bloques de letra. |
 | `params.artwork_path` | ruta o `null` | Imagen elegida a mano; `null` usa la del audio. |
-| `params.artwork_focus_x` | número 0–1 | Punto focal horizontal (solo vertical). |
-| `params.artwork_focus_y` | número 0–1 | Punto focal vertical (solo vertical). |
-| `params.artwork_zoom` | número 1–3 | Zoom del encuadre (solo vertical; 1 = cubrir). |
+| `params.artwork_focus_x` | número 0–1 | Punto focal horizontal del **vertical**. |
+| `params.artwork_focus_y` | número 0–1 | Punto focal vertical del **vertical**. |
+| `params.artwork_zoom` | número 1–3 | Zoom del encuadre vertical; 1 = cubrir. |
+| `params.artwork_h_focus_x` | número o `null` | Punto focal horizontal del **horizontal**; `null` hereda el legado. |
+| `params.artwork_h_focus_y` | número o `null` | Punto focal vertical del **horizontal**. |
+| `params.artwork_h_zoom` | número o `null` | Zoom del encuadre horizontal. |
 | `fps` | entero | Se acota a `1..=240` en el borde IPC. |
 
 Los valores desconocidos no rompen: `Look::from_ids` cae a `gradient/chicha/brush`, `FichaLevel::parse` cae a `full` y la plantilla desconocida cae a `T1`/`T3` según el formato.

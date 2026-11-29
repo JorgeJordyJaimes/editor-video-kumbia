@@ -38,7 +38,7 @@ Tres composiciones con la misma identidad: fondo degradado derivado de la foto, 
 | `LYRICS_H_IZQ` | Lyrics Horizontal — Foto izquierda | Espejo de la anterior: foto a la izquierda, texto a la derecha. |
 | `LYRICS_V` | Lyrics Vertical — Foto superior | Foto arriba, letra al centro y metadatos al pie, con zona segura de Shorts. |
 
-Las tres comparten fuente display Archivo Black, letra Righteous por defecto, paleta `cine`, resaltado con barrido y encuadre manual de la foto.
+Las tres comparten fuente display Archivo Black, letra Righteous por defecto, paleta `cine`, resaltado con barrido y encuadre manual de la foto. El fondo extrae **dos acentos** de la fotografía y admite colores, dirección e intensidad manuales. La letra se puede ajustar en tamaño, grosor, color, alineación, interlineado, número de bloques y aire; el encuadre se guarda **por formato**.
 
 ## Parámetros por familia
 
@@ -48,8 +48,11 @@ Las tres comparten fuente display Archivo Black, letra Righteous por defecto, pa
 | `lyric_style`, `palette`, `underline` | T1 y las Lyrics los declaran; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 12 ([14](../especificacion/14-contrato-de-plantilla.md)) |
 | `font` | Las Lyrics declaran `righteous`; el resto usa el fallback Lilita One |
 | `highlight` | Parámetro de aplicación: `wipe` (barrido) o `full` (completo) |
-| `backdrop_palette` | Parámetro de aplicación: `auto` o un color manual; solo lo usan las Lyrics |
-| `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Parámetros de aplicación para el encuadre de portada; en vertical y en las Lyrics horizontales |
+| `backdrop_palette` | Parámetro de aplicación: `auto`, un preset o `manual`; solo lo usan las Lyrics |
+| `backdrop_color`, `backdrop_glow`, `backdrop_intensity`, `backdrop_direction` | Colores libres, presencia y dirección del degradado; solo en las Lyrics |
+| `lyric_size`, `lyric_weight`, `lyric_color`, `lyric_align`, `lyric_line_height`, `lyric_lines`, `lyric_gap` | Composición tipográfica de la letra; la ventana los inyecta en las 12 |
+| `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Encuadre de portada vertical (y legado de las Lyrics horizontales) |
+| `artwork_h_focus_x`, `artwork_h_focus_y`, `artwork_h_zoom` | Encuadre de portada horizontal, independiente del vertical |
 | `fps` | Global: 30/60, limitado por `format.fps` |
 
 La animación de portada (`still`/`breathe`) se retiró: la portada se dibuja quieta en todas las plantillas.

@@ -28,6 +28,20 @@ type Params = {
   artwork_focus_y: number;
   artwork_zoom: number;
   backdrop_palette: string;
+  backdrop_color: string;
+  backdrop_glow: string;
+  backdrop_intensity: number;
+  backdrop_direction: string;
+  lyric_size: number;
+  lyric_weight: string;
+  lyric_color: string;
+  lyric_align: string;
+  lyric_line_height: number;
+  lyric_lines: number;
+  lyric_gap: number;
+  artwork_h_focus_x: number | null;
+  artwork_h_focus_y: number | null;
+  artwork_h_zoom: number | null;
 };
 
 type TemplateOption = {
@@ -114,6 +128,18 @@ const el = {
   pHighlight: $<HTMLSelectElement>("p-highlight"),
   pPalette: $<HTMLSelectElement>("p-palette"),
   pBackdrop: $<HTMLSelectElement>("p-backdrop"),
+  pBackdropColor: $<HTMLInputElement>("p-backdrop-color"),
+  pBackdropGlow: $<HTMLInputElement>("p-backdrop-glow"),
+  pBackdropIntensity: $<HTMLInputElement>("p-backdrop-intensity"),
+  pBackdropDirection: $<HTMLSelectElement>("p-backdrop-direction"),
+  pLyricSize: $<HTMLInputElement>("p-lyric-size"),
+  pLyricWeight: $<HTMLSelectElement>("p-lyric-weight"),
+  pLyricColor: $<HTMLInputElement>("p-lyric-color"),
+  lyricColorAuto: $<HTMLButtonElement>("lyric-color-auto"),
+  pLyricAlign: $<HTMLSelectElement>("p-lyric-align"),
+  pLyricLineHeight: $<HTMLInputElement>("p-lyric-line-height"),
+  pLyricLines: $<HTMLSelectElement>("p-lyric-lines"),
+  pLyricGap: $<HTMLInputElement>("p-lyric-gap"),
   pUnderline: $<HTMLSelectElement>("p-underline"),
   pArtworkX: $<HTMLInputElement>("p-artwork-x"),
   pArtworkY: $<HTMLInputElement>("p-artwork-y"),
@@ -147,6 +173,18 @@ const mmss = (ms: number) => {
   const total = Math.floor(Math.max(0, ms) / 1000);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const hexOr = (value: string, fallback: string) =>
+  HEX_COLOR.test(value) ? value : fallback;
+
+/** Un color "auto" deja que la paleta del estilo mande en la letra. */
+function setLyricColor(value: string) {
+  const auto = !HEX_COLOR.test(value);
+  el.pLyricColor.dataset.auto = auto ? "1" : "0";
+  el.pLyricColor.value = auto ? "#ffffff" : value;
+  el.lyricColorAuto.disabled = auto;
+}
 
 const kb = (bytes: number) =>
   bytes > 1_048_576
@@ -260,11 +298,45 @@ function syncFormatUi() {
   }
   const active = templates.find((t) => t.id === el.pTemplate.value);
   el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
-  el.pBackdrop.disabled = active ? !active.gradient : true;
+  const gradient = active ? active.gradient : false;
+  el.pBackdrop.disabled = !gradient;
+  el.pBackdropDirection.disabled = !gradient;
+  el.pBackdropIntensity.disabled = !gradient;
+  el.pBackdropColor.disabled = !gradient;
+  el.pBackdropGlow.disabled = !gradient;
+  // La tipografía a medida es de la familia Lyrics: en las demás plantillas
+  // el motor conserva su composición.
+  el.pLyricSize.disabled = !gradient;
+  el.pLyricWeight.disabled = !gradient;
+  el.pLyricColor.disabled = !gradient;
+  el.lyricColorAuto.disabled = !gradient || el.pLyricColor.dataset.auto !== "0";
+  el.pLyricAlign.disabled = !gradient;
+  el.pLyricLineHeight.disabled = !gradient;
+  el.pLyricLines.disabled = !gradient;
+  el.pLyricGap.disabled = !gradient;
   const vertical = format === "vertical";
   el.fromNow.classList.toggle("hidden", !vertical);
   el.fromNow.disabled = !project;
   syncArtworkUi(false);
+}
+
+/** Punto focal y zoom del formato visible.
+ *
+ * Horizontal y vertical son independientes: acercar el rostro en 9:16 no
+ * mueve la foto del 16:9. Los proyectos viejos caen al valor legado.
+ */
+function currentFraming() {
+  const fallback = { x: 0.5, y: 0.5, zoom: 1 };
+  if (!project) return fallback;
+  const p = project.params;
+  if (el.pFormat.value === "vertical") {
+    return { x: p.artwork_focus_x, y: p.artwork_focus_y, zoom: p.artwork_zoom };
+  }
+  return {
+    x: p.artwork_h_focus_x ?? p.artwork_focus_x,
+    y: p.artwork_h_focus_y ?? p.artwork_focus_y,
+    zoom: p.artwork_h_zoom ?? p.artwork_zoom,
+  };
 }
 
 function syncArtworkUi(syncValues = true) {
@@ -278,10 +350,11 @@ function syncArtworkUi(syncValues = true) {
   const active = templates.find((t) => t.id === el.pTemplate.value);
   const supportsFraming = !!active?.framing || el.pFormat.value === "vertical";
   el.artworkFraming.classList.toggle("hidden", !supportsFraming);
-  if (syncValues && project) {
-    el.pArtworkX.value = String(project.params.artwork_focus_x);
-    el.pArtworkY.value = String(project.params.artwork_focus_y);
-    el.pArtworkZoom.value = String(project.params.artwork_zoom);
+  if (syncValues) {
+    const framing = currentFraming();
+    el.pArtworkX.value = String(framing.x);
+    el.pArtworkY.value = String(framing.y);
+    el.pArtworkZoom.value = String(framing.zoom);
   }
 }
 
@@ -290,14 +363,14 @@ function updateTime(t: number) {
   el.scrub.value = String(Math.round(t));
 }
 
-function scheduleSave() {
+function scheduleSave(delay = 400) {
   if (!project) return;
   syncFormatUi();
   if (saving !== null) window.clearTimeout(saving);
   saving = window.setTimeout(() => {
     saving = null;
     void saveNow();
-  }, 400);
+  }, delay);
 }
 
 /** Guarda el proyecto ya mismo. Devuelve si la escritura salió bien. */
@@ -478,10 +551,18 @@ el.pick.addEventListener("click", async () => {
     el.pHighlight.value = view.params.highlight;
     el.pPalette.value = view.params.palette;
     el.pBackdrop.value = view.params.backdrop_palette;
+    el.pBackdropColor.value = hexOr(view.params.backdrop_color, "#1b0b33");
+    el.pBackdropGlow.value = hexOr(view.params.backdrop_glow, "#7c3aed");
+    el.pBackdropIntensity.value = String(view.params.backdrop_intensity);
+    el.pBackdropDirection.value = view.params.backdrop_direction;
+    el.pLyricSize.value = String(view.params.lyric_size);
+    el.pLyricWeight.value = view.params.lyric_weight;
+    setLyricColor(view.params.lyric_color);
+    el.pLyricAlign.value = view.params.lyric_align;
+    el.pLyricLineHeight.value = String(view.params.lyric_line_height);
+    el.pLyricLines.value = String(view.params.lyric_lines);
+    el.pLyricGap.value = String(view.params.lyric_gap);
     el.pUnderline.value = view.params.underline;
-    el.pArtworkX.value = String(view.params.artwork_focus_x);
-    el.pArtworkY.value = String(view.params.artwork_focus_y);
-    el.pArtworkZoom.value = String(view.params.artwork_zoom);
     el.pFps.value = String(view.fps);
     syncFormatUi();
     syncArtworkUi();
@@ -553,12 +634,43 @@ el.scrub.addEventListener("input", () => {
   el.pStyle,
   el.pPalette,
   el.pBackdrop,
+  el.pBackdropDirection,
   el.pUnderline,
   el.pHighlight,
+  el.pLyricWeight,
+  el.pLyricAlign,
+  el.pLyricLines,
+].forEach((input) => input.addEventListener("change", () => scheduleSave()));
+
+[
   el.pArtworkX,
   el.pArtworkY,
   el.pArtworkZoom,
-].forEach((input) => input.addEventListener("change", scheduleSave));
+  el.pBackdropIntensity,
+  el.pLyricSize,
+  el.pLyricLineHeight,
+  el.pLyricGap,
+].forEach((input) => input.addEventListener("input", () => scheduleSave(150)));
+
+const manualBackdrop = () => {
+  el.pBackdrop.value = "manual";
+  scheduleSave();
+};
+el.pBackdropColor.addEventListener("input", manualBackdrop);
+el.pBackdropGlow.addEventListener("input", manualBackdrop);
+
+el.pLyricColor.addEventListener("input", () => {
+  el.pLyricColor.dataset.auto = "0";
+  el.lyricColorAuto.disabled = false;
+  scheduleSave();
+});
+el.lyricColorAuto.addEventListener("click", () => {
+  setLyricColor("auto");
+  scheduleSave();
+});
+
+// Al cambiar de formato, los deslizadores muestran el encuadre de ese formato.
+el.pFormat.addEventListener("change", () => syncArtworkUi(true));
 
 el.pTemplate.addEventListener("change", () => {
   const template = templates.find((t) => t.id === el.pTemplate.value);
@@ -575,7 +687,14 @@ el.pTemplate.addEventListener("change", () => {
     if (template.default_ficha) el.pFicha.value = template.default_ficha;
     if (template.default_highlight) el.pHighlight.value = template.default_highlight;
     el.pBackdrop.value = template.default_backdrop_palette ?? "auto";
+    el.pBackdropColor.value = "#1b0b33";
+    el.pBackdropGlow.value = "#7c3aed";
+    el.pBackdropIntensity.value = "0.6";
+    el.pBackdropDirection.value = "diagonal";
   }
+  // La visibilidad de los controles depende de la plantilla, no de que haya
+  // una canción abierta: se refresca también en frío.
+  syncFormatUi();
   scheduleSave();
 });
 
@@ -899,6 +1018,12 @@ function currentParams(): Params {
   // Debe llevar TODOS los campos de Params: el backend rellena los que falten
   // con sus valores por defecto y los persiste en el sidecar. Enviarlo
   // parcial hacía que mover el logo restableciera estilo, paleta y subrayado.
+  const vertical = el.pFormat.value === "vertical";
+  const fx = Number(el.pArtworkX.value);
+  const fy = Number(el.pArtworkY.value);
+  const fz = Number(el.pArtworkZoom.value);
+  const stored = project?.params;
+  const lyricColorAuto = el.pLyricColor.dataset.auto !== "0";
   return {
     ficha: el.pFicha.value,
     format: el.pFormat.value,
@@ -907,12 +1032,27 @@ function currentParams(): Params {
     lyric_style: el.pStyle.value,
     palette: el.pPalette.value,
     backdrop_palette: el.pBackdrop.value,
+    backdrop_color: el.pBackdropColor.value,
+    backdrop_glow: el.pBackdropGlow.value,
+    backdrop_intensity: Number(el.pBackdropIntensity.value),
+    backdrop_direction: el.pBackdropDirection.value,
+    lyric_size: Number(el.pLyricSize.value),
+    lyric_weight: el.pLyricWeight.value,
+    lyric_color: lyricColorAuto ? "auto" : el.pLyricColor.value,
+    lyric_align: el.pLyricAlign.value,
+    lyric_line_height: Number(el.pLyricLineHeight.value),
+    lyric_lines: Number(el.pLyricLines.value),
+    lyric_gap: Number(el.pLyricGap.value),
     underline: el.pUnderline.value,
     highlight: el.pHighlight.value,
-    artwork_path: project?.params.artwork_path ?? null,
-    artwork_focus_x: Number(el.pArtworkX.value),
-    artwork_focus_y: Number(el.pArtworkY.value),
-    artwork_zoom: Number(el.pArtworkZoom.value),
+    artwork_path: stored?.artwork_path ?? null,
+    // El formato visible manda: el otro conserva lo que ya tenía guardado.
+    artwork_focus_x: vertical ? fx : (stored?.artwork_focus_x ?? 0.5),
+    artwork_focus_y: vertical ? fy : (stored?.artwork_focus_y ?? 0.5),
+    artwork_zoom: vertical ? fz : (stored?.artwork_zoom ?? 1),
+    artwork_h_focus_x: vertical ? (stored?.artwork_h_focus_x ?? null) : fx,
+    artwork_h_focus_y: vertical ? (stored?.artwork_h_focus_y ?? null) : fy,
+    artwork_h_zoom: vertical ? (stored?.artwork_h_zoom ?? null) : fz,
   };
 }
 

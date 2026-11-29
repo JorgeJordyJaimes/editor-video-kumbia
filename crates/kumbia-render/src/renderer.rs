@@ -104,7 +104,9 @@ pub const ENTRY_MS: i64 = 200;
 const BG: [u8; 4] = [0x14, 0x14, 0x14, 0xFF];
 const BOARD: [u8; 4] = [0x1B, 0x1B, 0x1B, 0xFF];
 const LIME: [u8; 4] = [0xC6, 0xF2, 0x4B, 0xFF];
-const INK: &str = "#08211F";
+/// Contorno de las líneas de contexto. Se mantiene fijo para que las
+/// plantillas existentes conserven su aspecto.
+const NEXT_INK: &str = "#08211F";
 const MAGENTA: &str = "#E8326E";
 const ORANGE: &str = "#FF7A29";
 
@@ -247,6 +249,139 @@ impl Look {
     }
 }
 
+/// Dirección del degradado de fondo.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum GradientDirection {
+    /// De la esquina superior izquierda al pie derecho (la de siempre).
+    #[default]
+    Diagonal,
+    /// De arriba abajo.
+    Vertical,
+    /// De izquierda a derecha.
+    Horizontal,
+    /// De la esquina superior derecha al pie izquierdo.
+    DiagonalInverse,
+}
+
+impl GradientDirection {
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "vertical" => Self::Vertical,
+            "horizontal" => Self::Horizontal,
+            "diagonal_inv" => Self::DiagonalInverse,
+            _ => Self::Diagonal,
+        }
+    }
+
+    /// Extremos del `linearGradient` en coordenadas relativas.
+    fn vector(self) -> (f32, f32, f32, f32) {
+        match self {
+            Self::Diagonal => (0.0, 0.0, 0.65, 1.0),
+            Self::Vertical => (0.0, 0.0, 0.0, 1.0),
+            Self::Horizontal => (0.0, 0.0, 1.0, 0.0),
+            Self::DiagonalInverse => (1.0, 0.0, 0.0, 1.0),
+        }
+    }
+}
+
+/// Fondo degradado derivado de la foto o de colores elegidos a mano.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GradientStyle {
+    /// `auto` extrae los colores de la portada; el resto son presets.
+    pub palette: String,
+    /// Color primario manual; gana sobre el preset y la extracción.
+    pub color: Option<String>,
+    /// Color del resplandor manual.
+    pub glow: Option<String>,
+    /// 0.15 (casi negro) a 1.0 (muy presente).
+    pub intensity: f32,
+    pub direction: GradientDirection,
+}
+
+impl Default for GradientStyle {
+    fn default() -> Self {
+        Self {
+            palette: "auto".into(),
+            color: None,
+            glow: None,
+            intensity: 0.6,
+            direction: GradientDirection::Diagonal,
+        }
+    }
+}
+
+/// Grosor visual de la letra.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LyricWeight {
+    #[default]
+    Normal,
+    Semibold,
+    Bold,
+}
+
+impl LyricWeight {
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "semibold" => Self::Semibold,
+            "bold" => Self::Bold,
+            _ => Self::Normal,
+        }
+    }
+
+    /// Peso que se declara al motor tipográfico. `normal` conserva el peso real
+    /// de la fuente (Sniglet es 800), así las plantillas viejas no cambian.
+    /// Las fuentes empaquetadas tienen una sola cara; el peso extra lo completa
+    /// el refuerzo de abajo.
+    fn numeric(self, base: u16) -> u16 {
+        match self {
+            Self::Normal => base,
+            Self::Semibold => base.max(600),
+            Self::Bold => base.max(700),
+        }
+    }
+
+    /// Refuerzo de glifo, en fracción del tamaño de letra. Sin él, una fuente
+    /// de una sola cara ignoraría el peso elegido.
+    fn faux(self) -> f32 {
+        match self {
+            Self::Normal => 0.0,
+            Self::Semibold => 0.016,
+            Self::Bold => 0.032,
+        }
+    }
+}
+
+/// Cómo se compone el bloque de letra dentro de su región.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LyricLayout {
+    /// Multiplicador del tamaño base (0.6–1.6).
+    pub scale: f32,
+    pub weight: LyricWeight,
+    /// Color manual de la letra; `None` usa la paleta del estilo.
+    pub color: Option<String>,
+    pub align: TextAlign,
+    /// Multiplicador del interlineado dentro de una línea partida.
+    pub line_height: f32,
+    /// Bloques simultáneos: 1 = activa; 2 = activa y siguiente; 3 = anterior, activa y siguiente.
+    pub lines: u8,
+    /// Multiplicador del aire entre bloques.
+    pub gap: f32,
+}
+
+impl Default for LyricLayout {
+    fn default() -> Self {
+        Self {
+            scale: 1.0,
+            weight: LyricWeight::Normal,
+            color: None,
+            align: TextAlign::Center,
+            line_height: 1.0,
+            lines: 3,
+            gap: 1.0,
+        }
+    }
+}
+
 /// Componedor de fotogramas de un proyecto.
 pub struct Renderer {
     fonts: Fonts,
@@ -290,8 +425,10 @@ pub struct Renderer {
     lyric_font: crate::LyricFont,
     /// Modo de fondo (sólido o portada difuminada).
     backdrop: BackdropMode,
-    /// Paleta manual del degradado; `auto` usa los colores de la portada.
-    backdrop_palette: String,
+    /// Colores, intensidad y dirección del degradado.
+    gradient: GradientStyle,
+    /// Composición tipográfica de la letra.
+    lyric_layout: LyricLayout,
     /// Estilo de marco para la portada.
     artwork_style: ArtworkStyle,
     /// Estilo de la ficha.
@@ -411,7 +548,8 @@ impl Renderer {
             breathe: false,
             lyric_font: crate::LyricFont::default(),
             backdrop: template.backdrop,
-            backdrop_palette: "auto".into(),
+            gradient: GradientStyle::default(),
+            lyric_layout: LyricLayout::default(),
             artwork_style: template.artwork_style,
             ficha_style: template.ficha_style,
             progress_style: template.progress_style,
@@ -520,9 +658,15 @@ impl Renderer {
         self
     }
 
-    /// Elige el color del degradado de fondo; `auto` extrae de la portada.
-    pub fn with_backdrop_palette(mut self, palette: String) -> Self {
-        self.backdrop_palette = palette;
+    /// Elige colores, intensidad y dirección del degradado de fondo.
+    pub fn with_gradient(mut self, gradient: GradientStyle) -> Self {
+        self.gradient = gradient;
+        self
+    }
+
+    /// Ajusta tamaño, peso, color, alineación y aire de la letra.
+    pub fn with_lyric_layout(mut self, layout: LyricLayout) -> Self {
+        self.lyric_layout = layout;
         self
     }
 
@@ -725,14 +869,24 @@ impl Renderer {
 
     /// Rasteriza un SVG y lo ajusta al ancho disponible.
     fn fit_art(&self, svg: &str, max_w: f32) -> Option<Raster> {
-        let first = rasterize(&self.fonts, svg).ok()?;
-        let (_, _, w, _) = first.ink_bbox()?;
+        self.fit_art_with(svg, max_w, None)
+    }
 
-        let scale = if w as f32 > max_w {
+    /// Rasteriza un SVG y lo ajusta a la caja disponible.
+    fn fit_art_with(&self, svg: &str, max_w: f32, max_h: Option<f32>) -> Option<Raster> {
+        let first = rasterize(&self.fonts, svg).ok()?;
+        let (_, _, w, h) = first.ink_bbox()?;
+
+        let mut scale = if w as f32 > max_w {
             max_w / w as f32
         } else {
             1.0
         };
+        if let Some(max_h) = max_h {
+            if h as f32 > max_h {
+                scale = scale.min(max_h / h as f32);
+            }
+        }
 
         let full = if (scale - 1.0).abs() > f32::EPSILON {
             rasterize_scaled(&self.fonts, svg, scale).ok()?
@@ -760,6 +914,7 @@ impl Renderer {
         let (x, anchor) = match self.ficha_align {
             TextAlign::Left => (0.0, "start"),
             TextAlign::Center => (region.w / 2.0, "middle"),
+            TextAlign::Right => (region.w, "end"),
         };
         let mut body = String::new();
         for (i, (line, color)) in rows.iter().enumerate() {
@@ -838,14 +993,18 @@ impl Renderer {
             Display::Idle => {}
             Display::Active(cue) => {
                 let prev = self.previous_of(&cue);
-                self.draw_prev(prev);
+                if self.lyric_layout.lines >= 3 {
+                    self.draw_prev(prev);
+                }
                 let since = cue.start_ms.map(|s| t_ms - s).unwrap_or(ENTRY_MS);
                 let progress = active_line_progress(&self.doc, &cue, t_ms);
                 let bottom = self.draw_active(&cue.text, since, progress);
-                if let Some(next) = self.doc.next_after_active(t_ms) {
-                    let next = next.clone();
-                    let gap = (self.lyric.h * 0.03).max(10.0) as i32;
-                    self.draw_next(&next.text, bottom + gap);
+                if self.lyric_layout.lines >= 2 {
+                    if let Some(next) = self.doc.next_after_active(t_ms) {
+                        let next = next.clone();
+                        let gap = (self.lyric.h * 0.03 * self.lyric_layout.gap).max(10.0) as i32;
+                        self.draw_next(&next.text, bottom + gap);
+                    }
                 }
             }
             Display::Gap {
@@ -1114,7 +1273,7 @@ impl Renderer {
         let mut bottom = (lyric.y + lyric.h * 0.34) as i32;
 
         if let Some(art) = self.line_art(text, Variant::Active, size) {
-            let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
+            let x = self.lyric_x(art.width() as f32);
             let y = (lyric.y + lyric.h * 0.34) as i32 - offset;
 
             // Capa pendiente: la línea completa, atenuada. El barrido pinta
@@ -1224,8 +1383,8 @@ impl Renderer {
         let size = self.active_size() * 0.52;
 
         if let Some(art) = self.line_art(text, Variant::Next, size) {
-            let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
-            let y = ((lyric.y + lyric.h * 0.66) as i32).max(min_top);
+            let x = self.lyric_x(art.width() as f32);
+            let y = (self.next_base() as i32).max(min_top);
             // Si la siguiente también va en dos renglones, puede nacer más
             // abajo de lo que la región permite. Sin este freno se pintaba
             // por encima del logo de la plantilla (T3 lo sufría).
@@ -1250,8 +1409,8 @@ impl Renderer {
         let size = self.active_size() * 0.40;
 
         if let Some(art) = self.line_art(&cue.text, Variant::Next, size) {
-            let x = (lyric.x + (lyric.w - art.width() as f32) / 2.0) as i32;
-            let y = (lyric.y + lyric.h * 0.12) as i32;
+            let x = self.lyric_x(art.width() as f32);
+            let y = self.prev_top() as i32;
             // La anterior también puede venir en dos renglones: sin este freno
             // se metía unos veinte píxeles dentro de la línea activa.
             if y + art.height() as i32 > (lyric.y + lyric.h * 0.30) as i32 {
@@ -1341,21 +1500,13 @@ impl Renderer {
     /// Compone el fondo ambiental usando la portada difuminada debajo de la piel SVG.
     /// Construye el fondo degradado de las plantillas cinematográficas.
     ///
-    /// Si la paleta es `auto`, intenta sacar el color dominante de la portada;
-    /// si no hay portada o la extracción no da un color útil, cae al violeta
-    /// oscuro del sistema.
+    /// Si la paleta es `auto`, extrae uno o dos acentos de la portada; si no
+    /// hay portada o la extracción no da un color útil, cae al violeta oscuro
+    /// del sistema. Los colores manuales ganan sobre ambos.
     fn build_gradient_board(&self, artwork: Option<&[u8]>) -> Raster {
-        let (top, glow) = if let Some(preset) = gradient_preset(&self.backdrop_palette) {
-            preset
-        } else if let Some(bytes) = artwork {
-            Raster::from_image_bytes(bytes)
-                .ok()
-                .and_then(|image| dominant_color(&image))
-                .map(accent_colors)
-                .unwrap_or_else(default_gradient)
-        } else {
-            default_gradient()
-        };
+        let (top, glow) = gradient_colors(&self.gradient, artwork);
+        let intensity = self.gradient.intensity.clamp(0.15, 1.0);
+        let (x1, y1, x2, y2) = self.gradient.direction.vector();
         let (cx, cy) = self
             .artwork_region
             .map(|r| {
@@ -1365,17 +1516,19 @@ impl Renderer {
                 )
             })
             .unwrap_or((0.62, 0.4));
+        let glow_alpha = 0.25 + intensity * 0.55;
+        let mid_alpha = glow_alpha * 0.28;
         let svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0.65" y2="1">
+    <linearGradient id="g" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">
       <stop offset="0%" stop-color="{top}"/>
       <stop offset="55%" stop-color="#0A0712"/>
       <stop offset="100%" stop-color="#030208"/>
     </linearGradient>
     <radialGradient id="r" cx="{cx}" cy="{cy}" r="0.78">
-      <stop offset="0%" stop-color="{glow}" stop-opacity="0.58"/>
-      <stop offset="62%" stop-color="{glow}" stop-opacity="0.16"/>
+      <stop offset="0%" stop-color="{glow}" stop-opacity="{glow_alpha:.2}"/>
+      <stop offset="62%" stop-color="{glow}" stop-opacity="{mid_alpha:.2}"/>
       <stop offset="100%" stop-color="{glow}" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="v" cx="0.5" cy="0.45" r="0.8">
@@ -1389,10 +1542,14 @@ impl Renderer {
 </svg>"##,
             w = self.spec.width,
             h = self.spec.height,
-            top = top,
-            glow = glow,
+            top = escape_xml(&top),
+            glow = escape_xml(&glow),
             cx = cx,
             cy = cy,
+            x1 = x1,
+            y1 = y1,
+            x2 = x2,
+            y2 = y2,
         );
         match rasterize_sized(&self.fonts, &svg, self.spec.width, self.spec.height) {
             Ok(board) => board,
@@ -1508,7 +1665,33 @@ impl Renderer {
     }
 
     fn active_size(&self) -> f32 {
-        (self.spec.height as f32 * 0.115).min(self.lyric.h * 0.25)
+        let base = (self.spec.height as f32 * 0.115).min(self.lyric.h * 0.25);
+        let scale = self.lyric_layout.scale.clamp(0.6, 1.6);
+        // El bloque activo no puede crecer más allá de la región: la letra
+        // nunca debe invadir la ficha ni la barra.
+        (base * scale).min(self.lyric.h * 0.30)
+    }
+
+    /// Posición horizontal de una línea según la alineación elegida.
+    fn lyric_x(&self, art_w: f32) -> i32 {
+        let x = match self.lyric_layout.align {
+            TextAlign::Left => self.lyric.x,
+            TextAlign::Center => self.lyric.x + (self.lyric.w - art_w) / 2.0,
+            TextAlign::Right => self.lyric.x + self.lyric.w - art_w,
+        };
+        x as i32
+    }
+
+    /// Techo del bloque anterior; el aire crece o se encoge con `lyric_gap`.
+    fn prev_top(&self) -> f32 {
+        let offset = (0.12 - (self.lyric_layout.gap - 1.0) * 0.04).clamp(0.03, 0.24);
+        self.lyric.y + self.lyric.h * offset
+    }
+
+    /// Base del bloque siguiente; el aire crece o se encoge con `lyric_gap`.
+    fn next_base(&self) -> f32 {
+        let offset = (0.66 + (self.lyric_layout.gap - 1.0) * 0.06).clamp(0.55, 0.86);
+        self.lyric.y + self.lyric.h * offset
     }
 
     /// Verso anterior al activo, para dejarlo de contexto arriba.
@@ -1561,14 +1744,17 @@ impl Renderer {
     }
 
     fn render_line(&self, text: &str, variant: Variant, size: f32) -> Option<Raster> {
-        let svg = line_svg(
-            text,
-            size,
-            variant,
-            &self.lyric_font.family,
-            self.lyric_font.weight,
-            &self.look,
-        );
+        let color = self.lyric_layout.color.as_deref().and_then(normalize_hex);
+        let style = LineStyle {
+            look: &self.look,
+            family: &self.lyric_font.family,
+            weight: self.lyric_layout.weight.numeric(self.lyric_font.weight),
+            faux: self.lyric_layout.weight.faux(),
+            color: color.as_deref(),
+            align: self.lyric_layout.align,
+            line_height: self.lyric_layout.line_height.clamp(0.8, 1.4),
+        };
+        let svg = line_svg(text, size, variant, &style);
         let first = match rasterize(&self.fonts, &svg) {
             Ok(r) => r,
             Err(_) => {
@@ -1578,29 +1764,20 @@ impl Renderer {
                 return None;
             }
         };
-        let (_, _, w, _) = first.ink_bbox()?;
+        let (_, _, w, h) = first.ink_bbox()?;
 
         let max_w = self.lyric.w;
-        let scale = if w as f32 > max_w {
-            max_w / w as f32
-        } else {
-            1.0
-        };
+        let max_h = self.lyric.h * 0.60;
+        // El ajuste respeta las dos dimensiones: crecer el tamaño a mano no
+        // puede empujar la letra fuera de su región.
+        let scale = (max_w / w as f32).min(max_h / h as f32).min(1.0);
 
         // Si para entrar hay que encogerla mucho, se parte en dos renglones.
         // Así la letra se queda grande en vez de volverse un subtítulo.
         if scale < 0.78 {
             if let Some((first, second)) = kumbia_core::lyrics::split_line(text) {
-                let wrapped = line_svg_wrapped(
-                    &first,
-                    &second,
-                    size * 0.96,
-                    variant,
-                    &self.lyric_font.family,
-                    self.lyric_font.weight,
-                    &self.look,
-                );
-                let art = self.fit_art(&wrapped, max_w);
+                let wrapped = line_svg_wrapped(&first, &second, size * 0.96, variant, &style);
+                let art = self.fit_art_with(&wrapped, max_w, Some(max_h));
                 if art.is_none() {
                     self.warn(&format!("una línea de letra no se pudo dibujar: «{text}»"));
                 }
@@ -1628,110 +1805,192 @@ enum Variant {
     Next,
 }
 
-/// SVG de una línea de letra.
+/// Estilo tipográfico resuelto para una línea de letra.
+struct LineStyle<'a> {
+    look: &'a Look,
+    family: &'a str,
+    weight: u16,
+    /// Radio del refuerzo de glifo, como fracción del tamaño de letra.
+    faux: f32,
+    /// Color manual ya validado; `None` usa la paleta del estilo.
+    color: Option<&'a str>,
+    align: TextAlign,
+    line_height: f32,
+}
+
+impl LineStyle<'_> {
+    /// Relleno del texto: paleta del look o color manual.
+    ///
+    /// Con color manual se derivan claro/medio/oscuro para que degradado,
+    /// neón y sombra sigan teniendo contraste sin perder el color elegido.
+    fn colors(&self) -> ([String; 3], String) {
+        let palette = self.look.palette;
+        if let Some(base) = self.color.and_then(parse_hex_color) {
+            let light = mix_rgb(base, [255, 255, 255], 0.35);
+            let dark = mix_rgb(base, [0, 0, 0], 0.45);
+            (
+                [rgb_hex(light), rgb_hex(base), rgb_hex(dark)],
+                palette.ink.to_string(),
+            )
+        } else {
+            (
+                [
+                    palette.a.to_string(),
+                    palette.b.to_string(),
+                    palette.c.to_string(),
+                ],
+                palette.ink.to_string(),
+            )
+        }
+    }
+
+    /// Punto de anclaje de una fila. El margen evita que el primer glifo se
+    /// recorte contra el borde del SVG.
+    fn anchor_x(&self, width: f32, size: f32) -> (f32, &'static str) {
+        let margin = (size * 0.25).max(4.0);
+        match self.align {
+            TextAlign::Left => (margin, "start"),
+            TextAlign::Center => (width / 2.0, "middle"),
+            TextAlign::Right => (width - margin, "end"),
+        }
+    }
+}
+
+/// Atributo que activa el filtro de grosor, o vacío si el peso es normal.
+fn weight_attr(style: &LineStyle<'_>) -> &'static str {
+    if style.faux > 0.0 {
+        r#" filter="url(#b)""#
+    } else {
+        ""
+    }
+}
+
+/// Definición del filtro que dilata el glifo para simular negrita.
+///
+/// Las fuentes empaquetadas tienen una sola cara: `font-weight` no basta.
+/// `feMorphology` engrosa el trazo y el relleno a la vez, sin el fleco de
+/// color que dejaba la técnica de dibujar el texto dos veces.
+fn weight_filter(style: &LineStyle<'_>, size: f32) -> String {
+    if style.faux <= 0.0 {
+        return String::new();
+    }
+    format!(
+        r#"<filter id="b" x="-15%" y="-15%" width="130%" height="130%"><feMorphology operator="dilate" radius="{:.2}"/></filter>"#,
+        size * style.faux
+    )
+}
+
 /// Una fila del rol display, con su sombra y su contorno.
 fn active_row(
     spans: &str,
     size: f32,
     baseline: f32,
-    center: f32,
-    family: &str,
-    weight: u16,
-    look: &Look,
+    x: f32,
+    anchor: &str,
+    style: &LineStyle<'_>,
 ) -> String {
-    let pal = look.palette;
-    let ink = pal.ink;
+    let (colors, ink) = style.colors();
+    let (a, b, c) = (&colors[0], &colors[1], &colors[2]);
+    let weight = weight_attr(style);
 
-    match look.style {
+    match style.look.style {
         // Relleno en degradado, sombra de color y contorno grueso.
         LyricStyle::Gradient => format!(
-            r##"  <g transform="rotate(-1.2 {x} {y})">
-    <text x="{sx}" y="{sy}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+            r##"  <g transform="rotate(-1.2 {x} {y})"{weight}>
+    <text x="{sx}" y="{sy}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
           font-size="{size}" letter-spacing="-1" fill="{shadow}" opacity="0.85">{spans}</text>
-    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+    <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
           font-size="{size}" letter-spacing="-1"
           fill="url(#g)" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
   </g>
 "##,
-            sx = center + size * 0.075,
+            sx = x + size * 0.075,
             sy = baseline + size * 0.085,
-            x = center,
+            x = x,
             y = baseline,
+            anchor = anchor,
             stroke = size * 0.125,
             size = size,
             spans = spans,
-            family = family,
-            weight = weight,
+            family = escape_xml(style.family),
+            weight_num = style.weight,
             ink = ink,
-            shadow = pal.c,
+            shadow = c,
+            weight = weight,
         ),
         // Color plano: el más legible de todos.
         LyricStyle::Solid => format!(
-            r##"  <g transform="rotate(-1.2 {x} {y})">
-    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+            r##"  <g transform="rotate(-1.2 {x} {y})"{weight}>
+    <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
           font-size="{size}" letter-spacing="-1"
           fill="{fill}" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
   </g>
 "##,
-            x = center,
+            x = x,
             y = baseline,
+            anchor = anchor,
             stroke = size * 0.10,
             size = size,
             spans = spans,
-            family = family,
-            weight = weight,
-            fill = pal.b,
+            family = escape_xml(style.family),
+            weight_num = style.weight,
+            fill = b,
             ink = ink,
+            weight = weight,
         ),
         // Neón: halo ancho detrás y relleno claro.
         LyricStyle::Neon => format!(
-            r##"  <g transform="rotate(-1.2 {x} {y})">
-    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+            r##"  <g transform="rotate(-1.2 {x} {y})"{weight}>
+    <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
           font-size="{size}" letter-spacing="-1" fill="{glow}" opacity="0.55"
           stroke="{glow}" stroke-width="{halo}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
-    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+    <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
           font-size="{size}" letter-spacing="-1"
           fill="{fill}" stroke="{edge}" stroke-width="{stroke}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
   </g>
 "##,
-            x = center,
+            x = x,
             y = baseline,
+            anchor = anchor,
             stroke = size * 0.035,
             halo = size * 0.20,
             size = size,
             spans = spans,
-            family = family,
+            family = escape_xml(style.family),
+            weight_num = style.weight,
+            fill = a,
+            glow = b,
+            edge = c,
             weight = weight,
-            fill = pal.a,
-            glow = pal.b,
-            edge = pal.c,
         ),
         // Sombra dura desplazada, estilo imprenta.
         LyricStyle::Shadow => format!(
-            r##"  <g transform="rotate(-1.2 {x} {y})">
-    <text x="{sx}" y="{sy}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+            r##"  <g transform="rotate(-1.2 {x} {y})"{weight}>
+    <text x="{sx}" y="{sy}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
           font-size="{size}" letter-spacing="-1" fill="{ink}">{spans}</text>
-    <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
+    <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
           font-size="{size}" letter-spacing="-1"
           fill="{fill}" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
   </g>
 "##,
-            sx = center + size * 0.11,
+            sx = x + size * 0.11,
             sy = baseline + size * 0.11,
-            x = center,
+            x = x,
             y = baseline,
+            anchor = anchor,
             stroke = size * 0.055,
             size = size,
             spans = spans,
-            family = family,
-            weight = weight,
-            fill = pal.b,
+            family = escape_xml(style.family),
+            weight_num = style.weight,
+            fill = b,
             ink = ink,
+            weight = weight,
         ),
     }
 }
@@ -1745,21 +2004,23 @@ fn line_svg_wrapped(
     second: &str,
     size: f32,
     variant: Variant,
-    family: &str,
-    weight: u16,
-    look: &Look,
+    style: &LineStyle<'_>,
 ) -> String {
-    let family = escape_xml(family);
     let width = 6000.0;
-    let step = size * 1.05;
+    let step = size * 1.05 * style.line_height;
     let height = size * 2.1 + step;
-    let center = width / 2.0;
+    let (x, anchor) = style.anchor_x(width, size);
     let base1 = size * 1.45;
     let base2 = base1 + step;
+    let (colors, _ink) = style.colors();
+    let (a, b, c) = (&colors[0], &colors[1], &colors[2]);
+    let filter = weight_filter(style, size);
+    let weight = weight_attr(style);
 
     match variant {
         Variant::Active => format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+{filter}
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="{a}"/>
@@ -1768,71 +2029,58 @@ fn line_svg_wrapped(
     </linearGradient>
   </defs>
 {row1}{row2}</svg>"##,
-            row1 = active_row(
-                &word_spans(first, size),
-                size,
-                base1,
-                center,
-                &family,
-                weight,
-                look
-            ),
-            row2 = active_row(
-                &word_spans(second, size),
-                size,
-                base2,
-                center,
-                &family,
-                weight,
-                look
-            ),
+            row1 = active_row(&word_spans(first, size), size, base1, x, anchor, style),
+            row2 = active_row(&word_spans(second, size), size, base2, x, anchor, style),
             width = width,
             height = height,
-            a = look.palette.a,
-            b = look.palette.b,
-            c = look.palette.c,
+            a = a,
+            b = b,
+            c = c,
+            filter = filter,
         ),
-        Variant::Next => format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
-  <text x="{x}" y="{y1}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
-        font-size="{size}" letter-spacing="-1" fill="#D6D6D6"
+        Variant::Next => {
+            let fill = style.color.unwrap_or("#D6D6D6");
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+{filter}  <text x="{x}" y="{y1}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
+        font-size="{size}" letter-spacing="-1" fill="{fill}"{weight}
         stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
         paint-order="stroke">{first}</text>
-  <text x="{x}" y="{y2}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
-        font-size="{size}" letter-spacing="-1" fill="#D6D6D6"
+  <text x="{x}" y="{y2}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
+        font-size="{size}" letter-spacing="-1" fill="{fill}"{weight}
         stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
         paint-order="stroke">{second}</text>
 </svg>"##,
-            x = center,
-            y1 = base1,
-            y2 = base2,
-            stroke = size * 0.028,
-            size = size,
-            first = escape_xml(first),
-            second = escape_xml(second),
-            width = width,
-            height = height,
-            family = family,
-            weight = weight,
-            ink = INK,
-        ),
+                x = x,
+                y1 = base1,
+                y2 = base2,
+                anchor = anchor,
+                stroke = size * 0.028,
+                size = size,
+                first = escape_xml(first),
+                second = escape_xml(second),
+                width = width,
+                height = height,
+                family = escape_xml(style.family),
+                weight_num = style.weight,
+                fill = fill,
+                ink = NEXT_INK,
+                filter = filter,
+                weight = weight,
+            )
+        }
     }
 }
 
-fn line_svg(
-    text: &str,
-    size: f32,
-    variant: Variant,
-    family: &str,
-    weight: u16,
-    look: &Look,
-) -> String {
+fn line_svg(text: &str, size: f32, variant: Variant, style: &LineStyle<'_>) -> String {
     let escaped = escape_xml(text);
-    let family = escape_xml(family);
     let width = 6000.0;
     let height = size * 2.1;
     let baseline = size * 1.45;
     let center = width / 2.0;
+    let (colors, _ink) = style.colors();
+    let (a, b, c) = (&colors[0], &colors[1], &colors[2]);
+    let filter = weight_filter(style, size);
 
     match variant {
         // Rol A: el tratamiento lo decide el estilo elegido.
@@ -1842,12 +2090,12 @@ fn line_svg(
                 size,
                 baseline,
                 center,
-                &family,
-                weight,
-                look,
+                "middle",
+                style,
             );
             format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+{filter}
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="{a}"/>
@@ -1858,31 +2106,38 @@ fn line_svg(
 {row}</svg>"##,
                 width = width,
                 height = height,
-                a = look.palette.a,
-                b = look.palette.b,
-                c = look.palette.c,
+                a = a,
+                b = b,
+                c = c,
                 row = row,
+                filter = filter,
             )
         }
         // Rol B: misma familia, plana y atenuada, sin rotación ni degradado.
-        Variant::Next => format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
-  <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight}"
-        font-size="{size}" letter-spacing="-1" fill="#D6D6D6"
+        Variant::Next => {
+            let fill = style.color.unwrap_or("#D6D6D6");
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+{filter}  <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight_num}"
+        font-size="{size}" letter-spacing="-1" fill="{fill}"{weight}
         stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
         paint-order="stroke">{text}</text>
 </svg>"##,
-            x = center,
-            y = baseline,
-            stroke = size * 0.028,
-            size = size,
-            text = escaped,
-            width = width,
-            height = height,
-            family = family,
-            weight = weight,
-            ink = INK,
-        ),
+                x = center,
+                y = baseline,
+                stroke = size * 0.028,
+                size = size,
+                text = escaped,
+                width = width,
+                height = height,
+                family = escape_xml(style.family),
+                weight_num = style.weight,
+                fill = fill,
+                ink = NEXT_INK,
+                filter = filter,
+                weight = weight_attr(style),
+            )
+        }
     }
 }
 
@@ -2018,12 +2273,79 @@ fn default_gradient() -> (String, String) {
     ("#1B0B33".to_string(), "#7C3AED".to_string())
 }
 
-/// Color dominante aproximado de una portada.
+/// Colores efectivos del degradado: manuales > preset > extracción de la foto.
+fn gradient_colors(style: &GradientStyle, artwork: Option<&[u8]>) -> (String, String) {
+    let auto = artwork
+        .and_then(|bytes| Raster::from_image_bytes(bytes).ok())
+        .and_then(|image| dominant_palette(&image))
+        .map(|(primary, secondary)| accent_colors(primary, secondary))
+        .unwrap_or_else(default_gradient);
+    let (base_top, base_glow) = if style.palette == "auto" || style.palette == "manual" {
+        auto
+    } else {
+        gradient_preset(&style.palette).unwrap_or(auto)
+    };
+    // Los colores escritos a mano solo mandan en el modo manual: elegir un
+    // preset después no deja el degradado pegado a los colores anteriores.
+    let (top, glow) = if style.palette == "manual" {
+        (
+            style
+                .color
+                .as_deref()
+                .and_then(normalize_hex)
+                .unwrap_or(base_top),
+            style
+                .glow
+                .as_deref()
+                .and_then(normalize_hex)
+                .unwrap_or(base_glow),
+        )
+    } else {
+        (base_top, base_glow)
+    };
+    apply_intensity(&top, &glow, style.intensity)
+}
+
+/// Acerca el fondo al negro o al acento sin cambiar el color elegido.
 ///
-/// Pondera por saturación y brillo para que el acento salga de la parte con
-/// color de la foto y no del fondo oscuro. Es determinista: mismo archivo,
-/// mismo color.
+/// Con la intensidad por defecto (0.6) los colores quedan intactos: los
+/// proyectos existentes conservan exactamente su degradado.
+fn apply_intensity(top: &str, glow: &str, intensity: f32) -> (String, String) {
+    let intensity = intensity.clamp(0.15, 1.0);
+    let black = [0u8, 0, 0];
+    let Some(top_rgb) = parse_hex_color(top) else {
+        return (top.to_string(), glow.to_string());
+    };
+    let top_rgb = if intensity < 0.6 {
+        mix_rgb(top_rgb, black, (0.6 - intensity) * 1.1)
+    } else {
+        top_rgb
+    };
+    let Some(glow_rgb) = parse_hex_color(glow) else {
+        return (rgb_hex(top_rgb), glow.to_string());
+    };
+    let glow_rgb = if intensity < 0.6 {
+        mix_rgb(glow_rgb, black, (0.6 - intensity) * 0.35)
+    } else {
+        mix_rgb(glow_rgb, [255, 255, 255], (intensity - 0.6) * 0.35)
+    };
+    (rgb_hex(top_rgb), rgb_hex(glow_rgb))
+}
+
+/// Color dominante aproximado de una portada (el acento primario).
+#[cfg(test)]
 fn dominant_color(image: &Raster) -> Option<[u8; 3]> {
+    dominant_palette(image).map(|(primary, _)| primary)
+}
+
+/// Dos acentos de la portada, agrupados por tono.
+///
+/// Pondera por saturación y brillo para que el color salga de la parte con
+/// color de la foto y no del fondo oscuro. Es determinista: mismo archivo,
+/// mismos colores. El segundo acento es el grupo de tono más pesado que no sea
+/// el mismo que el primero; si la foto es monocroma, se repite el primero.
+fn dominant_palette(image: &Raster) -> Option<([u8; 3], [u8; 3])> {
+    const BUCKETS: usize = 15;
     let width = image.width() as usize;
     let height = image.height() as usize;
     if width == 0 || height == 0 {
@@ -2031,8 +2353,8 @@ fn dominant_color(image: &Raster) -> Option<[u8; 3]> {
     }
     let step = (width.min(height) / 80).max(1);
     let data = image.data();
-    let mut sum = [0.0f32; 3];
-    let mut weight = 0.0f32;
+    let mut sums = [[0.0f32; 3]; BUCKETS];
+    let mut weights = [0.0f32; BUCKETS];
     for y in (0..height).step_by(step) {
         for x in (0..width).step_by(step) {
             let index = (y * width + x) * 4;
@@ -2040,48 +2362,90 @@ fn dominant_color(image: &Raster) -> Option<[u8; 3]> {
             if alpha < 0.1 {
                 continue;
             }
-            let rgb = [
-                data[index] as f32 / 255.0,
-                data[index + 1] as f32 / 255.0,
-                data[index + 2] as f32 / 255.0,
-            ];
-            let max = rgb[0].max(rgb[1]).max(rgb[2]);
-            let min = rgb[0].min(rgb[1]).min(rgb[2]);
-            if max < 0.08 {
+            let (r, g, b) = (data[index], data[index + 1], data[index + 2]);
+            let (hue, saturation, value) = rgb_to_hsv(r, g, b);
+            if value < 0.08 || saturation < 0.12 {
                 continue;
             }
-            let saturation = (max - min) / max;
-            let w = (saturation * max).max(0.01) * alpha;
-            sum[0] += rgb[0] * w;
-            sum[1] += rgb[1] * w;
-            sum[2] += rgb[2] * w;
-            weight += w;
+            let bucket = ((hue * BUCKETS as f32) as usize).min(BUCKETS - 1);
+            let weight = (saturation * value).max(0.01) * alpha;
+            for channel in 0..3 {
+                sums[bucket][channel] += [r, g, b][channel] as f32 * weight;
+            }
+            weights[bucket] += weight;
         }
     }
-    if weight <= 0.0 {
-        return None;
-    }
-    let avg = [
-        ((sum[0] / weight) * 255.0).clamp(0.0, 255.0) as u8,
-        ((sum[1] / weight) * 255.0).clamp(0.0, 255.0) as u8,
-        ((sum[2] / weight) * 255.0).clamp(0.0, 255.0) as u8,
-    ];
-    let max = avg[0].max(avg[1]).max(avg[2]) as f32;
-    let min = avg[0].min(avg[1]).min(avg[2]) as f32;
-    // Una foto en blanco y negro no debe terminar en un degradado rojo.
-    if max <= 1.0 || (max - min) / max < 0.15 {
-        return None;
-    }
-    Some(avg)
+
+    let mut order: Vec<usize> = (0..BUCKETS).filter(|&i| weights[i] > 0.0).collect();
+    order.sort_by(|&a, &b| weights[b].total_cmp(&weights[a]));
+    let primary = *order.first()?;
+    let secondary = order
+        .iter()
+        .copied()
+        .find(|&i| hue_distance(i, primary, BUCKETS) >= 1)
+        .unwrap_or(primary);
+
+    let average = |bucket: usize| -> [u8; 3] {
+        let weight = weights[bucket];
+        [
+            (sums[bucket][0] / weight).clamp(0.0, 255.0) as u8,
+            (sums[bucket][1] / weight).clamp(0.0, 255.0) as u8,
+            (sums[bucket][2] / weight).clamp(0.0, 255.0) as u8,
+        ]
+    };
+    Some((average(primary), average(secondary)))
 }
 
-/// Convierte el color dominante en un par (fondo, resplandor) con saturación
+fn hue_distance(a: usize, b: usize, buckets: usize) -> usize {
+    let diff = a.abs_diff(b);
+    diff.min(buckets - diff)
+}
+
+/// Convierte los acentos de la foto en (fondo, resplandor) con saturación
 /// suficiente para que el degradado se note.
-fn accent_colors([r, g, b]: [u8; 3]) -> (String, String) {
-    let (h, _, _) = rgb_to_hsv(r, g, b);
-    let top = hsv_to_rgb(h, 0.55, 0.24);
-    let glow = hsv_to_rgb(h, 0.68, 0.72);
+fn accent_colors([r, g, b]: [u8; 3], [r2, g2, b2]: [u8; 3]) -> (String, String) {
+    let (hue, _, _) = rgb_to_hsv(r, g, b);
+    let (glow_hue, _, _) = rgb_to_hsv(r2, g2, b2);
+    let top = hsv_to_rgb(hue, 0.60, 0.24);
+    let glow = hsv_to_rgb(glow_hue, 0.72, 0.74);
     (rgb_hex(top), rgb_hex(glow))
+}
+
+/// Normaliza `#RGB`/`#RRGGBB` a `#RRGGBB`. Cualquier otra cosa se descarta:
+/// el color viaja a un SVG y no puede entrar crudo.
+fn normalize_hex(value: &str) -> Option<String> {
+    parse_hex_color(value).map(rgb_hex)
+}
+
+fn parse_hex_color(value: &str) -> Option<[u8; 3]> {
+    let value = value.trim();
+    let hex = value.strip_prefix('#')?;
+    let parse = |s: &str| u8::from_str_radix(s, 16).ok();
+    match hex.len() {
+        3 => {
+            let mut chars = hex.chars();
+            let r = chars.next()?.to_digit(16)? as u8 * 17;
+            let g = chars.next()?.to_digit(16)? as u8 * 17;
+            let b = chars.next()?.to_digit(16)? as u8 * 17;
+            Some([r, g, b])
+        }
+        6 => Some([parse(&hex[0..2])?, parse(&hex[2..4])?, parse(&hex[4..6])?]),
+        _ => None,
+    }
+}
+
+fn mix_rgb(from: [u8; 3], to: [u8; 3], amount: f32) -> [u8; 3] {
+    let amount = amount.clamp(0.0, 1.0);
+    let mix = |a: u8, b: u8| -> u8 {
+        (a as f32 + (b as f32 - a as f32) * amount)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    };
+    [
+        mix(from[0], to[0]),
+        mix(from[1], to[1]),
+        mix(from[2], to[2]),
+    ]
 }
 
 fn rgb_to_hsv(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
@@ -2181,6 +2545,36 @@ fn clock(ms: i64) -> String {
 mod tests {
     use super::*;
     use kumbia_core::lrc;
+    use kumbia_paint::{rasterize, Fonts};
+
+    #[test]
+    fn el_motor_soporta_el_filtro_de_grosor() {
+        let preset = &crate::fonts::LYRIC_FONTS[0];
+        let fonts = Fonts::from_data(&[preset.data]);
+        let (family, _) = Fonts::inspect_font(preset.data).expect("fuente válida");
+        let make = |filter: &str, use_filter: bool| {
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="600" height="160">{filter}
+  <text x="20" y="120" font-family="{}" font-size="80" fill="#FFFFFF"{}>Kumbia</text>
+</svg>"##,
+                family,
+                if use_filter {
+                    r#" filter="url(#b)""#
+                } else {
+                    ""
+                },
+            )
+        };
+        let filter = r#"<defs><filter id="b" x="-20%" y="-20%" width="140%" height="140%"><feMorphology operator="dilate" radius="4"/></filter></defs>"#;
+        let plain = rasterize(&fonts, &make("", false)).expect("sin filtro");
+        let bold = rasterize(&fonts, &make(filter, true)).expect("con filtro");
+        let (_, _, plain_w, _) = plain.ink_bbox().expect("tinta normal");
+        let (_, _, bold_w, _) = bold.ink_bbox().expect("tinta gruesa");
+        assert!(
+            bold_w > plain_w + 2,
+            "el filtro debe engrosar el glifo: {plain_w} vs {bold_w}"
+        );
+    }
 
     fn template() -> Template {
         let raw = include_str!("../../../templates/T1/manifest.json");
@@ -2231,6 +2625,55 @@ mod tests {
         image.fill_rect(0.0, 0.0, 40.0, 40.0, [200, 30, 30, 255]);
         let color = dominant_color(&image).expect("debe extraer un color");
         assert!(color[0] > color[1] && color[0] > color[2]);
+    }
+
+    #[test]
+    fn extrae_dos_acentos_cuando_la_foto_tiene_dos_tonos() {
+        let mut image = Raster::new(40, 40);
+        image.fill_rect(0.0, 0.0, 20.0, 40.0, [200, 30, 30, 255]);
+        image.fill_rect(20.0, 0.0, 20.0, 40.0, [30, 60, 200, 255]);
+        let (primary, secondary) = dominant_palette(&image).expect("debe extraer acentos");
+        let (primary_hue, _, _) = rgb_to_hsv(primary[0], primary[1], primary[2]);
+        let (secondary_hue, _, _) = rgb_to_hsv(secondary[0], secondary[1], secondary[2]);
+        assert!(
+            hue_distance(
+                (primary_hue * 15.0) as usize % 15,
+                (secondary_hue * 15.0) as usize % 15,
+                15
+            ) >= 1,
+            "los dos acentos deben ser de tonos distintos"
+        );
+    }
+
+    #[test]
+    fn normaliza_colores_y_descarta_lo_que_no_es_un_color() {
+        assert_eq!(normalize_hex("#abc").as_deref(), Some("#AABBCC"));
+        assert_eq!(normalize_hex(" #112233 ").as_deref(), Some("#112233"));
+        assert!(normalize_hex("rojo").is_none());
+        assert!(normalize_hex("#12\" onload=\"x").is_none());
+    }
+
+    #[test]
+    fn el_color_manual_solo_manda_en_el_modo_manual() {
+        let manual = GradientStyle {
+            palette: "manual".into(),
+            color: Some("#112233".into()),
+            glow: Some("#445566".into()),
+            ..GradientStyle::default()
+        };
+        assert_eq!(
+            gradient_colors(&manual, None),
+            ("#112233".into(), "#445566".into())
+        );
+
+        let preset = GradientStyle {
+            palette: "azul".into(),
+            color: Some("#112233".into()),
+            ..GradientStyle::default()
+        };
+        let (top, glow) = gradient_colors(&preset, None);
+        assert_eq!(top, "#0B1D3A");
+        assert_eq!(glow, "#3B82F6");
     }
 
     #[test]

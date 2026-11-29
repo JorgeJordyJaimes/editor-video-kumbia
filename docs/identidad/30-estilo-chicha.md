@@ -98,6 +98,12 @@ Combinando tres ejes salen todas las variantes sin inventar estilos nuevos:
 
 El eje de layout no cambia el estilo; el de fondo y foto no cambian la estructura.
 
+## Lo que el usuario puede mover sin romper la identidad
+
+- **Letra:** tipografía, tamaño (0.6–1.6), grosor, color, alineación, interlineado, bloques visibles (1–3) y aire. La región manda: el motor acota el tamaño y omite el bloque que no cabe.
+- **Fondo cinematográfico:** en las plantillas Lyrics, dos acentos extraídos de la foto; en modo manual, dos colores, dirección e intensidad. La identidad es el degradado oscuro, no un color concreto.
+- **Encuadre:** punto focal y zoom de la foto, guardados por formato (16:9 y 9:16 no se pisan).
+
 ## Dónde vive hoy
 
 | Elemento | Dónde |

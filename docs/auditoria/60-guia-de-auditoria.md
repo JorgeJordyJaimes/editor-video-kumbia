@@ -82,6 +82,9 @@ Compare-Object (Get-Content out/a.md5) (Get-Content out/b.md5)
 - ¿Las verticales respetan la zona segura de Shorts?
 - ¿El barrido de dos renglones completa el superior antes de empezar el inferior?
 - ¿El logo manual se guarda y aparece movido en el preview, aunque salga de la zona segura?
+- ¿Subir el tamaño o el grosor de la letra invade la foto o la ficha? ¿Los bloques sobrantes se omiten con aviso?
+- ¿El fondo manual cambia con los dos colores, la dirección y la intensidad, y el automático sigue a la foto?
+- ¿El encuadre del 16:9 y el del 9:16 se mueven por separado?
 - ¿La portada elegida reemplaza a la del audio y el encuadre vertical desplaza la imagen?
 - ¿Las tres plantillas Lyrics comparten foto, letra y metadatos y solo cambia la composición?
 - ¿El fondo automático cambia con una foto de otro color y el preset manual lo corrige?

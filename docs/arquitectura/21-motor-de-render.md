@@ -50,11 +50,13 @@ La portada se dibuja **quieta**. El zoom lento (`still`/`breathe`) se retiró co
 
 Las plantillas **Lyrics** usan `backdrop: gradient`:
 
-- El fondo se genera con un degradado lineal oscuro y un resplandor radial. En `auto`, el color sale de la **portada** (promedio ponderado por saturación); también hay presets manuales (`violeta`, `azul`, `rojo`, `naranja`, `verde`, `neutro`).
+- El fondo se genera con un degradado lineal oscuro y un resplandor radial. En `auto`, extrae **dos acentos** de la portada agrupando los píxeles por tono y ponderando por saturación; el acento primario tiñe el degradado y el secundario el resplandor. También hay presets manuales (`violeta`, `azul`, `rojo`, `naranja`, `verde`, `neutro`) y el modo `manual` con dos colores libres.
+- `backdrop_intensity` regula la presencia del degradado (0.15–1; 0.6 es el valor neutro) y `backdrop_direction` la dirección de la luz (`diagonal`, `vertical`, `horizontal`, `diagonal_inv`). Los colores manuales solo aplican en modo `manual`: elegir un preset después no deja el fondo pegado a los colores anteriores.
 - La foto usa `artwork_style: cinematic`: se recorta a su región y se funde el borde que da al texto (izquierda o derecha) y el pie, para que no parezca un rectángulo pegado.
 - `ficha_style: cinematic` dibuja los metadatos en blanco/gris, debajo de la letra.
 - `progress_style: cinematic` sustituye la onda por una línea fina con tiempos discretos.
-- `framing: true` habilita el punto focal y el zoom en horizontal; en vertical ya estaban disponibles.
+- `framing: true` habilita el punto focal y el zoom en horizontal; en vertical ya estaban disponibles. El encuadre se guarda **por formato**: `artwork_focus_*`/`artwork_zoom` para 9:16 y `artwork_h_*` para 16:9.
+- La letra se compone con `lyric_size` (0.6–1.6), `lyric_weight` (`normal`/`semibold`/`bold`), `lyric_color`, `lyric_align` (`left`/`center`/`right`), `lyric_line_height`, `lyric_lines` (1–3 bloques) y `lyric_gap`. El tamaño se acota a la región y el alto de la línea se ajusta a la caja, así que subirlo no invade la ficha. El grosor se simula con `feMorphology` porque las fuentes empaquetadas traen una sola cara.
 
 ## Tipografía y estilos
 

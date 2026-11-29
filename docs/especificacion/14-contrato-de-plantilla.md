@@ -76,7 +76,7 @@ Un parámetro es un valor **tipado y cerrado**:
 
 Tipos admitidos: `bool`, `choice` (lista cerrada) y `number` (rango). Si un ajuste no está en el esquema, no existe para esa plantilla.
 
-La ventana expone un conjunto curado —ficha, formato, tipografía, estilo, paleta, fondo, subrayado, resaltado y fps— y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). Añade el encuadre y el zoom de la portada en vertical y en las plantillas con `framing`. La ficha se ignora si la plantilla no tiene la región; estilo, paleta, fondo, subrayado, resaltado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI resuelve desde el manifiesto con el mismo fallback (Lilita One) que la app.
+La ventana expone un conjunto curado —ficha, formato, tipografía, grosor, tamaño, color, alineación, interlineado, líneas visibles, aire, estilo, paleta, fondo, subrayado, resaltado y fps— y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). Añade el encuadre y el zoom de la portada en vertical y en las plantillas con `framing`; horizontal y vertical guardan su propio encuadre. La ficha se ignora si la plantilla no tiene la región; estilo, paleta, fondo, subrayado, resaltado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI resuelve desde el manifiesto con el mismo fallback (Lilita One) que la app.
 
 ## Validación
 

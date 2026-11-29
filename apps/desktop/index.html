@@ -89,6 +89,35 @@
           </select>
         </label>
         <label>
+          Grosor de letra
+          <select id="p-lyric-weight">
+            <option value="normal">Normal</option>
+            <option value="semibold">Semibold</option>
+            <option value="bold">Bold</option>
+          </select>
+        </label>
+        <label>Tamaño <input id="p-lyric-size" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+        <label>Color de letra <input id="p-lyric-color" type="color" value="#ffffff" /></label>
+        <button id="lyric-color-auto" class="secondary">Usar el color de la paleta</button>
+        <label>
+          Alineación
+          <select id="p-lyric-align">
+            <option value="left">Izquierda</option>
+            <option value="center" selected>Centro</option>
+            <option value="right">Derecha</option>
+          </select>
+        </label>
+        <label>Interlineado <input id="p-lyric-line-height" type="range" min="0.8" max="1.4" step="0.05" value="1" /></label>
+        <label>
+          Líneas visibles
+          <select id="p-lyric-lines">
+            <option value="1">Solo la activa</option>
+            <option value="2">Activa y siguiente</option>
+            <option value="3" selected>Anterior, activa y siguiente</option>
+          </select>
+        </label>
+        <label>Aire entre bloques <input id="p-lyric-gap" type="range" min="0.5" max="2" step="0.05" value="1" /></label>
+        <label>
           Estilo de letra
           <select id="p-style">
             <option value="gradient">Degradado</option>
@@ -126,8 +155,23 @@
             <option value="naranja">Naranja</option>
             <option value="verde">Verde</option>
             <option value="neutro">Neutro</option>
+            <option value="manual">Manual</option>
           </select>
         </label>
+        <label>
+          Dirección del fondo
+          <select id="p-backdrop-direction">
+            <option value="diagonal">Diagonal</option>
+            <option value="vertical">Vertical</option>
+            <option value="horizontal">Horizontal</option>
+            <option value="diagonal_inv">Diagonal invertida</option>
+          </select>
+        </label>
+        <label>Intensidad del fondo <input id="p-backdrop-intensity" type="range" min="0.15" max="1" step="0.05" value="0.6" /></label>
+        <div class="row">
+          <label>Color 1 <input id="p-backdrop-color" type="color" value="#1b0b33" /></label>
+          <label>Color 2 <input id="p-backdrop-glow" type="color" value="#7c3aed" /></label>
+        </div>
         <label>
           Subrayado
           <select id="p-underline">

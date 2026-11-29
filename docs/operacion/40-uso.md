@@ -37,7 +37,7 @@ npm run installer
 2. **Reproducir o recorrer** — play o barra espaciadora; el deslizador salta a cualquier instante sin cortar el audio.
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Lo que falte no se dibuja.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
-5. **Ajustar parámetros** — diseño, ficha, tipografía, estilo, resaltado, paleta, fondo, subrayado y fps; encuadre y zoom de la portada cuando la plantilla lo permite.
+5. **Ajustar parámetros** — diseño, ficha, tipografía, grosor, tamaño, color, alineación, líneas visibles y aire de la letra; estilo, resaltado, paleta, fondo (dirección, intensidad y colores), subrayado y fps; encuadre y zoom de la portada cuando la plantilla lo permite.
 6. **Elegir el fragmento** — *Desde* y *Hasta*; por defecto, todo el tema. En vertical, **«Usar este segundo»** copia el instante actual del reproductor a *Desde*.
 7. **Exportar…** — elegir destino. La barra muestra el avance real y hay botón de cancelar.
 8. **Abrir video** — reproduce el resultado con el reproductor del sistema.
@@ -47,9 +47,10 @@ Detalles que no están en el flujo principal:
 - **Volumen:** deslizador junto a la posición y botón de silencio.
 - **Ajustar logo:** arrastrar el logo sobre la previsualización. El recuadro usa la región de la plantilla activa, también en vertical. El ajuste es **global para la plantilla**: queda guardado para todas las canciones que la usen.
 - **Usar este segundo:** visible en vertical; toma el instante actual del reproductor como inicio del clip.
-- **Portada:** «Elegir imagen…» reemplaza la del audio; «Usar la del audio» vuelve a la original. El encuadre horizontal, vertical y el zoom aparecen cuando la plantilla lo permite: en vertical y en las Lyrics horizontales.
+- **Portada:** «Elegir imagen…» reemplaza la del audio; «Usar la del audio» vuelve a la original. El encuadre horizontal, vertical y el zoom aparecen cuando la plantilla lo permite: en vertical y en las Lyrics horizontales. **El encuadre es independiente por formato:** el 16:9 y el 9:16 guardan su propio punto focal y zoom.
 - **Resaltado:** «Barrido progresivo» (por defecto) o «Completo» para que toda la línea cambie a la vez.
-- **Fondo:** «Automático» extrae el color de la foto; también hay violeta, azul, rojo, naranja, verde y neutro. Solo aplica a las plantillas Lyrics.
+- **Letra:** grosor (normal, semibold, bold), tamaño, color manual o de la paleta, alineación, interlineado, cuántos bloques se ven (1–3) y aire entre bloques. El tamaño se acota a la región para no invadir la foto ni la ficha. Estos controles solo se activan en las plantillas Lyrics; las chicha conservan su composición.
+- **Fondo:** «Automático» extrae los colores de la foto; también hay presets. En «Manual» eliges los dos colores, la dirección y la intensidad. Solo aplica a las plantillas Lyrics.
 
 ## Qué se guarda y qué no
 

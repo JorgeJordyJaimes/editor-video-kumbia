@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 
-use crate::renderer::{FichaLevel, Look, Renderer};
+use crate::renderer::{
+    FichaLevel, GradientDirection, GradientStyle, Look, LyricLayout, LyricWeight, Renderer,
+};
 use crate::{RenderError, Skin};
 
 /// Todo lo necesario para producir un archivo de video.
@@ -70,7 +72,8 @@ pub struct ManifestLook {
     pub artwork_focus_x: f32,
     pub artwork_focus_y: f32,
     pub artwork_zoom: f32,
-    pub backdrop_palette: String,
+    pub gradient: GradientStyle,
+    pub lyric_layout: LyricLayout,
 }
 
 /// Resuelve ficha/portada/estilo/paleta/subrayado/tipografía del manifiesto.
@@ -93,6 +96,21 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
             .and_then(|v| v.as_f64())
             .map(|v| v as f32)
             .unwrap_or(fallback)
+    };
+    let text = |key: &str, fallback: &str| -> String {
+        template
+            .param_default(key)
+            .and_then(|v| v.as_str())
+            .unwrap_or(fallback)
+            .to_string()
+    };
+    let color = |key: &str| -> Option<String> {
+        template
+            .param_default(key)
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|value| !value.is_empty() && !value.eq_ignore_ascii_case("auto"))
+            .map(str::to_string)
     };
     ManifestLook {
         ficha: FichaLevel::parse(template.param_default("ficha").and_then(|v| v.as_str())),
@@ -123,11 +141,32 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         artwork_focus_x: number("artwork_focus_x", 0.5).clamp(0.0, 1.0),
         artwork_focus_y: number("artwork_focus_y", 0.5).clamp(0.0, 1.0),
         artwork_zoom: number("artwork_zoom", 1.0).clamp(1.0, 3.0),
-        backdrop_palette: template
-            .param_default("backdrop_palette")
-            .and_then(|v| v.as_str())
-            .unwrap_or("auto")
-            .to_string(),
+        gradient: GradientStyle {
+            palette: text("backdrop_palette", "auto"),
+            color: color("backdrop_color"),
+            glow: color("backdrop_glow"),
+            intensity: number("backdrop_intensity", 0.6).clamp(0.15, 1.0),
+            direction: GradientDirection::parse(&text("backdrop_direction", "diagonal")),
+        },
+        lyric_layout: if template.backdrop == kumbia_core::BackdropMode::Gradient {
+            LyricLayout {
+                scale: number("lyric_size", 1.0).clamp(0.6, 1.6),
+                weight: LyricWeight::parse(&text("lyric_weight", "normal")),
+                color: color("lyric_color"),
+                align: match text("lyric_align", "center").as_str() {
+                    "left" => kumbia_core::TextAlign::Left,
+                    "right" => kumbia_core::TextAlign::Right,
+                    _ => kumbia_core::TextAlign::Center,
+                },
+                line_height: number("lyric_line_height", 1.0).clamp(0.8, 1.4),
+                lines: number("lyric_lines", 3.0).round().clamp(1.0, 3.0) as u8,
+                gap: number("lyric_gap", 1.0).clamp(0.5, 2.0),
+            }
+        } else {
+            // La tipografía a medida es de la familia Lyrics: las plantillas
+            // chicha conservan su composición de siempre.
+            LyricLayout::default()
+        },
     }
 }
 
@@ -172,7 +211,8 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         look.artwork_focus_y,
         look.artwork_zoom,
     )
-    .with_backdrop_palette(look.backdrop_palette.clone())
+    .with_gradient(look.gradient.clone())
+    .with_lyric_layout(look.lyric_layout.clone())
     .with_media(job.meta, job.artwork);
 
     // La onda se analiza una sola vez por render, no por fotograma. Si falla,

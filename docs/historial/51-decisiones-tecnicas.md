@@ -250,12 +250,22 @@
 - **Ahora:** `capabilities/default.json` concede `core:window:allow-destroy`. El manejador además vacía la escritura pendiente con un tope de 1,5 s y destruye la ventana aunque el guardado falle o tarde, para que el cierre no dependa de un IPC sano.
 - **Por qué:** el permiso es la causa raíz, pero cerrar la app no puede quedar a merced de una escritura lenta o de un render bloqueado. Un cierre que a veces funciona es peor que uno que avisa.
 
+<a id="d-t33"></a>
+### D-T33 · Fondo adaptativo, tipografía y encuadre por formato
+
+- **Antes:** el fondo de las Lyrics extraía **un** color promedio de la foto y solo ofrecía presets; la letra tenía tamaño, alineación y bloques fijos; el punto focal era uno solo para los dos formatos.
+- **Ahora:** el fondo agrupa los píxeles por tono y usa dos acentos (degradado + resplandor), con `backdrop_intensity` y `backdrop_direction`; en modo `manual` se eligen los dos colores. La letra admite `lyric_size`, `lyric_weight`, `lyric_color`, `lyric_align`, `lyric_line_height`, `lyric_lines` y `lyric_gap`. El encuadre horizontal vive en `artwork_h_*` y el vertical en `artwork_focus_*`/`artwork_zoom`.
+- **Cómo se integra:** todos son parámetros del manifiesto, como los anteriores. `apply_ui_params` los inserta, `manifest_look` los acota y el `Renderer` los consume; preview, export y CLI pasan por el mismo camino. No hay un motor paralelo.
+- **Grosor:** las fuentes empaquetadas traen una sola cara (`font-weight` no cambia nada). Se simula con un filtro `feMorphology` sobre la línea, que engrosa relleno y contorno a la vez. `normal` conserva el peso real de la fuente para no alterar las plantillas viejas.
+- **Límites:** el tamaño se acota a la región, el alto de la línea se ajusta a la caja y los bloques siguientes se omiten con aviso si no caben. Subir el tamaño nunca invade la ficha. Las plantillas chicha ignoran `lyric_*` en `manifest_look`: conservan su composición de siempre.
+- **Por qué:** la referencia pide que la foto y el fondo sean una sola pieza, y que el texto sea una decisión editorial, no un valor fijo. Guardar el encuadre por formato evita que un primer plano de Shorts arruine el 16:9.
+
 ## Verificación de la ronda
 
-- `cargo test --workspace`: **107 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo y color dominante.
-- `cargo test` de la app: **6 pruebas**, incluida la paridad de look/resaltado y la prioridad de la portada elegida.
+- `cargo test --workspace`: **111 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor y encuadre por formato.
+- `cargo test` de la app: **9 pruebas**, incluida la paridad de look/resaltado, la prioridad de la portada elegida, el encuadre por formato y el paso de tipografía/fondo al look.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
-- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido, el modo completo y el encuadre de portada; **LYRICS_H_DER y LYRICS_V** exportados a 90/90 fotogramas y 3,000 s.
+- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido, el modo completo y el encuadre de portada; **LYRICS_H_DER y LYRICS_V** exportados a 90/90 fotogramas y 3,000 s; **Lyrics personalizado** (bold, color, alineación izquierda, fondo manual horizontal) exportado a 60/60 fotogramas y 2,000 s.
 
 ## Relacionado
 

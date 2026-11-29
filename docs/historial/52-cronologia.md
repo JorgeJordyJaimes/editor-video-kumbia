@@ -169,6 +169,14 @@
 - Se concede el permiso y el manejador vuelca la escritura pendiente con un tope de 1,5 s antes de destruir.
 - Verificado con WebView2 y CDP: cierre sin canción, con canción abierta y con autoguardado pendiente; los tres terminan el proceso.
 
+## 2026-11-29 — Fondo, letra y encuadre a medida
+
+- El fondo de las Lyrics extrae **dos acentos** de la foto y admite colores, dirección e intensidad manuales.
+- La letra gana tamaño, grosor, color, alineación, interlineado, cantidad de bloques y aire; el tamaño se acota a la región ([D-T33](51-decisiones-tecnicas.md#d-t33)).
+- El encuadre de la portada se guarda **por formato**: `artwork_h_*` para 16:9 y `artwork_focus_*`/`artwork_zoom` para 9:16.
+- El grosor se simula con `feMorphology` porque las fuentes empaquetadas tienen una sola cara.
+- Previews: `out/peso2-semibold.png`, `out/peso3-bold.png`, `out/lyrics-h-custom.png`, `out/lyrics-v-custom.png`, `out/gap-0.6.png`, `out/gap-1.8.png`. 111 pruebas de workspace y 9 de app.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.
