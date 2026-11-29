@@ -177,6 +177,13 @@
 - El grosor se simula con `feMorphology` porque las fuentes empaquetadas tienen una sola cara.
 - Previews: `out/peso2-semibold.png`, `out/peso3-bold.png`, `out/lyrics-h-custom.png`, `out/lyrics-v-custom.png`, `out/gap-0.6.png`, `out/gap-1.8.png`. 111 pruebas de workspace y 9 de app.
 
+## 2026-11-29 — Volver a los valores por defecto
+
+- Nuevo botón **Restablecer valores…** en la barra superior, con confirmación nativa.
+- `reset_project` devuelve estilo, ficha, tipografía, colores, fondo, portada, encuadre, fps y logo de la plantilla actual a los valores de su manifiesto; la ficha vuelve a los tags del audio.
+- Conserva canción, letra, formato y diseño. Borra solo la posición manual del logo de la plantilla actual.
+- 111 pruebas de workspace y 11 de app.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

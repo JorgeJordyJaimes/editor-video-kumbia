@@ -1,6 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { confirm as confirmDialog, open, save } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
@@ -66,6 +66,14 @@ type FontCatalog = { bundled: FontOption[]; system: string[] };
 
 type RegionBox = { x: number; y: number; w: number; h: number };
 type ApplyResult = { wordmark: RegionBox; warnings: string[] };
+type ResetResult = {
+  meta: Meta;
+  params: Params;
+  fps: number;
+  has_cover: boolean;
+  wordmark: RegionBox;
+  warnings: string[];
+};
 
 type ProjectView = {
   path: string;
@@ -100,6 +108,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 const el = {
   pick: $<HTMLButtonElement>("pick"),
+  reset: $<HTMLButtonElement>("reset-defaults"),
   file: $<HTMLSpanElement>("file"),
   banner: $<HTMLDivElement>("env-banner"),
   preview: $<HTMLImageElement>("preview"),
@@ -437,6 +446,35 @@ function fillMeta(meta: Meta) {
   el.mLabel.value = meta.label ?? "";
 }
 
+/** Vuelca un proyecto completo en los controles de la ventana. */
+function fillParams(params: Params, fps: number) {
+  el.pFicha.value = params.ficha;
+  el.pFormat.value = params.format;
+  const defaultId = params.format === "vertical" ? "T3" : "T1";
+  populateTemplates(params.format, params.template ?? defaultId);
+  ensureFontOption(params.font);
+  el.pFont.value = params.font;
+  el.pStyle.value = params.lyric_style;
+  el.pHighlight.value = params.highlight;
+  el.pPalette.value = params.palette;
+  el.pBackdrop.value = params.backdrop_palette;
+  el.pBackdropColor.value = hexOr(params.backdrop_color, "#1b0b33");
+  el.pBackdropGlow.value = hexOr(params.backdrop_glow, "#7c3aed");
+  el.pBackdropIntensity.value = String(params.backdrop_intensity);
+  el.pBackdropDirection.value = params.backdrop_direction;
+  el.pLyricSize.value = String(params.lyric_size);
+  el.pLyricWeight.value = params.lyric_weight;
+  setLyricColor(params.lyric_color);
+  el.pLyricAlign.value = params.lyric_align;
+  el.pLyricLineHeight.value = String(params.lyric_line_height);
+  el.pLyricLines.value = String(params.lyric_lines);
+  el.pLyricGap.value = String(params.lyric_gap);
+  el.pUnderline.value = params.underline;
+  el.pFps.value = String(fps);
+  syncFormatUi();
+  syncArtworkUi();
+}
+
 // --- reproducción ---------------------------------------------------------
 
 // Reloj de respaldo: si el audio no puede sonar (por ejemplo, un formato que el
@@ -541,31 +579,7 @@ el.pick.addEventListener("click", async () => {
     project = view;
 
     fillMeta(view.meta);
-    el.pFicha.value = view.params.ficha;
-    el.pFormat.value = view.params.format;
-    const defaultId = view.params.format === "vertical" ? "T3" : "T1";
-    populateTemplates(view.params.format, view.params.template ?? defaultId);
-    ensureFontOption(view.params.font);
-    el.pFont.value = view.params.font;
-    el.pStyle.value = view.params.lyric_style;
-    el.pHighlight.value = view.params.highlight;
-    el.pPalette.value = view.params.palette;
-    el.pBackdrop.value = view.params.backdrop_palette;
-    el.pBackdropColor.value = hexOr(view.params.backdrop_color, "#1b0b33");
-    el.pBackdropGlow.value = hexOr(view.params.backdrop_glow, "#7c3aed");
-    el.pBackdropIntensity.value = String(view.params.backdrop_intensity);
-    el.pBackdropDirection.value = view.params.backdrop_direction;
-    el.pLyricSize.value = String(view.params.lyric_size);
-    el.pLyricWeight.value = view.params.lyric_weight;
-    setLyricColor(view.params.lyric_color);
-    el.pLyricAlign.value = view.params.lyric_align;
-    el.pLyricLineHeight.value = String(view.params.lyric_line_height);
-    el.pLyricLines.value = String(view.params.lyric_lines);
-    el.pLyricGap.value = String(view.params.lyric_gap);
-    el.pUnderline.value = view.params.underline;
-    el.pFps.value = String(view.fps);
-    syncFormatUi();
-    syncArtworkUi();
+    fillParams(view.params, view.fps);
 
     el.scrub.max = String(view.duration_ms);
     el.scrub.disabled = false;
@@ -575,6 +589,7 @@ el.pick.addEventListener("click", async () => {
     el.to.value = (view.duration_ms / 1000).toFixed(1);
 
     el.play.disabled = false;
+    el.reset.disabled = false;
     el.export.disabled = !view.has_lyrics || !ffmpegOk;
 
     // Fuente de audio de la previsualización.
@@ -796,6 +811,7 @@ el.export.addEventListener("click", async () => {
   stopPlayback();
   exporting = true;
   el.pick.disabled = true;
+  el.reset.disabled = true;
   el.export.disabled = true;
   el.cancel.classList.remove("hidden");
   el.open.classList.add("hidden");
@@ -836,6 +852,7 @@ el.export.addEventListener("click", async () => {
   } finally {
     exporting = false;
     el.pick.disabled = false;
+    el.reset.disabled = !project;
     el.export.disabled = !project || !project.has_lyrics || !ffmpegOk;
     el.cancel.classList.add("hidden");
   }
@@ -1155,6 +1172,72 @@ logoHandle?.addEventListener("pointerup", async (event) => {
 
 window.addEventListener("resize", () => {
   if (adjustingLogo) placeHandle();
+});
+
+// --- valores por defecto ----------------------------------------------------
+
+el.reset.addEventListener("click", async () => {
+  if (!project || exporting) return;
+
+  const message =
+    "Se reinician el estilo y tamaño de la letra, la tipografía, los colores, " +
+    "el fondo, la ficha, la portada, el encuadre, los fps y la posición del " +
+    "logo de esta plantilla. Los datos de la ficha vuelven a los del archivo " +
+    "de audio.\n\n" +
+    "Se conservan la canción, la letra, el formato y la plantilla elegida.\n\n" +
+    "Esta acción sobrescribe los ajustes guardados de esta canción.";
+  let confirmed = false;
+  try {
+    confirmed = await confirmDialog(message, {
+      title: "Volver a los valores por defecto",
+      kind: "warning",
+      okLabel: "Restablecer",
+      cancelLabel: "Cancelar",
+    });
+  } catch (e) {
+    setStatus(`No se pudo pedir confirmación: ${e}`, "error");
+    return;
+  }
+  if (!confirmed) return;
+
+  // Un autoguardado pendiente escribiría los valores viejos después del
+  // reinicio: primero se vacía, y el reinicio manda.
+  await flushSave();
+  if (saving !== null) {
+    window.clearTimeout(saving);
+    saving = null;
+  }
+  setStatus("Restableciendo valores…");
+
+  try {
+    const result = await invoke<ResetResult>("reset_project");
+    project.meta = result.meta;
+    project.params = result.params;
+    project.fps = result.fps;
+    project.wordmark = result.wordmark;
+    project.has_cover = result.has_cover;
+
+    fillMeta(result.meta);
+    fillParams(result.params, result.fps);
+
+    if (adjustingLogo) {
+      adjustingLogo = false;
+      logoHandle?.classList.add("hidden");
+      if (logoBtn) logoBtn.textContent = "Ajustar logo…";
+    }
+
+    await requestFrame(Number(el.scrub.value), true);
+    if (result.warnings.length > 0) {
+      setStatus(
+        `Valores restablecidos con avisos: ${result.warnings.join("; ")}`,
+        "info",
+      );
+    } else {
+      setStatus("Valores restablecidos.", "ok");
+    }
+  } catch (e) {
+    setStatus(`No se pudo restablecer: ${e}`, "error");
+  }
 });
 
 // Al cerrar la ventana no se pierde la última edición: si hay una escritura

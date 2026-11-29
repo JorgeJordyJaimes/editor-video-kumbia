@@ -284,9 +284,39 @@ struct RegionBox {
     h: f32,
 }
 
+fn wordmark_box(template: &Template) -> RegionBox {
+    template
+        .region("wordmark")
+        .copied()
+        .map(|r| RegionBox {
+            x: r.x,
+            y: r.y,
+            w: r.w,
+            h: r.h,
+        })
+        .unwrap_or(RegionBox {
+            x: 0.0,
+            y: 0.0,
+            w: 0.0,
+            h: 0.0,
+        })
+}
+
 /// Resultado de aplicar parámetros: región del logo y avisos no fatales.
 #[derive(Serialize)]
 struct ApplyResult {
+    wordmark: RegionBox,
+    warnings: Vec<String>,
+}
+
+/// Resultado de volver una canción a sus valores por defecto.
+#[derive(Serialize)]
+struct ResetResult {
+    meta: Meta,
+    params: Params,
+    fps: u32,
+    /// Si tras el reinicio hay una portada disponible (la del audio).
+    has_cover: bool,
     wordmark: RegionBox,
     warnings: Vec<String>,
 }
@@ -537,14 +567,7 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             params.backdrop_palette.as_str(),
             "Fondo",
             &[
-                "auto",
-                "violeta",
-                "azul",
-                "rojo",
-                "naranja",
-                "verde",
-                "neutro",
-                "manual",
+                "auto", "violeta", "azul", "rojo", "naranja", "verde", "neutro", "manual",
             ][..],
         ),
         (
@@ -633,9 +656,21 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
     // Los colores no son una lista cerrada: se validan al renderizar. El tipo
     // `choice` sin opciones solo documenta que la ventana los elige.
     for (key, value, label) in [
-        ("backdrop_color", params.backdrop_color.as_str(), "Color del fondo"),
-        ("backdrop_glow", params.backdrop_glow.as_str(), "Color del resplandor"),
-        ("lyric_color", params.lyric_color.as_str(), "Color de la letra"),
+        (
+            "backdrop_color",
+            params.backdrop_color.as_str(),
+            "Color del fondo",
+        ),
+        (
+            "backdrop_glow",
+            params.backdrop_glow.as_str(),
+            "Color del resplandor",
+        ),
+        (
+            "lyric_color",
+            params.lyric_color.as_str(),
+            "Color de la letra",
+        ),
     ] {
         template.params.insert(
             key.to_string(),
@@ -662,6 +697,114 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             label: "Tipografía".into(),
         },
     );
+}
+
+/// Parámetros de fábrica para una plantilla y un formato.
+///
+/// Conserva el diseño elegido y vuelve cada ajuste al valor declarado por su
+/// manifiesto; los que el manifiesto no declara caen a [`Params::default`].
+/// La portada elegida a mano, el encuadre y el fps también vuelven al inicio.
+fn default_params_for(template: &Template, format: &str) -> Params {
+    let mut params = Params {
+        format: format.to_string(),
+        template: Some(template.id.clone()),
+        ..Params::default()
+    };
+
+    let text = |key: &str| {
+        template
+            .param_default(key)
+            .and_then(|value| value.as_str())
+            .map(str::to_string)
+    };
+    if let Some(value) = text("ficha") {
+        params.ficha = value;
+    }
+    if let Some(value) = text("font") {
+        params.font = value;
+    }
+    if let Some(value) = text("lyric_style") {
+        params.lyric_style = value;
+    }
+    if let Some(value) = text("palette") {
+        params.palette = value;
+    }
+    if let Some(value) = text("underline") {
+        params.underline = value;
+    }
+    if let Some(value) = text("highlight") {
+        params.highlight = value;
+    }
+    if let Some(value) = text("backdrop_palette") {
+        params.backdrop_palette = value;
+    }
+    if let Some(value) = text("backdrop_color") {
+        params.backdrop_color = value;
+    }
+    if let Some(value) = text("backdrop_glow") {
+        params.backdrop_glow = value;
+    }
+    if let Some(value) = text("backdrop_direction") {
+        params.backdrop_direction = value;
+    }
+    if let Some(value) = text("lyric_weight") {
+        params.lyric_weight = value;
+    }
+    if let Some(value) = text("lyric_color") {
+        params.lyric_color = value;
+    }
+    if let Some(value) = text("lyric_align") {
+        params.lyric_align = value;
+    }
+
+    let number = |key: &str| {
+        template
+            .param_default(key)
+            .and_then(serde_json::Value::as_f64)
+    };
+    if let Some(value) = number("backdrop_intensity") {
+        params.backdrop_intensity = value as f32;
+    }
+    if let Some(value) = number("lyric_size") {
+        params.lyric_size = value as f32;
+    }
+    if let Some(value) = number("lyric_line_height") {
+        params.lyric_line_height = value as f32;
+    }
+    if let Some(value) = number("lyric_gap") {
+        params.lyric_gap = value as f32;
+    }
+    if let Some(value) = template
+        .param_default("lyric_lines")
+        .and_then(serde_json::Value::as_u64)
+    {
+        params.lyric_lines = value.clamp(1, 3) as u32;
+    }
+
+    // Portada, encuadre y fps: los valores de la primera apertura.
+    params.artwork_path = None;
+    params.artwork_focus_x = default_half();
+    params.artwork_focus_y = default_half();
+    params.artwork_zoom = default_one();
+    params.artwork_h_focus_x = None;
+    params.artwork_h_focus_y = None;
+    params.artwork_h_zoom = None;
+    params
+}
+
+/// Escribe el sidecar del proyecto de forma atómica.
+fn write_project(audio: &str, meta: &Meta, params: &Params, fps: u32) -> Result<(), String> {
+    let file = ProjectFile {
+        schema: 1,
+        meta: meta.clone(),
+        params: params.clone(),
+        fps,
+    };
+    let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
+    let target = project_path(audio);
+    let tmp = target.with_extension("json.tmp");
+    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &target).map_err(|e| e.to_string())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -697,7 +840,11 @@ fn build_preview(
     .with_options(look.ficha, look.breathe)
     .with_look(look.look)
     .with_wipe(look.wipe)
-    .with_artwork_framing(look.artwork_focus_x, look.artwork_focus_y, look.artwork_zoom)
+    .with_artwork_framing(
+        look.artwork_focus_x,
+        look.artwork_focus_y,
+        look.artwork_zoom,
+    )
     .with_gradient(look.gradient.clone())
     .with_lyric_layout(look.lyric_layout.clone())
     .with_media(meta, artwork);
@@ -952,17 +1099,7 @@ async fn apply_params(
         session.meta = meta.clone();
         session.fps = fps;
 
-        let file = ProjectFile {
-            schema: 1,
-            meta,
-            params,
-            fps,
-        };
-        let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
-        let target = project_path(&session.audio);
-        let tmp = target.with_extension("json.tmp");
-        std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
-        std::fs::rename(&tmp, &target).map_err(|e| e.to_string())?;
+        write_project(&session.audio, &meta, &params, fps)?;
 
         // La ventana necesita la región resuelta para colocar el recuadro del
         // logo: si cambia el formato o la plantilla, no puede seguir usando la
@@ -989,6 +1126,68 @@ async fn apply_params(
     })
     .await
     .map_err(|e| format!("no se pudieron aplicar los parámetros: {e}"))?
+}
+
+/// Vuelve la canción abierta a los valores por defecto de su plantilla.
+///
+/// Conserva canción, letra, formato y diseño; reinicia estilos, ficha, portada,
+/// encuadre, fps y la posición manual del logo de esa plantilla. Los metadatos
+/// vuelven a los tags del audio.
+#[tauri::command]
+async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String> {
+    if state.exporting.load(Ordering::Acquire) {
+        return Err("no se puede restablecer mientras se exporta".into());
+    }
+
+    let session_lock = Arc::clone(&state.session);
+    tauri::async_runtime::spawn_blocking(move || -> Result<ResetResult, String> {
+        let mut slot = lock_session(&session_lock)?;
+        let session = slot.as_mut().ok_or("no hay canción abierta")?;
+
+        let format = session.params.format.clone();
+        let template_id = resolve_template_id(&session.params).to_string();
+
+        // El logo movido es global por plantilla: se borra solo el de esta, para
+        // que el reinicio de una canción no altere diseños que no se están viendo.
+        let mut saved_positions = overrides::load();
+        if saved_positions.remove(&template_id).is_some() {
+            overrides::save(&saved_positions)
+                .map_err(|e| format!("no se pudo restablecer el logo: {e}"))?;
+        }
+
+        let params = default_params_for(&session.template, &format);
+        let meta = session.info.meta();
+        let (artwork, artwork_warning) = resolve_artwork(None, session.info.artwork.as_deref());
+        let template = parse_template(&params)?;
+
+        session.template = template;
+        session.artwork = artwork;
+        session.params = params.clone();
+        session.meta = meta.clone();
+        session.fps = 30;
+        session.preview = build_preview(
+            &session.doc,
+            &session.template,
+            &session.info,
+            session.artwork.as_deref(),
+            &session.peaks,
+            &params,
+            &meta,
+            session.preview_width,
+        )?;
+        write_project(&session.audio, &meta, &params, 30)?;
+
+        Ok(ResetResult {
+            meta,
+            params,
+            fps: 30,
+            has_cover: session.artwork.is_some(),
+            wordmark: wordmark_box(&session.template),
+            warnings: artwork_warning.into_iter().collect(),
+        })
+    })
+    .await
+    .map_err(|e| format!("no se pudieron restablecer los valores: {e}"))?
 }
 
 #[tauri::command]
@@ -1140,6 +1339,7 @@ pub fn run() {
             preview_frame,
             preview_wordmark,
             apply_params,
+            reset_project,
             export_clip,
             cancel_export,
             list_templates,
@@ -1176,6 +1376,45 @@ mod tests {
                 t.id
             );
         }
+    }
+
+    #[test]
+    fn restablecer_usa_los_defaults_de_la_plantilla_y_conserva_el_diseno() {
+        let lyrics = kumbia_render::embedded_template("LYRICS_H_DER").unwrap();
+        let params = default_params_for(&lyrics, "landscape");
+        assert_eq!(params.format, "landscape");
+        assert_eq!(params.template.as_deref(), Some("LYRICS_H_DER"));
+        assert_eq!(params.font, "righteous");
+        assert_eq!(params.lyric_style, "solid");
+        assert_eq!(params.palette, "cine");
+        assert_eq!(params.underline, "none");
+        assert_eq!(params.ficha, "full");
+        assert_eq!(params.lyric_size, 1.0);
+        assert_eq!(params.lyric_lines, 3);
+        assert_eq!(params.artwork_path, None);
+        assert!(params.artwork_h_focus_x.is_none());
+
+        let vertical = kumbia_render::embedded_template("T3").unwrap();
+        let params = default_params_for(&vertical, "vertical");
+        assert_eq!(params.format, "vertical");
+        assert_eq!(params.template.as_deref(), Some("T3"));
+    }
+
+    #[test]
+    fn restablecer_sin_defaults_del_manifiesto_cae_a_los_de_la_app() {
+        let t1 = kumbia_render::embedded_template("T1").unwrap();
+        let params = default_params_for(&t1, "landscape");
+        assert_eq!(params.font, "lilita_one");
+        assert_eq!(params.lyric_style, "gradient");
+        assert_eq!(params.palette, "chicha");
+        assert_eq!(params.underline, "brush");
+        assert_eq!(params.highlight, "wipe");
+        assert_eq!(params.backdrop_palette, "auto");
+        assert_eq!(params.lyric_align, "center");
+        assert_eq!(params.lyric_lines, 3);
+        assert_eq!(params.artwork_focus_x, 0.5);
+        assert_eq!(params.artwork_focus_y, 0.5);
+        assert_eq!(params.artwork_zoom, 1.0);
     }
 
     #[test]
@@ -1342,8 +1581,7 @@ mod tests {
     fn la_portada_elegida_gana_y_si_falta_cae_a_la_embebida() {
         let path = std::env::temp_dir().join(format!("kumbia-cover-{}.png", std::process::id()));
         std::fs::write(&path, [1u8, 2, 3, 4]).unwrap();
-        let (artwork, warning) =
-            resolve_artwork(path.to_str(), Some(&[9u8, 9, 9]));
+        let (artwork, warning) = resolve_artwork(path.to_str(), Some(&[9u8, 9, 9]));
         assert_eq!(artwork, Some(vec![1, 2, 3, 4]));
         assert!(warning.is_none());
 

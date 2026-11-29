@@ -66,6 +66,13 @@ body {
   white-space: nowrap;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .banner {
   flex: none;
   margin: 10px 22px 0;

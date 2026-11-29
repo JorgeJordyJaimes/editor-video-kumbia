@@ -14,7 +14,7 @@
 7. **Exportar…** — diálogo de guardado; barra de progreso real y botón de cancelar.
 8. **Abrir video** — abre el MP4 con el reproductor del sistema.
 
-El flujo mínimo no exige tocar nada más: abrir, elegir plantilla y exportar. Los pasos 3 a 6 son ajustes opcionales.
+El flujo mínimo no exige tocar nada más: abrir, elegir plantilla y exportar. Los pasos 3 a 6 son ajustes opcionales. Si un ajuste se descontrola, **Restablecer valores…** vuelve todo al inicio con una confirmación previa.
 
 ## Zonas de la ventana
 
@@ -26,6 +26,7 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 |---|---|
 | Título de la app | — |
 | Nombre del archivo cargado | texto truncado con elipsis |
+| **Restablecer valores…** | pide confirmación; devuelve estilo, tipografía, colores, fondo, ficha, portada, encuadre, fps y logo de esta plantilla a sus valores de fábrica. Conserva canción, letra, formato y diseño; la ficha vuelve a los tags |
 | **Elegir canción…** | diálogo nativo, filtros MP3/FLAC/M4A/WAV |
 
 ### Escenario (columna izquierda)
@@ -86,7 +87,7 @@ El renderizador sigue partiendo solo las líneas que no entran, con la misma reg
 
 - Gestión de plantillas: las 12 viajan dentro del binario y son de solo lectura.
 - Edición de tiempos de la letra: el LRC se edita en KumbiaTag.
-- Deshacer el movimiento del logo.
+- Deshacer paso a paso: **Restablecer valores…** es un reinicio total, no hay historial de cambios.
 - Mover o escalar la portada a mano **en las horizontales chicha** (las Lyrics horizontales sí lo permiten; ver [05 · Deuda](../producto/05-deuda-tecnica.md)).
 - Reproducción de video pregrabado: la previsualización compone cada fotograma al vuelo.
 

@@ -46,6 +46,7 @@ Detalles que no están en el flujo principal:
 
 - **Volumen:** deslizador junto a la posición y botón de silencio.
 - **Ajustar logo:** arrastrar el logo sobre la previsualización. El recuadro usa la región de la plantilla activa, también en vertical. El ajuste es **global para la plantilla**: queda guardado para todas las canciones que la usen.
+- **Volver a los valores por defecto:** el botón **Restablecer valores…** de la barra superior pide confirmación y devuelve estilo, tipografía, colores, fondo, ficha, portada, encuadre, fps y la posición del logo de la plantilla actual a sus valores de fábrica. Conserva la canción, la letra, el formato y el diseño elegido; la ficha vuelve a los datos del archivo de audio. Después del reinicio, la canción queda guardada con esos valores.
 - **Usar este segundo:** visible en vertical; toma el instante actual del reproductor como inicio del clip.
 - **Portada:** «Elegir imagen…» reemplaza la del audio; «Usar la del audio» vuelve a la original. El encuadre horizontal, vertical y el zoom aparecen cuando la plantilla lo permite: en vertical y en las Lyrics horizontales. **El encuadre es independiente por formato:** el 16:9 y el 9:16 guardan su propio punto focal y zoom.
 - **Resaltado:** «Barrido progresivo» (por defecto) o «Completo» para que toda la línea cambie a la vez.
@@ -57,7 +58,7 @@ Detalles que no están en el flujo principal:
 - La ficha y los parámetros se guardan solos en **`<audio>.kumbia.json`**, al lado del archivo de música.
 - **El audio y sus etiquetas nunca se tocan.**
 - Si borras el `.kumbia.json`, la próxima apertura vuelve a leer todo de los tags.
-- La posición del logo se guarda aparte, en `%APPDATA%\EditorVideoKumbia\plantillas.json`.
+- La posición del logo se guarda aparte, en `%APPDATA%\EditorVideoKumbia\plantillas.json`. **Restablecer valores…** borra la posición manual de la plantilla actual; las demás plantillas conservan la suya.
 
 Detalle en [13 · Modelo de datos](../especificacion/13-modelo-de-datos.md).
 
