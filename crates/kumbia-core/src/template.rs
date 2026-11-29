@@ -218,6 +218,18 @@ pub struct Template {
     pub sticker: bool,
 }
 
+/// Regiones de contenido que la marca de esquina no puede tapar.
+///
+/// El logo es un adorno; la ficha, la letra, el título y la barra son el dato.
+/// «Cada dato aparece una sola vez por cuadro» también significa que ningún
+/// dato puede quedar debajo del logo.
+const WORDMARK_EXCLUSIONS: &[&str] = &["ficha", "lyric", "title", "progress"];
+
+/// Indica si dos rectángulos comparten área (tocarse por el borde no cuenta).
+fn overlaps(a: &Region, b: &Region) -> bool {
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
 impl Template {
     /// Devuelve una región por nombre.
     pub fn region(&self, name: &str) -> Option<&Region> {
@@ -235,6 +247,12 @@ impl Template {
         if self.format.width == 0 || self.format.height == 0 || self.format.fps.is_empty() {
             return Err(TemplateError::InvalidFormat);
         }
+        // Las tasas declaradas deben ser honestas: el resto del motor acota a
+        // 1..=240 y un manifiesto que prometa más está mintiendo sobre lo que
+        // soporta.
+        if !self.format.fps.iter().all(|f| (1..=240).contains(f)) {
+            return Err(TemplateError::InvalidFormat);
+        }
         for (name, region) in &self.regions {
             if !region.is_valid() {
                 return Err(TemplateError::InvalidRegion(name.clone()));
@@ -242,6 +260,31 @@ impl Template {
         }
         if self.region("lyric").is_none() {
             return Err(TemplateError::MissingRegion("lyric".into()));
+        }
+
+        // La marca de esquina no puede tapar datos ni la barra.
+        if let Some(mark) = self.region("wordmark") {
+            for name in WORDMARK_EXCLUSIONS {
+                if let Some(region) = self.region(name) {
+                    if overlaps(mark, region) {
+                        return Err(TemplateError::RegionOverlap(
+                            "wordmark".into(),
+                            (*name).into(),
+                        ));
+                    }
+                }
+            }
+            // Y debe caber entera en la zona que ninguna interfaz del
+            // reproductor tapa (botones de Shorts, overscan de TV).
+            let safe = &self.safe_area;
+            let eps = 1e-4;
+            if mark.x < safe.left - eps
+                || mark.y < safe.top - eps
+                || mark.x + mark.w > 1.0 - safe.right + eps
+                || mark.y + mark.h > 1.0 - safe.bottom + eps
+            {
+                return Err(TemplateError::UnsafeRegion("wordmark".into()));
+            }
         }
         Ok(())
     }
@@ -265,6 +308,10 @@ pub enum TemplateError {
     InvalidRegion(String),
     #[error("falta la región obligatoria «{0}»")]
     MissingRegion(String),
+    #[error("las regiones «{0}» y «{1}» se solapan: la marca no puede tapar datos")]
+    RegionOverlap(String, String),
+    #[error("la región «{0}» invade la zona segura declarada por la propia plantilla")]
+    UnsafeRegion(String),
 }
 
 #[cfg(test)]
@@ -346,6 +393,92 @@ mod tests {
             t.validate(),
             Err(TemplateError::InvalidRegion("wordmark".into()))
         );
+    }
+
+    #[test]
+    fn el_logo_no_puede_tapar_la_ficha() {
+        // La ficha ocupa la parte superior y el logo cae encima de su primera
+        // fila: un dato tapado, aunque el manifiesto «parezca» razonable.
+        let mut t = manifest();
+        t.regions.insert(
+            "ficha".into(),
+            Region {
+                x: 0.12,
+                y: 0.09,
+                w: 0.76,
+                h: 0.16,
+            },
+        );
+        t.regions.insert(
+            "wordmark".into(),
+            Region {
+                x: 0.81,
+                y: 0.04,
+                w: 0.14,
+                h: 0.11,
+            },
+        );
+        assert_eq!(
+            t.validate(),
+            Err(TemplateError::RegionOverlap(
+                "wordmark".into(),
+                "ficha".into()
+            ))
+        );
+    }
+
+    #[test]
+    fn tocarse_por_el_borde_no_es_solape() {
+        let mut t = manifest();
+        t.regions.insert(
+            "ficha".into(),
+            Region {
+                x: 0.19,
+                y: 0.09,
+                w: 0.62,
+                h: 0.16,
+            },
+        );
+        t.regions.insert(
+            "wordmark".into(),
+            Region {
+                x: 0.81,
+                y: 0.04,
+                w: 0.14,
+                h: 0.11,
+            },
+        );
+        assert!(t.validate().is_ok());
+    }
+
+    #[test]
+    fn el_logo_no_puede_vivir_en_la_zona_insegura() {
+        // Zona segura de Shorts: 10 % a la derecha. Un logo que la invada queda
+        // debajo de los botones del reproductor.
+        let mut t = manifest();
+        t.format.width = 1080;
+        t.format.height = 1920;
+        t.safe_area = SafeArea::shorts();
+        t.regions.insert(
+            "wordmark".into(),
+            Region {
+                x: 0.87,
+                y: 0.045,
+                w: 0.092,
+                h: 0.06,
+            },
+        );
+        assert_eq!(
+            t.validate(),
+            Err(TemplateError::UnsafeRegion("wordmark".into()))
+        );
+    }
+
+    #[test]
+    fn un_fps_declarado_imposible_falla() {
+        let mut t = manifest();
+        t.format.fps = vec![30, 4_000_000_000];
+        assert_eq!(t.validate(), Err(TemplateError::InvalidFormat));
     }
 
     #[test]
