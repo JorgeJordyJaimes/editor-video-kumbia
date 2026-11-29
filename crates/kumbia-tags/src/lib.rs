@@ -5,9 +5,9 @@
 //!
 //! - Se lee del campo estándar: `USLT` en MP3, `LYRICS` en FLAC, `©lyr` en MP4.
 //!   `SYLT` es solo copia: nunca la única fuente.
-//! - Se busca por **nombre de clave que contenga "lyric"**, porque cada
-//!   contenedor lo expone distinto y no vale la pena atarse a un enum que
-//!   cambia entre versiones de la biblioteca.
+//! - `lofty` mapea esos tres campos al mismo [`ItemKey::Lyrics`], así que la
+//!   búsqueda es por clave exacta: un ítem de otro nombre jamás se lee como
+//!   letra por accidente.
 //! - La escritura será atómica (temporal + renombrar) y con respaldo previo.
 //!
 //! Hoy la escritura todavía no está implementada: leer es lo que necesita el
@@ -198,15 +198,17 @@ fn find_lyrics(tag: &Tag) -> Option<String> {
 /// Lee el BPM del tag.
 ///
 /// `lofty` lo expone como entero o como texto según el contenedor, así que se
-/// prueban ambas formas y se acepta `104` o `104.0`.
+/// prueban ambas formas y se acepta `104` o `104.0`. Un frame **binario** se
+/// descarta: formatear su `Debug` y barrer los dígitos podía fabricar un BPM
+/// (p. ej. el byte `104` → "104") desde basura de un tag malformado, y ese
+/// número falso gobierna el latido de la nota.
 fn find_bpm(tag: &Tag) -> Option<u32> {
     for item in tag.items() {
         if *item.key() != ItemKey::IntegerBpm {
             continue;
         }
-        let raw = match item.value() {
-            ItemValue::Text(text) => text.clone(),
-            other => format!("{other:?}"),
+        let ItemValue::Text(raw) = item.value() else {
+            continue;
         };
         let digits: String = raw
             .chars()
@@ -223,14 +225,16 @@ fn find_bpm(tag: &Tag) -> Option<u32> {
 }
 
 /// Lee el año de `TYER` o de la fecha de grabación (`TDRC`).
+///
+/// Igual que el BPM: un frame binario se descarta en vez de fabricar un año
+/// a partir de sus bytes.
 fn find_year(tag: &Tag) -> Option<i32> {
     for item in tag.items() {
         if *item.key() != ItemKey::Year && *item.key() != ItemKey::RecordingDate {
             continue;
         }
-        let raw = match item.value() {
-            ItemValue::Text(text) => text.clone(),
-            other => format!("{other:?}"),
+        let ItemValue::Text(raw) = item.value() else {
+            continue;
         };
         let digits: String = raw
             .chars()
