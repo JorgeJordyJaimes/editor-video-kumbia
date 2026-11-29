@@ -62,6 +62,7 @@ type ClipSummary = {
   elapsed_s: number;
   fps: number;
   size_bytes: number;
+  warnings: string[];
 };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -537,7 +538,11 @@ el.export.addEventListener("click", async () => {
     const detail =
       `${clip.frames} fotogramas en ${clip.elapsed_s.toFixed(1)} s ` +
       `(${clip.fps.toFixed(0)} fps), ${kb(clip.size_bytes)}.`;
-    if (truncated) {
+    if (clip.warnings.length > 0) {
+      // El video salió, pero sin algo (portada, onda, una línea): el
+      // usuario decide si publicarlo así o arreglar la causa.
+      setStatus(`Listo con avisos: ${clip.warnings.join("; ")}`, "info");
+    } else if (truncated) {
       setStatus(
         `Listo, pero el audio termina antes: ${detail} — se pidieron ${clip.frames_expected}.`,
         "info",

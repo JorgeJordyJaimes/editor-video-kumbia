@@ -464,38 +464,160 @@ Todos arreglos de pocas líneas, ninguno cosmético:
     es válido con 3,04 s — antes este caso reportaba «900 fotogramas, éxito»
     con estadísticas falsas.
 
-### 15.11 Deuda que queda (recomendada, no ejecutada)
+### 15.11 Deuda que queda tras la ronda 2
 
-Lo que la auditoría encontró y **esta ronda no toca**, en orden de valor:
+Lo que sigue vivo, en orden de valor:
 
-1. **Solapes de plantillas verificados en manifiesto** (T2 y T5_SPLIT: wordmark
-   dentro de la caja de ficha; T3_ASIMETRICA: logo en su propia zona insegura).
-   Requiere decisión visual en fotograma real, no solo geometría.
-2. **`safe_area`, `checksum` y `format.fps` declarados sin enforcement**:
-   contratos de papel en los manifiestos. O se hacen cumplir (test del
-   catálogo) o se eliminan.
-3. **WYSIWYG roto entre puertas:** `kumbia preview` no usa los
-   `param_default` del manifiesto (ya diverge de `kumbia render` sin tocar
-   nada) y el CLI ignora `plantillas.json` (mismo proyecto, dos videos según
-   la puerta; rompe NFR-08).
-4. **Errores silenciados en el compositor:** la cadena de `.ok()?` en
-   `renderer.rs` puede evaporar una portada o una estrofa entera sin rastro;
-   la onda tragada (`pipeline.rs`) produce videos sin barra sin aviso.
-5. **Estrategia de pánico:** sigue sin haber recuperación si algo paniquea
-   dentro del lock (mutex envenenado en debug, abort del proceso en release).
-   La validación en el borde IPC de esta ronda cerró las entradas conocidas,
-   pero falta la red de seguridad.
-6. **Docs desactualizadas:** `uso.md` dice «solo dos plantillas» (son 14) y no
-   conoce «Revisar letra», «Ajustar logo» ni el volumen; el help del CLI y
-   `diseno-tecnico.md` (aac 256k vs 192k real) también desalineados.
-7. **Desbordes de layout en el compositor:** la línea «siguiente» partida en
-   dos puede pisar el logo; la ficha recorta texto largo a mitad de palabra
-   en vez de encogerlo.
-8. **Fuentes `system:`** frente a NFR-08 (mismo proyecto ≠ mismo video entre
-   máquinas): documentar la excepción o acotar el selector.
-9. **EQ-C01 sin medir:** la única máquina que define el presupuesto (NFR-03)
+1. **La ficha recorta texto largo a mitad de palabra** en vez de encogerlo o
+   elipsarlo: es el único bloque de texto sin ajuste automático.
+2. **Fuentes `system:`** frente a NFR-08 (mismo proyecto ≠ mismo video entre
+   máquinas): documentar la excepción o acotar el selector a las empaquetadas.
+3. **`build_title` solo controla el ancho**, no la altura: desborde latente
+   para una plantilla futura con región de título alta.
+4. **Normalización de la onda por pico global**: un click del ripeo aplana el
+   resto de la onda al 10–20 %. Presentación, no corrección.
+5. **Superficie Tauri sobrante**: `opener:default` sin acotar,
+   `withGlobalTauri: true`, `**/*.mp4` en el scope de assets.
+6. **`system_check` y `set_wordmark` siguen síncronos** (spawn de proceso y
+   disco en el hilo principal; notable con antivirus).
+7. **La cancelación se atiende cada 24 fotogramas** (~0,8 s de latencia);
+   matar el proceso ya la acortó al final, pero el chequeo sigue granulado.
+8. **EQ-C01 sin medir**: la única máquina que define el presupuesto (NFR-03)
    sigue sin un solo dato.
+9. **Estrategia de pánico en release** (`panic = "abort"`): la validación en
+   el borde IPC cerró las entradas conocidas y el candado ya se recupera del
+   envenenamiento, pero no hay red de seguridad general (`catch_unwind` no
+   aplica con abort; cambiar la política de pánico es decisión de diseño).
 
 **No recomendado y no hecho** (ya decidido con razón): paralelizar el render
 (medido, sobra holgura), deriva del fondo (descartada), rockola/mix/Whisper
 (fases 2–4), escritura de tags (diseñada, pendiente de fase).
+
+### 15.12 Bitácora de la ronda 2 — 2026-11-28
+
+> Segunda tanda, sobre la deuda de §15.11. Mismo formato: antes / ahora / por qué.
+
+#### Plantillas: la geometría ahora se hace cumplir
+
+- **Antes:** `Template::validate` solo comprobaba que las regiones cupieran en
+  el cuadro. El logo podía vivir **encima** de la ficha, la letra, el título o
+  la barra; la zona segura declarada por la propia plantilla no la respetaba
+  nadie; un manifiesto podía declarar `fps: 4000000000`. El test del catálogo
+  validaba las 14 con esas reglas laxas y pasaba.
+- **Ahora:** el validador rechaza solapes de `wordmark` con
+  ficha/letra/título/barra, exige el logo dentro de la zona segura y las tasas
+  dentro de 1..=240. Corrige también la geometría real:
+  - **T2:** la ficha se estrechó (`w 0.62` centrada) para dejar la columna del
+    logo libre — el cartel sigue centrado y el logo en su esquina.
+  - **T5_SPLIT:** la ficha del panel derecho termina en `x 0.875`, antes de la
+    columna del logo.
+  - **T3_ASIMETRICA:** la franja de portada se acorta (`w 0.76`) y el logo
+    baja a `x 0.80–0.89`: entero dentro de la zona que los botones de Shorts
+    no tapan (antes llegaba hasta `x 0.962`).
+  - **T3, T3_EDITORIAL, T3_SPLIT:** el logo arrancaba 5 milipuntos dentro de
+    la banda de letra — justo el lugar donde la línea «siguiente» partida en
+    dos se pintaba encima. Baja a `y 0.79`, limpio y dentro de la zona segura.
+- **Por qué:** «cada dato aparece una sola vez por cuadro» es la regla nº 1
+  del proyecto; hoy la geometrica la garantiza, no la buena voluntad del
+  manifiesto. Que el test del catálogo audite las 14 con las reglas nuevas
+  significa que **ninguna plantilla futura puede reincidir sin romper CI**.
+- **Decisión registrada sobre `checksum`:** queda reservado para la fase 2
+  (plantillas compartibles en carpetas). Mientras las plantillas viajan
+  compiladas en el binario, el binario es la fuente de integridad y un
+  checksum declarado a mano no protege nada.
+
+#### El compositor ya no se calla las capas perdidas
+
+- **Antes:** la cadena de `.ok()?` en `renderer.rs` podía evaporar la portada,
+  la ficha, el título, una estrofa entera o la onda de la barra sin que ni la
+  preview ni el export dijeran nada. El contrato «lo que ves es lo que sale»
+  descansaba en que nada fallara nunca.
+- **Ahora:** el renderer acumula degradaciones (máx. 8, sin repetir):
+  portada sin decodificar, ficha/título/nota/etiqueta sin rasterizar, línea
+  de letra sin dibujar, fondo ambiental caído, tiempos de barra perdidos, onda
+  sin analizar. La exportación las devuelve en `RenderStats.warnings`; la
+  ventana muestra «Listo con avisos: …» y la CLI imprime `aviso: …`.
+- **Por qué:** un video «exitoso» pero sin una estrofa, publicado sin que
+  nadie sepa, es peor que un error. Reportar la degradación le devuelve al
+  usuario la decisión de arreglar la causa.
+
+#### Desbordes del stack de letra
+
+- **Antes:** la línea «siguiente» partida en dos renglones se pintaba aunque
+  no cupiera — en T3 caía ~81 px sobre el logo del canal; la «anterior» partida
+  se metía unos 20 px dentro de la activa.
+- **Ahora:** ambas se omiten (con aviso) cuando no caben en su lugar. Con las
+  regiones corregidas arriba, el caso normal sigue mostrándolas.
+- **Por qué:** ningún elemento se dibuja fuera de su región; la marca del canal
+  no vuelve a quedar debajo de la letra.
+
+#### WYSIWYG de verdad entre las puertas
+
+- **Antes:** `kumbia preview` resolvía ficha/estilo/tipografía por su cuenta
+  (Lilita One fija, ficha completa, portada con respiración siempre) mientras
+  `kumbia render` leía los `param_default` del manifiesto. Ya divergían sin
+  tocar nada: el comando creado justamente para auditar plantillas mostraba
+  otra cosa. Y la posición del logo ajustada a mano en la ventana (vive en
+  `%APPDATA%`) no existía para la CLI: mismo proyecto, dos videos distintos
+  según la puerta (rompía NFR-08).
+- **Ahora:** `manifest_look()` es el único punto de decisión de
+  ficha/portada/estilo/paleta/subrayado/tipografía, y lo usan `render` y
+  `preview`. La posición del logo vive en `kumbia_render::overrides`, leída
+  por la ventana **y** la CLI. El test de ese módulo usa una carpeta aislada:
+  el `plantillas.json` real del usuario no se toca ni por accidente.
+- **Por qué:** dos formas de resolver lo mismo son dos formas de contradecirse.
+  La A/B entre CLI y ventana solo vale si ambas ven el mismo proyecto.
+
+#### La CLI ya no traga errores de tipeo ni contratos rotos
+
+- **Antes:** `--from 2O` (o en vez de cero) renderizaba desde 0 **con éxito**;
+  `--fps 25` renderizaba aunque el manifiesto declarara `[30, 60]`; el help
+  mentía sobre los defaults de `--width/--height`.
+- **Ahora:** cada flag numérico valida y explica qué llegó; el fps se valida
+  contra lo que la plantilla declara; el help dice la verdad; `preview`
+  reporta la causa real cuando una plantilla no se puede leer.
+- **Por qué:** el objetivo declarado de la CLI es la automatización; una
+  automatización que produce un clip equivocado con exit 0 es peor que un
+  error.
+
+#### kumbia-tags: fin de los datos fabricados
+
+- **Antes:** un frame guardado como **binario** se formateaba con `Debug` y el
+  filtro de dígitos podía fabricar un BPM (el byte `104` → "104") o un año
+  desde basura de un tag malformado — un número falso que gobierna el latido
+  de la nota. El comentario del módulo describía además una búsqueda "por
+  nombre que contenga lyric" que no era la implementada.
+- **Ahora:** los frames binarios se descarten; solo se lee texto. El
+  comentario describe la búsqueda real (por `ItemKey::Lyrics` exacto).
+- **Por qué:** un dato documental fabricado es peor que un dato ausente: el
+  sistema entero está diseñado para tolerar lo que falta.
+
+#### El candado ya no muere con un pánico
+
+- **Antes:** un pánico dentro del `Mutex` de sesión envenenaba el candado y
+  todos los comandos posteriores devolvían `poisoned lock` hasta reiniciar.
+- **Ahora:** `lock_session` recupera el dato con `into_inner()`: el estado
+  quedó consistente hasta el instante del pánico y la app sigue viva.
+- **Por qué:** el envenenamiento protege contra *leer* estado inconsistente,
+  pero aquí el pánico ocurre antes de escribir; quedarse sin app entera por
+  precaución era el peor de los dos males.
+
+#### Documentación alineada con el código
+
+- `diseno-tecnico.md`: el audio real es `aac 192k`, no 256k.
+- `uso.md`: ya no dice «solo dos plantillas» (son 14), y documenta volumen,
+  «Ajustar logo…» y los parámetros de estilo/paleta/subrayado.
+
+#### Verificación de la ronda 2
+
+- `cargo test --workspace`: **99 pruebas** en verde (94 tras la ronda 1);
+  nuevas: solapes de logo, zona segura, fps imposible en manifiesto,
+  ida y vuelta del archivo de overrides.
+- `clippy -D warnings`, `fmt --check`, `tsc` + `vite build` limpios.
+- **Renders reales de las plantillas corregidas** (T2, T5_SPLIT y
+  T3_ASIMETRICA + preview de la vertical): 120/120 fotogramas cada uno;
+  ffprobe confirma 1920×1080 y 1080×1920 según formato, 4,000 s, y sin
+  avisos del compositor.
+- **Caminos de error del CLI:** `--from 2O` → «espera un número y llegó «2O»»
+  con exit 1; `--fps 25` → «la plantilla T1 no soporta 25 fps (declara
+  [30, 60])»; `--fps 60` renderiza normal.

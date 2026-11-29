@@ -36,10 +36,12 @@ Si lo ejecutas dentro de `apps/desktop` también funciona, pero **desde la raíz
 2. **Previsualizar y recorrer** — el botón de play (o la barra espaciadora) reproduce el audio sincronizado con el video, y el deslizador bajo el cuadro permite saltar a cualquier instante al instante.
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Lo que falte simplemente no se dibuja; no hay huecos ni rótulos vacíos.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
-5. **Ajustar parámetros** — nivel de ficha (en 16:9), si la portada respira, 30 o 60 fps.
+5. **Ajustar parámetros** — diseño (14 plantillas, filtradas por formato), nivel de ficha, si la portada respira, tipografía, estilo de letra, paleta, subrayado y 30 o 60 fps.
 6. **Elegir el fragmento** — *Desde* y *Hasta* (por defecto abarca todo el tema). Para un short, marca un fragmento de unos 30 segundos desde el coro.
 7. **Exportar…** — eliges dónde guardar. La barra muestra el avance real y hay botón de cancelar.
 8. **Abrir video** — reproduce el resultado con el reproductor del sistema.
+
+También hay dos ajustes de detalle: el **volumen** se controla junto al deslizador de posición, y **«Ajustar logo…»** permite arrastrar el logo del canal sobre la previsualización. Ese ajuste es global para la plantilla: queda guardado para todas las canciones que la usen.
 
 ## Qué se guarda y qué no
 
@@ -117,6 +119,6 @@ La previsualización es instantánea porque se compone a media resolución.
 
 ## Limitaciones conocidas
 
-- **Solo dos plantillas.** `T1` horizontal y `T3` vertical. `T2` (cartel) y las rockolas son fase 2.
+- **Sin gestión de plantillas en la interfaz.** Las 14 plantillas (7 en 16:9 y 7 en 9:16) viajan dentro del programa; retocarlas exige recompilar.
 - **Sin detección automática de letra.** Si el tag no tiene LRC, no hay video.
-- **Sin gestión de plantillas en la interfaz.** Las plantillas viajan dentro del programa.
+- **La app no escribe el LRC ni ningún tag del audio.** El corte de líneas largas se resuelve al renderizar, no en el archivo.

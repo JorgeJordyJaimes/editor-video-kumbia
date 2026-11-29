@@ -15,6 +15,7 @@ use tauri::{Emitter, State};
 
 use kumbia_core::lrc;
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
+use kumbia_render::overrides::{self, WordmarkPos};
 use kumbia_render::{FichaLevel, Renderer, Skin};
 use kumbia_tags::{AudioInfo, LyricsStore};
 
@@ -32,6 +33,22 @@ struct ExportGuard(Arc<AtomicBool>);
 impl Drop for ExportGuard {
     fn drop(&mut self) {
         self.0.store(false, Ordering::Release);
+    }
+}
+
+/// Bloquea el estado compartido, recuperándose si un pánico anterior lo
+/// envenenó.
+///
+/// Sin esto, un solo pánico dejaba **toda** la app inservible: cada comando
+/// devolvía `poisoned lock` hasta reiniciar. Con `into_inner` se recupera el
+/// dato, que es lo único que importa — el estado quedó consistente hasta el
+/// instante del pánico.
+fn lock_session(
+    session: &Arc<Mutex<Option<Session>>>,
+) -> Result<std::sync::MutexGuard<'_, Option<Session>>, String> {
+    match session.lock() {
+        Ok(guard) => Ok(guard),
+        Err(poisoned) => Ok(poisoned.into_inner()),
     }
 }
 
@@ -164,6 +181,8 @@ struct ClipSummary {
     elapsed_s: f64,
     fps: f64,
     size_bytes: u64,
+    /// Degradaciones del render: capas que no se pudieron dibujar.
+    warnings: Vec<String>,
 }
 
 #[derive(Clone, Serialize)]
@@ -229,30 +248,10 @@ fn resolve_template_id(params: &Params) -> &str {
 }
 
 /// Posición del logo que el usuario fijó a mano, en coordenadas 0–1.
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
-struct WordmarkPos {
-    x: f32,
-    y: f32,
-}
-
-/// Archivo donde viven los ajustes manuales de plantillas.
 ///
-/// Van aparte del proyecto porque son globales: si mueves el logo de una
-/// plantilla, queda movido para todas las canciones.
-fn overrides_path() -> std::path::PathBuf {
-    let base = std::env::var("APPDATA")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|_| std::env::temp_dir());
-    base.join("EditorVideoKumbia").join("plantillas.json")
-}
-
-fn load_overrides() -> std::collections::HashMap<String, WordmarkPos> {
-    std::fs::read_to_string(overrides_path())
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default()
-}
-
+/// Vive en `kumbia_render::overrides` para que la ventana y la CLI lean el
+/// mismo archivo: si no, el mismo proyecto producía dos videos distintos
+/// según la puerta de exportación.
 fn parse_template(params: &Params) -> Result<Template, String> {
     let id = resolve_template_id(params);
     let mut template = kumbia_render::embedded_template(id)
@@ -267,12 +266,7 @@ fn parse_template(params: &Params) -> Result<Template, String> {
         .map_err(|e| e.to_string())?;
 
     // Ajuste manual del logo, si el usuario lo movió alguna vez.
-    if let Some(pos) = load_overrides().get(&template.id) {
-        if let Some(region) = template.regions.get_mut("wordmark") {
-            region.x = pos.x;
-            region.y = pos.y;
-        }
-    }
+    overrides::apply(&mut template);
 
     Ok(template)
 }
@@ -287,15 +281,9 @@ fn set_wordmark(template: String, x: f32, y: f32) -> Result<(), String> {
     // fuera de rango no pueda fijar el logo fuera del lienzo.
     let x = x.clamp(0.0, 1.0);
     let y = y.clamp(0.0, 1.0);
-    let mut map = load_overrides();
+    let mut map = overrides::load();
     map.insert(template, WordmarkPos { x, y });
-
-    let path = overrides_path();
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let raw = serde_json::to_string_pretty(&map).map_err(|e| e.to_string())?;
-    std::fs::write(&path, raw).map_err(|e| e.to_string())
+    overrides::save(&map).map_err(|e| e.to_string())
 }
 
 /// Resolución de trabajo según el formato.
@@ -441,7 +429,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             sidecar_warning,
         };
 
-        let mut slot = session_lock.lock().map_err(|e| e.to_string())?;
+        let mut slot = lock_session(&session_lock)?;
         *slot = Some(Session {
             audio: path,
             info,
@@ -470,7 +458,7 @@ async fn preview_frame(
 ) -> Result<tauri::ipc::Response, String> {
     let session_lock = Arc::clone(&state.session);
     tauri::async_runtime::spawn_blocking(move || -> Result<tauri::ipc::Response, String> {
-        let mut slot = session_lock.lock().map_err(|e| e.to_string())?;
+        let mut slot = lock_session(&session_lock)?;
         let session = slot.as_mut().ok_or("no hay canción abierta")?;
 
         // El instante llega por IPC y puede ser cualquier i64: sin acotarlo,
@@ -520,7 +508,7 @@ async fn apply_params(
 ) -> Result<(), String> {
     let session_lock = Arc::clone(&state.session);
     tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
-        let mut slot = session_lock.lock().map_err(|e| e.to_string())?;
+        let mut slot = lock_session(&session_lock)?;
         let session = slot.as_mut().ok_or("no hay canción abierta")?;
 
         session.template = parse_template(&params)?;
@@ -582,7 +570,7 @@ async fn export_clip(
     // Se copia lo necesario y se suelta el candado: un render de minutos no debe
     // bloquear la previsualización.
     let (audio, doc, mut template, info, meta, params, fps) = {
-        let slot = state.session.lock().map_err(|e| e.to_string())?;
+        let slot = lock_session(&state.session)?;
         let s = slot.as_ref().ok_or("no hay canción abierta")?;
         (
             s.audio.clone(),
@@ -664,6 +652,7 @@ async fn export_clip(
             elapsed_s: stats.elapsed_s,
             fps: stats.fps(),
             size_bytes,
+            warnings: stats.warnings,
         })
     });
 
@@ -696,7 +685,7 @@ struct LintReport {
 /// Misma regla que `kumbia lint` en la consola: `kumbia_core::lyrics::split_line`.
 #[tauri::command]
 fn lint_lyrics(max: u32, state: State<'_, AppState>) -> Result<LintReport, String> {
-    let slot = state.session.lock().map_err(|e| e.to_string())?;
+    let slot = lock_session(&state.session)?;
     let session = slot.as_ref().ok_or("no hay canción abierta")?;
 
     let cues: Vec<&kumbia_core::Cue> = session.doc.stanzas.iter().flatten().collect();

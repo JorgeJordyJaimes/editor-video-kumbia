@@ -159,7 +159,7 @@ Cinco pasadas, de las cuales solo dos son por fotograma:
 - **Semántica de entrada de línea** (RF-12): fundido de 200 ms + desplazamiento de 12 px hacia arriba, calculado por interpolación en la pasada 4. La línea anterior sube y se atenúa.
 - **Progreso**: la onda se dibuja una vez desde los picos del audio; el indicador recorre la silueta según `t`. En la rockola, el arco hace lo mismo sobre una trayectoria.
 - **Paralelismo**: N hilos producen fotogramas en un anillo de buffers; un escritor los entrega **en orden** a FFmpeg. Nunca se reordena.
-- **Salida**: `-f rawvideo -pix_fmt rgba` por stdin → `libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -movflags +faststart`. Audio por defecto `aac 256k`; `copy` disponible si el contenedor lo permite.
+- **Salida**: `-f rawvideo -pix_fmt rgba` por stdin → `libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -movflags +faststart`. Audio por defecto `aac 192k`; `copy` disponible si el contenedor lo permite.
 - **Determinismo**: fuentes empaquetadas (nunca del sistema), sin aleatoriedad, sin relojes, parámetros fijos. Dos máquinas producen el mismo video.
 
 ## 9. Presupuesto de rendimiento
