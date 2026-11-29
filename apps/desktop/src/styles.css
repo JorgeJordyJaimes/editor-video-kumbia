@@ -1,4 +1,6 @@
 :root {
+  /* Controles nativos (desplegables, barras de desplazamiento) en oscuro. */
+  color-scheme: dark;
   --bg: #141414;
   --board: #1b1b1b;
   --board-2: #202020;
@@ -369,15 +371,37 @@ button.secondary:hover {
 }
 
 /* --- revisión de letra ---------------------------------------------------- */
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: #000000b0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* Diálogo nativo: el navegador pone la capa superior, el foco y el Esc. */
+dialog#lint-panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+}
+
+/* El `display` se declara SOLO cuando está abierto: al ponerlo sin condición,
+   el diálogo se vería aun cerrado. */
+dialog#lint-panel[open] {
+  display: grid;
+  place-items: center;
   padding: 40px 24px;
-  z-index: 50;
+}
+
+dialog#lint-panel::backdrop {
+  background: #000000b0;
+}
+
+/* Sin esto, la rueda sobre el fondo desplaza la página de atrás. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .sheet {
@@ -507,4 +531,15 @@ button.icon:hover {
 
 .logo-handle:active {
   cursor: grabbing;
+}
+
+/* Respeta a quien pide menos movimiento en el sistema. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

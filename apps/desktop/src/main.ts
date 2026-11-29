@@ -635,7 +635,7 @@ type LintItem = {
 type LintReport = { total: number; max: number; items: LintItem[] };
 
 const lintBtn = document.getElementById("lint") as HTMLButtonElement | null;
-const lintPanel = document.getElementById("lint-panel");
+const lintPanel = document.getElementById("lint-panel") as HTMLDialogElement | null;
 const lintList = document.getElementById("lint-list");
 const lintSub = document.getElementById("lint-sub");
 const lintTitle = document.getElementById("lint-title");
@@ -711,7 +711,7 @@ async function openLint() {
       lintList.appendChild(row);
     }
 
-    lintPanel.classList.remove("hidden");
+    lintPanel.showModal();
   } catch (e) {
     setStatus(`No se pudo revisar la letra: ${e}`, "error");
   }
