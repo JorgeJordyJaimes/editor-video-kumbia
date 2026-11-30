@@ -1342,13 +1342,27 @@ impl Renderer {
                 ArtworkStyle::Framed => {
                     let pad =
                         (self.spec.width.min(self.spec.height) as f32 * 0.0055).clamp(2.0, 8.0);
+                    let cream = [0xF4, 0xEF, 0xE2, 0xFF];
+                    // Solo el marco: el interior queda libre para que un PNG
+                    // recortado conserve su transparencia.
                     self.canvas.fill_rect(
                         rect.x - pad,
                         rect.y - pad,
                         rect.w + pad * 2.0,
-                        rect.h + pad * 2.0,
-                        [0xF4, 0xEF, 0xE2, 0xFF],
+                        pad,
+                        cream,
                     );
+                    self.canvas.fill_rect(
+                        rect.x - pad,
+                        rect.y + rect.h,
+                        rect.w + pad * 2.0,
+                        pad,
+                        cream,
+                    );
+                    self.canvas
+                        .fill_rect(rect.x - pad, rect.y, pad, rect.h, cream);
+                    self.canvas
+                        .fill_rect(rect.x + rect.w, rect.y, pad, rect.h, cream);
                 }
                 ArtworkStyle::Polaroid => {
                     let side = (rect.w * 0.032).clamp(4.0, 18.0);
@@ -1361,12 +1375,24 @@ impl Renderer {
                         rect.h + side + bottom,
                         [0x00, 0x00, 0x00, 120],
                     );
+                    let cream = [0xF4, 0xEF, 0xE2, 0xFF];
                     self.canvas.fill_rect(
                         rect.x - side,
                         rect.y - side,
                         rect.w + side * 2.0,
-                        rect.h + side + bottom,
-                        [0xF4, 0xEF, 0xE2, 0xFF],
+                        side,
+                        cream,
+                    );
+                    self.canvas
+                        .fill_rect(rect.x - side, rect.y, side, rect.h, cream);
+                    self.canvas
+                        .fill_rect(rect.x + rect.w, rect.y, side, rect.h, cream);
+                    self.canvas.fill_rect(
+                        rect.x - side,
+                        rect.y + rect.h,
+                        rect.w + side * 2.0,
+                        side + bottom,
+                        cream,
                     );
                     // Cinta chicha decorativa arriba de la polaroid.
                     let tape_w = rect.w * 0.28;
@@ -3669,5 +3695,62 @@ mod tests {
         assert!(r.active_size() <= r.lyric.h * 0.25 + 0.1);
         let frame = r.compose(1_500);
         assert_eq!((frame.width(), frame.height()), (1080, 1920));
+    }
+
+    #[test]
+    fn una_portada_transparente_muestra_el_fondo_de_la_plantilla() {
+        let mut art = Raster::new(40, 40);
+        for px in art.pixmap.data_mut().chunks_exact_mut(4) {
+            px.copy_from_slice(&[255, 255, 255, 0]);
+        }
+        art.fill_rect(16.0, 16.0, 8.0, 8.0, [255, 0, 0, 255]);
+        let png = art.pixmap.encode_png().expect("png de prueba");
+
+        let raw = include_str!("../../../templates/EDITORIAL_H/manifest.json");
+        let template: Template =
+            serde_json::from_str(raw).expect("el manifiesto Editorial debe ser válido");
+        let skin = Skin::embedded_for("EDITORIAL_H");
+        let mut r = Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc(),
+            10_000,
+            &skin,
+        )
+        .expect("el compositor Editorial debe construirse")
+        .with_editorial(EditorialStyle {
+            background: "#101010".into(),
+            support: "#00FF00".into(),
+            accent: "#FFFFFF".into(),
+            show_artist: false,
+            show_cover: false,
+            cover_scale: 1.0,
+        })
+        .with_media(&meta_completa(), Some(&png), None);
+
+        let region = r.artwork_region.expect("región artwork");
+        let frame = r.compose(1_500);
+        let sample = |x: f32, y: f32| {
+            let xi = x as u32;
+            let yi = y as u32;
+            let i = ((yi * frame.width() + xi) * 4) as usize;
+            [
+                frame.data()[i],
+                frame.data()[i + 1],
+                frame.data()[i + 2],
+                frame.data()[i + 3],
+            ]
+        };
+        assert_eq!(
+            sample(region.x + 4.0, region.y + 4.0),
+            [0, 255, 0, 255],
+            "el alfa debe dejar ver el apoyo de la plantilla, no un fondo blanco"
+        );
+        assert_eq!(
+            sample(region.x + region.w / 2.0, region.y + region.h / 2.0),
+            [255, 0, 0, 255],
+            "el sujeto opaco debe conservarse"
+        );
     }
 }

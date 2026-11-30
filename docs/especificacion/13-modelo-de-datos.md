@@ -60,6 +60,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "lyric_gap": 1.0,
     "lyric_tracking": -1.0,
     "artwork_path": null,
+    "artwork_none": false,
     "artwork_focus_x": 0.5,
     "artwork_focus_y": 0.5,
     "artwork_zoom": 1.0,
@@ -144,7 +145,8 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.lyric_tracking` | número -6–6 | Espaciado entre caracteres, en píxeles del tamaño de salida. |
 | `params.family_profiles` | objeto | Perfiles tipográficos por familia: `lyrics`, `editorial` y `chicha`. Cada perfil guarda `font`, `weight`, `size`, `color`, `align`, `line_height`, `lines`, `gap` y `tracking`. Si falta, se deriva de los parámetros actuales al abrir. |
 | `params.artwork_path` | ruta o `null` | Imagen elegida a mano; `null` usa la del audio. |
-| `params.artwork_focus_x` | número 0–1 | Punto focal horizontal del **vertical**. |
+| `params.artwork_none` | booleano | `true` oculta la portada aunque el audio traiga una. Se guarda con `false` por defecto; los sidecars viejos siguen abriendo. |
+| `params.artwork_focus_x` | número 0-1 | Punto focal horizontal del **vertical**. |
 | `params.artwork_focus_y` | número 0–1 | Punto focal vertical del **vertical**. |
 | `params.artwork_zoom` | número 1–3 | Zoom del encuadre vertical; 1 = cubrir. |
 | `params.artwork_h_focus_x` | número o `null` | Punto focal horizontal del **horizontal**; `null` hereda el legado. |

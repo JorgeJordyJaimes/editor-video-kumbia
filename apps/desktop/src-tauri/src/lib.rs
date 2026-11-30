@@ -161,6 +161,9 @@ struct Params {
     /// Ruta de una imagen elegida a mano; si falta, se usa la portada del audio.
     #[serde(default)]
     artwork_path: Option<String>,
+    /// Oculta la portada: ni la elegida ni la del audio.
+    #[serde(default)]
+    artwork_none: bool,
     /// Punto focal horizontal de la portada (0–1).
     #[serde(default = "default_half")]
     artwork_focus_x: f32,
@@ -318,6 +321,7 @@ impl Default for Params {
             underline: default_underline(),
             highlight: default_highlight(),
             artwork_path: None,
+            artwork_none: false,
             artwork_focus_x: default_half(),
             artwork_focus_y: default_half(),
             artwork_zoom: default_one(),
@@ -410,6 +414,8 @@ struct ProjectView {
     has_lyrics: bool,
     /// Hay una portada disponible (elegida a mano o embebida).
     has_cover: bool,
+    /// El audio trae una portada embebida, aunque el proyecto la oculte.
+    has_audio_cover: bool,
     /// Hay una imagen de disco disponible para la familia Editorial.
     has_badge: bool,
     verses: usize,
@@ -835,6 +841,21 @@ fn resolve_artwork(
             )),
         ),
     }
+}
+
+/// Portada de la canción: una imagen elegida, la del audio o ninguna.
+///
+/// `hidden` gana sobre todo lo demás: el usuario pidió quitar la imagen y el
+/// proyecto debe seguir sin ella aunque el audio traiga una portada.
+fn resolve_song_artwork(
+    path: Option<&str>,
+    embedded: Option<&[u8]>,
+    hidden: bool,
+) -> (Option<Vec<u8>>, Option<String>) {
+    if hidden {
+        return (None, None);
+    }
+    resolve_artwork(path, embedded)
 }
 
 /// Posición del logo que el usuario fijó a mano, en coordenadas 0–1.
@@ -1436,9 +1457,10 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
 
         // La portada elegida a mano gana; si no se puede leer, se avisa y se
         // conserva la del audio para no dejar el proyecto sin imagen.
-        let (artwork, artwork_warning) = resolve_artwork(
+        let (artwork, artwork_warning) = resolve_song_artwork(
             saved.params.artwork_path.as_deref(),
             info.artwork.as_deref(),
+            saved.params.artwork_none,
         );
         if let Some(msg) = artwork_warning {
             saved.params.artwork_path = None;
@@ -1482,6 +1504,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             duration_ms: info.duration_ms,
             has_lyrics: has_lines(&lyrics_lines),
             has_cover: artwork.is_some(),
+            has_audio_cover: info.artwork.is_some(),
             has_badge: badge.is_some(),
             verses: doc.len(),
             synced: doc
@@ -1861,9 +1884,10 @@ async fn apply_params(
         // La portada activa puede ser la elegida a mano o la del audio. Se
         // resuelve antes de reconstruir el compositor y se guarda en la sesión
         // para que el export use exactamente la misma imagen que el preview.
-        let (artwork, artwork_warning) = resolve_artwork(
+        let (artwork, artwork_warning) = resolve_song_artwork(
             params.artwork_path.as_deref(),
             session.info.artwork.as_deref(),
+            params.artwork_none,
         );
         if artwork_warning.is_some() {
             params.artwork_path = None;
@@ -2714,6 +2738,14 @@ mod tests {
 
         let (embedded, warning) = resolve_artwork(None, Some(&[7u8, 7]));
         assert_eq!(embedded, Some(vec![7, 7]));
+        assert!(warning.is_none());
+
+        let (hidden, warning) = resolve_song_artwork(path.to_str(), Some(&[9u8, 9, 9]), true);
+        assert_eq!(hidden, None);
+        assert!(warning.is_none());
+
+        let (visible, warning) = resolve_song_artwork(None, Some(&[7u8, 7]), false);
+        assert_eq!(visible, Some(vec![7, 7]));
         assert!(warning.is_none());
 
         let _ = std::fs::remove_file(path);

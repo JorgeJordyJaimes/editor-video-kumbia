@@ -320,6 +320,14 @@
 - **Cómo se integra:** la ventana mejora cada `input[type=range]` del inspector en tiempo de ejecución (`enhanceRange`), sin cambiar el HTML ni la semántica de los valores. El valor absoluto sigue siendo el que se guarda en el sidecar y el que lee `currentParams`; solo cambia lo que se muestra. La marca se recoloca al cambiar de plantilla o familia.
 - **Por qué:** el número relativo responde a «cuánto me alejé» sin romper el rango absoluto de cada control ni la compatibilidad con proyectos viejos. Mantener el valor absoluto evita migraciones y conserva el WYSIWYG; la marca resuelve la posición del default sin convertir cada barra en una escala distinta.
 
+<a id="d-t41"></a>
+### D-T41 — Quitar la portada y respetar el alfa de los PNG
+
+- **Antes:** un `artwork_path` vacío significaba «usar la portada del audio», así que no había forma de dejar la canción sin portada sin cargar otra imagen. Además, un PNG recortado con píxeles transparentes de RGB blanco se veía como un rectángulo blanco opaco: `image` devuelve alfa recto y `tiny-skia` espera alfa premultiplicado. Los estilos `framed` y `polaroid` también pintaban el interior del marco de crema.
+- **Ahora:** `params.artwork_none` distingue «oculta la portada» de «usa la del audio». La sección Imagen tiene **Quitar imagen**; el backend resuelve la portada con `resolve_song_artwork` y devuelve `None` cuando está oculta. `Raster::from_image_bytes` y `blurred_cover` premultiplican antes de copiar a `Pixmap`. El marco crema de `framed` y `polaroid` se dibuja solo como borde, no detrás de la foto.
+- **Cómo se integra:** `artwork_none` es un campo aditivo con `serde(default)`, así que el sidecar sigue en esquema 3 y los proyectos viejos abren con `false`. No cambia el motor de letra ni el render opaco; solo se corrige el alfa y el relleno del marco. La prueba de render usa un PNG con alfa blanco transparente y comprueba que se vea el apoyo de la plantilla.
+- **Por qué:** elegir una imagen equivocada debe poder deshacerse sin cargar otra, y una foto recortada debe conservar su transparencia. Premultiplicar es la conversión correcta entre el alfa recto de los archivos y el alfa premultiplicado del lienzo; pintar solo el borde mantiene el marco en las fotos opacas y deja libre el interior en los recortes.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **124 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los cinco pesos reales de Montserrat y las caras de Sora, Space Grotesk, Manrope y DM Sans.

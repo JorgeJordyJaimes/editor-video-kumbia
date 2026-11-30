@@ -154,6 +154,23 @@ impl std::fmt::Debug for Raster {
     }
 }
 
+/// Multiplica el color por el alfa antes de entregar la imagen a tiny-skia.
+///
+/// `image` devuelve RGBA con alfa recto; `Pixmap` espera alfa premultiplicado.
+/// Sin esta conversión, un PNG recortado con fondo transparente blanco se
+/// convierte en un rectángulo blanco opaco al escalarlo.
+fn premultiply(img: &mut image::RgbaImage) {
+    for px in img.pixels_mut() {
+        let a = px[3] as u32;
+        if a == 255 {
+            continue;
+        }
+        px[0] = ((px[0] as u32 * a + 127) / 255) as u8;
+        px[1] = ((px[1] as u32 * a + 127) / 255) as u8;
+        px[2] = ((px[2] as u32 * a + 127) / 255) as u8;
+    }
+}
+
 impl Raster {
     /// Crea el búfer que corresponde a una región de plantilla.
     ///
@@ -329,9 +346,10 @@ impl Raster {
     /// Es lo que permite usar la portada embebida en el audio sin convertirla
     /// antes a un formato intermedio.
     pub fn from_image_bytes(bytes: &[u8]) -> Result<Self, PaintError> {
-        let img = image::load_from_memory(bytes)
+        let mut img = image::load_from_memory(bytes)
             .map_err(|e| PaintError::Image(e.to_string()))?
             .to_rgba8();
+        premultiply(&mut img);
         let (w, h) = img.dimensions();
         let mut raster = Raster::new(w, h);
         raster.pixmap.data_mut().copy_from_slice(img.as_raw());
@@ -346,9 +364,13 @@ impl Raster {
         height: u32,
         sigma: f32,
     ) -> Result<Self, PaintError> {
-        let img = image::load_from_memory(bytes)
+        let mut img = image::load_from_memory(bytes)
             .map_err(|e| PaintError::Image(e.to_string()))?
             .to_rgba8();
+        // El búfer de tiny-skia guarda alfa premultiplicado. Si la imagen trae
+        // píxeles transparentes con RGB claro, copiarlos tal cual produce un
+        // velo blanco al escalar o desenfocar.
+        premultiply(&mut img);
         let (iw, ih) = img.dimensions();
         if iw == 0 || ih == 0 {
             return Err(PaintError::Image("imagen vacía".into()));

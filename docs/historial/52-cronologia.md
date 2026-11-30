@@ -253,6 +253,13 @@
 - El valor absoluto sigue siendo el que se guarda en el sidecar; la mejora es solo de lectura y no cambia el render. Las barras de transporte quedan fuera.
 - Verificado en WebView2: `0` al abrir, `+0.15`, `+0.1`, `−0.2` y `−1` al mover, y marca de default recolocada según el rango.
 
+## 2026-11-30 - Quitar portada y PNG con transparencia
+
+- La sección Imagen incorpora **Quitar imagen**: deja la canción sin portada aunque el audio traiga una. `params.artwork_none` guarda la decisión y **Usar la del audio** la revierte ([D-T41](51-decisiones-tecnicas.md#d-t41)).
+- Se corrige el fondo blanco de los PNG recortados: la app convierte el alfa recto de `image` al alfa premultiplicado de `tiny-skia` antes de componer.
+- Los marcos `framed` y `polaroid` se pintan solo como borde; el interior queda libre para la transparencia. Las fotos opacas se ven igual.
+- El sidecar sigue en esquema 3; `artwork_none` es aditivo y los proyectos viejos abren con `false`. 125 pruebas de workspace y 21 de app.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

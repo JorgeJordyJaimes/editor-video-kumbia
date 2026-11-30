@@ -42,6 +42,7 @@ type Params = {
   underline: string;
   highlight: string;
   artwork_path: string | null;
+  artwork_none: boolean;
   artwork_focus_x: number;
   artwork_focus_y: number;
   artwork_zoom: number;
@@ -150,6 +151,7 @@ type ProjectView = {
   duration_ms: number;
   has_lyrics: boolean;
   has_cover: boolean;
+  has_audio_cover: boolean;
   has_badge: boolean;
   verses: number;
   synced: number;
@@ -275,6 +277,7 @@ const el = {
   artworkFraming: $<HTMLDivElement>("artwork-framing"),
   pickArtwork: $<HTMLButtonElement>("pick-artwork"),
   resetArtwork: $<HTMLButtonElement>("reset-artwork"),
+  clearArtwork: $<HTMLButtonElement>("clear-artwork"),
   editorialControls: $<HTMLDivElement>("editorial-controls"),
   editorialPalettes: $<HTMLDivElement>("editorial-palettes"),
   pEditorialBg: $<HTMLInputElement>("p-editorial-bg"),
@@ -856,13 +859,18 @@ function currentFraming() {
 }
 
 function syncArtworkUi(syncValues = true) {
-  const custom = !!(project?.params.artwork_path);
-  el.artworkStatus.textContent = custom
-    ? "Imagen personalizada."
-    : project?.has_cover
-      ? "Portada del audio."
-      : "Sin portada; elige una imagen.";
-  el.resetArtwork.disabled = !custom;
+  const hidden = !!project?.params.artwork_none;
+  const custom = !hidden && !!(project?.params.artwork_path);
+  const embedded = !hidden && !!project?.has_audio_cover;
+  el.artworkStatus.textContent = hidden
+    ? "Sin portada."
+    : custom
+      ? "Imagen personalizada."
+      : embedded
+        ? "Portada del audio."
+        : "Sin portada; elige una imagen.";
+  el.resetArtwork.disabled = !custom && !hidden;
+  el.clearArtwork.disabled = hidden || (!custom && !embedded);
   const active = templates.find((t) => t.id === el.pTemplate.value);
   const supportsFraming = !!active?.framing || el.pFormat.value === "vertical";
   el.artworkFraming.classList.toggle("hidden", !supportsFraming);
@@ -1499,18 +1507,42 @@ el.pickArtwork.addEventListener("click", async () => {
   if (typeof path !== "string") return;
 
   const previous = project.params.artwork_path;
+  const previousNone = project.params.artwork_none;
   project.params.artwork_path = path;
+  project.params.artwork_none = false;
   const ok = await saveNow();
-  if (!ok) project.params.artwork_path = previous;
+  if (!ok) {
+    project.params.artwork_path = previous;
+    project.params.artwork_none = previousNone;
+  }
   syncArtworkUi();
 });
 
 el.resetArtwork.addEventListener("click", async () => {
   if (!project) return;
   const previous = project.params.artwork_path;
+  const previousNone = project.params.artwork_none;
   project.params.artwork_path = null;
+  project.params.artwork_none = false;
   const ok = await saveNow();
-  if (!ok) project.params.artwork_path = previous;
+  if (!ok) {
+    project.params.artwork_path = previous;
+    project.params.artwork_none = previousNone;
+  }
+  syncArtworkUi();
+});
+
+el.clearArtwork.addEventListener("click", async () => {
+  if (!project) return;
+  const previous = project.params.artwork_path;
+  const previousNone = project.params.artwork_none;
+  project.params.artwork_path = null;
+  project.params.artwork_none = true;
+  const ok = await saveNow();
+  if (!ok) {
+    project.params.artwork_path = previous;
+    project.params.artwork_none = previousNone;
+  }
   syncArtworkUi();
 });
 
@@ -1898,6 +1930,7 @@ function currentParams(): Params {
     underline: el.pUnderline.value,
     highlight: el.pHighlight.value,
     artwork_path: stored?.artwork_path ?? null,
+    artwork_none: stored?.artwork_none ?? false,
     // El formato visible manda: el otro conserva lo que ya tenía guardado.
     artwork_focus_x: vertical ? fx : (stored?.artwork_focus_x ?? 0.5),
     artwork_focus_y: vertical ? fy : (stored?.artwork_focus_y ?? 0.5),
@@ -2916,6 +2949,7 @@ el.reset.addEventListener("click", async () => {
     project.fps = result.fps;
     project.wordmark = result.wordmark;
     project.has_cover = result.has_cover;
+    project.has_audio_cover = result.has_cover;
     project.has_badge = result.has_badge;
 
     fillMeta(result.meta);

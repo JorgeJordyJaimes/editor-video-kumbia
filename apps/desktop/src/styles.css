@@ -512,6 +512,10 @@ button.secondary:hover {
   border-color: var(--teal);
 }
 
+button.wide {
+  width: 100%;
+}
+
 .muted {
   color: var(--muted);
   font-size: 12.5px;

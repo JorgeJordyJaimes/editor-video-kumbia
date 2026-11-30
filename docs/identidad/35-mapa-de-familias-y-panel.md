@@ -820,7 +820,7 @@ La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar
 - Orden: Canción · Identidad · Imagen · Letra · Color y fondo · Salida · Avanzado.
 - **Canción** reúne metadatos, nivel de ficha y, en Editorial, «Mostrar nombre del artista».
 - **Identidad** muestra formato, una línea con la familia y su descripción, y el diseño con `optgroup` por familia.
-- **Imagen** reúne portada, encuadre y zoom, y en Editorial el disco y la insignia. Se oculta si la plantilla no tiene región `artwork`.
+- **Imagen** reúne portada, encuadre y zoom, y en Editorial el disco y la insignia. Se oculta si la plantilla no tiene región `artwork`; **Quitar imagen** deja la canción sin portada.
 - **Letra** reúne tipografía, color de letra y resaltado; en chicha los controles de composición quedan visibles con una nota. La etiqueta de fuente enumera los roles de cada familia.
 - **Color y fondo** muestra un solo sistema: estilo, paleta y subrayado en chicha y Lyrics; fondo degradado solo en Lyrics; tres colores y variaciones solo en Editorial.
 - **Avanzado** contiene «Ajustar logo» (solo con región `wordmark`), «Restablecer esta familia» y la nota de autoguardado.
