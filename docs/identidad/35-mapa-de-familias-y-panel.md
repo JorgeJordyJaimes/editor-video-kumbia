@@ -117,7 +117,7 @@ Cualquier reordenamiento o filtrado debe conservar estas garantías, porque son 
 | **Rendimiento** | El preview compone cada fotograma al vuelo; agregar controles no puede agregar renders innecesarios. |
 | **Accesibilidad del flujo** | El caso feliz debe seguir siendo abrir → elegir plantilla → exportar. |
 
-### 0.8 Resumen del desorden actual
+### 0.8 Resumen del estado actual
 
 El sistema tiene **14 plantillas** repartidas en **tres familias**:
 
@@ -129,14 +129,14 @@ El sistema tiene **14 plantillas** repartidas en **tres familias**:
 
 El panel derecho es **una sola columna larga** con grupos `Ficha`, `Portada` y `Plantilla`; dentro de `Plantilla` conviven estructura, contenido, tipografía, color y opciones de las tres familias.
 
-El problema que se percibe no es solo el orden. Es que **la familia no declara qué opciones le pertenecen**:
+**Ya resuelto para tipografía:** cada familia tiene su lista de fuentes, sus roles y un perfil persistente en el sidecar. Cambiar de plantilla o de variante ya no reinicia fuente, peso, tamaño, color, alineación, interlineado, líneas, aire ni espaciado.
 
-- La chicha ofrece **las 19 fuentes empaquetadas**; Lyrics se limita a Sora, Space Grotesk, Manrope y DM Sans, y Editorial a Montserrat.
+**Lo que sigue mezclado:**
+
 - El selector de estilo de letra ofrece los 4 estilos chicha a todas.
 - El selector de paleta ofrece las 7 paletas chicha a todas.
 - El selector de subrayado ofrece los 3 subrayados chicha a todas.
-- Cada familia restaura su propio perfil tipográfico; la chicha ya no hereda la tipografía de la Editorial.
-- La familia Editorial puede terminar con una fuente chicha de una sola cara, un estilo neón y un subrayado de pincel, aunque su identidad pida Montserrat sólida sin subrayado.
+- Una Editorial puede terminar con estilo neón y subrayado de pincel, aunque su identidad pida Montserrat sólida sin subrayado; una fuente chicha solo entra como **(heredada)**.
 - El botón **Ajustar logo** aparece en Editorial, que no tiene región de logo.
 - La **ficha de nivel** está dentro de `Plantilla`, no junto a los metadatos.
 - La **insignia del disco** está dentro del bloque Editorial, separada de `Portada`.
@@ -145,10 +145,10 @@ El problema que se percibe no es solo el orden. Es que **la familia no declara q
 ### 0.9 Lo que la revisión debería decidir
 
 1. Si la **familia** es la primera elección y el diseño la segunda.
-2. Si cada familia declara **fuentes, estilos, paletas, subrayados y pesos permitidos**.
-3. Qué pasa al cambiar de familia o de formato: ¿se aplican los valores de la nueva familia, se conservan por familia o se pregunta?
+2. Qué capacidades faltan declarar además de las fuentes: estilos, paletas, subrayados, pesos y medios.
+3. Qué pasa con el **resto del look** al cambiar de familia: la tipografía ya se conserva por familia; estilo, paleta y fondo todavía no.
 4. Dónde viven los controles de **contenido** (ficha, letra) frente a los de **aspecto** (tipografía, color, medios) y los de **salida** (fps, clip, exportar).
-5. Cómo se evita que una opción de una familia aparezca en otra.
+5. Cómo se evita que una opción **no tipográfica** de una familia aparezca en otra.
 6. Si la familia es **del proyecto** o **de cada plantilla/formato**, dado que hoy el modelo guarda una sola plantilla activa y el catálogo promete dos configuraciones por canción.
 7. Cómo se mantiene el caso feliz de **abrir → elegir plantilla → exportar** sin obligar a recorrer cuarenta controles.
 8. Qué debe entender un **colaborador ocasional** en los primeros treinta segundos, sin conocer las familias.
@@ -161,7 +161,7 @@ La propuesta debería resolverse con estos tres recorridos, sin híbridos ni con
 |---|---|---|
 | **Tema del canal** | Abrir un tema, revisar ficha, elegir 16:9, quedarse con chicha, exportar completo. | La familia, el diseño y la ficha están a la vista; no hay que tocar tipografía ni color. |
 | **Short del mismo tema** | Cambiar a 9:16, elegir una vertical, marcar el fragmento con «Usar este segundo», exportar. | El cambio de formato no arrastra valores de la otra orientación; la familia vertical es explícita. |
-| **Prueba de identidad** | Probar Lyrics o Editorial en la misma canción y volver a chicha. | Cada familia recupera su fuente, estilo, paleta y subrayado; no queda un híbrido. |
+| **Prueba de identidad** | Probar Lyrics o Editorial en la misma canción y volver a chicha. | Cada familia recupera su perfil tipográfico; el estilo, la paleta y el subrayado siguen las reglas del manifiesto y no se mezclan silenciosamente. |
 
 Y estas comprobaciones de panel:
 
@@ -185,6 +185,7 @@ Y estas comprobaciones de panel:
 | **Look** | Resuelve estilo, paleta, subrayado, resaltado, fuente y layout de letra desde el manifiesto. | `crates/kumbia-render/src/pipeline.rs` |
 | **Renderer** | Compone fondo, medios, letra, ficha, barra y logo. | `crates/kumbia-render/src/renderer.rs` |
 | **Ventana** | Panel derecho, controles, valores por defecto, guardado y preview. | `apps/desktop/index.html`, `apps/desktop/src/main.ts` |
+| **Perfiles por familia** | Guarda y restaura la tipografía de Lyrics, Editorial y Chicha. | `apps/desktop/src/main.ts`, `apps/desktop/src-tauri/src/lib.rs` |
 | **Backend de la app** | `Params`, sidecar, preview/export, reset, imágenes. | `apps/desktop/src-tauri/src/lib.rs` |
 | **CLI** | Preview y render sin ventana, con la misma resolución de look. | `crates/kumbia-cli/src/main.rs` |
 
@@ -209,6 +210,7 @@ Preview, export y CLI usan el mismo `Renderer` y el mismo `manifest_look`; por e
 | Barra editorial | Glifo de pausa + tiempos + línea de acento | Editorial |
 | Foto / portada | `artwork_path` | Todas las que tienen región `artwork` |
 | Disco / insignia | `badge_path` | Editorial |
+| Perfil tipográfico | `Params.family_profiles` en el sidecar | Lyrics, Editorial y Chicha, por separado |
 
 ---
 
@@ -377,18 +379,19 @@ Esta tabla es clave para entender la falta de uniformidad: **solo los parámetro
 | EDITORIAL_H | `ficha=full`, `font=montserrat`, `lyric_style=solid`, `palette=cine`, `underline=none`, `highlight=wipe`, `lyric_size=1.15`, `lyric_weight=extrabold`, `lyric_color=auto`, `lyric_align=left`, `lyric_line_height=1`, `lyric_lines=1`, `lyric_gap=1`, `lyric_tracking=−2`, `editorial_palette=referencia`, `editorial_show_artist=true`, `editorial_show_cover=true`, `editorial_cover_scale=1` |
 | EDITORIAL_V | Igual que H, con `lyric_size=1`, `lyric_lines=2` |
 
-**Lectura:** una plantilla chicha distinta de T1 no declara estilo, paleta, subrayado ni fuente. Al seleccionarla, la ventana no aplica defaults de familia; conserva lo último que hubiera. Eso hace que T1_PIZARRA pueda aparecer con Montserrat + sólido + `cine` + sin subrayado si antes se usó una Editorial.
+**Lectura:** solo T1 y las familias Lyrics/Editorial declaran tipografía propia en el manifiesto; las demás chicha no. La ventana ya no reutiliza lo último que hubiera de otra familia: al seleccionar una plantilla restaura el perfil de su familia (`family_profiles`) o, si no existe, los defaults del manifiesto. Por eso T1_PIZARRA no hereda Montserrat de una Editorial.
 
 ### 2.8 Cómo se aplican los valores por defecto
 
 | Momento | Chicha | Lyrics | Editorial |
 |---|---|---|---|
-| **Abrir un proyecto guardado** | Carga el sidecar; si no hay, `Params` + manifiesto. | Igual. | Igual. |
-| **Elegir plantilla manualmente** | **No se aplican defaults de familia.** Se conserva el panel. | Se aplica el bloque común: fuente, estilo, paleta, subrayado, ficha, resaltado, backdrop y defaults de letra. | Se aplica el bloque común + el bloque Editorial: colores, mostrar artista/disco, tamaño del disco. |
-| **Cambiar de formato** | Se elige la contraparte; no se aplican defaults. | Se elige la contraparte; no se aplican defaults. | Se elige la contraparte; no se aplican defaults. |
-| **Restablecer valores** | `default_params_for` usa el manifiesto y, para lo no declarado, `Params::default` (Lilita, degradado, chicha, pincel). | Manifiesto Lyrics. | Manifiesto Editorial + `Params` para lo no declarado. |
+| **Abrir un proyecto guardado** | Carga el sidecar; si no hay, `Params` + manifiesto. Aplica el perfil de Chicha o lo deriva de los parámetros. | Igual, con su perfil de Lyrics. | Igual, con su perfil de Editorial. |
+| **Elegir plantilla manualmente** | Restaura el perfil de Chicha o sus defaults. | Restaura el perfil de Lyrics o sus defaults. Aplica estilo, paleta, subrayado, ficha, resaltado y backdrop del manifiesto. | Restaura el perfil de Editorial o sus defaults. Aplica el bloque común + colores, mostrar artista/disco y tamaño del disco. |
+| **Cambiar de formato** | Se elige la contraparte; el perfil de la familia se conserva. | Se elige la contraparte; el perfil de la familia se conserva. | Se elige la contraparte; el perfil de la familia se conserva. |
+| **Restablecer valores** | `default_params_for` usa el manifiesto y, para lo no declarado, `Params::default` (Lilita, degradado, chicha, pincel). Deja los perfiles vacíos. | Manifiesto Lyrics; deja los perfiles vacíos. | Manifiesto Editorial + `Params` para lo no declarado; deja los perfiles vacíos. |
+| **Restaurar tipografía de esta familia** | No se ofrece. | Vuelve al perfil por defecto de Lyrics sin tocar los otros. | Vuelve al perfil por defecto de Editorial sin tocar los otros. |
 
-**Consecuencia:** el único camino que devuelve una chicha a su identidad “de fábrica” es **Restablecer**. Elegir una plantilla chicha no lo hace. En cambio, elegir una Lyrics o una Editorial sí cambia fuente, estilo, paleta y demás. La asimetría es una de las causas del desorden percibido.
+**Consecuencia:** la tipografía ya no se reinicia al cambiar de plantilla ni de variante. Lo que sigue siendo asimétrico es el resto del look: elegir una Lyrics o una Editorial aplica estilo, paleta, subrayado y fondo; elegir una chicha conserva el panel. Los perfiles familiares solo cubren tipografía, no estilo ni color.
 
 ---
 
@@ -441,7 +444,7 @@ Además, la ventana lista las **familias instaladas de Windows** con el prefijo 
 - El SVG declara `font-weight`; `fontdb` elige la cara más cercana.
 - Si la familia **no tiene** el peso pedido, el renderer usa la cara más cercana cuando hay varias; solo las fuentes de una cara aplican el refuerzo `feMorphology` (faux bold).
 - La ventana ofrece `normal`, `medium`, `semibold`, `bold`, `extrabold`, `black`.
-- `normal` conserva el peso intrínseco de la fuente; en Montserrat es 500 (Medium) y en Sora es 600 (SemiBold).
+- `normal` conserva el peso intrínseco de la fuente; en Montserrat es 500 (Medium) y en Sora es 600 (SemiBold). Sora no tiene 900: `black` se resuelve con ExtraBold 800.
 
 **Matiz actual:** el refuerzo faux se aplica a la letra, no a los textos de rol de Editorial (`editorial_text_art`). Si se elige una fuente chicha de una sola cara en Editorial, el artista 900, el título 700 y los metadatos 600/500 se resuelven con la misma cara o la más cercana, sin refuerzo. La jerarquía puede colapsar.
 
@@ -473,7 +476,7 @@ La letra es la protagonista; el título no compite con ella porque usa una famil
 
 ### 3.6 Preguntas tipográficas para la revisión
 
-1. ¿La fuente elegida debe afectar a **toda** la familia o solo a la letra? Hoy afecta solo a la letra.
+1. ¿La fuente elegida debe afectar a **toda** la familia o solo a la letra? En Lyrics afecta a la letra; en Editorial afecta a todos los roles.
 2. Si afecta a toda, ¿qué pasa con las fuentes de una sola cara y la jerarquía Editorial?
 3. ¿El filtro por familia debe mantenerse cerrado o permitir fuentes heredadas? Hoy las heredadas se conservan para no romper proyectos viejos.
 4. ¿Montserrat debe seguir siendo la única permitida en Editorial o una recomendación?
@@ -660,10 +663,10 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 | Control | Tipo | Opciones / rango | Default de `Params` | Familias donde tiene efecto | Notas |
 |---|---|---|---|---|---|
 | `p-ficha` | select | full/minimal/hidden | full | Chicha, Lyrics, Editorial | Deshabilitado si la plantilla no tiene región `ficha` (T3, T3_PIZARRA). |
-| `p-format` | select | landscape/vertical | landscape | Todas | Filtra el diseño; no aplica defaults. |
+| `p-format` | select | landscape/vertical | landscape | Todas | Filtra el diseño; conserva el perfil tipográfico y no aplica defaults no tipográficos. |
 | `p-template` | select | 14 plantillas filtradas | T1/T3 | Todas | Plano, sin familia. |
 | `p-font` | select | 19 empaquetadas filtradas por familia + `system:` solo en chicha | lilita_one | Todas | Afecta la letra; en Lyrics el título, metadatos y tiempos tienen roles propios. |
-| `p-lyric-weight` | select | normal/medium/semibold/bold/extrabold/black | normal | Lyrics, Editorial | En chicha está deshabilitado; el valor persiste. |
+| `p-lyric-weight` | select | normal/medium/semibold/bold/extrabold/black | normal | Lyrics, Editorial | En chicha está deshabilitado; el valor vive en el perfil de su familia. |
 | `p-lyric-size` | range | 0.6–1.6 | 1.0 | Lyrics, Editorial | En chicha deshabilitado. |
 | `p-lyric-color` | color | `#rrggbb` + auto | auto | Lyrics, Editorial | En chicha deshabilitado. |
 | `lyric-color-auto` | button | — | — | Lyrics, Editorial | “Usar el color de la paleta”; en Editorial el auto es el acento. |
@@ -775,7 +778,7 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 - Hay listas de **fuentes permitidas** por familia desde el manifiesto (`fonts` en `TemplateOption`), pero no de estilos/paletas/subrayados.
 - No hay listas de **estilos/paletas/subrayados permitidos** por familia.
 - Hay **perfiles tipográficos por familia**, pero no presets de estilo/paleta ni historial de cambios.
-- No hay **reset por familia**; solo el reset global.
+- Hay **reset por familia para tipografía**; no hay reset por grupo para medios, color o salida.
 - No hay **optgroups** en el selector de diseño.
 - No hay **control de visibilidad del logo** por región.
 - No hay una **vista previa de la muestra de color** en el selector de paleta de letra; el Editorial sí tiene muestras.
@@ -794,16 +797,16 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
    - Salida (fps, clip, exportar).
    - Avanzado (logo, reset).
 4. ¿La familia debe **ocultar** las opciones que no le pertenecen o solo deshabilitarlas?
-5. ¿Un cambio de familia debe aplicar los defaults de la nueva familia, conservar los de la anterior o preguntar?
-6. ¿Debe haber un **preset por familia** y un **preset por plantilla**?
-7. ¿El `reset` debe ser global o por grupo/familia?
-8. ¿La `Tipografía` debe ser una sección con subroles (letra/artista/título/metadatos) o un solo selector?
+5. Ya resuelto para tipografía: cada familia restaura su perfil. Queda decidir si el cambio de familia también debe restaurar estilo, paleta y color, o conservarlos.
+6. Ya hay perfiles tipográficos por familia; queda decidir si también debe haber presets de estilo o de plantilla.
+7. Ya hay reset global y **Restaurar tipografía de esta familia**; queda decidir si faltan resets por grupo (medios, color, salida).
+8. Hoy la tipografía es un selector de familia con roles fijos para título y metadatos; queda decidir si esos roles se editan por separado.
 9. ¿El `Color de letra` debe ser independiente del `Acento` Editorial?
 10. ¿La `Ficha` debe fusionarse con los metadatos y la fila Editorial?
 11. ¿La `Insignia` debe ir con `Portada`?
 12. ¿El logo debe ocultarse cuando no hay región?
 13. ¿La `Portada` debe ocultarse cuando no hay `artwork`?
-14. ¿Qué pasa con los proyectos viejos cuando se apliquen las listas permitidas?
+14. Los proyectos viejos conservan la fuente guardada como **(heredada)**; queda decidir si una migración debe cambiarla por la fuente nueva de la familia.
 15. ¿Cómo se conserva el caso feliz **abrir → elegir plantilla → exportar** si el panel se agrupa en más secciones?
 16. ¿La familia es del **proyecto** o de **cada plantilla/formato**? Si una canción tiene 16:9 y 9:16 con familias distintas, ¿qué muestra el panel?
 17. ¿La configuración de 16:9 y 9:16 se guarda por separado, o el formato solo cambia la plantilla y comparte el resto?
@@ -822,11 +825,11 @@ Esta sección **no es una decisión tomada**; es material para que la otra IA pr
 3. **Divulgación progresiva.** Mostrar solo lo que aplica; deshabilitar no es lo mismo que ocultar, pero ocultar es más claro. Un control sin efecto es peor que un control ausente.
 4. **Contenido ≠ aspecto ≠ salida.** Los metadatos y la letra son contenido; la tipografía/color/medios son aspecto; fps/clip/exportar son salida.
 5. **Un solo sistema de color por familia.** Chicha: paleta de letra + pizarra. Lyrics: paleta de letra + fondo degradado. Editorial: tres colores. No mezclar.
-6. **Defaults simétricos.** Si elegir Lyrics/Editorial aplica defaults, elegir Chicha también debe hacerlo (o ninguno, pero con una acción explícita “usar valores de la familia”).
-7. **Persistencia por familia.** Si el usuario cambia de familia y vuelve, debería recuperar su configuración de esa familia, no un híbrido.
+6. **Defaults simétricos.** La tipografía ya es simétrica: cada familia restaura su perfil o sus defaults. Queda aplicar la misma regla al estilo, la paleta y el fondo.
+7. **Persistencia por familia.** Implementado para tipografía en `params.family_profiles`; si el usuario cambia de familia y vuelve, recupera su configuración.
 8. **WYSIWYG.** Cualquier reordenamiento debe conservar preview/export y el autoguardado.
 9. **El flujo manda.** El caso feliz —abrir, elegir plantilla, exportar— debe seguir siendo corto; el panel no puede convertir una herramienta de tres pasos en un formulario de cuarenta.
-10. **La familia es de la plantilla, no necesariamente del proyecto.** El producto prevé una plantilla 16:9 y otra 9:16 con familias distintas; hoy el modelo guarda una sola. El orden debe hacer visible esa relación y no pisar la configuración de la otra orientación cuando exista.
+10. **La familia es de la plantilla, no necesariamente del proyecto.** El producto prevé una plantilla 16:9 y otra 9:16 con familias distintas; hoy el modelo guarda una sola plantilla y los perfiles tipográficos son por familia. El orden debe hacer visible esa relación y no pisar la configuración de la otra orientación cuando exista.
 
 ### 6.2 Dos órdenes candidatos
 
@@ -854,6 +857,8 @@ Esta sección **no es una decisión tomada**; es material para que la otra IA pr
 
 La diferencia es si el usuario empieza por “qué canción es” o por “qué familia quiere”. Para un editor de videos musicales, la familia/diseño suele ser la decisión más visual; el contenido ya viene de la canción. La revisión debe decidir.
 
+Con los perfiles tipográficos ya implementados, el bloque de tipografía no necesita reiniciarse al cambiar de familia: debe mostrar el perfil de la familia activa y ofrecer su reset. El orden tiene que hacer visible esa pertenencia, no volver a preguntar los mismos valores.
+
 Ninguno de los dos órdenes, tal como están escritos, resuelve por sí solo el **caso de producto** de una canción con 16:9 y 9:16, cada uno con su familia. Hoy el modelo guarda una sola plantilla, así que ese caso todavía no existe en los datos. Si se quiere soportar, cualquiera de los dos órdenes necesita una regla explícita para:
 
 - saber si la familia es del proyecto o de la plantilla;
@@ -861,6 +866,8 @@ Ninguno de los dos órdenes, tal como están escritos, resuelve por sí solo el 
 - impedir que cambiar de formato herede el tamaño, las líneas o el color de la otra orientación.
 
 ### 6.3 Contrato de capacidades propuesto (para discutir)
+
+Ya implementado: `fonts` por familia, filtro del selector y perfiles tipográficos persistentes. Sigue en discusión el resto de las capacidades (estilos, paletas, subrayados, pesos permitidos y visibilidad de medios).
 
 ```json
 {
@@ -885,7 +892,7 @@ Con esto la ventana podría:
 - Filtrar `p-font`, `p-style`, `p-palette`, `p-underline`, `p-lyric-weight`.
 - Mostrar/ocultar `Portada`, `Insignia`, `Ajustar logo`, `Subrayado`, `Paleta`, `Fondo`.
 - Etiquetar los colores según la familia.
-- Aplicar defaults simétricos y guardar por familia.
+- Aplicar defaults simétricos y guardar por familia. **Ya ocurre con la tipografía**; falta el resto del look.
 
 ### 6.4 Matriz de pertenencia sugerida (para revisar)
 
@@ -895,7 +902,7 @@ Con esto la ventana podría:
 | Estilos | 4 | `solid` (¿y `gradient`?) | `solid` |
 | Paletas de letra | 7 | 7 (¿o solo `cine`?) | — (acento) |
 | Subrayado | 3 | `none` / `thin` | `none` |
-| Pesos de letra | — (fijo) | normal…bold | medium…black |
+| Pesos de letra | Una cara + refuerzo | Sora 500–800 | Montserrat 500–900 |
 | Fondo | Pizarra | Degradado | Tres colores |
 | Foto | Sí / no según plantilla | Sí | Sí |
 | Insignia | No | No | Sí |
@@ -906,10 +913,10 @@ Con esto la ventana podría:
 ### 6.5 Preguntas de migración
 
 - Si una Editorial guardada tiene `font=bangers`, ¿se mantiene al abrir o se corrige a Montserrat con aviso?
-- Si una chicha guardada tiene `font=montserrat`, ¿se mantiene o se ofrece “volver a la familia”?
-- ¿El cambio de formato debe conservar los valores de la familia o los de la contraparte?
-- ¿El reset debe pedir confirmación si va a cambiar la familia? (Hoy conserva el diseño y resetea el resto).
-- ¿Los proyectos viejos sin `family` se clasifican por `gradient`/`editorial` como hoy?
+- Una chicha guardada con `font=montserrat` conserva la fuente como **(heredada)**; no se reescribe sola. Queda decidir si una migración debe cambiarla por Lilita.
+- El cambio de formato conserva el perfil de la familia; la contraparte no reinicia la tipografía.
+- El reset global pide confirmación y deja los perfiles vacíos; **Restaurar tipografía de esta familia** no toca las demás.
+- Los proyectos viejos sin `family` se clasifican por `gradient`/`editorial` como hoy; sin `family_profiles`, el perfil de la familia activa se deriva de `params`.
 
 ---
 
@@ -922,7 +929,7 @@ Con esto la ventana podría:
 | `ficha` | full/minimal/hidden | full | Todas con ficha |
 | `format` | landscape/vertical | landscape | Todas |
 | `template` | id o null | T1/T3 | Todas |
-| `font` | id / `system:` | lilita_one | Todas (letra; en Lyrics/Editorial también roles) |
+| `font` | id / `system:` | lilita_one | Todas (letra); en Editorial también artista, título, metadatos y tiempos |
 | `lyric_style` | gradient/solid/neon/shadow | gradient | Todas |
 | `palette` | 7 ids | chicha | Todas |
 | `underline` | brush/thin/none | brush | Todas |
@@ -950,6 +957,8 @@ Con esto la ventana podría:
 | `lyric_gap` | 0.5–2.0 | 1.0 | Lyrics/Editorial |
 | `lyric_tracking` | −6..6 | −1.0 | Lyrics/Editorial |
 | `family_profiles` | objeto por familia | vacío | Persistencia de la tipografía de Lyrics, Editorial y Chicha |
+
+`font_title`, `font_meta` y `font_ui` no son campos de `Params`: se resuelven del manifiesto y alimentan `ManifestLook`. La ventana actual no los edita por separado; los roles de título, metadatos e interfaz se mantienen dentro de cada familia.
 
 ### 7.2 Persistencia
 
@@ -992,6 +1001,7 @@ Con esto la ventana podría:
 | Carga de piel | `crates/kumbia-render/src/skin.rs` |
 | Panel derecho | `apps/desktop/index.html` |
 | Lógica del panel | `apps/desktop/src/main.ts` |
+| Perfiles tipográficos por familia | `apps/desktop/src/main.ts`, `apps/desktop/src-tauri/src/lib.rs` |
 | Params, sidecar, preview/export | `apps/desktop/src-tauri/src/lib.rs` |
 | Contratos de datos | `docs/especificacion/13-modelo-de-datos.md`, `14-contrato-de-plantilla.md` |
 | Identidad y catálogo | `docs/identidad/30-estilo-chicha.md`, `31-catalogo-de-plantillas.md` |
@@ -1007,7 +1017,8 @@ Con esto la ventana podría:
 - **Barra / progreso:** onda, línea o reproductor.
 - **Track / workout:** no aplica; el producto es un video de letras.
 - **Default de familia:** conjunto de valores que la familia considera su identidad.
-- **Preset:** combinación guardada; hoy no existe para familias, solo para colores Editorial y posiciones de logo.
+- **Perfil tipográfico:** conjunto persistente de fuente, peso, tamaño, color, alineación, interlineado, líneas, aire y espaciado que pertenece a una familia dentro de un proyecto.
+- **Preset:** combinación guardada; hoy existen perfiles tipográficos por familia y presets de color Editorial, pero no presets completos de familia.
 
 ### 8.3 Checklist para la IA que revisa
 
@@ -1025,6 +1036,8 @@ Con esto la ventana podría:
 12. ¿El orden distingue contenido, aspecto y salida, y deja claro qué pertenece a cada familia?
 13. ¿La propuesta resuelve los tres recorridos de la sección 0.10 sin híbridos ni controles muertos?
 14. ¿La familia se trata como propiedad del proyecto o de cada formato, y qué pasa con la otra orientación?
+15. ¿Los perfiles tipográficos deben quedarse en el sidecar por canción o elevarse a preferencias de la app? Hoy viven en el sidecar y no en `plantillas.json`.
+16. ¿El orden propuesto conserva los perfiles por familia y el reset selectivo que ya existen?
 
 ---
 
@@ -1041,3 +1054,5 @@ Con esto la ventana podría:
 - [31 · Catálogo de plantillas](31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
 - [21 · Motor de render](../arquitectura/21-motor-de-render.md) — composición, fuentes, fondos y barras.
 - [23 · Integridad](../arquitectura/23-integridad-y-errores.md) — autoguardado, sidecar y audio.
+- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t38) — D-T37 (tipografía cinematográfica) y D-T38 (perfiles por familia).
+- [52 · Cronología](../historial/52-cronologia.md) — el relato de ambas rondas.
