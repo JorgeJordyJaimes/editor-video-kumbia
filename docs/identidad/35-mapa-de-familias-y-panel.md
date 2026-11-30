@@ -1,13 +1,123 @@
 # 35 · Mapa de familias, tipografía y panel
 
-> **Documento de revisión, no contrato canónico.** Fecha: 2026-11-30. Estado del código: HEAD `3e7a172`.
-> El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho.
+> **Documento de revisión, no contrato canónico.** Fecha: 2026-11-30. Estado del código: HEAD `eab53c5`.
+> El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho **con el contexto real de uso de la app**.
+> La sección 0 explica qué es la app, para quién trabaja, qué salidas produce y qué garantías no se pueden romper; el resto describe el estado actual.
 > Este documento **no cambia** el comportamiento: describe lo que hay, lo que se hereda y lo que hoy se mezcla.
 > Los contratos dueños siguen siendo [13 · Modelo de datos](../especificacion/13-modelo-de-datos.md), [14 · Contrato de plantilla](../especificacion/14-contrato-de-plantilla.md), [30 · Estilo chicha](30-estilo-chicha.md) y [31 · Catálogo](31-catalogo-de-plantillas.md).
 
 ---
 
-## 0. Resumen para quien revisa
+## 0. La app, su uso y su finalidad
+
+Esta sección existe porque el panel no se ordena en el vacío: se ordena para **un flujo de trabajo concreto**, con un usuario, unas salidas y unas restricciones que no se pueden romper. Sin este contexto, cualquier propuesta de orden corre el riesgo de resolver la simetría del formulario y empeorar el trabajo real.
+
+### 0.1 En una línea
+
+Una aplicación de escritorio para **Windows 11 x64** que convierte **una canción con su letra sincronizada** en un video terminado, con la identidad visual del canal **Kumbia Sound**, en pocos pasos y **sin servicios en la nube**. Entra un audio con su LRC —o con una letra manual creada en la app— y salen fotogramas y un MP4. El usuario elige canción, plantilla y unos pocos parámetros; el motor dibuja el resto ([01 · Qué es](../producto/01-que-es.md)).
+
+### 0.2 Qué es y qué no es
+
+| Es | No es |
+|---|---|
+| Un **renderizador de plantillas**: la estructura la decide el manifiesto. | Un editor de video con timeline libre, tijeras, capas o efectos por clip. |
+| Un **motor determinista**: mismo proyecto + misma versión = mismo video. | Un editor de letras completo: importa LRC o permite escribir una letra manual; **nunca inventa tiempos**. |
+| Una **herramienta personal** de un solo usuario principal, con un colaborador ocasional. | Una app de catálogo o biblioteca de miles de temas: trabaja **de una canción a la vez**. |
+| Un programa **local**, sin cuentas, telemetría ni suscripciones. | Un producto multiplataforma o 4K: solo Windows 11 x64 y 1080p. |
+| Un programa que **lee** el audio y escribe solo el sidecar. | Un programa que escribe en los tags sin una orden explícita y un respaldo `.kumbia-bak`. |
+
+**Consecuencia para el panel:** cada control que se agrega no es una preferencia estética; es una decisión que el usuario tendrá que tomar (o ignorar) en **cada canción**. La app no busca un editor libre, sino que la identidad visual no dependa del criterio de quien edita. Ese es el objetivo de producto que hoy entra en tensión con las tres familias.
+
+### 0.3 Para quién y para qué salidas
+
+| | |
+|---|---|
+| **Usuario** | Dueño del canal **Kumbia Sound**; cumbia y chicha; ~80 % del material son vinilos digitalizados. |
+| **Colaborador** | Ocasional, en su propia máquina; arma videos desde cero y no conoce el sistema de memoria. |
+| **Salida 1** | Tema con letra, **16:9**, 3–5 min, para YouTube. |
+| **Salida 2** | **Short / reel**, 9:16, fragmento de 30–60 s elegido a mano. |
+| **Salida 3** | **Rockola**, 16:9, 30–45 min, 10–15 temas. Fase 2, no implementada. |
+| **Salida 4** | **Mix de DJ**, 16:9, multicámara, sin letra. Fase 3, no implementada. |
+
+La fase 1 construyó **tema 16:9 y short 9:16**; lo demás espera ([04 · Fases](../producto/04-fases-y-estado.md), [D-P13](../historial/50-decisiones-de-producto.md#d-p13)). Por eso el catálogo tiene **9 horizontales y 5 verticales**.
+
+Hay una diferencia entre lo que promete el catálogo y lo que guarda el modelo. [31 · Catálogo](31-catalogo-de-plantillas.md) dice que «la misma canción puede tener una plantilla horizontal y otra vertical». En el código, `Params` guarda **un solo `template` y un solo `format`**: al cambiar de formato se elige la contraparte, pero **no se conserva una elección independiente por orientación**. Volver a 16:9 no recupera la plantilla horizontal anterior; toma la contraparte de la vertical activa. Esa frase de 31 describe una intención de producto, no el estado actual, y conviene corregirla cuando se decida el modelo. Esa diferencia es relevante para ordenar el panel: si el producto quiere dos configuraciones por canción, primero hay que decidir dónde viven y cómo se guardan.
+
+**Consecuencia para el panel:** la familia **no es hoy una identidad del proyecto entero**, sino una propiedad de la plantilla activa. Un tema puede publicarse en chicha 16:9 y en Editorial 9:16, pero **no puede mantener ambas configuraciones al mismo tiempo** con el modelo actual. Si el panel trata la familia como una decisión global, tiene que decidir qué pasa con la otra orientación; si la trata como propiedad de cada plantilla, debe hacer visible que cambiar de formato puede cambiar de familia y sobrescribir la elección anterior.
+
+### 0.4 El flujo real de trabajo
+
+El flujo documentado tiene ocho pasos ([02 · Interfaz y flujo](../producto/02-interfaz-y-flujo.md), [40 · Uso](../operacion/40-uso.md)):
+
+1. **Elegir canción…** — se leen audio, portada y letra; la app informa versos y sincronización.
+2. **Previsualizar y recorrer** — play, barra espaciadora y deslizador; el fotograma se compone al vuelo.
+3. **Revisar la ficha** — artista, título, álbum, sello y año; lo que falta se omite.
+4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
+5. **Ajustar parámetros** — diseño, ficha, tipografía, estilo, paleta, fondo, subrayado, fps; encuadre y zoom cuando la plantilla lo permite.
+6. **Elegir el fragmento** — *Desde* y *Hasta*; en vertical, **«Usar este segundo»**.
+7. **Exportar…** — diálogo de guardado, progreso real y cancelar.
+8. **Abrir video** — abre el MP4 con el reproductor del sistema.
+
+El **flujo mínimo no exige tocar nada más**: abrir, elegir plantilla y exportar. Los pasos 3 a 6 son ajustes opcionales. El objetivo de producto es que la identidad visual ya venga resuelta; el panel está para **corregir**, no para **diseñar desde cero**.
+
+**Dónde entra el panel en ese flujo:**
+
+| Paso | Qué hace el usuario | Qué debería encontrar en el panel |
+|---|---|---|
+| 3 · Ficha | Corregir metadatos leídos de los tags. | Contenido, cerca de la vista previa; nada de aspecto. |
+| 4 · Formato | Decidir 16:9 o 9:16. | Una decisión de salida, no un parámetro de estilo escondido entre colores. |
+| 5 · Ajustar | Elegir familia/diseño y retocar lo que la plantilla permite. | Primero identidad y composición; después, aspecto; al final, salida. |
+| 6 · Fragmento | Marcar desde/hasta. | Fuera del inspector, al pie, como hoy. |
+| 7 · Exportar | Elegir destino y esperar. | Fuera del inspector; no compite con el diseño. |
+
+**Tensión actual:** el objetivo decía «pocos parámetros» y el inspector ya tiene más de cuarenta controles, muchos de los cuales no aplican a la plantilla activa. Un colaborador ocasional no puede distinguir cuáles son de la familia, cuáles del formato y cuáles se heredaron de la canción anterior.
+
+### 0.5 Principios de producto que deberían ordenar el panel
+
+Estos principios vienen de [01 · Qué es](../producto/01-que-es.md) y explican casi todas las decisiones de [50 · Decisiones de producto](../historial/50-decisiones-de-producto.md):
+
+1. **Una sola identidad visual: cartel chicha.** Lo que cambia entre videos es la densidad y el layout, no el estilo.
+2. **Cada dato aparece una sola vez por cuadro.** Ni el título ni el artista se repiten en dos rincones.
+3. **La letra es lo único brillante.** Ficha, índice y pasarela van atenuados y quietos.
+4. **Diseñar para el contexto de uso:** 9:16 a 30 cm; 16:9 corto a 1 m; rockola a 3 m en televisor.
+5. **Plantilla = valores fijos + pocos parámetros.** Si un parámetro no cambia la identidad, no se expone.
+6. **La presentación no contamina el archivo.** El LRC dice qué se canta y cuándo; el render decide qué se dibuja en los silencios.
+
+**El principio 1 ya no describe el catálogo.** Nació con la identidad chicha; hoy conviven tres familias con identidades incompatibles. Eso no es un detalle: el panel sigue ofreciendo los parámetros de la primera familia a las otras dos, como si la identidad siguiera siendo una sola. La revisión tiene que decidir si el principio se **reemplaza** por «tres identidades, cada una con sus reglas» o si las familias Lyrics/Editorial son **variantes de presentación** de una misma marca. Hoy el código no declara esa respuesta.
+
+Los principios 2, 3, 4 y 6 siguen vigentes y acotan el orden:
+
+- El panel no debe permitir duplicar un dato que la plantilla ya dibuja (por ejemplo, el artista en la ficha y otra vez en un rótulo).
+- La letra manda; los controles de color y tipografía no deberían competir visualmente con los de contenido.
+- El mismo panel se usa para un short que se mira a 30 cm y un tema que se mira a 1 m; las decisiones de tamaño no son las mismas.
+- Ningún control del panel debe escribir en el audio ni en el LRC: solo en el sidecar.
+
+### 0.6 Por qué hay tres familias
+
+| Familia | Origen | Qué problema resolvía |
+|---|---|---|
+| **Chicha** | Identidad original del canal. | Pizarra, collage y tipografía rotulada para el material de vinilo. |
+| **Lyrics cinematográfica** | Referencia externa que pedía una identidad editorial, no una interfaz web ([D-T31](../historial/51-decisiones-tecnicas.md#d-t31)). | Foto integrada, fondo degradado y letra protagonista, reutilizando el mismo motor. |
+| **Editorial Music** | Referencia que pedía superficies planas, tres colores, disco reemplazable y fila de metadatos ([D-T35](../historial/51-decisiones-tecnicas.md#d-t35)). | Una identidad geométrica distinta, sin tocar la familia cinematográfica. |
+
+Las tres se integraron **sin un motor nuevo**: mismas regiones, `apply_ui_params`, `manifest_look`, `LyricLayout`, sidecar y export. Esa decisión es la causa directa del problema que documenta este archivo: **el motor es compartido, pero la pertenencia de las opciones no se declaró en ninguna parte**. La familia se infiere en la ventana con dos booleanos (`gradient`, `editorial`), no con un contrato.
+
+### 0.7 Lo que el panel no puede romper
+
+Cualquier reordenamiento o filtrado debe conservar estas garantías, porque son el producto:
+
+| Garantía | Qué significa para el panel |
+|---|---|
+| **WYSIWYG** | Preview y export usan el mismo `Renderer` y el mismo `manifest_look`; un control nuevo no puede tener un camino paralelo. |
+| **Determinismo** | Fuentes empaquetadas; `system:` es una excepción documentada. Filtrar fuentes no puede depender de lo instalado en la máquina. |
+| **Autoguardado** | Ficha, parámetros y letra manual viven en `<audio>.kumbia.json`; el panel no debe exigir «Guardar» para lo que hoy se guarda solo. |
+| **Audio intacto** | Ningún control del inspector escribe en el audio; solo **Guardar en el audio…** lo hace, con confirmación y respaldo. |
+| **Un proyecto por canción** | Un solo `Params`; el formato elige plantilla. No hay presets por familia ni historial de cambios. |
+| **Reset explícito** | **Restablecer valores…** conserva canción, letra, formato y diseño; devuelve el resto a fábrica y borra el logo manual de la plantilla actual. |
+| **Rendimiento** | El preview compone cada fotograma al vuelo; agregar controles no puede agregar renders innecesarios. |
+| **Accesibilidad del flujo** | El caso feliz debe seguir siendo abrir → elegir plantilla → exportar. |
+
+### 0.8 Resumen del desorden actual
 
 El sistema tiene **14 plantillas** repartidas en **tres familias**:
 
@@ -32,13 +142,33 @@ El problema que se percibe no es solo el orden. Es que **la familia no declara q
 - La **insignia del disco** está dentro del bloque Editorial, separada de `Portada`.
 - Hay **tres sistemas de color** con nombres que se pisan: `Paleta`, `Fondo` y `Editorial Music`.
 
-La revisión debería decidir, como mínimo:
+### 0.9 Lo que la revisión debería decidir
 
 1. Si la **familia** es la primera elección y el diseño la segunda.
 2. Si cada familia declara **fuentes, estilos, paletas, subrayados y pesos permitidos**.
 3. Qué pasa al cambiar de familia o de formato: ¿se aplican los valores de la nueva familia, se conservan por familia o se pregunta?
 4. Dónde viven los controles de **contenido** (ficha, letra) frente a los de **aspecto** (tipografía, color, medios) y los de **salida** (fps, clip, exportar).
 5. Cómo se evita que una opción de una familia aparezca en otra.
+6. Si la familia es **del proyecto** o **de cada plantilla/formato**, dado que hoy el modelo guarda una sola plantilla activa y el catálogo promete dos configuraciones por canción.
+7. Cómo se mantiene el caso feliz de **abrir → elegir plantilla → exportar** sin obligar a recorrer cuarenta controles.
+8. Qué debe entender un **colaborador ocasional** en los primeros treinta segundos, sin conocer las familias.
+
+### 0.10 Cómo saber si el orden propuesto sirve
+
+La propuesta debería resolverse con estos tres recorridos, sin híbridos ni controles muertos:
+
+| Recorrido | Situación real | Resultado esperado |
+|---|---|---|
+| **Tema del canal** | Abrir un tema, revisar ficha, elegir 16:9, quedarse con chicha, exportar completo. | La familia, el diseño y la ficha están a la vista; no hay que tocar tipografía ni color. |
+| **Short del mismo tema** | Cambiar a 9:16, elegir una vertical, marcar el fragmento con «Usar este segundo», exportar. | El cambio de formato no arrastra valores de la otra orientación; la familia vertical es explícita. |
+| **Prueba de identidad** | Probar Lyrics o Editorial en la misma canción y volver a chicha. | Cada familia recupera su fuente, estilo, paleta y subrayado; no queda un híbrido. |
+
+Y estas comprobaciones de panel:
+
+- Ningún control visible carece de efecto en la plantilla activa.
+- Ningún control de una familia aparece en otra con otro nombre.
+- El usuario puede decir en qué familia está sin leer el nombre del diseño.
+- Cambiar de familia no destruye el trabajo de la otra: si vuelve, lo recupera.
 
 ---
 
@@ -123,6 +253,8 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 - Ficha apilada; barra con onda; nota instrumental; logo de esquina.
 - Sin control de fondo: el fondo es la pizarra de la piel.
 
+**Cuándo se elige:** es la identidad base del canal y la opción por defecto para el tema 16:9 y el short. Sirve cuando la portada del vinilo y el collage son parte del atractivo, cuando se quiere densidad visual y cuando no se quiere decidir tipografía ni color: la plantilla ya trae el lenguaje del canal.
+
 **Subfamilias visuales:**
 
 | Subfamilia | Plantillas | Rasgo |
@@ -141,6 +273,8 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 - Encuadre manual por formato (horizontal y vertical).
 - Nota instrumental y logo de esquina.
 
+**Cuándo se elige:** cuando la foto y la letra deben ser la pieza principal, sin collage ni pizarra; cuando se busca un tono más cinematográfico y la portada se integra al fondo. Es una alternativa de identidad para el canal, no la opción por defecto.
+
 ### 2.4 Editorial Music: lenguaje visual
 
 - Dos bloques planos: panel de foto (color de apoyo) y bloque principal (color de fondo), con línea de acento.
@@ -150,6 +284,8 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 - Sin nota, sin sticker, sin logo de esquina.
 - Disco reemplazable; si no hay imagen, no se dibuja.
 - Encuadre manual por formato.
+
+**Cuándo se elige:** cuando se quiere una pieza plana, geométrica y de aire editorial, con el disco como objeto y los metadatos en fila; cuando la identidad del canal debe parecer una ficha de álbum o una revista, no un cartel. Es la familia más restrictiva en tipografía y color, y por eso la que más sufre cuando el panel le ofrece opciones chicha.
 
 ### 2.5 Matriz comparativa
 
@@ -645,6 +781,10 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 12. ¿El logo debe ocultarse cuando no hay región?
 13. ¿La `Portada` debe ocultarse cuando no hay `artwork`?
 14. ¿Qué pasa con los proyectos viejos cuando se apliquen las listas permitidas?
+15. ¿Cómo se conserva el caso feliz **abrir → elegir plantilla → exportar** si el panel se agrupa en más secciones?
+16. ¿La familia es del **proyecto** o de **cada plantilla/formato**? Si una canción tiene 16:9 y 9:16 con familias distintas, ¿qué muestra el panel?
+17. ¿La configuración de 16:9 y 9:16 se guarda por separado, o el formato solo cambia la plantilla y comparte el resto?
+18. ¿Un colaborador ocasional puede saber dónde empezar sin conocer las tres familias?
 
 ---
 
@@ -656,12 +796,14 @@ Esta sección **no es una decisión tomada**; es material para que la otra IA pr
 
 1. **Familia primero, diseño después.** La familia define el lenguaje; el diseño, la geometría. Sin familia, “Diseño” es una lista de 14 nombres sin contexto.
 2. **Capacidades, no booleanos.** El manifiesto/ventana debe saber qué permite cada familia: fuentes, estilos, paletas, subrayados, pesos, fondo, foto, insignia, logo, nota, sticker.
-3. **Divulgación progresiva.** Mostrar solo lo que aplica; deshabilitar no es lo mismo que ocultar, pero ocultar es más claro.
+3. **Divulgación progresiva.** Mostrar solo lo que aplica; deshabilitar no es lo mismo que ocultar, pero ocultar es más claro. Un control sin efecto es peor que un control ausente.
 4. **Contenido ≠ aspecto ≠ salida.** Los metadatos y la letra son contenido; la tipografía/color/medios son aspecto; fps/clip/exportar son salida.
 5. **Un solo sistema de color por familia.** Chicha: paleta de letra + pizarra. Lyrics: paleta de letra + fondo degradado. Editorial: tres colores. No mezclar.
 6. **Defaults simétricos.** Si elegir Lyrics/Editorial aplica defaults, elegir Chicha también debe hacerlo (o ninguno, pero con una acción explícita “usar valores de la familia”).
 7. **Persistencia por familia.** Si el usuario cambia de familia y vuelve, debería recuperar su configuración de esa familia, no un híbrido.
 8. **WYSIWYG.** Cualquier reordenamiento debe conservar preview/export y el autoguardado.
+9. **El flujo manda.** El caso feliz —abrir, elegir plantilla, exportar— debe seguir siendo corto; el panel no puede convertir una herramienta de tres pasos en un formulario de cuarenta.
+10. **La familia es de la plantilla, no necesariamente del proyecto.** El producto prevé una plantilla 16:9 y otra 9:16 con familias distintas; hoy el modelo guarda una sola. El orden debe hacer visible esa relación y no pisar la configuración de la otra orientación cuando exista.
 
 ### 6.2 Dos órdenes candidatos
 
@@ -688,6 +830,12 @@ Esta sección **no es una decisión tomada**; es material para que la otra IA pr
 8. Salida y avanzado.
 
 La diferencia es si el usuario empieza por “qué canción es” o por “qué familia quiere”. Para un editor de videos musicales, la familia/diseño suele ser la decisión más visual; el contenido ya viene de la canción. La revisión debe decidir.
+
+Ninguno de los dos órdenes, tal como están escritos, resuelve por sí solo el **caso de producto** de una canción con 16:9 y 9:16, cada uno con su familia. Hoy el modelo guarda una sola plantilla, así que ese caso todavía no existe en los datos. Si se quiere soportar, cualquiera de los dos órdenes necesita una regla explícita para:
+
+- saber si la familia es del proyecto o de la plantilla;
+- conservar por separado la configuración de 16:9 y 9:16;
+- impedir que cambiar de formato herede el tamaño, las líneas o el color de la otra orientación.
 
 ### 6.3 Contrato de capacidades propuesto (para discutir)
 
@@ -849,15 +997,23 @@ Con esto la ventana podría:
 8. ¿Qué pasa con los proyectos existentes?
 9. ¿Qué se puede implementar sin romper preview/export ni el sidecar?
 10. ¿Qué queda como deuda explícita?
+11. ¿El orden propuesto mantiene el flujo mínimo de tres pasos y el trabajo de un colaborador ocasional?
+12. ¿El orden distingue contenido, aspecto y salida, y deja claro qué pertenece a cada familia?
+13. ¿La propuesta resuelve los tres recorridos de la sección 0.10 sin híbridos ni controles muertos?
+14. ¿La familia se trata como propiedad del proyecto o de cada formato, y qué pasa con la otra orientación?
 
 ---
 
 ## 9. Relacionado
 
+- [01 · Qué es](../producto/01-que-es.md) — finalidad, usuario, salidas y principios de producto.
+- [02 · Interfaz y flujo](../producto/02-interfaz-y-flujo.md) — el panel, el flujo de ocho pasos y los estados.
+- [04 · Fases y estado](../producto/04-fases-y-estado.md) — qué está hecho y qué salidas esperan.
+- [05 · Deuda técnica](../producto/05-deuda-tecnica.md) — límites conocidos de la interfaz.
+- [40 · Uso diario](../operacion/40-uso.md) — cómo se hace cada tarea, paso a paso.
 - [13 · Modelo de datos](../especificacion/13-modelo-de-datos.md) — campos del sidecar y `Params`.
 - [14 · Contrato de plantilla](../especificacion/14-contrato-de-plantilla.md) — manifiesto, regiones, parámetros y validación.
 - [30 · Estilo chicha](30-estilo-chicha.md) — identidad de la primera familia.
 - [31 · Catálogo de plantillas](31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
 - [21 · Motor de render](../arquitectura/21-motor-de-render.md) — composición, fuentes, fondos y barras.
-- [02 · Interfaz y flujo](../producto/02-interfaz-y-flujo.md) — el panel y el flujo de uso.
 - [23 · Integridad](../arquitectura/23-integridad-y-errores.md) — autoguardado, sidecar y audio.

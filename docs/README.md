@@ -35,7 +35,7 @@ Así, cuando el contrato cambia, cambia en un solo lugar y las citas siguen sien
 | | [32 · Referencias 16:9](identidad/32-referencias-16x9.md) | de dónde sale cada estructura horizontal |
 | | [33 · Referencias 9:16](identidad/33-referencias-9x16.md) | de dónde sale la estructura vertical |
 | | [34 · Rockola](identidad/34-rockola.md) | especificación de la fase 2 |
-| | [35 · Mapa de familias y panel](identidad/35-mapa-de-familias-y-panel.md) | estado detallado de familias, tipografía, colores y panel para revisión |
+| | [35 · Mapa de familias y panel](identidad/35-mapa-de-familias-y-panel.md) | contexto de uso, familias, tipografía, colores y panel para revisión |
 | **Operación** | [40 · Uso](operacion/40-uso.md) | instalar, abrir, exportar, resolver fallos |
 | | [41 · Rendimiento](operacion/41-rendimiento.md) | mediciones, presupuesto y cómo medir |
 | | [42 · Escribir la letra](operacion/42-escribir-la-letra.md) | largos, cortes y revisión |
