@@ -23,6 +23,14 @@ use crate::Skin;
 
 use crate::RenderError;
 
+/// Título y artista de la canción junto a la barra de progreso editorial.
+#[derive(Clone)]
+struct TrackArt {
+    region: Pixels,
+    title: Option<Arc<Raster>>,
+    artist: Option<Arc<Raster>>,
+}
+
 /// Datos de un barrido de karaoke sobre una línea ya rasterizada.
 struct Wipe<'a> {
     art: &'a Raster,
@@ -496,6 +504,8 @@ pub struct EditorialStyle {
     pub accent: String,
     /// Nombre del artista sobre el panel de la foto.
     pub show_artist: bool,
+    /// Texto propio sobre la foto; vacío usa el artista.
+    pub photo_text: Option<String>,
     /// Disco/portada en la zona superior.
     pub show_cover: bool,
     /// Multiplicador del disco dentro de su región.
@@ -510,6 +520,7 @@ impl Default for EditorialStyle {
             support: preset.support.into(),
             accent: preset.accent.into(),
             show_artist: true,
+            photo_text: None,
             show_cover: true,
             cover_scale: 1.0,
         }
@@ -524,6 +535,7 @@ impl EditorialStyle {
             support: preset.support.into(),
             accent: preset.accent.into(),
             show_artist,
+            photo_text: None,
             show_cover,
             cover_scale: cover_scale.clamp(0.6, 1.4),
         }
@@ -622,10 +634,14 @@ pub struct Renderer {
     ficha: Option<(Arc<Raster>, Pixels)>,
     /// Título y artista, ya rasterizados.
     title: Option<(Arc<Raster>, Pixels)>,
+    /// Título y artista sobre la barra de progreso editorial.
+    track: Option<TrackArt>,
     /// Regiones reservadas para los medios.
     artwork_region: Option<Pixels>,
     ficha_region: Option<Pixels>,
     title_region: Option<Pixels>,
+    /// Región del título/artista junto al progreso.
+    track_region: Option<Pixels>,
     /// Región del disco/portada editorial.
     cover_region: Option<Pixels>,
     /// Picos normalizados del audio para dibujar la onda.
@@ -739,6 +755,9 @@ impl Renderer {
         let title_region = template
             .region("title")
             .map(|r| Pixels::from_region(r, spec.width, spec.height));
+        let track_region = template
+            .region("track")
+            .map(|r| Pixels::from_region(r, spec.width, spec.height));
         let cover_region = template
             .region("cover")
             .map(|r| Pixels::from_region(r, spec.width, spec.height));
@@ -765,9 +784,11 @@ impl Renderer {
             editorial: EditorialStyle::default(),
             ficha: None,
             title: None,
+            track: None,
             artwork_region,
             ficha_region,
             title_region,
+            track_region,
             cover_region,
             waveform: Vec::new(),
             ficha_level: FichaLevel::Full,
@@ -882,6 +903,11 @@ impl Renderer {
                 self.artist = self
                     .build_editorial_artist(meta, region)
                     .map(|(art, rect)| (Arc::new(art), rect));
+            }
+        }
+        if self.backdrop == BackdropMode::Editorial {
+            if let Some(region) = self.track_region {
+                self.track = self.build_editorial_track(meta, region);
             }
         }
         if let Some(region) = self.ficha_region {
@@ -1318,6 +1344,9 @@ impl Renderer {
             }
         }
 
+        if !outro && self.progress_style == ProgressStyle::Editorial {
+            self.draw_editorial_track();
+        }
         self.draw_progress(t_ms);
         if !outro {
             if self.show_sticker {
@@ -2137,9 +2166,54 @@ impl Renderer {
         full.crop(bx as i32, by as i32, bw, bh)
     }
 
-    /// Nombre del artista sobre el panel de la foto.
+    /// Título y artista de la canción sobre la barra editorial.
+    fn build_editorial_track(&self, meta: &Meta, region: Pixels) -> Option<TrackArt> {
+        let ink = self.editorial.ink_on_background();
+        let base = (self.spec.height as f32 * 0.033).clamp(20.0, 52.0);
+        let title = clean(&meta.title)
+            .and_then(|text| self.editorial_text_art(text, base, 800, &ink, region.w));
+        let artist = clean(&meta.artist)
+            .and_then(|text| self.editorial_text_art(text, base * 0.52, 600, &ink, region.w));
+        if title.is_none() && artist.is_none() {
+            return None;
+        }
+        Some(TrackArt {
+            region,
+            title: title.map(Arc::new),
+            artist: artist.map(Arc::new),
+        })
+    }
+
+    fn draw_editorial_track(&mut self) {
+        let Some(track) = self.track.clone() else {
+            return;
+        };
+        let gap = (track.region.h * 0.10).max(3.0);
+        let mut bottom = track.region.y + track.region.h;
+        if let Some(artist) = track.artist {
+            bottom -= artist.height() as f32;
+            self.canvas
+                .draw(&artist, track.region.x as i32, bottom as i32, 0.72);
+            bottom -= gap;
+        }
+        if let Some(title) = track.title {
+            bottom -= title.height() as f32;
+            let y = bottom.max(track.region.y);
+            self.canvas
+                .draw(&title, track.region.x as i32, y as i32, 1.0);
+        }
+    }
+
+    /// Texto sobre el panel de la foto: el propio o el nombre del artista.
     fn build_editorial_artist(&self, meta: &Meta, region: Pixels) -> Option<(Raster, Pixels)> {
-        let text = clean(&meta.artist)?.to_uppercase();
+        let text = self
+            .editorial
+            .photo_text
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .or_else(|| clean(&meta.artist))?
+            .to_uppercase();
         let height = self.spec.height as f32;
         let size = (height * 0.030).clamp(16.0, 44.0);
         let color = self.editorial.ink_on_support();
@@ -3249,15 +3323,15 @@ fn rgb_hex([r, g, b]: [u8; 3]) -> String {
     format!("#{r:02X}{g:02X}{b:02X}")
 }
 
-/// Metadatos de la fila editorial, sin repetir el artista (va sobre la foto).
+/// Metadatos de la fila editorial.
+///
+/// El artista va sobre la foto y el título junto al progreso; la fila superior
+/// conserva el resto para no repetir datos en el mismo cuadro.
 fn editorial_metadata(meta: &Meta, level: FichaLevel) -> Vec<(String, u16)> {
     if level == FichaLevel::Hidden {
         return Vec::new();
     }
     let mut items = Vec::new();
-    if let Some(title) = clean(&meta.title) {
-        items.push((title.to_uppercase(), 700));
-    }
     if level == FichaLevel::Full {
         if let Some(album) = clean(&meta.album) {
             items.push((album.to_uppercase(), 600));
@@ -3466,18 +3540,18 @@ mod tests {
     }
 
     #[test]
-    fn la_fila_editorial_no_repite_el_artista() {
+    fn la_fila_editorial_deja_titulo_y_artista_fuera() {
         let items = editorial_metadata(&meta_completa(), FichaLevel::Full);
         assert_eq!(
             items,
             vec![
-                ("LOS OBREROS".to_string(), 700),
                 ("SENTIMIENTOS".to_string(), 600),
                 ("INFOPESA".to_string(), 500),
                 ("1982".to_string(), 500)
             ]
         );
         assert!(!items.iter().any(|(item, _)| item == "GRUPO CELESTE"));
+        assert!(!items.iter().any(|(item, _)| item == "LOS OBREROS"));
     }
 
     #[test]
@@ -3698,6 +3772,56 @@ mod tests {
     }
 
     #[test]
+    fn el_track_editorial_muestra_titulo_y_artista() {
+        let raw = include_str!("../../../templates/EDITORIAL_H/manifest.json");
+        let template: Template =
+            serde_json::from_str(raw).expect("el manifiesto Editorial debe ser válido");
+        let skin = Skin::embedded_for("EDITORIAL_H");
+        let r = Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc(),
+            10_000,
+            &skin,
+        )
+        .expect("el compositor Editorial debe construirse")
+        .with_media(&meta_completa(), None, None);
+        let track = r.track.expect("debe existir el bloque de pista");
+        assert!(track.title.is_some(), "debe rasterizar el título");
+        assert!(track.artist.is_some(), "debe rasterizar el artista");
+    }
+
+    #[test]
+    fn el_texto_de_la_foto_puede_ser_independiente_del_artista() {
+        let raw = include_str!("../../../templates/EDITORIAL_H/manifest.json");
+        let template: Template =
+            serde_json::from_str(raw).expect("el manifiesto Editorial debe ser válido");
+        let skin = Skin::embedded_for("EDITORIAL_H");
+        let mut meta = meta_completa();
+        meta.artist = None;
+        let r = Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc(),
+            10_000,
+            &skin,
+        )
+        .expect("el compositor Editorial debe construirse")
+        .with_editorial(EditorialStyle {
+            photo_text: Some("Cantante".into()),
+            show_artist: true,
+            ..EditorialStyle::default()
+        })
+        .with_media(&meta, None, None);
+        assert!(
+            r.artist.is_some(),
+            "el texto propio debe dibujarse aunque falte el artista"
+        );
+    }
+
+    #[test]
     fn una_portada_transparente_muestra_el_fondo_de_la_plantilla() {
         let mut art = Raster::new(40, 40);
         for px in art.pixmap.data_mut().chunks_exact_mut(4) {
@@ -3724,6 +3848,7 @@ mod tests {
             support: "#00FF00".into(),
             accent: "#FFFFFF".into(),
             show_artist: false,
+            photo_text: None,
             show_cover: false,
             cover_scale: 1.0,
         })

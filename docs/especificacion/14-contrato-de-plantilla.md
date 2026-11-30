@@ -57,6 +57,7 @@ Coordenadas normalizadas: `(0,0)` arriba a la izquierda, `(1,1)` abajo a la dere
 | `title` | Título del tema (vertical). |
 | `ficha` | Artista, álbum, sello, año. |
 | `lyric` | **Obligatoria.** Línea activa y vecinas. |
+| `track` | Título y artista de la canción junto a la barra editorial. |
 | `progress` | Onda y tiempos. |
 | `cover` | Disco/portada de la familia Editorial. |
 | `wordmark` | Logo del canal. |
@@ -78,7 +79,7 @@ Un parámetro es un valor **tipado y cerrado**:
 
 Tipos admitidos: `bool`, `choice` (lista cerrada) y `number` (rango). Si un ajuste no está en el esquema, no existe para esa plantilla.
 
-La ventana expone un conjunto curado —ficha, formato, tipografía, grosor, tamaño, color, alineación, interlineado, espaciado, líneas visibles, aire, estilo, paleta, fondo editorial, subrayado, resaltado y fps— y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). Añade el encuadre y el zoom de la portada en vertical y en las plantillas con `framing`; horizontal y vertical guardan su propio encuadre. La ficha se ignora si la plantilla no tiene la región; estilo, paleta, fondo, subrayado, resaltado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI resuelve desde el manifiesto con el mismo fallback (Lilita One) que la app.
+La ventana expone un conjunto curado -ficha, formato, tipografía, grosor, tamaño, color, alineación, interlineado, espaciado, líneas visibles, aire, estilo, paleta, fondo editorial, texto sobre la foto editorial, subrayado, resaltado y fps- y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). Añade el encuadre y el zoom de la portada en vertical y en las plantillas con `framing`; horizontal y vertical guardan su propio encuadre. La ficha se ignora si la plantilla no tiene la región; estilo, paleta, fondo, subrayado, resaltado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI resuelve desde el manifiesto con el mismo fallback (Lilita One) que la app.
 
 La familia Lyrics declara además `font_title`, `font_meta` y `font_ui` para los roles de título/artista, metadatos y tiempos; si faltan, heredan `font`. La ventana filtra las fuentes empaquetadas con las opciones del parámetro `font` del manifiesto: Lyrics ofrece Sora, Space Grotesk, Manrope y DM Sans; Editorial, Montserrat. Una fuente guardada fuera de esa lista se conserva como **(heredada)** para no romper proyectos viejos.
 
@@ -92,7 +93,7 @@ La familia Lyrics declara además `font_title`, `font_meta` y `font_ui` para los
 4. Cualquier `fps` fuera de `1..=240` (un manifiesto que prometa más miente).
 5. Una región con área no positiva o que se salga del cuadro.
 6. Falta de la región `lyric`.
-7. **Solape del `wordmark`** con `ficha`, `lyric`, `title` o `progress`: la marca no puede tapar datos.
+7. **Solape del `wordmark`** con `ficha`, `lyric`, `title`, `track` o `progress`: la marca no puede tapar datos.
 8. **`wordmark` fuera de la zona segura** declarada por la propia plantilla.
 
 Estas reglas corren en el test del catálogo: las 14 plantillas se validan en CI, así que ninguna futura puede reincidir sin romper el build.

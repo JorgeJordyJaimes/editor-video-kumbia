@@ -360,6 +360,12 @@ input[type="range"]:disabled {
   color: #e6b566;
 }
 
+#editorial-artist-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
 .row {
   display: flex;
   gap: 10px;

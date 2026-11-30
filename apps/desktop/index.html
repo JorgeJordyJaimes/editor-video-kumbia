@@ -74,10 +74,16 @@
                 <option value="hidden">Oculta</option>
               </select>
             </label>
-            <label id="editorial-artist-field" class="inline hidden">
-              <input id="p-editorial-artist" type="checkbox" checked />
-              Mostrar nombre del artista
-            </label>
+            <div id="editorial-artist-field" class="hidden">
+              <label class="inline">
+                <input id="p-editorial-artist" type="checkbox" checked />
+                Mostrar texto sobre la foto
+              </label>
+              <label>
+                Texto sobre la foto
+                <input id="p-editorial-photo" placeholder="Usa el nombre del artista" />
+              </label>
+            </div>
           </div>
         </details>
 

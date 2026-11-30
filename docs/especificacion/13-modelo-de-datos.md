@@ -49,6 +49,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "editorial_support": "auto",
     "editorial_accent": "auto",
     "editorial_show_artist": true,
+    "editorial_photo_text": "",
     "editorial_show_cover": true,
     "editorial_cover_scale": 1.0,
     "lyric_size": 1.0,
@@ -132,7 +133,8 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.editorial_bg` | color o `auto` | Fondo manual; solo en `manual`. |
 | `params.editorial_support` | color o `auto` | Apoyo manual; solo en `manual`. |
 | `params.editorial_accent` | color o `auto` | Acento manual; solo en `manual`. |
-| `params.editorial_show_artist` | booleano | Dibuja `meta.artist` sobre el panel. |
+| `params.editorial_show_artist` | booleano | Dibuja el texto sobre el panel de la foto. |
+| `params.editorial_photo_text` | texto | Texto propio sobre la foto; vacío usa `meta.artist`. |
 | `params.editorial_show_cover` | booleano | Dibuja el disco. |
 | `params.editorial_cover_scale` | número 0.6–1.4 | Tamaño del disco. |
 | `params.lyric_size` | número 0.6–1.6 | Multiplicador del tamaño de letra. |

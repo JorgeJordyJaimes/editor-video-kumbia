@@ -203,6 +203,9 @@ struct Params {
     editorial_accent: String,
     #[serde(default = "default_true")]
     editorial_show_artist: bool,
+    /// Texto propio sobre la foto; vacío usa el nombre del artista.
+    #[serde(default)]
+    editorial_photo_text: String,
     #[serde(default = "default_true")]
     editorial_show_cover: bool,
     #[serde(default = "default_one")]
@@ -336,6 +339,7 @@ impl Default for Params {
             editorial_support: default_auto(),
             editorial_accent: default_auto(),
             editorial_show_artist: true,
+            editorial_photo_text: String::new(),
             editorial_show_cover: true,
             editorial_cover_scale: default_one(),
             lyric_size: default_one(),
@@ -1196,6 +1200,19 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             },
         );
     }
+
+    // Texto libre de la foto editorial. Se modela como elección sin opciones,
+    // igual que la tipografía: el valor lo pone la ventana.
+    template.params.insert(
+        "editorial_photo_text".into(),
+        kumbia_core::ParamSpec {
+            kind: kumbia_core::template::ParamKind::Choice {
+                options: Vec::new(),
+            },
+            default: serde_json::json!(params.editorial_photo_text),
+            label: "Texto sobre la foto".into(),
+        },
+    );
 }
 
 /// Parámetros de fábrica para una plantilla y un formato.
@@ -2684,6 +2701,7 @@ mod tests {
         let params = Params {
             editorial_palette: "variacion_3".into(),
             editorial_show_artist: false,
+            editorial_photo_text: "Cantante".into(),
             editorial_show_cover: false,
             editorial_cover_scale: 1.2,
             lyric_weight: "black".into(),
@@ -2698,6 +2716,7 @@ mod tests {
         assert_eq!(look.editorial.accent, "#FFC61A");
         assert_eq!(look.lyric_layout.color.as_deref(), Some("#FFC61A"));
         assert!(!look.editorial.show_artist);
+        assert_eq!(look.editorial.photo_text.as_deref(), Some("Cantante"));
         assert!(!look.editorial.show_cover);
         assert_eq!(look.editorial.cover_scale, 1.2);
         assert_eq!(look.lyric_layout.weight, kumbia_render::LyricWeight::Black);

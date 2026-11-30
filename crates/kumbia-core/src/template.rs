@@ -269,7 +269,7 @@ pub struct Template {
 /// El logo es un adorno; la ficha, la letra, el título y la barra son el dato.
 /// «Cada dato aparece una sola vez por cuadro» también significa que ningún
 /// dato puede quedar debajo del logo.
-const WORDMARK_EXCLUSIONS: &[&str] = &["ficha", "lyric", "title", "progress"];
+const WORDMARK_EXCLUSIONS: &[&str] = &["ficha", "lyric", "title", "track", "progress"];
 
 /// Indica si dos rectángulos comparten área (tocarse por el borde no cuenta).
 fn overlaps(a: &Region, b: &Region) -> bool {

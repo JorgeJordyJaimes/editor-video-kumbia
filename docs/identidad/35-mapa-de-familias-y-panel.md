@@ -283,7 +283,7 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 
 - Dos bloques planos: panel de foto (color de apoyo) y bloque principal (color de fondo), con línea de acento.
 - Retícula de puntos, aro de vinilo, cuadrado de acento; sin textura ni collage.
-- Foto a sangre en su región; artista encima del panel; disco/insignia arriba; metadatos en fila; letra central; barra editorial al pie.
+- Foto a sangre en su región; texto editable encima del panel (propio o el artista); disco/insignia arriba; metadatos en fila; letra central; título y artista sobre la barra editorial al pie.
 - Montserrat con cinco caras; jerarquía por rol (artista Black, letra ExtraBold/Bold, título Bold, metadatos SemiBold/Medium, tiempos Medium).
 - Sin nota, sin sticker, sin logo de esquina.
 - Disco reemplazable; si no hay imagen, no se dibuja.

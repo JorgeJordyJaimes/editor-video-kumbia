@@ -158,6 +158,11 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
             editorial_preset.accent.to_string()
         },
         show_artist: flag("editorial_show_artist", true),
+        photo_text: {
+            let value = text("editorial_photo_text", "");
+            let value = value.trim();
+            (!value.is_empty()).then(|| value.to_string())
+        },
         show_cover: flag("editorial_show_cover", true),
         cover_scale: number("editorial_cover_scale", 1.0).clamp(0.6, 1.4),
     };

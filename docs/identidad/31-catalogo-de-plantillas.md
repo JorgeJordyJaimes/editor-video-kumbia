@@ -60,8 +60,8 @@ Dos composiciones nuevas con una identidad distinta: superficies planas de color
 
 | ID | Nombre | Composición |
 |---|---|---|
-| `EDITORIAL_H` | Editorial Music — Horizontal | Foto en el panel izquierdo, artista arriba, bloque de color a la derecha con metadatos, disco, letra central y reproductor al pie. |
-| `EDITORIAL_V` | Editorial Music — Vertical | Foto en la banda superior, artista y disco, metadatos compactos, letra central y reproductor sobre la zona segura de Shorts. |
+| `EDITORIAL_H` | Editorial Music - Horizontal | Foto en el panel izquierdo, texto sobre la foto, bloque de color a la derecha con metadatos, disco, letra central, título y artista sobre el reproductor al pie. |
+| `EDITORIAL_V` | Editorial Music - Vertical | Foto en la banda superior, texto sobre la foto, disco, metadatos compactos, letra central, título/artista y reproductor sobre la zona segura de Shorts. |
 
 Las dos usan `backdrop: editorial`, `ficha_style: editorial`, `progress_style: editorial`, `artwork_style: bleed`, `framing: true` y `note: false`. La letra por defecto es **Montserrat ExtraBold**, sólida y alineada a la izquierda; el acento pinta la letra y la barra.
 
@@ -115,7 +115,7 @@ Las caras se cargan en previsualización y exportación; no se simulan con una s
 | `backdrop_palette` | Parámetro de aplicación: `auto`, un preset o `manual`; solo lo usan las Lyrics |
 | `backdrop_color`, `backdrop_glow`, `backdrop_intensity`, `backdrop_direction` | Colores libres, presencia y dirección del degradado; solo en las Lyrics |
 | `editorial_palette`, `editorial_bg`, `editorial_support`, `editorial_accent` | Variación o tres colores manuales; solo en las Editorial |
-| `editorial_show_artist`, `editorial_show_cover`, `editorial_cover_scale` | Nombre sobre el panel, disco y tamaño del disco; solo en las Editorial |
+| `editorial_show_artist`, `editorial_photo_text`, `editorial_show_cover`, `editorial_cover_scale` | Texto sobre la foto (propio o del artista), disco y tamaño del disco; solo en las Editorial |
 | `lyric_size`, `lyric_weight`, `lyric_color`, `lyric_align`, `lyric_line_height`, `lyric_lines`, `lyric_gap`, `lyric_tracking` | Composición tipográfica de la letra; la ventana los inyecta en las 14 |
 | `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Encuadre de portada vertical (y legado de las Lyrics horizontales) |
 | `artwork_h_focus_x`, `artwork_h_focus_y`, `artwork_h_zoom` | Encuadre de portada horizontal, independiente del vertical |

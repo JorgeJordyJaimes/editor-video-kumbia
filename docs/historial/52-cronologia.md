@@ -260,6 +260,13 @@
 - Los marcos `framed` y `polaroid` se pintan solo como borde; el interior queda libre para la transparencia. Las fotos opacas se ven igual.
 - El sidecar sigue en esquema 3; `artwork_none` es aditivo y los proyectos viejos abren con `false`. 125 pruebas de workspace y 21 de app.
 
+## 2026-11-30 - Título y artista junto al reproductor editorial
+
+- Las plantillas Editorial incorporan la región `track`: título de la canción y artista debajo, justo antes de la barra de progreso, como en la referencia ([D-T42](51-decisiones-tecnicas.md#d-t42)).
+- La fila superior deja de repetir el título; el bloque se oculta en el cierre para no tapar el logo de salida.
+- El texto sobre la foto es editable y opcional: `editorial_photo_text` permite escribir otro nombre; vacío usa el artista. La casilla «Mostrar texto sobre la foto» lo oculta.
+- La vertical ajusta la letra y baja el reproductor para dejar sitio al nuevo bloque. Previews: `out/editorial-track-h5.png`, `out/editorial-track-h30.png` y `out/editorial-track-v5.png`.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

@@ -57,6 +57,7 @@ type Params = {
   editorial_support: string;
   editorial_accent: string;
   editorial_show_artist: boolean;
+  editorial_photo_text: string;
   editorial_show_cover: boolean;
   editorial_cover_scale: number;
   lyric_size: number;
@@ -284,6 +285,7 @@ const el = {
   pEditorialSupport: $<HTMLInputElement>("p-editorial-support"),
   pEditorialAccent: $<HTMLInputElement>("p-editorial-accent"),
   pEditorialArtist: $<HTMLInputElement>("p-editorial-artist"),
+  pEditorialPhoto: $<HTMLInputElement>("p-editorial-photo"),
   pEditorialCover: $<HTMLInputElement>("p-editorial-cover"),
   pEditorialScale: $<HTMLInputElement>("p-editorial-cover-scale"),
   badgeStatus: $<HTMLParagraphElement>("badge-status"),
@@ -1022,6 +1024,7 @@ function fillEditorial(params: Params) {
     ? preset.accent
     : hexOr(params.editorial_accent, "#101010");
   el.pEditorialArtist.checked = params.editorial_show_artist;
+  el.pEditorialPhoto.value = params.editorial_photo_text;
   el.pEditorialCover.checked = params.editorial_show_cover;
   el.pEditorialScale.value = String(params.editorial_cover_scale);
   renderEditorialPalettes();
@@ -1064,12 +1067,14 @@ function syncEditorialUi(updateColors = false) {
     el.pEditorialSupport,
     el.pEditorialAccent,
     el.pEditorialArtist,
+    el.pEditorialPhoto,
     el.pEditorialCover,
     el.pEditorialScale,
     el.pickBadge,
     el.resetBadge,
   ];
   for (const control of controls) control.disabled = !editorial;
+  el.pEditorialPhoto.disabled = !editorial || !el.pEditorialArtist.checked;
   el.resetBadge.disabled = !editorial || !project?.params.badge_path;
   if (editorial && updateColors && project) {
     fillEditorial(project.params);
@@ -1395,7 +1400,11 @@ for (const input of [
 ]) {
   input.addEventListener("input", manualEditorial);
 }
-el.pEditorialArtist.addEventListener("change", () => scheduleSave());
+el.pEditorialArtist.addEventListener("change", () => {
+  syncEditorialUi();
+  scheduleSave();
+});
+el.pEditorialPhoto.addEventListener("input", () => scheduleSave(400));
 el.pEditorialCover.addEventListener("change", () => scheduleSave());
 el.pEditorialScale.addEventListener("input", () => {
   syncRangeReadouts();
@@ -1925,6 +1934,7 @@ function currentParams(): Params {
     editorial_support: editorialChoice === "manual" ? el.pEditorialSupport.value : "auto",
     editorial_accent: editorialChoice === "manual" ? el.pEditorialAccent.value : "auto",
     editorial_show_artist: el.pEditorialArtist.checked,
+    editorial_photo_text: el.pEditorialPhoto.value.trim(),
     editorial_show_cover: el.pEditorialCover.checked,
     editorial_cover_scale: Number(el.pEditorialScale.value),
     underline: el.pUnderline.value,

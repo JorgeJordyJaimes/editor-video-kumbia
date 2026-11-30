@@ -328,6 +328,14 @@
 - **Cómo se integra:** `artwork_none` es un campo aditivo con `serde(default)`, así que el sidecar sigue en esquema 3 y los proyectos viejos abren con `false`. No cambia el motor de letra ni el render opaco; solo se corrige el alfa y el relleno del marco. La prueba de render usa un PNG con alfa blanco transparente y comprueba que se vea el apoyo de la plantilla.
 - **Por qué:** elegir una imagen equivocada debe poder deshacerse sin cargar otra, y una foto recortada debe conservar su transparencia. Premultiplicar es la conversión correcta entre el alfa recto de los archivos y el alfa premultiplicado del lienzo; pintar solo el borde mantiene el marco en las fotos opacas y deja libre el interior en los recortes.
 
+<a id="d-t42"></a>
+### D-T42 — Título y artista junto al reproductor editorial
+
+- **Antes:** la familia Editorial mostraba el título en la fila superior de metadatos y el artista sobre la foto. Faltaba el bloque «ahora suena» de la referencia: título grande y artista pequeño justo encima de la barra de progreso.
+- **Ahora:** las plantillas Editorial declaran una región opcional `track`. El renderer dibuja el título de la canción y, debajo, el artista con menor tamaño; ambos se ocultan durante el cierre para no tapar el logo de salida. La fila superior deja de repetir el título. El texto sobre la foto es independiente: `editorial_photo_text` permite escribirlo aunque el artista sea otro; vacío usa `meta.artist` y la casilla `editorial_show_artist` lo oculta.
+- **Cómo se integra:** `track` es una región nueva en `EDITORIAL_H` y `EDITORIAL_V`; el título/artista se rasterizan con Montserrat y se dibujan antes del progreso. `editorial_photo_text` viaja en `Params` (aditivo), `apply_ui_params` lo inyecta como texto libre y `EditorialStyle.photo_text` lo recibe en el renderer. La vertical reduce un poco la región de letra y baja el reproductor para dejar aire al bloque.
+- **Por qué:** la referencia pone la información de la pista junto al control de reproducción, no en la cabecera; separar el texto de la foto del artista permite poner el cantante aunque el tema sea de un grupo. Mantener el título fuera de la ficha evita repetirlo dos veces en el mismo cuadro.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **124 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los cinco pesos reales de Montserrat y las caras de Sora, Space Grotesk, Manrope y DM Sans.
