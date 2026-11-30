@@ -187,6 +187,67 @@ input[type="range"]:disabled {
   opacity: 0.4;
 }
 
+/* Lectura de las barras: diferencia respecto al valor por defecto. */
+.range-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.range-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.range-readout {
+  flex: none;
+  min-width: 42px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--board-2);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-align: center;
+  text-transform: none;
+  user-select: none;
+}
+
+.range-readout[data-state="up"],
+.range-readout[data-state="down"] {
+  border-color: #c6f24b66;
+  color: var(--lime);
+}
+
+.range-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.range-wrap input[type="range"] {
+  width: 100%;
+}
+
+.range-tick {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 13px;
+  margin-top: -6.5px;
+  border-radius: 1px;
+  background: var(--text);
+  opacity: 0.55;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 /* --- inspector ------------------------------------------------------------ */
 
 .inspector {

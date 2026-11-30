@@ -498,6 +498,123 @@ function captureActiveTypeProfile() {
   familyProfiles[activeFamily] = readTypeProfile();
 }
 
+/** Barras que muestran su diferencia respecto al valor por defecto. */
+const RANGE_IDS = [
+  "p-artwork-x",
+  "p-artwork-y",
+  "p-artwork-zoom",
+  "p-editorial-cover-scale",
+  "p-lyric-size",
+  "p-lyric-line-height",
+  "p-lyric-gap",
+  "p-lyric-tracking",
+  "p-backdrop-intensity",
+] as const;
+
+type RangeReadout = {
+  input: HTMLInputElement;
+  output: HTMLOutputElement;
+  tick: HTMLSpanElement;
+};
+
+/** Añade a una barra su lectura de diferencia y la marca del valor por defecto. */
+function enhanceRange(input: HTMLInputElement): RangeReadout {
+  const label = input.closest("label");
+  const head = document.createElement("span");
+  head.className = "range-head";
+  const name = document.createElement("span");
+  name.className = "range-name";
+  if (label) {
+    while (label.firstChild && label.firstChild !== input) {
+      name.appendChild(label.firstChild);
+    }
+  }
+  head.appendChild(name);
+  const output = document.createElement("output");
+  output.className = "range-readout";
+  output.setAttribute("for", input.id);
+  output.textContent = "0";
+  output.title = "Diferencia respecto al valor por defecto";
+  head.appendChild(output);
+
+  const wrap = document.createElement("span");
+  wrap.className = "range-wrap";
+  if (label) {
+    label.insertBefore(head, input);
+    label.insertBefore(wrap, input);
+  }
+  wrap.appendChild(input);
+  const tick = document.createElement("span");
+  tick.className = "range-tick";
+  tick.setAttribute("aria-hidden", "true");
+  wrap.appendChild(tick);
+  return { input, output, tick };
+}
+
+const rangeReadouts = RANGE_IDS.map((id) => enhanceRange($<HTMLInputElement>(id)));
+
+function activeTemplate(): TemplateOption | undefined {
+  return templates.find((t) => t.id === el.pTemplate.value);
+}
+
+/** Valor de fábrica de una barra según la plantilla activa. */
+function rangeDefault(input: HTMLInputElement): number {
+  const profile = defaultTypeProfile(activeTemplate());
+  switch (input.id) {
+    case "p-lyric-size":
+      return profile.size;
+    case "p-lyric-line-height":
+      return profile.line_height;
+    case "p-lyric-gap":
+      return profile.gap;
+    case "p-lyric-tracking":
+      return profile.tracking;
+    default:
+      return Number(input.defaultValue) || 0;
+  }
+}
+
+function rangeDecimals(input: HTMLInputElement): number {
+  const step = input.step;
+  if (!step || step === "any") return 0;
+  const dot = step.indexOf(".");
+  return dot === -1 ? 0 : step.length - dot - 1;
+}
+
+function trimZeros(value: string): string {
+  return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
+}
+
+/** Pinta en cada barra cuánto se alejó del valor por defecto (+/−). */
+function syncRangeReadouts() {
+  for (const { input, output, tick } of rangeReadouts) {
+    const base = rangeDefault(input);
+    const decimals = rangeDecimals(input);
+    const factor = 10 ** decimals;
+    const delta = Math.round((Number(input.value) - base) * factor) / factor;
+    const zero = delta === 0;
+    const magnitude = trimZeros(Math.abs(delta).toFixed(decimals));
+    const sign = zero ? "" : delta > 0 ? "+" : "−";
+    output.textContent = `${sign}${magnitude}`;
+    output.dataset.state = zero ? "default" : delta > 0 ? "up" : "down";
+
+    const current = trimZeros(Number(input.value).toFixed(decimals));
+    const defaultValue = trimZeros(base.toFixed(decimals));
+    output.title = `Ahora ${current} · por defecto ${defaultValue}`;
+    output.setAttribute(
+      "aria-label",
+      `Diferencia respecto al valor por defecto: ${sign}${magnitude}`,
+    );
+
+    const min = Number(input.min);
+    const max = Number(input.max);
+    const pct = max > min ? Math.round(((base - min) / (max - min)) * 1000) / 10 : 0;
+    tick.style.left = `calc(8px + ${pct}% - ${(pct * 0.16).toFixed(2)}px)`;
+    tick.title = `Valor por defecto: ${defaultValue}`;
+  }
+}
+syncRangeReadouts();
+
 const kb = (bytes: number) =>
   bytes > 1_048_576
     ? `${(bytes / 1_048_576).toFixed(1)} MB`
@@ -755,6 +872,7 @@ function syncArtworkUi(syncValues = true) {
     el.pArtworkY.value = String(framing.y);
     el.pArtworkZoom.value = String(framing.zoom);
   }
+  syncRangeReadouts();
 }
 
 function updateTime(t: number) {
@@ -1160,7 +1278,12 @@ el.scrub.addEventListener("input", () => {
   el.pLyricLineHeight,
   el.pLyricGap,
   el.pLyricTracking,
-].forEach((input) => input.addEventListener("input", () => scheduleSave(150)));
+].forEach((input) =>
+  input.addEventListener("input", () => {
+    syncRangeReadouts();
+    scheduleSave(150);
+  }),
+);
 
 const manualBackdrop = () => {
   el.pBackdrop.value = "manual";
@@ -1266,7 +1389,10 @@ for (const input of [
 }
 el.pEditorialArtist.addEventListener("change", () => scheduleSave());
 el.pEditorialCover.addEventListener("change", () => scheduleSave());
-el.pEditorialScale.addEventListener("input", () => scheduleSave(150));
+el.pEditorialScale.addEventListener("input", () => {
+  syncRangeReadouts();
+  scheduleSave(150);
+});
 
 el.pickBadge.addEventListener("click", async () => {
   if (!project) return;
@@ -1392,6 +1518,7 @@ el.resetFraming.addEventListener("click", () => {
   el.pArtworkX.value = "0.5";
   el.pArtworkY.value = "0.5";
   el.pArtworkZoom.value = "1";
+  syncRangeReadouts();
   scheduleSave();
 });
 

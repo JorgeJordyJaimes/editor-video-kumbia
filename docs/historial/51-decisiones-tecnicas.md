@@ -312,6 +312,14 @@
 - **Cómo se integra:** solo cambian `index.html`, `main.ts`, `styles.css` y dos campos de capacidad en `TemplateOption` (`has_artwork`, `has_wordmark`) derivados de las regiones del manifiesto. La familia se sigue infiriendo con `gradient` y `editorial`; no se toca el motor, el sidecar, el preview ni la exportación.
 - **Por qué:** la familia cambia el alcance de cada control; mostrar lo que no aplica obliga al usuario a distinguir controles muertos. El acordeón reduce la carga visual sin agregar pestañas ni estados nuevos, y el filtrado conserva el WYSIWYG de los proyectos viejos. La Fase 2 declarará `family` y las capacidades en el manifiesto; la Fase 3 guardará dos configuraciones por canción.
 
+<a id="d-t40"></a>
+### D-T40 — Barras con diferencia respecto al valor por defecto
+
+- **Antes:** las barras del inspector mostraban solo el control nativo, sin número ni referencia. Para ajustar tamaño, interlineado, aire, espaciado, encuadre o intensidad había que adivinar el valor y su distancia al default.
+- **Ahora:** cada barra de parámetros muestra una píldora con la **diferencia respecto al valor por defecto** (`0`, `+0.15`, `−1`) y una marca blanca en la pista que señala ese punto de partida. El tooltip y la etiqueta accesible indican el valor actual y el de fábrica. Los defaults salen del perfil de la familia y del manifiesto activo; en encuadre, zoom, intensidad de fondo y disco se usan los valores de fábrica de la ventana. Las barras de transporte (posición y volumen) quedan fuera.
+- **Cómo se integra:** la ventana mejora cada `input[type=range]` del inspector en tiempo de ejecución (`enhanceRange`), sin cambiar el HTML ni la semántica de los valores. El valor absoluto sigue siendo el que se guarda en el sidecar y el que lee `currentParams`; solo cambia lo que se muestra. La marca se recoloca al cambiar de plantilla o familia.
+- **Por qué:** el número relativo responde a «cuánto me alejé» sin romper el rango absoluto de cada control ni la compatibilidad con proyectos viejos. Mantener el valor absoluto evita migraciones y conserva el WYSIWYG; la marca resuelve la posición del default sin convertir cada barra en una escala distinta.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **124 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los cinco pesos reales de Montserrat y las caras de Sora, Space Grotesk, Manrope y DM Sans.

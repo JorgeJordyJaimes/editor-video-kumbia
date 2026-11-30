@@ -246,6 +246,13 @@
 - Al volver a chicha desde otra familia, estilo, paleta y subrayado se restablecen a `gradient`, `chicha` y `brush`.
 - 124 pruebas de workspace y 21 de app; `fmt`, `clippy`, `tsc` y `vite build` limpios. Panel verificado en WebView2 con un catálogo simulado: grupos, filtros, avisos y regreso a chicha.
 
+## 2026-11-30 - Barras con valor relativo al default
+
+- Cada barra del inspector muestra una píldora con la **diferencia respecto al valor por defecto** (`0` en el default, `+0.15`, `−1`) y una marca blanca en la pista con ese punto de partida ([D-T40](51-decisiones-tecnicas.md#d-t40)).
+- Los defaults de tipografía salen del manifiesto y del perfil de la familia activa; encuadre, zoom, intensidad y disco usan el valor de fábrica de la ventana.
+- El valor absoluto sigue siendo el que se guarda en el sidecar; la mejora es solo de lectura y no cambia el render. Las barras de transporte quedan fuera.
+- Verificado en WebView2: `0` al abrir, `+0.15`, `+0.1`, `−0.2` y `−1` al mover, y marca de default recolocada según el rango.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

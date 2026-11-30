@@ -56,6 +56,8 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 
 Un valor guardado fuera de la lista de su familia se conserva como **(heredado)** con un aviso discreto; el render no cambia y **Restablecer esta familia** lo corrige. Al volver a chicha desde otra familia, estilo, paleta y subrayado se restablecen a los defaults de chicha (regla provisional hasta la Fase 3).
 
+Todas las barras de parámetros muestran su **diferencia respecto al valor por defecto** (`0` en el punto de fábrica, `+0.15` o `−2` al moverlo). La marca blanca sobre la pista señala ese punto de partida; el tooltip indica el valor actual y el de fábrica. Las barras de transporte (posición y volumen) no usan este criterio.
+
 ### Barra inferior de exportación
 
 | Control | Comportamiento |
