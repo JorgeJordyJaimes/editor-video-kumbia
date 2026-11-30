@@ -52,6 +52,8 @@ La jerarquía tipográfica es fija por rol:
 
 El selector **Tipografía de la letra** ofrece Sora, Space Grotesk, Manrope y DM Sans. Las otras familias siguen siendo válidas para los proyectos viejos, pero no se ofrecen como parte de la identidad nueva. Si se elige otra familia para la letra, el título y los metadatos conservan sus roles.
 
+Cada familia guarda su propio perfil tipográfico en el sidecar: fuente, peso, tamaño, color, alineación, interlineado, líneas visibles, aire y espaciado. Cambiar de diseño no reinicia esos valores; **Restaurar tipografía de esta familia** vuelve a los defaults del manifiesto sin tocar las otras familias.
+
 ### Familia Editorial Music
 
 Dos composiciones nuevas con una identidad distinta: superficies planas de color, panel de fotografía, tipografía gruesa, disco de vinilo y una fila de metadatos. **No** es una variante de la familia cinematográfica.

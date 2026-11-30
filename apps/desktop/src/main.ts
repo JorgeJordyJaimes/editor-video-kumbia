@@ -14,6 +14,24 @@ type Meta = {
   bpm: number | null;
 };
 
+type TypeProfile = {
+  font: string;
+  weight: string;
+  size: number;
+  color: string;
+  align: string;
+  line_height: number;
+  lines: number;
+  gap: number;
+  tracking: number;
+};
+
+type FamilyTypeProfiles = {
+  lyrics?: TypeProfile;
+  editorial?: TypeProfile;
+  chicha?: TypeProfile;
+};
+
 type Params = {
   ficha: string;
   format: string;
@@ -51,6 +69,7 @@ type Params = {
   artwork_h_focus_x: number | null;
   artwork_h_focus_y: number | null;
   artwork_h_zoom: number | null;
+  family_profiles: FamilyTypeProfiles;
 };
 
 type TemplateOption = {
@@ -252,6 +271,7 @@ const el = {
   pTemplate: $<HTMLSelectElement>("p-template"),
   pFont: $<HTMLSelectElement>("p-font"),
   fontLabel: $<HTMLElement>("font-label"),
+  resetFamilyType: $<HTMLButtonElement>("reset-family-type"),
 };
 
 const audio = new Audio();
@@ -261,6 +281,9 @@ let project: ProjectView | null = null;
 let templates: TemplateOption[] = [];
 let fontCatalog: FontCatalog = { bundled: [], system: [] };
 let editorialPalettes: EditorialPalette[] = [];
+type FamilyKey = "chicha" | "lyrics" | "editorial";
+let familyProfiles: FamilyTypeProfiles = {};
+let activeFamily: FamilyKey = "chicha";
 let lastOut: string | null = null;
 let saving: number | null = null;
 let frameRequest = 0;
@@ -303,6 +326,59 @@ function setLyricColor(value: string) {
   el.pLyricColor.dataset.auto = auto ? "1" : "0";
   el.pLyricColor.value = auto ? "#ffffff" : value;
   el.lyricColorAuto.disabled = auto;
+}
+
+function familyOf(template: TemplateOption | undefined): FamilyKey {
+  if (template?.editorial) return "editorial";
+  if (template?.gradient) return "lyrics";
+  return "chicha";
+}
+
+/** Perfil inicial de una familia, derivado de los defaults de su manifiesto. */
+function defaultTypeProfile(template: TemplateOption | undefined): TypeProfile {
+  return {
+    font: template?.default_font ?? "lilita_one",
+    weight: template?.default_lyric_weight ?? "normal",
+    size: template?.default_lyric_size ?? 1,
+    color: template?.default_lyric_color ?? "auto",
+    align: template?.default_lyric_align ?? "center",
+    line_height: template?.default_lyric_line_height ?? 1,
+    lines: template?.default_lyric_lines ?? 3,
+    gap: template?.default_lyric_gap ?? 1,
+    tracking: template?.default_lyric_tracking ?? -1,
+  };
+}
+
+function readTypeProfile(): TypeProfile {
+  return {
+    font: el.pFont.value,
+    weight: el.pLyricWeight.value,
+    size: Number(el.pLyricSize.value),
+    color: el.pLyricColor.dataset.auto === "0" ? el.pLyricColor.value : "auto",
+    align: el.pLyricAlign.value,
+    line_height: Number(el.pLyricLineHeight.value),
+    lines: Number(el.pLyricLines.value),
+    gap: Number(el.pLyricGap.value),
+    tracking: Number(el.pLyricTracking.value),
+  };
+}
+
+function applyTypeProfile(profile: TypeProfile) {
+  populateFonts(profile.font);
+  el.pFont.value = profile.font;
+  el.pLyricWeight.value = profile.weight;
+  el.pLyricSize.value = String(profile.size);
+  setLyricColor(profile.color);
+  el.pLyricAlign.value = profile.align;
+  el.pLyricLineHeight.value = String(profile.line_height);
+  el.pLyricLines.value = String(profile.lines);
+  el.pLyricGap.value = String(profile.gap);
+  el.pLyricTracking.value = String(profile.tracking);
+}
+
+/** Guarda en memoria el perfil de la familia activa antes de cambiar de plantilla. */
+function captureActiveTypeProfile() {
+  familyProfiles[activeFamily] = readTypeProfile();
 }
 
 const kb = (bytes: number) =>
@@ -447,6 +523,7 @@ function syncFormatUi() {
   el.pLyricLines.disabled = !lyricFamily;
   el.pLyricGap.disabled = !lyricFamily;
   el.pLyricTracking.disabled = !lyricFamily;
+  el.resetFamilyType.classList.toggle("hidden", !lyricFamily);
   syncEditorialUi(false);
   const vertical = format === "vertical";
   el.fromNow.classList.toggle("hidden", !vertical);
@@ -579,8 +656,23 @@ function fillParams(params: Params, fps: number) {
   el.pFormat.value = params.format;
   const defaultId = params.format === "vertical" ? "T3" : "T1";
   populateTemplates(params.format, params.template ?? defaultId);
-  populateFonts(params.font);
-  el.pFont.value = params.font;
+  familyProfiles = { ...(params.family_profiles ?? {}) };
+  const active = templates.find((t) => t.id === el.pTemplate.value);
+  activeFamily = familyOf(active);
+  const profile =
+    familyProfiles[activeFamily] ?? {
+      font: params.font,
+      weight: params.lyric_weight,
+      size: params.lyric_size,
+      color: params.lyric_color,
+      align: params.lyric_align,
+      line_height: params.lyric_line_height,
+      lines: params.lyric_lines,
+      gap: params.lyric_gap,
+      tracking: params.lyric_tracking,
+    };
+  familyProfiles[activeFamily] = profile;
+  applyTypeProfile(profile);
   el.pStyle.value = params.lyric_style;
   el.pHighlight.value = params.highlight;
   el.pPalette.value = params.palette;
@@ -589,14 +681,6 @@ function fillParams(params: Params, fps: number) {
   el.pBackdropGlow.value = hexOr(params.backdrop_glow, "#7c3aed");
   el.pBackdropIntensity.value = String(params.backdrop_intensity);
   el.pBackdropDirection.value = params.backdrop_direction;
-  el.pLyricSize.value = String(params.lyric_size);
-  el.pLyricWeight.value = params.lyric_weight;
-  setLyricColor(params.lyric_color);
-  el.pLyricAlign.value = params.lyric_align;
-  el.pLyricLineHeight.value = String(params.lyric_line_height);
-  el.pLyricLines.value = String(params.lyric_lines);
-  el.pLyricGap.value = String(params.lyric_gap);
-  el.pLyricTracking.value = String(params.lyric_tracking);
   el.pUnderline.value = params.underline;
   el.pFps.value = String(fps);
   fillEditorial(params);
@@ -907,6 +991,17 @@ el.lyricColorAuto.addEventListener("click", () => {
   scheduleSave();
 });
 
+el.resetFamilyType.addEventListener("click", () => {
+  const template = templates.find((t) => t.id === el.pTemplate.value);
+  const family = familyOf(template);
+  const profile = defaultTypeProfile(template);
+  familyProfiles[family] = profile;
+  activeFamily = family;
+  applyTypeProfile(profile);
+  scheduleSave();
+  setStatus("Tipografía de la familia restaurada.", "ok");
+});
+
 const manualEditorial = () => {
   editorialChoice = "manual";
   if (project) project.params.editorial_palette = "manual";
@@ -960,36 +1055,19 @@ el.pFormat.addEventListener("change", () => {
 });
 
 el.pTemplate.addEventListener("change", () => {
+  // El perfil de la familia anterior ya está en los controles: se guarda antes
+  // de que el selector cambie de identidad.
+  captureActiveTypeProfile();
   const template = templates.find((t) => t.id === el.pTemplate.value);
   // Las plantillas Lyrics y Editorial traen su propio look por defecto; las
-  // demás conservan lo que el usuario ya tenía.
+  // demás conservan lo que el usuario ya tenía. La tipografía no se toca aquí:
+  // se restaura desde el perfil de la familia.
   if (template?.gradient || template?.editorial) {
-    if (template.default_font) {
-      populateFonts(template.default_font);
-    }
     if (template.default_lyric_style) el.pStyle.value = template.default_lyric_style;
     if (template.default_palette) el.pPalette.value = template.default_palette;
     if (template.default_underline) el.pUnderline.value = template.default_underline;
     if (template.default_ficha) el.pFicha.value = template.default_ficha;
     if (template.default_highlight) el.pHighlight.value = template.default_highlight;
-    if (template.default_lyric_size != null) {
-      el.pLyricSize.value = String(template.default_lyric_size);
-    }
-    if (template.default_lyric_align) el.pLyricAlign.value = template.default_lyric_align;
-    if (template.default_lyric_weight) el.pLyricWeight.value = template.default_lyric_weight;
-    if (template.default_lyric_line_height != null) {
-      el.pLyricLineHeight.value = String(template.default_lyric_line_height);
-    }
-    if (template.default_lyric_lines != null) {
-      el.pLyricLines.value = String(template.default_lyric_lines);
-    }
-    if (template.default_lyric_gap != null) {
-      el.pLyricGap.value = String(template.default_lyric_gap);
-    }
-    if (template.default_lyric_tracking != null) {
-      el.pLyricTracking.value = String(template.default_lyric_tracking);
-    }
-    if (template.default_lyric_color) setLyricColor(template.default_lyric_color);
     el.pBackdrop.value = template.default_backdrop_palette ?? "auto";
     el.pBackdropColor.value = "#1b0b33";
     el.pBackdropGlow.value = "#7c3aed";
@@ -1009,9 +1087,11 @@ el.pTemplate.addEventListener("change", () => {
     el.pEditorialScale.value = "1";
     renderEditorialPalettes();
   }
-  // Las plantillas sin defaults propios (chicha) recuperan el catálogo
-  // completo después de visitar una familia cerrada.
-  if (!template?.default_font) populateFonts(el.pFont.value);
+  const family = familyOf(template);
+  const profile = familyProfiles[family] ?? defaultTypeProfile(template);
+  familyProfiles[family] = profile;
+  activeFamily = family;
+  applyTypeProfile(profile);
   // La visibilidad de los controles depende de la plantilla, no de que haya
   // una canción abierta: se refresca también en frío.
   syncFormatUi();
@@ -1285,7 +1365,7 @@ function populateFonts(selected?: string | null) {
     const format = active?.params.format ?? el.pFormat.value;
     const selected = active?.params.template ?? (format === "vertical" ? "T3" : "T1");
     populateTemplates(format, selected);
-    populateFonts(active?.params.font ?? el.pFont.value);
+    populateFonts(el.pFont.value || active?.params.font);
     syncFormatUi();
   } catch {
     // Mantiene la opción por defecto si falla la carga.
@@ -1297,7 +1377,8 @@ function populateFonts(selected?: string | null) {
   try {
     const catalog = await invoke<FontCatalog>("list_fonts");
     fontCatalog = catalog;
-    const current = (project as ProjectView | null)?.params.font ?? el.pFont.value;
+    const current =
+      el.pFont.value || (project as ProjectView | null)?.params.font || "lilita_one";
     populateFonts(current);
   } catch {
     // Mantiene la opción por defecto si falla la enumeración.
@@ -1397,6 +1478,9 @@ function currentParams(): Params {
   const fz = Number(el.pArtworkZoom.value);
   const stored = project?.params;
   const lyricColorAuto = el.pLyricColor.dataset.auto !== "0";
+  // El perfil de la familia activa se actualiza con lo que hay en pantalla
+  // antes de persistir el proyecto.
+  captureActiveTypeProfile();
   return {
     ficha: el.pFicha.value,
     format: el.pFormat.value,
@@ -1435,6 +1519,7 @@ function currentParams(): Params {
     artwork_h_focus_x: vertical ? (stored?.artwork_h_focus_x ?? null) : fx,
     artwork_h_focus_y: vertical ? (stored?.artwork_h_focus_y ?? null) : fy,
     artwork_h_zoom: vertical ? (stored?.artwork_h_zoom ?? null) : fz,
+    family_profiles: familyProfiles,
   };
 }
 

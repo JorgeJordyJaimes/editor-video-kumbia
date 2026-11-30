@@ -8,7 +8,7 @@
 | Plano | Dónde vive | Quién escribe | Qué contiene |
 |---|---|---|---|
 | **Audio y tags** | El archivo de música | **Nadie en esta app** | Letra LRC, metadatos, portada |
-| **Proyecto de la canción** | `<audio>.kumbia.json`, al lado del audio | La app (autoguardado) | Ficha corregida, parámetros elegidos y letra manual |
+| **Proyecto de la canción** | `<audio>.kumbia.json`, al lado del audio | La app (autoguardado) | Ficha corregida, parámetros, perfiles tipográficos por familia y letra manual |
 | **Ajustes globales** | `%APPDATA%\EditorVideoKumbia\plantillas.json` | La app (al soltar el logo) | Posición del logo por plantilla |
 
 La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el audio. La letra **manual** sí vive en el sidecar, porque no tiene otro hogar y el audio nunca se reescribe.
@@ -65,7 +65,31 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "artwork_zoom": 1.0,
     "artwork_h_focus_x": null,
     "artwork_h_focus_y": null,
-    "artwork_h_zoom": null
+    "artwork_h_zoom": null,
+    "family_profiles": {
+      "lyrics": {
+        "font": "sora",
+        "weight": "bold",
+        "size": 1.0,
+        "color": "auto",
+        "align": "center",
+        "line_height": 1.0,
+        "lines": 3,
+        "gap": 1.0,
+        "tracking": -1.0
+      },
+      "editorial": {
+        "font": "montserrat",
+        "weight": "extrabold",
+        "size": 1.15,
+        "color": "auto",
+        "align": "left",
+        "line_height": 1.0,
+        "lines": 1,
+        "gap": 1.0,
+        "tracking": -2.0
+      }
+    }
   },
   "fps": 30,
   "manual_lyrics": "[00:01.00] Los obreros\n[00:05.20] vuelven al solar\n",
@@ -118,6 +142,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.lyric_lines` | entero 1–3 | Bloques visibles: activa; activa y siguiente; o anterior, activa y siguiente. |
 | `params.lyric_gap` | número 0.5–2 | Aire entre los bloques de letra. |
 | `params.lyric_tracking` | número -6–6 | Espaciado entre caracteres, en píxeles del tamaño de salida. |
+| `params.family_profiles` | objeto | Perfiles tipográficos por familia: `lyrics`, `editorial` y `chicha`. Cada perfil guarda `font`, `weight`, `size`, `color`, `align`, `line_height`, `lines`, `gap` y `tracking`. Si falta, se deriva de los parámetros actuales al abrir. |
 | `params.artwork_path` | ruta o `null` | Imagen elegida a mano; `null` usa la del audio. |
 | `params.artwork_focus_x` | número 0–1 | Punto focal horizontal del **vertical**. |
 | `params.artwork_focus_y` | número 0–1 | Punto focal vertical del **vertical**. |
@@ -137,6 +162,16 @@ comentario `KUMBIA_EDITOR:` del audio; el LRC estándar guarda solo los inicios.
 Los valores desconocidos no rompen: `Look::from_ids` cae a `gradient/chicha/brush`, `FichaLevel::parse` cae a `full` y la plantilla desconocida cae a `T1`/`T3` según el formato.
 
 Un sidecar viejo con `"artwork": "breathe"` sigue abriendo: el campo se ignora y la portada se dibuja quieta.
+
+### Perfiles tipográficos por familia
+
+Cada canción guarda un perfil por familia (`lyrics`, `editorial`, `chicha`) en `params.family_profiles`. El perfil contiene solo los parámetros que el usuario puede cambiar desde el bloque de tipografía: familia, peso, tamaño, color, alineación, interlineado, líneas visibles, aire y espaciado.
+
+- Al abrir una canción, el perfil de la familia activa se aplica; si no existe, se deriva de los parámetros viejos y se guarda en el siguiente autoguardado.
+- Al cambiar de plantilla se guarda el perfil de la familia anterior y se restaura el de la nueva. Cambiar entre variantes de la misma familia conserva el mismo perfil.
+- **Restaurar tipografía de esta familia** borra solo el perfil activo y vuelve a los defaults del manifiesto; los otros perfiles no se tocan.
+- Un sidecar sin `family_profiles` sigue abriendo: `serde` aplica el objeto vacío. No hay migración de esquema.
+- Los perfiles viven en el sidecar, no en `plantillas.json`: cada canción puede tener su propia configuración por familia. La posición del logo sigue siendo el único ajuste global por plantilla.
 
 La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o borró, la app avisa y usa la portada del audio; no rompe la sesión.
 
@@ -159,6 +194,7 @@ La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o bo
 - **Barreras explícitas:** exportar hace `flushSave()` antes de leer los parámetros, y cerrar la ventana vuelca la escritura pendiente. Sin esto se perdía el último cambio (ver [D-T03](../historial/51-decisiones-tecnicas.md#d-t03)).
 - **Nunca se escribe en el audio de forma automática.** Solo el botón **Guardar en el audio…**, con confirmación, escribe LRC y el comentario de tiempos; antes copia `<audio>.kumbia-bak`.
 - La letra manual se guarda en el sidecar con el resto del proyecto; cada marca del editor se autoguarda.
+- Los perfiles tipográficos por familia se autoguardan con el proyecto; no hay un archivo de preferencias aparte.
 - Si el contenedor no admite los campos, la escritura falla con mensaje y el sidecar sigue siendo la fuente.
 
 ## Ajustes globales: posición del logo

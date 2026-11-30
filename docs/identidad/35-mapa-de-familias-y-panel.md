@@ -1,6 +1,6 @@
 # 35 · Mapa de familias, tipografía y panel
 
-> **Documento de revisión, no contrato canónico.** Fecha: 2026-11-30. Estado del código: tras [D-T37](../historial/51-decisiones-tecnicas.md#d-t37).
+> **Documento de revisión, no contrato canónico.** Fecha: 2026-11-30. Estado del código: tras [D-T38](../historial/51-decisiones-tecnicas.md#d-t38).
 > El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho **con el contexto real de uso de la app**.
 > La sección 0 explica qué es la app, para quién trabaja, qué salidas produce y qué garantías no se pueden romper; el resto describe el estado actual.
 > Este documento **no cambia** el comportamiento: describe lo que hay, lo que se hereda y lo que hoy se mezcla.
@@ -112,7 +112,7 @@ Cualquier reordenamiento o filtrado debe conservar estas garantías, porque son 
 | **Determinismo** | Fuentes empaquetadas; `system:` es una excepción documentada. Filtrar fuentes no puede depender de lo instalado en la máquina. |
 | **Autoguardado** | Ficha, parámetros y letra manual viven en `<audio>.kumbia.json`; el panel no debe exigir «Guardar» para lo que hoy se guarda solo. |
 | **Audio intacto** | Ningún control del inspector escribe en el audio; solo **Guardar en el audio…** lo hace, con confirmación y respaldo. |
-| **Un proyecto por canción** | Un solo `Params`; el formato elige plantilla. No hay presets por familia ni historial de cambios. |
+| **Un proyecto por canción** | Un solo `Params`; el formato elige plantilla. Hay perfiles tipográficos por familia, pero no presets de estilo ni historial de cambios. |
 | **Reset explícito** | **Restablecer valores…** conserva canción, letra, formato y diseño; devuelve el resto a fábrica y borra el logo manual de la plantilla actual. |
 | **Rendimiento** | El preview compone cada fotograma al vuelo; agregar controles no puede agregar renders innecesarios. |
 | **Accesibilidad del flujo** | El caso feliz debe seguir siendo abrir → elegir plantilla → exportar. |
@@ -135,7 +135,7 @@ El problema que se percibe no es solo el orden. Es que **la familia no declara q
 - El selector de estilo de letra ofrece los 4 estilos chicha a todas.
 - El selector de paleta ofrece las 7 paletas chicha a todas.
 - El selector de subrayado ofrece los 3 subrayados chicha a todas.
-- Las plantillas chicha **no aplican sus valores por defecto** al seleccionarlas; heredan lo que quedó de la familia anterior.
+- Cada familia restaura su propio perfil tipográfico; la chicha ya no hereda la tipografía de la Editorial.
 - La familia Editorial puede terminar con una fuente chicha de una sola cara, un estilo neón y un subrayado de pincel, aunque su identidad pida Montserrat sólida sin subrayado.
 - El botón **Ajustar logo** aparece en Editorial, que no tiene región de logo.
 - La **ficha de nivel** está dentro de `Plantilla`, no junto a los metadatos.
@@ -628,15 +628,16 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
    11. Líneas visibles (`1`/`2`/`3`) — `p-lyric-lines`
    12. Aire entre bloques (0.5–2) — `p-lyric-gap`
    13. Espaciado entre caracteres (−4 a 4 en la UI; −6 a 6 en el backend) — `p-lyric-tracking`
-   14. Estilo de letra (`gradient`/`solid`/`neon`/`shadow`) — `p-style`
-   15. Resaltado (`wipe`/`full`) — `p-highlight`
-   16. Paleta (7) — `p-palette`
-   17. Bloque `backdrop-controls` (oculto si no es Lyrics)
+   14. **Restaurar tipografía de esta familia** — `reset-family-type` (solo Lyrics/Editorial)
+   15. Estilo de letra (`gradient`/`solid`/`neon`/`shadow`) — `p-style`
+   16. Resaltado (`wipe`/`full`) — `p-highlight`
+   17. Paleta (7) — `p-palette`
+   18. Bloque `backdrop-controls` (oculto si no es Lyrics)
        1. Fondo (`auto`/7 presets/`manual`) — `p-backdrop`
        2. Dirección del fondo — `p-backdrop-direction`
        3. Intensidad del fondo — `p-backdrop-intensity`
        4. Color 1 / Color 2 — `p-backdrop-color` / `p-backdrop-glow`
-   18. Bloque `editorial-controls` (oculto si no es Editorial)
+   19. Bloque `editorial-controls` (oculto si no es Editorial)
        1. Encabezado **Editorial Music**
        2. Nueve muestras — `editorial-palettes`
        3. Fondo / Apoyo / Acento — `p-editorial-bg` / `p-editorial-support` / `p-editorial-accent`
@@ -647,10 +648,10 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
        8. Estado — `badge-status`
        9. **Elegir imagen…** — `pick-badge`
        10. **Usar la del audio** — `reset-badge`
-   19. Subrayado (`brush`/`thin`/`none`) — `p-underline`
-   20. Fotogramas por segundo (`30`/`60`) — `p-fps`
-   21. Nota de autoguardado (`.kumbia.json`)
-   22. **Ajustar logo…** — `logo-adjust`
+   20. Subrayado (`brush`/`thin`/`none`) — `p-underline`
+   21. Fotogramas por segundo (`30`/`60`) — `p-fps`
+   22. Nota de autoguardado (`.kumbia.json`)
+   23. **Ajustar logo…** — `logo-adjust`
 4. **Barra de exportación** (fuera del inspector, al pie)
    - Desde (`from`), Hasta (`to`), **Usar este segundo** (solo vertical), **Exportar…**, **Cancelar**, **Abrir video**, barra de progreso.
 
@@ -670,7 +671,8 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 | `p-lyric-line-height` | range | 0.8–1.4 | 1.0 | Lyrics, Editorial | Solo entre renglones de una línea partida. |
 | `p-lyric-lines` | select | 1/2/3 | 3 | Lyrics, Editorial | 1 activa; 2 + siguiente; 3 + anterior. |
 | `p-lyric-gap` | range | 0.5–2.0 | 1.0 | Lyrics, Editorial | Aire entre bloques. |
-| `p-lyric-tracking` | range | −4..4 UI / −6..6 backend | −1.0 | Lyrics, Editorial | `letter-spacing` en píxeles. |
+| `p-lyric-tracking` | range | -4..4 UI / -6..6 backend | -1.0 | Lyrics, Editorial | `letter-spacing` en píxeles. |
+| `reset-family-type` | button | — | — | Lyrics, Editorial | Restaura solo el perfil tipográfico de la familia activa; no toca las otras. |
 | `p-style` | select | gradient/solid/neon/shadow | gradient | Todas | Estilos de la familia chicha. |
 | `p-highlight` | select | wipe/full | wipe | Todas | Genérico. |
 | `p-palette` | select | 7 paletas | chicha | Todas | Paleta de letra chicha; en Editorial el acento manda en el relleno. |
@@ -698,8 +700,9 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 | Formato | Sí | Sí | Sí | — |
 | Diseño | Sí | Sí | Sí | Plano. |
 | Tipografía de la letra | Sí | Sí | Sí | Chicha: catálogo completo; Lyrics: cuatro familias; Editorial: Montserrat. |
-| Grosor | No | Sí | Sí | El valor persiste al cambiar. |
-| Tamaño / color / alineación / interlineado / líneas / aire / tracking | No | Sí | Sí | El valor persiste. |
+| Grosor | No | Sí | Sí | Cada familia conserva el suyo en su perfil. |
+| Tamaño / color / alineación / interlineado / líneas / aire / tracking | No | Sí | Sí | Cada familia conserva los suyos; cambiar de plantilla no los reinicia. |
+| Restaurar tipografía | No | Sí | Sí | Solo el perfil de la familia activa. |
 | Estilo | Sí | Sí | Sí | Los 4 estilos chicha. |
 | Resaltado | Sí | Sí | Sí | Genérico. |
 | Paleta | Sí | Sí | Sí | Las 7 paletas chicha. |
@@ -712,24 +715,25 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 
 ### 5.5 Estado de los valores al cambiar de familia
 
-Ejemplo real de la secuencia que produce el desorden:
+Ejemplo real con perfiles por familia:
 
 1. Abrir una canción y elegir **EDITORIAL_H**.
-   - Se aplican Montserrat, ExtraBold, sólido, `cine`, sin subrayado, alineación izquierda, 1 línea, tracking −2, paleta `referencia`.
+   - Se aplica el perfil de Editorial (o sus defaults): Montserrat, ExtraBold, izquierda, 1 línea, tracking −2.
 2. Cambiar a **T1**.
-   - No se aplican defaults chicha.
-   - T1 conserva **Montserrat, sólido, `cine`, sin subrayado**, alineación/izquierda, 1 línea, tracking −2 (aunque el renderer chicha ignora el layout de letra).
-   - La ficha/título chicha siguen en Sniglet/Bungee; la letra queda en Montserrat. Híbrido.
+   - Se guarda el perfil de Editorial y se restaura el de Chicha (Lilita One y sus valores), no Montserrat.
 3. Cambiar a **LYRICS_H_DER**.
-   - Se aplican Sora Bold, sólido, `cine`, sin subrayado, 3 líneas, tracking −1; el título pasa a Space Grotesk y los metadatos a Manrope.
+   - Se restaura el perfil de Lyrics: Sora Bold, 3 líneas, tracking −1; el título pasa a Space Grotesk y los metadatos a Manrope.
 4. Cambiar de **16:9** a **9:16**.
-   - Se elige la contraparte; **no se aplican sus defaults**. Si se venía de EDITORIAL_H con tamaño 1.15 y 1 línea, EDITORIAL_V recibe 1.15 y 1 línea, aunque su manifiesto pide 1.0 y 2.
+   - Se elige la contraparte y se conserva el perfil de la misma familia. Cambiar de variante no reinicia la tipografía.
+5. Volver a **EDITORIAL_H**.
+   - Se recupera el perfil de Editorial tal como estaba, sin arrastrar los cambios de Lyrics.
 
 ### 5.6 Flujos actuales
 
+- **Perfil tipográfico:** cada familia guarda en el sidecar su propio `font`, `weight`, `size`, `color`, `align`, `line_height`, `lines`, `gap` y `tracking`. Al cambiar de plantilla se restaura el perfil de la familia nueva; entre variantes de la misma familia se conserva. **Restaurar tipografía de esta familia** borra solo el perfil activo.
 - **Autoguardado:** 400 ms para selects/ficha; 150 ms para sliders. Guarda el sidecar junto al audio.
 - **Preview:** cada cambio reconstruye el `Renderer` y pide un fotograma; los sliders se ven casi en vivo.
-- **Reset:** pide confirmación; reinicia el proyecto al manifiesto y a `Params::default`; conserva canción, letra, formato y diseño; borra solo el logo manual de la plantilla actual.
+- **Reset:** pide confirmación; reinicia el proyecto al manifiesto y a `Params::default`; conserva canción, letra, formato y diseño; borra solo el logo manual de la plantilla actual. Los perfiles familiares vuelven a estar vacíos; el reset selectivo es **Restaurar tipografía de esta familia**.
 - **Ficha:** `p-ficha` cambia el nivel; en Editorial `full` = título/álbum/sello/año, `minimal` = título/año, `hidden` = nada.
 - **Foto:** `pick-artwork` reemplaza; `reset-artwork` vuelve a la embebida; el encuadre se guarda por formato.
 - **Disco:** `pick-badge` reemplaza; `reset-badge` vuelve a la embebida; si no hay ninguna, no se dibuja.
@@ -745,8 +749,8 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 | P-02 | A | Los 4 estilos chicha están disponibles en Lyrics y Editorial. | Editorial puede quedar en neón/sombra; Lyrics puede perder su estilo sólido. |
 | P-03 | A | Las 7 paletas chicha están disponibles en todas. | En Editorial la paleta no es su sistema de color; el subrayado fino usa `cine` y no el acento. |
 | P-04 | A | Los 3 subrayados chicha están disponibles en todas. | Editorial puede mostrar pincelada con paleta chicha. |
-| P-05 | A | Las plantillas chicha no aplican defaults al seleccionarlas. | Una chicha puede quedar con Montserrat/sólido/cine/sin subrayado. |
-| P-06 | B | Cambiar de formato no aplica defaults de la contraparte. | Editorial V puede heredar el tamaño/líneas de H, no los suyos. |
+| P-05 | — | Resuelto: cada familia tiene perfil propio en el sidecar; seleccionar Chicha restaura su perfil o sus defaults. | La chicha ya no hereda Montserrat de una Editorial. |
+| P-06 | B | Cambiar de formato no aplica defaults **no tipográficos** de la contraparte. | Ficha, estilo o fondo pueden heredar valores de la otra orientación; la tipografía sí se conserva por familia. |
 | P-07 | B | El selector de diseño es plano y no muestra familia. | No se percibe Chicha/Lyrics/Editorial; los nombres no bastan. |
 | P-08 | B | “Paleta”, “Fondo” y “Editorial Music” son tres sistemas de color con nombres ambiguos. | El usuario no sabe qué controla la letra, el fondo o el acento. |
 | P-09 | B | `lyric-color-auto` dice “paleta” también en Editorial, donde el auto es el acento. | Etiqueta incorrecta. |
@@ -757,8 +761,8 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 | P-14 | B | La `Insignia` está dentro del bloque Editorial, lejos de `Portada`. | Dos flujos de imagen separados. |
 | P-15 | C | El bloque Editorial queda **después** de Estilo/Paleta y **antes** de Subrayado. | El color de la familia aparece después de controles que no le pertenecen. |
 | P-16 | C | El selector se llama **Tipografía de la letra** en Lyrics y **Tipografía de la familia** en Editorial, pero no enumera qué roles usa cada familia. | El usuario puede no saber que el título y los metadatos tienen familias propias en Lyrics. |
-| P-17 | C | El panel no indica qué valores son de la familia y cuáles se heredan. | No hay “reset de familia” ni “usar valores de la familia”. |
-| P-18 | C | El `layout` de letra se ignora en chicha, pero los valores se conservan. | Cambiar de familia deja estados invisibles que reaparecen al volver. |
+| P-17 | — | Resuelto: hay perfiles por familia en el sidecar y **Restaurar tipografía de esta familia**; el panel aún no muestra un resumen de qué rol usa cada familia. | El usuario puede restaurar solo la familia activa sin tocar las demás. |
+| P-18 | C | El `layout` de letra se ignora en chicha, pero el perfil de chicha conserva esos valores. | Al volver a una familia con layout, se recupera su perfil; no hay estados compartidos. |
 | P-19 | C | El `logo` se guarda por plantilla, pero el botón no cambia con la familia. | En Editorial no hay logo; en otras sí. |
 | P-20 | C | La ficha chicha usa Sniglet fijo; la ficha Lyrics usa Space Grotesk/Manrope/DM Sans y la Editorial la fuente elegida. | La misma opción “Tipografía de la letra” no tiene el mismo alcance. |
 
@@ -770,7 +774,7 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
   - ninguno → Chicha.
 - Hay listas de **fuentes permitidas** por familia desde el manifiesto (`fonts` en `TemplateOption`), pero no de estilos/paletas/subrayados.
 - No hay listas de **estilos/paletas/subrayados permitidos** por familia.
-- No hay **presets de familia** guardados por separado; hay un solo `Params` por proyecto.
+- Hay **perfiles tipográficos por familia**, pero no presets de estilo/paleta ni historial de cambios.
 - No hay **reset por familia**; solo el reset global.
 - No hay **optgroups** en el selector de diseño.
 - No hay **control de visibilidad del logo** por región.
@@ -945,6 +949,7 @@ Con esto la ventana podría:
 | `lyric_lines` | 1–3 | 3 | Lyrics/Editorial |
 | `lyric_gap` | 0.5–2.0 | 1.0 | Lyrics/Editorial |
 | `lyric_tracking` | −6..6 | −1.0 | Lyrics/Editorial |
+| `family_profiles` | objeto por familia | vacío | Persistencia de la tipografía de Lyrics, Editorial y Chicha |
 
 ### 7.2 Persistencia
 
@@ -952,14 +957,14 @@ Con esto la ventana podría:
 - Autoguardado con debounce; escritura atómica temporal → rename.
 - La posición del logo se guarda aparte, por plantilla, en `%APPDATA%\EditorVideoKumbia\plantillas.json`.
 - El audio y los tags no se escriben salvo “Guardar en el audio…”, con confirmación y copia `.kumbia-bak`.
-- No hay presets por familia ni por plantilla; hay un solo `Params` por canción.
+- Los perfiles tipográficos por familia viven en `params.family_profiles` del sidecar; no hay presets de estilo por familia ni historial de cambios.
 
 ### 7.3 Preview y export
 
 - Preview: `build_preview` con `apply_ui_params` + `manifest_look` + `Renderer`; el ancho se adapta a la ventana (hasta 1600 en pausa y 960 al reproducir).
 - Export: `export_clip` con el mismo `apply_ui_params` y `manifest_look`; `export_spec` a 1920×1080 o 1080×1920; FFmpeg.
 - CLI: `preview` y `render`; usan `Skin::load` y `manifest_look`; el badge del CLI es la portada embebida (no hay `--badge`).
-- `Skin::fonts_for` carga la fuente display de la piel, la fuente lyric de la piel y todas las caras de la fuente elegida. Montserrat aporta 500–900.
+- `Skin::fonts_for_roles` carga la fuente display de la piel, la fuente lyric de la piel y todas las caras de los roles (letra, título, metadatos, interfaz). Montserrat aporta 500–900; Sora 500–800.
 
 ### 7.4 Reglas de legibilidad
 

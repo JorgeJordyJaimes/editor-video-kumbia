@@ -230,6 +230,13 @@
 - El selector de fuentes se filtra por familia: Lyrics ofrece las cuatro; Editorial se queda en Montserrat; una fuente vieja se conserva como **heredada**.
 - La composición, las regiones y el resto de la identidad no cambian. Previews: `out/lyrics-sora.png`, `out/lyrics-sora-izq.png`, `out/lyrics-sora-v.png` y `out/lyrics-sora-export.png`; 124 pruebas de workspace y 19 de app.
 
+## 2026-11-30 - Perfiles tipográficos por familia
+
+- Cada familia guarda su propio perfil tipográfico en `params.family_profiles` del sidecar: Lyrics, Editorial y Chicha dejan de compartir fuente, peso, tamaño, color, alineación, interlineado, líneas, aire y espaciado ([D-T38](51-decisiones-tecnicas.md#d-t38)).
+- Cambiar de plantilla guarda el perfil de la familia anterior y restaura el de la nueva; cambiar entre variantes de una misma familia conserva el perfil.
+- **Restaurar tipografía de esta familia** devuelve solo el perfil activo a los defaults del manifiesto. Un sidecar viejo sin el campo sigue abriendo; no hay archivo nuevo de preferencias.
+- Pruebas nuevas de ida y vuelta del perfil y de compatibilidad con sidecars viejos.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

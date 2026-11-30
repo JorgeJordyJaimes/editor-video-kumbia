@@ -103,6 +103,35 @@ struct Session {
     lyrics_text: String,
 }
 
+/// Perfil tipográfico de una familia.
+///
+/// Es deliberadamente pequeño: solo los parámetros que el usuario puede
+/// cambiar desde el bloque de tipografía. El estilo, la paleta y el resto del
+/// look viven en `Params`, no en el perfil.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct TypeProfile {
+    font: String,
+    weight: String,
+    size: f32,
+    color: String,
+    align: String,
+    line_height: f32,
+    lines: u32,
+    gap: f32,
+    tracking: f32,
+}
+
+/// Perfiles por familia. `None` = esa familia todavía no tiene preferencias.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+struct FamilyTypeProfiles {
+    #[serde(default)]
+    lyrics: Option<TypeProfile>,
+    #[serde(default)]
+    editorial: Option<TypeProfile>,
+    #[serde(default)]
+    chicha: Option<TypeProfile>,
+}
+
 /// Parámetros que el usuario puede cambiar sin romper la identidad.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Params {
@@ -206,6 +235,9 @@ struct Params {
     artwork_h_focus_y: Option<f32>,
     #[serde(default)]
     artwork_h_zoom: Option<f32>,
+    /// Preferencias tipográficas por familia, persistidas con el proyecto.
+    #[serde(default)]
+    family_profiles: FamilyTypeProfiles,
 }
 
 fn default_format() -> String {
@@ -313,6 +345,7 @@ impl Default for Params {
             artwork_h_focus_x: None,
             artwork_h_focus_y: None,
             artwork_h_zoom: None,
+            family_profiles: FamilyTypeProfiles::default(),
             template: Some("T1".into()),
             font: default_font(),
         }
@@ -2220,6 +2253,50 @@ mod tests {
         assert_eq!(params.artwork_focus_x, 0.5);
         assert_eq!(params.artwork_focus_y, 0.5);
         assert_eq!(params.artwork_zoom, 1.0);
+    }
+
+    #[test]
+    fn los_perfiles_tipograficos_van_y_vuelven_en_el_sidecar() {
+        let mut params = Params::default();
+        params.family_profiles.lyrics = Some(TypeProfile {
+            font: "sora".into(),
+            weight: "bold".into(),
+            size: 1.2,
+            color: "auto".into(),
+            align: "left".into(),
+            line_height: 1.1,
+            lines: 2,
+            gap: 1.4,
+            tracking: -0.5,
+        });
+        params.family_profiles.editorial = Some(TypeProfile {
+            font: "montserrat".into(),
+            weight: "extrabold".into(),
+            size: 1.15,
+            color: "#FFC61A".into(),
+            align: "left".into(),
+            line_height: 1.0,
+            lines: 1,
+            gap: 1.0,
+            tracking: -2.0,
+        });
+
+        let raw = serde_json::to_string(&params).expect("debe serializar");
+        let back: Params = serde_json::from_str(&raw).expect("debe deserializar");
+        assert_eq!(back.family_profiles, params.family_profiles);
+    }
+
+    #[test]
+    fn un_sidecar_viejo_sin_perfiles_sigue_abriendo() {
+        let mut value = serde_json::to_value(Params::default()).expect("debe serializar");
+        value
+            .as_object_mut()
+            .expect("Params es un objeto")
+            .remove("family_profiles");
+        let back: Params = serde_json::from_value(value).expect("debe abrir");
+        assert!(back.family_profiles.lyrics.is_none());
+        assert!(back.family_profiles.editorial.is_none());
+        assert!(back.family_profiles.chicha.is_none());
     }
 
     #[test]
