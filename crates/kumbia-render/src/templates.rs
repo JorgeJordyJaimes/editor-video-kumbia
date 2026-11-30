@@ -136,6 +136,7 @@ pub struct TemplateOption {
     pub default_lyric_line_height: Option<f32>,
     pub default_lyric_lines: Option<u32>,
     pub default_lyric_gap: Option<f32>,
+    pub default_lyric_tracking: Option<f32>,
     pub default_lyric_color: Option<String>,
 }
 
@@ -208,6 +209,10 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                     .map(|v| v as u32),
                 default_lyric_gap: t
                     .param_default("lyric_gap")
+                    .and_then(|v| v.as_f64())
+                    .map(|v| v as f32),
+                default_lyric_tracking: t
+                    .param_default("lyric_tracking")
                     .and_then(|v| v.as_f64())
                     .map(|v| v as f32),
                 default_lyric_color: t

@@ -4,7 +4,14 @@
   "name": "Lyrics Horizontal — Foto derecha",
   "version": "0.1.0",
   "checksum": "",
-  "format": { "width": 1920, "height": 1080, "fps": [30, 60] },
+  "format": {
+    "width": 1920,
+    "height": 1080,
+    "fps": [
+      30,
+      60
+    ]
+  },
   "backdrop": "gradient",
   "artwork_style": "cinematic",
   "ficha_style": "cinematic",
@@ -13,106 +20,262 @@
   "ficha_align": "left",
   "sticker": false,
   "regions": {
-    "artwork": { "x": 0.48, "y": 0.0, "w": 0.52, "h": 1.0 },
-    "lyric": { "x": 0.06, "y": 0.13, "w": 0.38, "h": 0.46 },
-    "ficha": { "x": 0.06, "y": 0.63, "w": 0.38, "h": 0.15 },
-    "progress": { "x": 0.06, "y": 0.86, "w": 0.38, "h": 0.035 },
-    "wordmark": { "x": 0.06, "y": 0.04, "w": 0.09, "h": 0.06 }
+    "artwork": {
+      "x": 0.48,
+      "y": 0,
+      "w": 0.52,
+      "h": 1
+    },
+    "lyric": {
+      "x": 0.06,
+      "y": 0.13,
+      "w": 0.38,
+      "h": 0.46
+    },
+    "ficha": {
+      "x": 0.06,
+      "y": 0.63,
+      "w": 0.38,
+      "h": 0.15
+    },
+    "progress": {
+      "x": 0.06,
+      "y": 0.86,
+      "w": 0.38,
+      "h": 0.035
+    },
+    "wordmark": {
+      "x": 0.06,
+      "y": 0.04,
+      "w": 0.09,
+      "h": 0.06
+    }
   },
   "params": {
     "ficha": {
-      "kind": { "type": "choice", "options": ["full", "minimal", "hidden"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "full",
+          "minimal",
+          "hidden"
+        ]
+      },
       "default": "full",
       "label": "Ficha"
     },
     "font": {
-      "kind": { "type": "choice", "options": ["righteous", "archivo_black", "anton", "paytone_one", "lilita_one", "sniglet"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "righteous",
+          "archivo_black",
+          "anton",
+          "paytone_one",
+          "lilita_one",
+          "sniglet"
+        ]
+      },
       "default": "righteous",
       "label": "Tipografía"
     },
     "lyric_style": {
-      "kind": { "type": "choice", "options": ["gradient", "solid", "neon", "shadow"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "gradient",
+          "solid",
+          "neon",
+          "shadow"
+        ]
+      },
       "default": "solid",
       "label": "Estilo de letra"
     },
     "palette": {
-      "kind": { "type": "choice", "options": ["chicha", "fuego", "lima", "oceano", "violeta", "dorado", "cine"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "chicha",
+          "fuego",
+          "lima",
+          "oceano",
+          "violeta",
+          "dorado",
+          "cine"
+        ]
+      },
       "default": "cine",
       "label": "Paleta"
     },
     "underline": {
-      "kind": { "type": "choice", "options": ["brush", "thin", "none"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "brush",
+          "thin",
+          "none"
+        ]
+      },
       "default": "none",
       "label": "Subrayado"
     },
     "highlight": {
-      "kind": { "type": "choice", "options": ["wipe", "full"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "wipe",
+          "full"
+        ]
+      },
       "default": "wipe",
       "label": "Resaltado"
     },
     "backdrop_palette": {
-      "kind": { "type": "choice", "options": ["auto", "violeta", "azul", "rojo", "naranja", "verde", "neutro"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "auto",
+          "violeta",
+          "azul",
+          "rojo",
+          "naranja",
+          "verde",
+          "neutro"
+        ]
+      },
       "default": "auto",
       "label": "Fondo"
     },
     "backdrop_color": {
-      "kind": { "type": "choice", "options": [] },
+      "kind": {
+        "type": "choice",
+        "options": []
+      },
       "default": "auto",
       "label": "Color del fondo"
     },
     "backdrop_glow": {
-      "kind": { "type": "choice", "options": [] },
+      "kind": {
+        "type": "choice",
+        "options": []
+      },
       "default": "auto",
       "label": "Color del resplandor"
     },
     "backdrop_intensity": {
-      "kind": { "type": "number", "min": 0.15, "max": 1 },
+      "kind": {
+        "type": "number",
+        "min": 0.15,
+        "max": 1
+      },
       "default": 0.6,
       "label": "Intensidad del fondo"
     },
     "backdrop_direction": {
-      "kind": { "type": "choice", "options": ["diagonal", "vertical", "horizontal", "diagonal_inv"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "diagonal",
+          "vertical",
+          "horizontal",
+          "diagonal_inv"
+        ]
+      },
       "default": "diagonal",
       "label": "Dirección del fondo"
     },
     "lyric_size": {
-      "kind": { "type": "number", "min": 0.6, "max": 1.6 },
+      "kind": {
+        "type": "number",
+        "min": 0.6,
+        "max": 1.6
+      },
       "default": 1,
       "label": "Tamaño de letra"
     },
     "lyric_weight": {
-      "kind": { "type": "choice", "options": ["normal", "semibold", "bold"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "normal",
+          "medium",
+          "semibold",
+          "bold",
+          "extrabold",
+          "black"
+        ]
+      },
       "default": "normal",
       "label": "Grosor de letra"
     },
     "lyric_color": {
-      "kind": { "type": "choice", "options": [] },
+      "kind": {
+        "type": "choice",
+        "options": []
+      },
       "default": "auto",
       "label": "Color de la letra"
     },
     "lyric_align": {
-      "kind": { "type": "choice", "options": ["left", "center", "right"] },
+      "kind": {
+        "type": "choice",
+        "options": [
+          "left",
+          "center",
+          "right"
+        ]
+      },
       "default": "center",
       "label": "Alineación de letra"
     },
     "lyric_line_height": {
-      "kind": { "type": "number", "min": 0.8, "max": 1.4 },
+      "kind": {
+        "type": "number",
+        "min": 0.8,
+        "max": 1.4
+      },
       "default": 1,
       "label": "Interlineado"
     },
     "lyric_lines": {
-      "kind": { "type": "number", "min": 1, "max": 3 },
+      "kind": {
+        "type": "number",
+        "min": 1,
+        "max": 3
+      },
       "default": 3,
       "label": "Líneas visibles"
     },
     "lyric_gap": {
-      "kind": { "type": "number", "min": 0.5, "max": 2 },
+      "kind": {
+        "type": "number",
+        "min": 0.5,
+        "max": 2
+      },
       "default": 1,
       "label": "Aire entre bloques"
+    },
+    "lyric_tracking": {
+      "kind": {
+        "type": "number",
+        "min": -6,
+        "max": 6
+      },
+      "default": -1,
+      "label": "Espaciado de letra"
     }
   },
-  "safe_area": { "top": 0, "right": 0, "bottom": 0.06, "left": 0 },
-  "fonts": ["display", "lyric"],
+  "safe_area": {
+    "top": 0,
+    "right": 0,
+    "bottom": 0.06,
+    "left": 0
+  },
+  "fonts": [
+    "display",
+    "lyric"
+  ],
   "skin": {
     "board": "../LYRICS_BASE/layers/board.svg",
     "wordmark": "../T1/layers/wordmark.png",

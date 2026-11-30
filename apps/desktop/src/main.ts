@@ -47,6 +47,7 @@ type Params = {
   lyric_line_height: number;
   lyric_lines: number;
   lyric_gap: number;
+  lyric_tracking: number;
   artwork_h_focus_x: number | null;
   artwork_h_focus_y: number | null;
   artwork_h_zoom: number | null;
@@ -75,6 +76,7 @@ type TemplateOption = {
   default_lyric_line_height: number | null;
   default_lyric_lines: number | null;
   default_lyric_gap: number | null;
+  default_lyric_tracking: number | null;
   default_lyric_color: string | null;
 };
 
@@ -224,6 +226,7 @@ const el = {
   pLyricLineHeight: $<HTMLInputElement>("p-lyric-line-height"),
   pLyricLines: $<HTMLSelectElement>("p-lyric-lines"),
   pLyricGap: $<HTMLInputElement>("p-lyric-gap"),
+  pLyricTracking: $<HTMLInputElement>("p-lyric-tracking"),
   pUnderline: $<HTMLSelectElement>("p-underline"),
   pArtworkX: $<HTMLInputElement>("p-artwork-x"),
   pArtworkY: $<HTMLInputElement>("p-artwork-y"),
@@ -435,6 +438,7 @@ function syncFormatUi() {
   el.pLyricLineHeight.disabled = !lyricFamily;
   el.pLyricLines.disabled = !lyricFamily;
   el.pLyricGap.disabled = !lyricFamily;
+  el.pLyricTracking.disabled = !lyricFamily;
   syncEditorialUi(false);
   const vertical = format === "vertical";
   el.fromNow.classList.toggle("hidden", !vertical);
@@ -584,6 +588,7 @@ function fillParams(params: Params, fps: number) {
   el.pLyricLineHeight.value = String(params.lyric_line_height);
   el.pLyricLines.value = String(params.lyric_lines);
   el.pLyricGap.value = String(params.lyric_gap);
+  el.pLyricTracking.value = String(params.lyric_tracking);
   el.pUnderline.value = params.underline;
   el.pFps.value = String(fps);
   fillEditorial(params);
@@ -874,6 +879,7 @@ el.scrub.addEventListener("input", () => {
   el.pLyricSize,
   el.pLyricLineHeight,
   el.pLyricGap,
+  el.pLyricTracking,
 ].forEach((input) => input.addEventListener("input", () => scheduleSave(150)));
 
 const manualBackdrop = () => {
@@ -972,6 +978,9 @@ el.pTemplate.addEventListener("change", () => {
     }
     if (template.default_lyric_gap != null) {
       el.pLyricGap.value = String(template.default_lyric_gap);
+    }
+    if (template.default_lyric_tracking != null) {
+      el.pLyricTracking.value = String(template.default_lyric_tracking);
     }
     if (template.default_lyric_color) setLyricColor(template.default_lyric_color);
     el.pBackdrop.value = template.default_backdrop_palette ?? "auto";
@@ -1376,6 +1385,7 @@ function currentParams(): Params {
     lyric_line_height: Number(el.pLyricLineHeight.value),
     lyric_lines: Number(el.pLyricLines.value),
     lyric_gap: Number(el.pLyricGap.value),
+    lyric_tracking: Number(el.pLyricTracking.value),
     badge_path: stored?.badge_path ?? null,
     editorial_palette: editorialChoice,
     editorial_bg: editorialChoice === "manual" ? el.pEditorialBg.value : "auto",

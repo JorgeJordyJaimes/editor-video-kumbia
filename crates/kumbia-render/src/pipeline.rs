@@ -161,6 +161,7 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
             line_height: number("lyric_line_height", 1.0).clamp(0.8, 1.4),
             lines: number("lyric_lines", 3.0).round().clamp(1.0, 3.0) as u8,
             gap: number("lyric_gap", 1.0).clamp(0.5, 2.0),
+            tracking: number("lyric_tracking", -1.0).clamp(-6.0, 6.0),
         }
     } else {
         // La tipografía a medida es de las familias Lyrics y Editorial: las

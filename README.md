@@ -11,6 +11,7 @@ No es un editor de video. Es un **renderizador de plantillas**: canción + letra
 - Núcleo LRC/tags con parcheo sin pérdida.
 - Motor de letra (activa + vecinas, huecos, nota, cierre).
 - Piel chicha y una segunda identidad **Editorial Music**: **14 plantillas: 9 horizontales y 5 verticales**, incluidas las tres Lyrics cinematográficas y las dos Editorial.
+- **Montserrat** con cinco pesos reales (500–900) para la jerarquía editorial, disponible en preview y export.
 - App Tauri con reproducción, ajuste de logo, revisión de letra y exportación MP4.
 - Instalador NSIS de 2,90 MB.
 

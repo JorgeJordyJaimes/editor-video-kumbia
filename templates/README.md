@@ -59,7 +59,7 @@ embebido de T1.
 
 La familia Lyrics comparte piel en `templates/LYRICS_BASE` (board, nota, Archivo Black y Righteous); sus manifiestos solo cambian las regiones y el formato. El fondo se declara con `backdrop_*` y la letra con `lyric_*`; el encuadre horizontal y el vertical viajan en `artwork_h_*` y `artwork_focus_*`.
 
-La familia **Editorial Music** comparte `templates/EDITORIAL_BASE` (board mínimo y las fuentes Archivo Black y Sniglet) y no usa nota ni wordmark. Sus colores y el disco viven en `editorial_*`; el fondo se dibuja en el renderizador, no en un SVG.
+La familia **Editorial Music** comparte `templates/EDITORIAL_BASE` (board mínimo, Sniglet para controles y Montserrat en cinco pesos) y no usa nota ni wordmark. Sus colores y el disco viven en `editorial_*`; el fondo se dibuja en el renderizador, no en un SVG.
 
 ## Pendiente
 

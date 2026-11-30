@@ -49,7 +49,7 @@ Dos composiciones nuevas con una identidad distinta: superficies planas de color
 | `EDITORIAL_H` | Editorial Music — Horizontal | Foto en el panel izquierdo, artista arriba, bloque de color a la derecha con metadatos, disco, letra central y reproductor al pie. |
 | `EDITORIAL_V` | Editorial Music — Vertical | Foto en la banda superior, artista y disco, metadatos compactos, letra central y reproductor sobre la zona segura de Shorts. |
 
-Las dos usan `backdrop: editorial`, `ficha_style: editorial`, `progress_style: editorial`, `artwork_style: bleed`, `framing: true` y `note: false`. La letra por defecto es Archivo Black, sólida y alineada a la izquierda; el acento pinta la letra y la barra.
+Las dos usan `backdrop: editorial`, `ficha_style: editorial`, `progress_style: editorial`, `artwork_style: bleed`, `framing: true` y `note: false`. La letra por defecto es **Montserrat ExtraBold**, sólida y alineada a la izquierda; el acento pinta la letra y la barra.
 
 #### Sistema de tres colores
 
@@ -75,19 +75,33 @@ Nueve variaciones iniciales; la última reproduce la referencia:
 
 El selector de la ventana muestra las nueve muestras de tres colores. Elegir una variación no mueve la composición: solo cambian los colores. Si se edita un color, la variación pasa a `manual` y el preset original no se altera. La letra usa el acento mientras `lyric_color` sea `auto`; un color de letra manual lo pisa.
 
+#### Tipografía
+
+La familia usa **Montserrat** con cinco caras reales: Medium 500, SemiBold 600, Bold 700, ExtraBold 800 y Black 900. La jerarquía es fija por rol:
+
+| Rol | Peso |
+|---|---|
+| Artista | Black 900 |
+| Letra | ExtraBold 800 por defecto; el control permite 500–900 |
+| Título (fila de metadatos) | Bold 700 |
+| Metadatos | SemiBold 600 / Medium 500 |
+| Tiempos y controles | Medium 500 |
+
+Las caras se cargan en previsualización y exportación; no se simulan con una sola fuente. El control **Espaciado entre caracteres** ajusta el tracking de la letra. Si se elige otra familia para la letra, los roles usan las caras de esa familia y, cuando falta el peso, el motor aplica el refuerzo habitual.
+
 ## Parámetros por familia
 
 | Parámetro | Quién lo declara |
 |---|---|
 | `ficha` | T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3_CARTEL, LYRICS_*, EDITORIAL_* |
 | `lyric_style`, `palette`, `underline` | T1 y las Lyrics los declaran; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 14 ([14](../especificacion/14-contrato-de-plantilla.md)) |
-| `font` | Las Lyrics declaran `righteous`; las Editorial `archivo_black`; el resto usa el fallback Lilita One |
+| `font` | Las Lyrics declaran `righteous`; las Editorial `montserrat`; el resto usa el fallback Lilita One |
 | `highlight` | Parámetro de aplicación: `wipe` (barrido) o `full` (completo) |
 | `backdrop_palette` | Parámetro de aplicación: `auto`, un preset o `manual`; solo lo usan las Lyrics |
 | `backdrop_color`, `backdrop_glow`, `backdrop_intensity`, `backdrop_direction` | Colores libres, presencia y dirección del degradado; solo en las Lyrics |
 | `editorial_palette`, `editorial_bg`, `editorial_support`, `editorial_accent` | Variación o tres colores manuales; solo en las Editorial |
 | `editorial_show_artist`, `editorial_show_cover`, `editorial_cover_scale` | Nombre sobre el panel, disco y tamaño del disco; solo en las Editorial |
-| `lyric_size`, `lyric_weight`, `lyric_color`, `lyric_align`, `lyric_line_height`, `lyric_lines`, `lyric_gap` | Composición tipográfica de la letra; la ventana los inyecta en las 14 |
+| `lyric_size`, `lyric_weight`, `lyric_color`, `lyric_align`, `lyric_line_height`, `lyric_lines`, `lyric_gap`, `lyric_tracking` | Composición tipográfica de la letra; la ventana los inyecta en las 14 |
 | `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Encuadre de portada vertical (y legado de las Lyrics horizontales) |
 | `artwork_h_focus_x`, `artwork_h_focus_y`, `artwork_h_zoom` | Encuadre de portada horizontal, independiente del vertical |
 | `fps` | Global: 30/60, limitado por `format.fps` |

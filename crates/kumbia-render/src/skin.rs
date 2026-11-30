@@ -35,7 +35,7 @@ const EDITORIAL_BOARD: &str = include_str!("../../../templates/EDITORIAL_BASE/la
 const EDITORIAL_DISPLAY_FONT: &[u8] =
     include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Sniglet-ExtraBold.ttf");
 const EDITORIAL_LYRIC_FONT: &[u8] =
-    include_bytes!("../../../templates/EDITORIAL_BASE/fonts/ArchivoBlack-Regular.ttf");
+    include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Montserrat-Medium.ttf");
 
 const DEFAULT_STICKER: &str = include_str!("../../../templates/T1/layers/sticker-letra.svg");
 const DEFAULT_NOTE: &str = include_str!("../../../templates/T1/layers/note.svg");
@@ -162,6 +162,7 @@ impl Skin {
         if let Some(extra) = lyric.extra_bytes {
             data.push(extra);
         }
+        data.extend(lyric.faces.iter().copied());
         if lyric.use_system {
             Fonts::from_data_with_system(&data)
         } else {

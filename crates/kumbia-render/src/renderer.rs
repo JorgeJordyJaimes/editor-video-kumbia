@@ -316,28 +316,36 @@ impl Default for GradientStyle {
 pub enum LyricWeight {
     #[default]
     Normal,
+    Medium,
     Semibold,
     Bold,
+    Extrabold,
+    Black,
 }
 
 impl LyricWeight {
     pub fn parse(value: &str) -> Self {
         match value {
+            "medium" => Self::Medium,
             "semibold" => Self::Semibold,
             "bold" => Self::Bold,
+            "extrabold" => Self::Extrabold,
+            "black" => Self::Black,
             _ => Self::Normal,
         }
     }
 
     /// Peso que se declara al motor tipográfico. `normal` conserva el peso real
     /// de la fuente (Sniglet es 800), así las plantillas viejas no cambian.
-    /// Las fuentes empaquetadas tienen una sola cara; el peso extra lo completa
-    /// el refuerzo de abajo.
+    /// Las fuentes de una sola cara completan el peso con el refuerzo de abajo.
     fn numeric(self, base: u16) -> u16 {
         match self {
             Self::Normal => base,
+            Self::Medium => base.max(500),
             Self::Semibold => base.max(600),
             Self::Bold => base.max(700),
+            Self::Extrabold => base.max(800),
+            Self::Black => base.max(900),
         }
     }
 
@@ -346,8 +354,11 @@ impl LyricWeight {
     fn faux(self) -> f32 {
         match self {
             Self::Normal => 0.0,
+            Self::Medium => 0.008,
             Self::Semibold => 0.016,
             Self::Bold => 0.032,
+            Self::Extrabold => 0.046,
+            Self::Black => 0.060,
         }
     }
 }
@@ -367,6 +378,8 @@ pub struct LyricLayout {
     pub lines: u8,
     /// Multiplicador del aire entre bloques.
     pub gap: f32,
+    /// Espaciado entre caracteres, en píxeles del tamaño de salida.
+    pub tracking: f32,
 }
 
 impl Default for LyricLayout {
@@ -379,6 +392,7 @@ impl Default for LyricLayout {
             line_height: 1.0,
             lines: 3,
             gap: 1.0,
+            tracking: -1.0,
         }
     }
 }
@@ -1494,9 +1508,10 @@ impl Renderer {
 
         let size = (region.h * 0.40).clamp(9.0, 20.0);
         let color = rgb_hex(ink);
-        let elapsed = self.editorial_text_art(&clock(t_ms.max(0)), size, &color, region.w * 0.22);
+        let elapsed =
+            self.editorial_text_art(&clock(t_ms.max(0)), size, 500, &color, region.w * 0.22);
         let total =
-            self.editorial_text_art(&clock(self.duration_ms), size, &color, region.w * 0.22);
+            self.editorial_text_art(&clock(self.duration_ms), size, 500, &color, region.w * 0.22);
         let gap = (glyph * 0.5).max(8.0);
         let mut line_start = gx + glyph + gap;
         if let Some(art) = elapsed {
@@ -2025,7 +2040,14 @@ impl Renderer {
     }
 
     /// Texto corto ya recortado a su tinta, para metadatos y tiempos.
-    fn editorial_text_art(&self, text: &str, size: f32, color: &str, max_w: f32) -> Option<Raster> {
+    fn editorial_text_art(
+        &self,
+        text: &str,
+        size: f32,
+        weight: u16,
+        color: &str,
+        max_w: f32,
+    ) -> Option<Raster> {
         let text = text.trim();
         if text.is_empty() || max_w <= 1.0 || size <= 0.0 {
             return None;
@@ -2042,7 +2064,7 @@ impl Renderer {
             height = height,
             baseline = size * 1.4,
             family = family,
-            weight = self.lyric_font.weight,
+            weight = weight,
             size = size,
             color = color,
             text = escape_xml(text),
@@ -2067,7 +2089,7 @@ impl Renderer {
         let color = self.editorial.ink_on_support();
         let panel = self.editorial_panel();
         let max_w = (panel.w - region.x * 2.0).max(region.w);
-        let art = self.editorial_text_art(&text, size, &color, max_w)?;
+        let art = self.editorial_text_art(&text, size, 900, &color, max_w)?;
         let horizontal = self.spec.width >= self.spec.height;
         let x = region.x;
         let y = if horizontal {
@@ -2132,7 +2154,9 @@ impl Renderer {
         let size = (region.h * 0.52).clamp(8.0, 24.0);
         let mut arts: Vec<Raster> = items
             .iter()
-            .filter_map(|item| self.editorial_text_art(item, size, &color, region.w * 0.9))
+            .filter_map(|(item, weight)| {
+                self.editorial_text_art(item, size, *weight, &color, region.w * 0.9)
+            })
             .collect();
         if arts.is_empty() {
             return None;
@@ -2371,14 +2395,21 @@ impl Renderer {
         }
         let ink = editorial.then(|| self.editorial.ink_on_background());
         let next_color = editorial.then(|| self.editorial.ink_on_background());
+        let requested_weight = self.lyric_layout.weight.numeric(self.lyric_font.weight);
+        let has_face = self.lyric_font.weights.contains(&requested_weight);
         let style = LineStyle {
             look: &self.look,
             family: &self.lyric_font.family,
-            weight: self.lyric_layout.weight.numeric(self.lyric_font.weight),
-            faux: self.lyric_layout.weight.faux(),
+            weight: requested_weight,
+            faux: if has_face {
+                0.0
+            } else {
+                self.lyric_layout.weight.faux()
+            },
             color: color.as_deref(),
             align: self.lyric_layout.align,
             line_height: self.lyric_layout.line_height.clamp(0.8, 1.4),
+            tracking: self.lyric_layout.tracking.clamp(-6.0, 6.0),
             ink,
             next_color,
             stroke_scale: if editorial { 0.22 } else { 1.0 },
@@ -2446,6 +2477,8 @@ struct LineStyle<'a> {
     color: Option<&'a str>,
     align: TextAlign,
     line_height: f32,
+    /// Espaciado entre caracteres, en píxeles.
+    tracking: f32,
     /// Contorno propio de la familia Editorial.
     ink: Option<String>,
     /// Color de las líneas de contexto; en Editorial es la tinta.
@@ -2528,15 +2561,16 @@ fn active_row(
     let (colors, ink) = style.colors();
     let (a, b, c) = (&colors[0], &colors[1], &colors[2]);
     let weight = weight_attr(style);
+    let tracking = style.tracking;
 
     match style.look.style {
         // Relleno en degradado, sombra de color y contorno grueso.
         LyricStyle::Gradient => format!(
             r##"  <g transform="rotate({rotation} {x} {y})"{weight}>
     <text x="{sx}" y="{sy}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
-          font-size="{size}" letter-spacing="-1" fill="{shadow}" opacity="0.85">{spans}</text>
+          font-size="{size}" letter-spacing="{tracking}" fill="{shadow}" opacity="0.85">{spans}</text>
     <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
-          font-size="{size}" letter-spacing="-1"
+          font-size="{size}" letter-spacing="{tracking}"
           fill="url(#g)" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
   </g>
@@ -2560,7 +2594,7 @@ fn active_row(
         LyricStyle::Solid => format!(
             r##"  <g transform="rotate({rotation} {x} {y})"{weight}>
     <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
-          font-size="{size}" letter-spacing="-1"
+          font-size="{size}" letter-spacing="{tracking}"
           fill="{fill}" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
   </g>
@@ -2582,11 +2616,11 @@ fn active_row(
         LyricStyle::Neon => format!(
             r##"  <g transform="rotate({rotation} {x} {y})"{weight}>
     <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
-          font-size="{size}" letter-spacing="-1" fill="{glow}" opacity="0.55"
+          font-size="{size}" letter-spacing="{tracking}" fill="{glow}" opacity="0.55"
           stroke="{glow}" stroke-width="{halo}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
     <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
-          font-size="{size}" letter-spacing="-1"
+          font-size="{size}" letter-spacing="{tracking}"
           fill="{fill}" stroke="{edge}" stroke-width="{stroke}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
   </g>
@@ -2610,9 +2644,9 @@ fn active_row(
         LyricStyle::Shadow => format!(
             r##"  <g transform="rotate({rotation} {x} {y})"{weight}>
     <text x="{sx}" y="{sy}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
-          font-size="{size}" letter-spacing="-1" fill="{ink}">{spans}</text>
+          font-size="{size}" letter-spacing="{tracking}" fill="{ink}">{spans}</text>
     <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
-          font-size="{size}" letter-spacing="-1"
+          font-size="{size}" letter-spacing="{tracking}"
           fill="{fill}" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
           paint-order="stroke">{spans}</text>
   </g>
@@ -2656,6 +2690,7 @@ fn line_svg_wrapped(
     let (a, b, c) = (&colors[0], &colors[1], &colors[2]);
     let filter = weight_filter(style, size);
     let weight = weight_attr(style);
+    let tracking = style.tracking;
 
     match variant {
         Variant::Active => format!(
@@ -2687,11 +2722,11 @@ fn line_svg_wrapped(
             format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
 {filter}  <text x="{x}" y="{y1}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
-        font-size="{size}" letter-spacing="-1" fill="{fill}"{weight}
+        font-size="{size}" letter-spacing="{tracking}" fill="{fill}"{weight}
         stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
         paint-order="stroke">{first}</text>
   <text x="{x}" y="{y2}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
-        font-size="{size}" letter-spacing="-1" fill="{fill}"{weight}
+        font-size="{size}" letter-spacing="{tracking}" fill="{fill}"{weight}
         stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
         paint-order="stroke">{second}</text>
 </svg>"##,
@@ -2725,6 +2760,7 @@ fn line_svg(text: &str, size: f32, variant: Variant, style: &LineStyle<'_>) -> S
     let (colors, _ink) = style.colors();
     let (a, b, c) = (&colors[0], &colors[1], &colors[2]);
     let filter = weight_filter(style, size);
+    let tracking = style.tracking;
 
     match variant {
         // Rol A: el tratamiento lo decide el estilo elegido.
@@ -2767,7 +2803,7 @@ fn line_svg(text: &str, size: f32, variant: Variant, style: &LineStyle<'_>) -> S
             format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
 {filter}  <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight_num}"
-        font-size="{size}" letter-spacing="-1" fill="{fill}"{weight}
+        font-size="{size}" letter-spacing="{tracking}" fill="{fill}"{weight}
         stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
         paint-order="stroke">{text}</text>
 </svg>"##,
@@ -3145,28 +3181,28 @@ fn rgb_hex([r, g, b]: [u8; 3]) -> String {
 }
 
 /// Metadatos de la fila editorial, sin repetir el artista (va sobre la foto).
-fn editorial_metadata(meta: &Meta, level: FichaLevel) -> Vec<String> {
+fn editorial_metadata(meta: &Meta, level: FichaLevel) -> Vec<(String, u16)> {
     if level == FichaLevel::Hidden {
         return Vec::new();
     }
     let mut items = Vec::new();
     if let Some(title) = clean(&meta.title) {
-        items.push(title.to_uppercase());
+        items.push((title.to_uppercase(), 700));
     }
     if level == FichaLevel::Full {
         if let Some(album) = clean(&meta.album) {
-            items.push(album.to_uppercase());
+            items.push((album.to_uppercase(), 600));
         }
         if let Some(label) = clean(&meta.label) {
-            items.push(label.to_uppercase());
+            items.push((label.to_uppercase(), 500));
         }
     }
     if let Some(year) = meta.year {
-        items.push(year.to_string());
+        items.push((year.to_string(), 500));
     }
     if let Some(artist) = clean(&meta.artist) {
         let artist = artist.to_uppercase();
-        items.retain(|item| !item.eq_ignore_ascii_case(&artist));
+        items.retain(|(item, _)| !item.eq_ignore_ascii_case(&artist));
     }
     items
 }
@@ -3366,13 +3402,13 @@ mod tests {
         assert_eq!(
             items,
             vec![
-                "LOS OBREROS".to_string(),
-                "SENTIMIENTOS".to_string(),
-                "INFOPESA".to_string(),
-                "1982".to_string()
+                ("LOS OBREROS".to_string(), 700),
+                ("SENTIMIENTOS".to_string(), 600),
+                ("INFOPESA".to_string(), 500),
+                ("1982".to_string(), 500)
             ]
         );
-        assert!(!items.iter().any(|item| item == "GRUPO CELESTE"));
+        assert!(!items.iter().any(|(item, _)| item == "GRUPO CELESTE"));
     }
 
     #[test]

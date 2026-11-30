@@ -196,6 +196,9 @@ struct Params {
     /// Multiplicador del aire entre bloques (0.5–2.0).
     #[serde(default = "default_one")]
     lyric_gap: f32,
+    /// Espaciado entre caracteres, en píxeles (-6–6).
+    #[serde(default = "default_neg_one")]
+    lyric_tracking: f32,
     /// Encuadre horizontal independiente del vertical.
     #[serde(default)]
     artwork_h_focus_x: Option<f32>,
@@ -231,6 +234,10 @@ fn default_half() -> f32 {
 
 fn default_one() -> f32 {
     1.0
+}
+
+fn default_neg_one() -> f32 {
+    -1.0
 }
 
 fn default_auto() -> String {
@@ -302,6 +309,7 @@ impl Default for Params {
             lyric_line_height: default_one(),
             lyric_lines: default_lyric_lines(),
             lyric_gap: default_one(),
+            lyric_tracking: default_neg_one(),
             artwork_h_focus_x: None,
             artwork_h_focus_y: None,
             artwork_h_zoom: None,
@@ -949,7 +957,7 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "lyric_weight",
             params.lyric_weight.as_str(),
             "Grosor de letra",
-            &["normal", "semibold", "bold"][..],
+            &["normal", "medium", "semibold", "bold", "extrabold", "black"][..],
         ),
         (
             "lyric_align",
@@ -1027,6 +1035,13 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             0.5,
             2.0,
             "Aire entre bloques",
+        ),
+        (
+            "lyric_tracking",
+            params.lyric_tracking.clamp(-6.0, 6.0),
+            -6.0,
+            6.0,
+            "Espaciado de letra",
         ),
         (
             "editorial_cover_scale",
@@ -1230,6 +1245,9 @@ fn default_params_for(template: &Template, format: &str) -> Params {
     }
     if let Some(value) = number("lyric_gap") {
         params.lyric_gap = value as f32;
+    }
+    if let Some(value) = number("lyric_tracking") {
+        params.lyric_tracking = value as f32;
     }
     if let Some(value) = template
         .param_default("lyric_lines")
@@ -2565,6 +2583,8 @@ mod tests {
             editorial_show_artist: false,
             editorial_show_cover: false,
             editorial_cover_scale: 1.2,
+            lyric_weight: "black".into(),
+            lyric_tracking: -2.5,
             ..Params::default()
         };
         apply_ui_params(&mut template, &params);
@@ -2577,6 +2597,8 @@ mod tests {
         assert!(!look.editorial.show_artist);
         assert!(!look.editorial.show_cover);
         assert_eq!(look.editorial.cover_scale, 1.2);
+        assert_eq!(look.lyric_layout.weight, kumbia_render::LyricWeight::Black);
+        assert_eq!(look.lyric_layout.tracking, -2.5);
     }
 
     #[test]

@@ -69,6 +69,7 @@
       "kind": {
         "type": "choice",
         "options": [
+          "montserrat",
           "archivo_black",
           "anton",
           "righteous",
@@ -77,7 +78,7 @@
           "bungee"
         ]
       },
-      "default": "archivo_black",
+      "default": "montserrat",
       "label": "Tipografía"
     },
     "lyric_style": {
@@ -145,12 +146,14 @@
       "kind": {
         "type": "choice",
         "options": [
-          "normal",
+          "medium",
           "semibold",
-          "bold"
+          "bold",
+          "extrabold",
+          "black"
         ]
       },
-      "default": "normal",
+      "default": "extrabold",
       "label": "Grosor de letra"
     },
     "lyric_color": {
@@ -265,6 +268,15 @@
       },
       "default": 1,
       "label": "Tamaño del disco"
+    },
+    "lyric_tracking": {
+      "kind": {
+        "type": "number",
+        "min": -6,
+        "max": 6
+      },
+      "default": -2,
+      "label": "Espaciado de letra"
     }
   },
   "safe_area": {
@@ -281,7 +293,7 @@
     "board": "../EDITORIAL_BASE/layers/board.svg",
     "fonts": {
       "display": "../EDITORIAL_BASE/fonts/Sniglet-ExtraBold.ttf",
-      "lyric": "../EDITORIAL_BASE/fonts/ArchivoBlack-Regular.ttf"
+      "lyric": "../EDITORIAL_BASE/fonts/Montserrat-Medium.ttf"
     }
   }
 }

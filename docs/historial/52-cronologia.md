@@ -216,6 +216,13 @@
 - Encuadre independiente por formato y respeto de la zona segura de Shorts en la vertical.
 - Previews y exportaciones: `out/editorial-h.png`, `out/editorial-v.png`, `out/editorial_h_v3.png`, `out/editorial_h_manual.png`; 60/60 fotogramas y 2,000 s por formato. 118 pruebas de workspace y 19 de app.
 
+## 2026-11-30 — Montserrat y jerarquía tipográfica
+
+- La familia Editorial pasa a **Montserrat** con cinco caras reales (500, 600, 700, 800, 900), empaquetadas para preview y export ([D-T36](51-decisiones-tecnicas.md#d-t36)).
+- Jerarquía por rol: artista Black, letra ExtraBold (o Bold), título Bold, metadatos SemiBold/Medium y tiempos Medium.
+- El control de grosor llega hasta Black y se añade **espaciado entre caracteres**; la letra por defecto usa tracking negativo editorial.
+- Previews: `out/editorial-h-montserrat.png` y `out/editorial-v-montserrat.png`. 119 pruebas de workspace y 19 de app.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

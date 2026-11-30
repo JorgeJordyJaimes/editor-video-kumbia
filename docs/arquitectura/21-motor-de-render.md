@@ -76,6 +76,8 @@ La familia **Editorial Music** usa `backdrop: editorial`. El fondo no sale de un
 ## Tipografía y estilos
 
 - **Dos roles:** display (títulos, stickers) y letra (legible). La misma familia, distinto tratamiento.
+- **Pesos reales:** Montserrat viaja con cinco caras (500, 600, 700, 800, 900). El SVG declara `font-weight` y `fontdb` elige la cara; si la familia elegida no tiene ese peso, se aplica el refuerzo `feMorphology`. En la familia Editorial los roles usan 900 (artista), 800/700 (letra), 700 (título), 600/500 (metadatos) y 500 (tiempos).
+- **Espaciado:** `lyric_tracking` ajusta `letter-spacing` en la línea de letra; `lyric_line_height` y `lyric_gap` completan el ritmo vertical.
 - **Estilos de la activa:**
   - `gradient`: relleno degradado, contorno y sombra de color.
   - `solid`: color plano.

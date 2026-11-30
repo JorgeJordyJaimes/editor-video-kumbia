@@ -53,9 +53,22 @@ E2 ya valida la regla: las líneas de arriba y abajo están en gris liso, sin ef
 
 ### Fuentes empaquetadas
 
-- **Display:** Bungee en la familia chicha; Archivo Black en las plantillas Lyrics.
-- **Letra:** familia redonda de peso alto. Si el proyecto no elige otra, **app y CLI usan Lilita One**; Sniglet sigue empaquetada como fuente de la piel de T1. Las plantillas Lyrics proponen **Righteous**.
-- El selector ofrece 14 presets empaquetados (Lilita One, Shrikhand, Chicle, Titan One, Luckiest Guy, Bangers, Knewave, Permanent Marker, Paytone One, Righteous, Archivo Black, Anton, Bungee, Sniglet) y las familias instaladas de Windows con el prefijo `system:`.
+- **Display:** Bungee en la familia chicha; Archivo Black en las plantillas Lyrics; Montserrat en la familia Editorial.
+- **Letra:** familia redonda de peso alto. Si el proyecto no elige otra, **app y CLI usan Lilita One**; Sniglet sigue empaquetada como fuente de la piel de T1. Las plantillas Lyrics proponen **Righteous** y las Editorial **Montserrat ExtraBold**.
+- El selector ofrece 15 presets empaquetados (Lilita One, Shrikhand, Chicle, Titan One, Luckiest Guy, Bangers, Knewave, Permanent Marker, Paytone One, Righteous, Archivo Black, Anton, Bungee, Sniglet y Montserrat) y las familias instaladas de Windows con el prefijo `system:`.
+- **Montserrat viaja con cinco caras reales** (Medium 500, SemiBold 600, Bold 700, ExtraBold 800 y Black 900), no con una sola cara estirada. El motor elige la cara por `font-weight`; solo si la familia elegida no tiene ese peso aplica el refuerzo `feMorphology`.
+
+### Jerarquía de la familia Editorial
+
+| Rol | Peso |
+|---|---|
+| Nombre del artista | Montserrat Black 900 |
+| Letra de la canción | Montserrat ExtraBold 800 (Bold 700 si se elige) |
+| Título de la canción en la fila | Montserrat Bold 700 |
+| Álbum / sello / año | Montserrat SemiBold 600 / Medium 500 |
+| Tiempos y controles | Montserrat Medium 500 |
+
+El control **Grosor** permite Medium, SemiBold, Bold, ExtraBold y Black; el **Espaciado entre caracteres** ajusta el tracking de la letra. La jerarquía no se aplana: los metadatos siguen por debajo de la letra.
 
 Las fuentes del sistema son una grieta del determinismo: ver [05 §7](../producto/05-deuda-tecnica.md). La tipografía no es un adorno: es la mitad del look.
 

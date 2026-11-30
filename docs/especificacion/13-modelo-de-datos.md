@@ -58,6 +58,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "lyric_line_height": 1.0,
     "lyric_lines": 3,
     "lyric_gap": 1.0,
+    "lyric_tracking": -1.0,
     "artwork_path": null,
     "artwork_focus_x": 0.5,
     "artwork_focus_y": 0.5,
@@ -110,12 +111,13 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.editorial_show_cover` | booleano | Dibuja el disco. |
 | `params.editorial_cover_scale` | número 0.6–1.4 | Tamaño del disco. |
 | `params.lyric_size` | número 0.6–1.6 | Multiplicador del tamaño de letra. |
-| `params.lyric_weight` | `normal` / `semibold` / `bold` | Grosor; se simula con dilatación cuando la fuente trae una sola cara. |
-| `params.lyric_color` | color o `auto` | Color manual de la letra; `auto` usa la paleta del estilo. |
+| `params.lyric_weight` | `normal` / `medium` / `semibold` / `bold` / `extrabold` / `black` | Grosor; Montserrat usa caras reales y las familias de una sola cara se refuerzan. |
+| `params.lyric_color` | color o `auto` | Color manual de la letra; `auto` usa la paleta del estilo o el acento editorial. |
 | `params.lyric_align` | `left` / `center` / `right` | Alineación dentro de la región de letra. |
 | `params.lyric_line_height` | número 0.8–1.4 | Interlineado de una línea partida en dos renglones. |
 | `params.lyric_lines` | entero 1–3 | Bloques visibles: activa; activa y siguiente; o anterior, activa y siguiente. |
 | `params.lyric_gap` | número 0.5–2 | Aire entre los bloques de letra. |
+| `params.lyric_tracking` | número -6–6 | Espaciado entre caracteres, en píxeles del tamaño de salida. |
 | `params.artwork_path` | ruta o `null` | Imagen elegida a mano; `null` usa la del audio. |
 | `params.artwork_focus_x` | número 0–1 | Punto focal horizontal del **vertical**. |
 | `params.artwork_focus_y` | número 0–1 | Punto focal vertical del **vertical**. |

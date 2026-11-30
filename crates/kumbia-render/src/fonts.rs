@@ -22,6 +22,24 @@ const ANTON: &[u8] = include_bytes!("../../../assets/fonts/Anton-Regular.ttf");
 const BUNGEE: &[u8] = include_bytes!("../../../templates/T1/fonts/Bungee-Regular.ttf");
 const SNIGLET: &[u8] = include_bytes!("../../../templates/T1/fonts/Sniglet-ExtraBold.ttf");
 
+const MONTSERRAT_MEDIUM: &[u8] =
+    include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Montserrat-Medium.ttf");
+const MONTSERRAT_SEMIBOLD: &[u8] =
+    include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Montserrat-SemiBold.ttf");
+const MONTSERRAT_BOLD: &[u8] =
+    include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Montserrat-Bold.ttf");
+const MONTSERRAT_EXTRABOLD: &[u8] =
+    include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Montserrat-ExtraBold.ttf");
+const MONTSERRAT_BLACK: &[u8] =
+    include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Montserrat-Black.ttf");
+const MONTSERRAT_FACES: &[&[u8]] = &[
+    MONTSERRAT_MEDIUM,
+    MONTSERRAT_SEMIBOLD,
+    MONTSERRAT_BOLD,
+    MONTSERRAT_EXTRABOLD,
+    MONTSERRAT_BLACK,
+];
+
 /// Fuente recomendada empaquetada con el motor.
 pub struct FontPreset {
     pub id: &'static str,
@@ -31,6 +49,11 @@ pub struct FontPreset {
 
 /// Colección completa de fuentes recomendadas para chicha, cartel y lectura.
 pub const LYRIC_FONTS: &[FontPreset] = &[
+    FontPreset {
+        id: "montserrat",
+        label: "Montserrat — geométrica editorial",
+        data: MONTSERRAT_MEDIUM,
+    },
     FontPreset {
         id: "lilita_one",
         label: "Lilita One — cartel con fuerza",
@@ -109,6 +132,10 @@ pub struct LyricFont {
     pub family: String,
     pub weight: u16,
     pub extra_bytes: Option<&'static [u8]>,
+    /// Caras adicionales de la misma familia (para pesos reales).
+    pub faces: &'static [&'static [u8]],
+    /// Pesos disponibles, si la familia trae varias caras.
+    pub weights: Vec<u16>,
     pub use_system: bool,
 }
 
@@ -118,6 +145,8 @@ impl Default for LyricFont {
             family: "Sniglet".into(),
             weight: 800,
             extra_bytes: None,
+            faces: &[],
+            weights: vec![800],
             use_system: false,
         }
     }
@@ -150,6 +179,8 @@ pub fn resolve_lyric_font(spec: Option<&str>) -> LyricFont {
                 family: family.to_string(),
                 weight: 700,
                 extra_bytes: None,
+                faces: &[],
+                weights: Vec::new(),
                 use_system: true,
             };
         }
@@ -157,10 +188,26 @@ pub fn resolve_lyric_font(spec: Option<&str>) -> LyricFont {
 
     if let Some(preset) = LYRIC_FONTS.iter().find(|p| p.id == raw) {
         if let Some((family, weight)) = Fonts::inspect_font(preset.data) {
+            if preset.id == "montserrat" {
+                let weights = MONTSERRAT_FACES
+                    .iter()
+                    .filter_map(|data| Fonts::inspect_font(data).map(|(_, weight)| weight))
+                    .collect();
+                return LyricFont {
+                    family,
+                    weight,
+                    extra_bytes: None,
+                    faces: MONTSERRAT_FACES,
+                    weights,
+                    use_system: false,
+                };
+            }
             return LyricFont {
                 family,
                 weight,
                 extra_bytes: Some(preset.data),
+                faces: &[],
+                weights: vec![weight],
                 use_system: false,
             };
         }
@@ -218,5 +265,32 @@ mod tests {
         let f = resolve_lyric_font(Some("system:Arial"));
         assert!(f.use_system);
         assert_eq!(f.family, "Arial");
+    }
+
+    #[test]
+    fn montserrat_tiene_los_cinco_pesos_y_se_rasterizan_distintos() {
+        let resolved = resolve_lyric_font(Some("montserrat"));
+        assert_eq!(resolved.family, "Montserrat");
+        assert!(resolved.faces.len() >= 5);
+        for weight in [500, 600, 700, 800, 900] {
+            assert!(resolved.weights.contains(&weight), "falta el peso {weight}");
+        }
+
+        let fonts = Fonts::from_data(resolved.faces);
+        let extent = |weight: u16| {
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="400">
+  <text x="20" y="300" font-family="{}" font-weight="{weight}" font-size="200" fill="#FFFFFF">ATRÉVETE</text>
+</svg>"##,
+                resolved.family
+            );
+            let raster = rasterize(&fonts, &svg).expect("debe rasterizar");
+            let (_, _, width, _) = raster.ink_bbox().expect("debe tener tinta");
+            width
+        };
+        assert!(
+            extent(900) > extent(500),
+            "Black debe ser más ancho que Medium"
+        );
     }
 }
