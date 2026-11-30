@@ -35,6 +35,7 @@ Así, cuando el contrato cambia, cambia en un solo lugar y las citas siguen sien
 | | [32 · Referencias 16:9](identidad/32-referencias-16x9.md) | de dónde sale cada estructura horizontal |
 | | [33 · Referencias 9:16](identidad/33-referencias-9x16.md) | de dónde sale la estructura vertical |
 | | [34 · Rockola](identidad/34-rockola.md) | especificación de la fase 2 |
+| | [35 · Mapa de familias y panel](identidad/35-mapa-de-familias-y-panel.md) | estado detallado de familias, tipografía, colores y panel para revisión |
 | **Operación** | [40 · Uso](operacion/40-uso.md) | instalar, abrir, exportar, resolver fallos |
 | | [41 · Rendimiento](operacion/41-rendimiento.md) | mediciones, presupuesto y cómo medir |
 | | [42 · Escribir la letra](operacion/42-escribir-la-letra.md) | largos, cortes y revisión |
@@ -65,7 +66,7 @@ Así, cuando el contrato cambia, cambia en un solo lugar y las citas siguen sien
 - **Voy a usar la app:** [40 · Uso](operacion/40-uso.md) → [42 · Escribir la letra](operacion/42-escribir-la-letra.md).
 - **Voy a auditarla:** [AUDITORIA.md](../AUDITORIA.md) → [01](producto/01-que-es.md) → [02](producto/02-interfaz-y-flujo.md) → [10](especificacion/10-requerimientos-funcionales.md) / [11](especificacion/11-requerimientos-no-funcionales.md) → [13](especificacion/13-modelo-de-datos.md) / [14](especificacion/14-contrato-de-plantilla.md) → [20](arquitectura/20-repositorio.md) / [21](arquitectura/21-motor-de-render.md) / [23](arquitectura/23-integridad-y-errores.md) → [60 · Guía](auditoria/60-guia-de-auditoria.md).
 - **Voy a tocar el código:** [20](arquitectura/20-repositorio.md) → [21](arquitectura/21-motor-de-render.md) → [12](especificacion/12-contrato-lrc.md) → [13](especificacion/13-modelo-de-datos.md) → [14](especificacion/14-contrato-de-plantilla.md).
-- **Voy a diseñar o retocar una plantilla:** [30](identidad/30-estilo-chicha.md) → [31](identidad/31-catalogo-de-plantillas.md) → [32](identidad/32-referencias-16x9.md) / [33](identidad/33-referencias-9x16.md) → [14](especificacion/14-contrato-de-plantilla.md).
+- **Voy a diseñar o retocar una plantilla:** [30](identidad/30-estilo-chicha.md) → [31](identidad/31-catalogo-de-plantillas.md) → [35](identidad/35-mapa-de-familias-y-panel.md) → [32](identidad/32-referencias-16x9.md) / [33](identidad/33-referencias-9x16.md) → [14](especificacion/14-contrato-de-plantilla.md).
 - **Quiero saber por qué algo es así:** [50](historial/50-decisiones-de-producto.md) → [51](historial/51-decisiones-tecnicas.md) → [52](historial/52-cronologia.md) → [54](historial/54-alternativas-evaluadas.md).
 
 ## Convenciones
