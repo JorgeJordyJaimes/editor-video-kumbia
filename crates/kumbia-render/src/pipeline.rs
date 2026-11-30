@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 
 use crate::renderer::{
-    FichaLevel, GradientDirection, GradientStyle, Look, LyricLayout, LyricWeight, Renderer,
+    editorial_palette, EditorialStyle, FichaLevel, GradientDirection, GradientStyle, Look,
+    LyricLayout, LyricWeight, Renderer,
 };
 use crate::{RenderError, Skin};
 
@@ -31,6 +32,8 @@ pub struct RenderJob<'a> {
     pub meta: &'a Meta,
     /// Portada embebida, tal cual. Se decodifica una sola vez.
     pub artwork: Option<&'a [u8]>,
+    /// Imagen del disco editorial; si falta, la familia no dibuja el disco.
+    pub badge: Option<&'a [u8]>,
     /// Capas y fuentes de la plantilla.
     pub skin: &'a Skin,
     /// Si se activa durante el render, el archivo a medias se borra y se aborta.
@@ -73,6 +76,7 @@ pub struct ManifestLook {
     pub artwork_focus_y: f32,
     pub artwork_zoom: f32,
     pub gradient: GradientStyle,
+    pub editorial: EditorialStyle,
     pub lyric_layout: LyricLayout,
 }
 
@@ -112,6 +116,63 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
             .filter(|value| !value.is_empty() && !value.eq_ignore_ascii_case("auto"))
             .map(str::to_string)
     };
+    let flag = |key: &str, fallback: bool| {
+        template
+            .param_default(key)
+            .and_then(|v| v.as_bool())
+            .unwrap_or(fallback)
+    };
+    let editorial_id = text("editorial_palette", "referencia");
+    let editorial_preset = editorial_palette(&editorial_id);
+    let editorial_manual = editorial_id == "manual";
+    let editorial = EditorialStyle {
+        background: if editorial_manual {
+            color("editorial_bg").unwrap_or_else(|| editorial_preset.background.to_string())
+        } else {
+            editorial_preset.background.to_string()
+        },
+        support: if editorial_manual {
+            color("editorial_support").unwrap_or_else(|| editorial_preset.support.to_string())
+        } else {
+            editorial_preset.support.to_string()
+        },
+        accent: if editorial_manual {
+            color("editorial_accent").unwrap_or_else(|| editorial_preset.accent.to_string())
+        } else {
+            editorial_preset.accent.to_string()
+        },
+        show_artist: flag("editorial_show_artist", true),
+        show_cover: flag("editorial_show_cover", true),
+        cover_scale: number("editorial_cover_scale", 1.0).clamp(0.6, 1.4),
+    };
+    let mut lyric_layout = if matches!(
+        template.backdrop,
+        kumbia_core::BackdropMode::Gradient | kumbia_core::BackdropMode::Editorial
+    ) {
+        LyricLayout {
+            scale: number("lyric_size", 1.0).clamp(0.6, 1.6),
+            weight: LyricWeight::parse(&text("lyric_weight", "normal")),
+            color: color("lyric_color"),
+            align: match text("lyric_align", "center").as_str() {
+                "left" => kumbia_core::TextAlign::Left,
+                "right" => kumbia_core::TextAlign::Right,
+                _ => kumbia_core::TextAlign::Center,
+            },
+            line_height: number("lyric_line_height", 1.0).clamp(0.8, 1.4),
+            lines: number("lyric_lines", 3.0).round().clamp(1.0, 3.0) as u8,
+            gap: number("lyric_gap", 1.0).clamp(0.5, 2.0),
+        }
+    } else {
+        // La tipografía a medida es de las familias Lyrics y Editorial: las
+        // plantillas chicha conservan su composición de siempre.
+        LyricLayout::default()
+    };
+    if template.backdrop == kumbia_core::BackdropMode::Editorial && lyric_layout.color.is_none() {
+        // El acento es el color natural de la letra en la familia Editorial;
+        // el control de color de letra sigue pudiendo pisarlo.
+        lyric_layout.color = Some(editorial.accent.clone());
+    }
+
     ManifestLook {
         ficha: FichaLevel::parse(template.param_default("ficha").and_then(|v| v.as_str())),
         breathe: matches!(
@@ -148,25 +209,8 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
             intensity: number("backdrop_intensity", 0.6).clamp(0.15, 1.0),
             direction: GradientDirection::parse(&text("backdrop_direction", "diagonal")),
         },
-        lyric_layout: if template.backdrop == kumbia_core::BackdropMode::Gradient {
-            LyricLayout {
-                scale: number("lyric_size", 1.0).clamp(0.6, 1.6),
-                weight: LyricWeight::parse(&text("lyric_weight", "normal")),
-                color: color("lyric_color"),
-                align: match text("lyric_align", "center").as_str() {
-                    "left" => kumbia_core::TextAlign::Left,
-                    "right" => kumbia_core::TextAlign::Right,
-                    _ => kumbia_core::TextAlign::Center,
-                },
-                line_height: number("lyric_line_height", 1.0).clamp(0.8, 1.4),
-                lines: number("lyric_lines", 3.0).round().clamp(1.0, 3.0) as u8,
-                gap: number("lyric_gap", 1.0).clamp(0.5, 2.0),
-            }
-        } else {
-            // La tipografía a medida es de la familia Lyrics: las plantillas
-            // chicha conservan su composición de siempre.
-            LyricLayout::default()
-        },
+        editorial,
+        lyric_layout,
     }
 }
 
@@ -212,8 +256,9 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         look.artwork_zoom,
     )
     .with_gradient(look.gradient.clone())
+    .with_editorial(look.editorial.clone())
     .with_lyric_layout(look.lyric_layout.clone())
-    .with_media(job.meta, job.artwork);
+    .with_media(job.meta, job.artwork, job.badge);
 
     // La onda se analiza una sola vez por render, no por fotograma. Si falla,
     // el video sale sin barra: se avisa en vez de tragárselo.

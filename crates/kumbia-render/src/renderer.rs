@@ -17,6 +17,7 @@ use kumbia_core::{
     Template, TextAlign,
 };
 use kumbia_paint::{rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
+use serde::Serialize;
 
 use crate::Skin;
 
@@ -382,6 +383,196 @@ impl Default for LyricLayout {
     }
 }
 
+/// Una variación de color de la familia Editorial.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct EditorialPalette {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub background: &'static str,
+    pub support: &'static str,
+    pub accent: &'static str,
+}
+
+/// Nueve combinaciones de la familia Editorial. La última reproduce la
+/// referencia; las demás son variaciones con la misma estructura.
+pub const EDITORIAL_PALETTES: &[EditorialPalette] = &[
+    EditorialPalette {
+        id: "variacion_1",
+        name: "Verde y rosa",
+        background: "#0F3B2F",
+        support: "#A7DCC5",
+        accent: "#FF2E8B",
+    },
+    EditorialPalette {
+        id: "variacion_2",
+        name: "Crema y azul",
+        background: "#EAE0CD",
+        support: "#3D2318",
+        accent: "#1F4FFF",
+    },
+    EditorialPalette {
+        id: "variacion_3",
+        name: "Azul y amarillo",
+        background: "#13284A",
+        support: "#A8C8EA",
+        accent: "#FFC61A",
+    },
+    EditorialPalette {
+        id: "variacion_4",
+        name: "Agua y limón",
+        background: "#4D8F8D",
+        support: "#FEF0EC",
+        accent: "#E5E460",
+    },
+    EditorialPalette {
+        id: "variacion_5",
+        name: "Grafito y fresa",
+        background: "#2B2E33",
+        support: "#E6D6BC",
+        accent: "#D93A6E",
+    },
+    EditorialPalette {
+        id: "variacion_6",
+        name: "Lima y carmín",
+        background: "#D6E18D",
+        support: "#2F3E4E",
+        accent: "#D9143F",
+    },
+    EditorialPalette {
+        id: "variacion_7",
+        name: "Noche y cobre",
+        background: "#121037",
+        support: "#DAEBF3",
+        accent: "#D07B47",
+    },
+    EditorialPalette {
+        id: "variacion_8",
+        name: "Marino y jade",
+        background: "#141B3A",
+        support: "#D9A21B",
+        accent: "#3DDC97",
+    },
+    EditorialPalette {
+        id: "referencia",
+        name: "Naranja original",
+        background: "#E9713D",
+        support: "#F6F6F6",
+        accent: "#101010",
+    },
+];
+
+/// Devuelve una variación por identificador; la última es el respaldo.
+pub fn editorial_palette(id: &str) -> &'static EditorialPalette {
+    EDITORIAL_PALETTES
+        .iter()
+        .find(|p| p.id == id)
+        .unwrap_or(&EDITORIAL_PALETTES[EDITORIAL_PALETTES.len() - 1])
+}
+
+/// Catálogo de variaciones editoriales para la interfaz.
+pub fn editorial_palettes() -> &'static [EditorialPalette] {
+    EDITORIAL_PALETTES
+}
+
+/// Colores y opciones de la familia Editorial.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditorialStyle {
+    pub background: String,
+    pub support: String,
+    pub accent: String,
+    /// Nombre del artista sobre el panel de la foto.
+    pub show_artist: bool,
+    /// Disco/portada en la zona superior.
+    pub show_cover: bool,
+    /// Multiplicador del disco dentro de su región.
+    pub cover_scale: f32,
+}
+
+impl Default for EditorialStyle {
+    fn default() -> Self {
+        let preset = editorial_palette("referencia");
+        Self {
+            background: preset.background.into(),
+            support: preset.support.into(),
+            accent: preset.accent.into(),
+            show_artist: true,
+            show_cover: true,
+            cover_scale: 1.0,
+        }
+    }
+}
+
+impl EditorialStyle {
+    pub fn from_preset(id: &str, show_artist: bool, show_cover: bool, cover_scale: f32) -> Self {
+        let preset = editorial_palette(id);
+        Self {
+            background: preset.background.into(),
+            support: preset.support.into(),
+            accent: preset.accent.into(),
+            show_artist,
+            show_cover,
+            cover_scale: cover_scale.clamp(0.6, 1.4),
+        }
+    }
+
+    /// Colores válidos; si un valor manual no es un color, cae al preset.
+    pub fn resolved(&self) -> ([u8; 3], [u8; 3], [u8; 3]) {
+        let preset = editorial_palette("referencia");
+        let parse = |value: &str, fallback: &str| {
+            parse_hex_color(value)
+                .or_else(|| parse_hex_color(fallback))
+                .unwrap_or([0xE9, 0x71, 0x3D])
+        };
+        (
+            parse(&self.background, preset.background),
+            parse(&self.support, preset.support),
+            parse(&self.accent, preset.accent),
+        )
+    }
+
+    /// Color de texto sobre el bloque de fondo.
+    pub fn ink_on_background(&self) -> String {
+        let (background, support, _) = self.resolved();
+        let bg = luminance(background);
+        let sup = luminance(support);
+        let dark = if sup < 0.45 { support } else { [16, 16, 16] };
+        let light = if sup > 0.55 { support } else { [246, 246, 246] };
+        rgb_hex(if bg > 0.45 { dark } else { light })
+    }
+
+    /// Color de texto sobre el panel de la fotografía.
+    pub fn ink_on_support(&self) -> String {
+        let (background, support, _) = self.resolved();
+        let bg = luminance(background);
+        let sup = luminance(support);
+        let ink = if sup > 0.5 {
+            if bg < 0.4 {
+                background
+            } else {
+                [16, 16, 16]
+            }
+        } else if bg > 0.6 {
+            background
+        } else {
+            [246, 246, 246]
+        };
+        rgb_hex(ink)
+    }
+
+    pub fn accent_rgba(&self) -> [u8; 4] {
+        let (_, _, accent) = self.resolved();
+        [accent[0], accent[1], accent[2], 255]
+    }
+
+    pub fn accent_hex(&self) -> String {
+        rgb_hex(self.resolved().2)
+    }
+}
+
+fn luminance([r, g, b]: [u8; 3]) -> f32 {
+    (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32) / 255.0
+}
+
 /// Componedor de fotogramas de un proyecto.
 pub struct Renderer {
     fonts: Fonts,
@@ -407,6 +598,12 @@ pub struct Renderer {
     outro_wordmark: Option<Raster>,
     /// Portada ya encuadrada a su región.
     artwork: Option<(Arc<Raster>, Pixels)>,
+    /// Disco/portada de la familia Editorial, ya compuesto con el vinilo.
+    badge: Option<(Arc<Raster>, Pixels)>,
+    /// Nombre del artista sobre el panel de la foto.
+    artist: Option<(Arc<Raster>, Pixels)>,
+    /// Colores y opciones de la familia Editorial.
+    editorial: EditorialStyle,
     /// Ficha documental ya rasterizada.
     ficha: Option<(Arc<Raster>, Pixels)>,
     /// Título y artista, ya rasterizados.
@@ -415,6 +612,8 @@ pub struct Renderer {
     artwork_region: Option<Pixels>,
     ficha_region: Option<Pixels>,
     title_region: Option<Pixels>,
+    /// Región del disco/portada editorial.
+    cover_region: Option<Pixels>,
     /// Picos normalizados del audio para dibujar la onda.
     waveform: Vec<f32>,
     /// Nivel de detalle de la ficha.
@@ -520,6 +719,9 @@ impl Renderer {
         let title_region = template
             .region("title")
             .map(|r| Pixels::from_region(r, spec.width, spec.height));
+        let cover_region = template
+            .region("cover")
+            .map(|r| Pixels::from_region(r, spec.width, spec.height));
 
         let mut renderer = Self {
             fonts,
@@ -538,11 +740,15 @@ impl Renderer {
             sticker: None,
             outro_wordmark: None,
             artwork: None,
+            badge: None,
+            artist: None,
+            editorial: EditorialStyle::default(),
             ficha: None,
             title: None,
             artwork_region,
             ficha_region,
             title_region,
+            cover_region,
             waveform: Vec::new(),
             ficha_level: FichaLevel::Full,
             breathe: false,
@@ -566,8 +772,12 @@ impl Renderer {
             warnings: RefCell::new(Vec::new()),
         };
         renderer.board = renderer.build_board(skin);
-        renderer.note = renderer.render_note(skin).map(Arc::new);
-        if renderer.note.is_none() {
+        renderer.note = if template.note {
+            renderer.render_note(skin).map(Arc::new)
+        } else {
+            None
+        };
+        if template.note && renderer.note.is_none() {
             renderer.warn("la piel no tiene nota utilizable; los huecos quedan sin ella");
         }
         if renderer.show_sticker {
@@ -605,9 +815,12 @@ impl Renderer {
     ///
     /// Ambos son opcionales y se resuelven una sola vez: la ficha se reacomoda
     /// según los datos que existan y la portada se encuadra a su región.
-    pub fn with_media(mut self, meta: &Meta, artwork: Option<&[u8]>) -> Self {
+    pub fn with_media(mut self, meta: &Meta, artwork: Option<&[u8]>, badge: Option<&[u8]>) -> Self {
         if self.backdrop == BackdropMode::Gradient {
             self.board = self.build_gradient_board(artwork);
+        }
+        if self.backdrop == BackdropMode::Editorial {
+            self.board = self.build_editorial_board(badge.is_some() && self.editorial.show_cover);
         }
         if self.backdrop == BackdropMode::AmbientArtwork {
             if let Some(bytes) = artwork {
@@ -627,11 +840,37 @@ impl Renderer {
             }
             self.scratch = Some(Raster::new(region.w as u32, region.h as u32));
         }
+        if let Some(region) = self.cover_region {
+            if self.backdrop == BackdropMode::Editorial && self.editorial.show_cover {
+                if let Some(bytes) = badge {
+                    self.badge = self
+                        .build_editorial_badge(bytes, region)
+                        .map(|composite| (Arc::new(composite), region));
+                    if self.badge.is_none() {
+                        self.warn(
+                            "la imagen del disco no se pudo decodificar; el video sale sin ella",
+                        );
+                    }
+                }
+            }
+        }
+        if self.backdrop == BackdropMode::Editorial && self.editorial.show_artist {
+            if let Some(region) = self.artwork_region {
+                self.artist = self
+                    .build_editorial_artist(meta, region)
+                    .map(|(art, rect)| (Arc::new(art), rect));
+            }
+        }
         if let Some(region) = self.ficha_region {
             self.ficha = self
                 .build_ficha(meta, region)
                 .map(|r| (Arc::new(r), region));
-            if self.ficha.is_none() && !ficha_rows(meta, self.ficha_level).is_empty() {
+            let expected = if self.ficha_style == FichaStyle::Editorial {
+                !editorial_metadata(meta, self.ficha_level).is_empty()
+            } else {
+                !ficha_rows(meta, self.ficha_level).is_empty()
+            };
+            if self.ficha.is_none() && expected {
                 self.warn("la ficha no se pudo rasterizar; el video sale sin ella");
             }
         }
@@ -661,6 +900,12 @@ impl Renderer {
     /// Elige colores, intensidad y dirección del degradado de fondo.
     pub fn with_gradient(mut self, gradient: GradientStyle) -> Self {
         self.gradient = gradient;
+        self
+    }
+
+    /// Elige los tres colores y las opciones de la familia Editorial.
+    pub fn with_editorial(mut self, editorial: EditorialStyle) -> Self {
+        self.editorial = editorial;
         self
     }
 
@@ -903,6 +1148,9 @@ impl Renderer {
         if self.ficha_style == FichaStyle::Cinematic {
             return self.build_cinematic_ficha(meta, region);
         }
+        if self.ficha_style == FichaStyle::Editorial {
+            return self.build_editorial_ficha(meta, region);
+        }
         let rows = ficha_rows(meta, self.ficha_level);
         if rows.is_empty() {
             return None;
@@ -1112,6 +1360,15 @@ impl Renderer {
                 self.canvas.draw(&art, rect.x as i32, rect.y as i32, 1.0);
             }
         }
+        if let Some((badge, rect)) = self.badge.clone() {
+            let cx = rect.x + rect.w / 2.0;
+            let cy = rect.y + rect.h / 2.0;
+            self.canvas.draw_centered(&badge, cx, cy, 1.0, 1.0);
+        }
+        if let Some((artist, rect)) = self.artist.clone() {
+            self.canvas
+                .draw(&artist, rect.x as i32, rect.y as i32, 0.96);
+        }
         if let Some((ficha, rect)) = self.ficha.clone() {
             self.canvas.draw(&ficha, rect.x as i32, rect.y as i32, 1.0);
         }
@@ -1128,6 +1385,10 @@ impl Renderer {
     fn draw_progress(&mut self, t_ms: i64) {
         if self.progress_style == ProgressStyle::Cinematic {
             self.draw_cinematic_progress(t_ms);
+            return;
+        }
+        if self.progress_style == ProgressStyle::Editorial {
+            self.draw_editorial_progress(t_ms);
             return;
         }
         let p = self.progress_at(t_ms);
@@ -1201,6 +1462,67 @@ impl Renderer {
             let y = region.y + (region.h * 0.55 - art.height() as f32).max(0.0) / 2.0;
             self.canvas.draw(&art, x, y as i32, 0.55);
         }
+    }
+
+    /// Barra editorial: glifo de pausa, tiempos y línea de acento.
+    fn draw_editorial_progress(&mut self, t_ms: i64) {
+        let p = self.progress_at(t_ms);
+        let region = self.progress;
+        let ink = parse_hex_color(&self.editorial.ink_on_background()).unwrap_or([16, 16, 16]);
+        let accent = self.editorial.accent_rgba();
+        let glyph = (region.h * 0.82).min(region.w * 0.09).max(12.0);
+        let gx = region.x;
+        let gy = region.y + (region.h - glyph) / 2.0;
+        let border = (glyph * 0.09).max(1.5);
+        let ink_rgba = [ink[0], ink[1], ink[2], 230];
+        self.canvas.fill_rect(gx, gy, glyph, border, ink_rgba);
+        self.canvas
+            .fill_rect(gx, gy + glyph - border, glyph, border, ink_rgba);
+        self.canvas.fill_rect(gx, gy, border, glyph, ink_rgba);
+        self.canvas
+            .fill_rect(gx + glyph - border, gy, border, glyph, ink_rgba);
+
+        let bar_w = (glyph * 0.12).max(2.0);
+        let bar_h = glyph * 0.42;
+        let bar_gap = glyph * 0.14;
+        let center = gx + glyph / 2.0;
+        let bar_y = gy + (glyph - bar_h) / 2.0;
+        self.canvas
+            .fill_rect(center - bar_gap / 2.0 - bar_w, bar_y, bar_w, bar_h, accent);
+        self.canvas
+            .fill_rect(center + bar_gap / 2.0, bar_y, bar_w, bar_h, accent);
+
+        let size = (region.h * 0.40).clamp(9.0, 20.0);
+        let color = rgb_hex(ink);
+        let elapsed = self.editorial_text_art(&clock(t_ms.max(0)), size, &color, region.w * 0.22);
+        let total =
+            self.editorial_text_art(&clock(self.duration_ms), size, &color, region.w * 0.22);
+        let gap = (glyph * 0.5).max(8.0);
+        let mut line_start = gx + glyph + gap;
+        if let Some(art) = elapsed {
+            let y = region.y + (region.h - art.height() as f32) / 2.0;
+            self.canvas.draw(&art, line_start as i32, y as i32, 0.9);
+            line_start += art.width() as f32 + gap;
+        }
+        let mut line_end = region.x + region.w;
+        if let Some(art) = total {
+            let x = region.x + region.w - art.width() as f32;
+            let y = region.y + (region.h - art.height() as f32) / 2.0;
+            self.canvas.draw(&art, x as i32, y as i32, 0.65);
+            line_end = x - gap;
+        }
+        let thickness = (region.h * 0.07).max(1.5);
+        let line_y = region.y + region.h / 2.0 - thickness / 2.0;
+        let line_w = (line_end - line_start).max(10.0);
+        self.canvas.fill_rect(
+            line_start,
+            line_y,
+            line_w,
+            thickness,
+            [ink[0], ink[1], ink[2], 70],
+        );
+        self.canvas
+            .fill_rect(line_start, line_y, line_w * p, thickness, accent);
     }
 
     /// Texto pequeño con la tipografía de la letra, para la barra cinematográfica.
@@ -1479,6 +1801,9 @@ impl Renderer {
     /// El asset viaja embebido y se adapta al tamaño de salida. Si el SVG no se
     /// pudiera interpretar, cae a un fondo plano para no romper el render.
     fn build_board(&self, skin: &Skin) -> Raster {
+        if self.backdrop == BackdropMode::Editorial {
+            return self.build_editorial_board(false);
+        }
         let overlay = rasterize_sized(
             &self.fonts,
             &skin.board_svg,
@@ -1558,6 +1883,301 @@ impl Renderer {
                 self.fallback_board()
             }
         }
+    }
+
+    /// Rectángulo del panel de la fotografía (color de apoyo).
+    fn editorial_panel(&self) -> Pixels {
+        let (w, h) = (self.spec.width as f32, self.spec.height as f32);
+        if w >= h {
+            let right = self
+                .artwork_region
+                .map(|r| r.x * 2.0 + r.w)
+                .unwrap_or(w * 0.34);
+            Pixels {
+                x: 0.0,
+                y: 0.0,
+                w: right.clamp(w * 0.24, w * 0.46),
+                h,
+            }
+        } else {
+            let bottom = self
+                .artwork_region
+                .map(|r| r.y * 2.0 + r.h)
+                .unwrap_or(h * 0.42);
+            Pixels {
+                x: 0.0,
+                y: 0.0,
+                w,
+                h: bottom.clamp(h * 0.26, h * 0.55),
+            }
+        }
+    }
+
+    /// Fondo de la familia Editorial: panel de foto, bloque de color, línea
+    /// de acento, retícula de puntos y el aro del vinilo.
+    fn build_editorial_board(&self, with_cover: bool) -> Raster {
+        let (bg, support, accent) = self.editorial.resolved();
+        let ink = parse_hex_color(&self.editorial.ink_on_background()).unwrap_or([16, 16, 16]);
+        let panel = self.editorial_panel();
+        let horizontal = self.spec.width >= self.spec.height;
+        let (w, h) = (self.spec.width as f32, self.spec.height as f32);
+        let line = if horizontal {
+            (w * 0.0026).max(2.0)
+        } else {
+            (h * 0.0016).max(2.0)
+        };
+        let mut shapes = String::new();
+        if horizontal {
+            shapes.push_str(&format!(
+                r#"<rect x="0" y="0" width="{pw}" height="{h}" fill="{support}"/>
+<rect x="{px}" y="0" width="{line}" height="{h}" fill="{accent}"/>"#,
+                pw = panel.w,
+                h = h,
+                support = rgb_hex(support),
+                px = panel.w - line / 2.0,
+                line = line,
+                accent = rgb_hex(accent),
+            ));
+        } else {
+            shapes.push_str(&format!(
+                r#"<rect x="0" y="0" width="{w}" height="{ph}" fill="{support}"/>
+<rect x="0" y="{py}" width="{w}" height="{line}" fill="{accent}"/>"#,
+                w = w,
+                ph = panel.h,
+                support = rgb_hex(support),
+                py = panel.h - line / 2.0,
+                line = line,
+                accent = rgb_hex(accent),
+            ));
+        }
+
+        let dot_r = (w.min(h) * 0.0035).clamp(1.5, 4.0);
+        let dot_gap = dot_r * 4.6;
+        let (dx, dy) = if horizontal {
+            (panel.w + w * 0.022, h * 0.16)
+        } else {
+            (w * 0.63, panel.h + h * 0.035)
+        };
+        let ink_hex = rgb_hex(ink);
+        for row in 0..3 {
+            for col in 0..3 {
+                shapes.push_str(&format!(
+                    r#"<circle cx="{cx}" cy="{cy}" r="{r}" fill="{ink}" opacity="0.5"/>"#,
+                    cx = dx + col as f32 * dot_gap,
+                    cy = dy + row as f32 * dot_gap,
+                    r = dot_r,
+                    ink = ink_hex,
+                ));
+            }
+        }
+
+        if with_cover {
+            if let Some(cover) = self.cover_region {
+                let cx = cover.x + cover.w / 2.0;
+                let cy = cover.y + cover.h / 2.0;
+                let radius = cover.h * 0.62 * self.editorial.cover_scale.clamp(0.6, 1.4);
+                for (ring, opacity, width) in [(radius, 0.24, 2.0), (radius * 0.84, 0.16, 1.2)] {
+                    shapes.push_str(&format!(
+                        r#"<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{accent}" stroke-opacity="{opacity}" stroke-width="{width}"/>"#,
+                        cx = cx,
+                        cy = cy,
+                        r = ring,
+                        accent = rgb_hex(accent),
+                        opacity = opacity,
+                        width = width,
+                    ));
+                }
+            }
+        }
+
+        let square = (w.min(h) * 0.009).clamp(6.0, 14.0);
+        let (sx, sy) = if horizontal {
+            (w * 0.018, h * 0.91)
+        } else {
+            (w * 0.07, panel.h - h * 0.055)
+        };
+        shapes.push_str(&format!(
+            r#"<rect x="{sx}" y="{sy}" width="{square}" height="{square}" fill="{accent}"/>"#,
+            sx = sx,
+            sy = sy,
+            square = square,
+            accent = rgb_hex(accent),
+        ));
+
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
+<rect width="{w}" height="{h}" fill="{bg}"/>
+{shapes}</svg>"#,
+            w = self.spec.width,
+            h = self.spec.height,
+            bg = rgb_hex(bg),
+            shapes = shapes,
+        );
+        match rasterize_sized(&self.fonts, &svg, self.spec.width, self.spec.height) {
+            Ok(board) => board,
+            Err(_) => {
+                self.warn("el fondo editorial no se pudo rasterizar; se usa el fondo liso");
+                let mut board = Raster::new(self.spec.width, self.spec.height);
+                board.fill([bg[0], bg[1], bg[2], 255]);
+                board
+            }
+        }
+    }
+
+    /// Texto corto ya recortado a su tinta, para metadatos y tiempos.
+    fn editorial_text_art(&self, text: &str, size: f32, color: &str, max_w: f32) -> Option<Raster> {
+        let text = text.trim();
+        if text.is_empty() || max_w <= 1.0 || size <= 0.0 {
+            return None;
+        }
+        let family = escape_xml(&self.lyric_font.family);
+        let width = ((text.chars().count() as f32 + 4.0) * size).max(600.0);
+        let height = (size * 2.0).max(20.0);
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+  <text x="4" y="{baseline}" font-family="{family}" font-weight="{weight}"
+        font-size="{size}" letter-spacing="0.6" fill="{color}">{text}</text>
+</svg>"##,
+            width = width,
+            height = height,
+            baseline = size * 1.4,
+            family = family,
+            weight = self.lyric_font.weight,
+            size = size,
+            color = color,
+            text = escape_xml(text),
+        );
+        let first = rasterize(&self.fonts, &svg).ok()?;
+        let (_, _, w, _) = first.ink_bbox()?;
+        let scale = (max_w / w as f32).min(1.0);
+        let full = if (scale - 1.0).abs() > f32::EPSILON {
+            rasterize_scaled(&self.fonts, &svg, scale).ok()?
+        } else {
+            first
+        };
+        let (bx, by, bw, bh) = full.ink_bbox()?;
+        full.crop(bx as i32, by as i32, bw, bh)
+    }
+
+    /// Nombre del artista sobre el panel de la foto.
+    fn build_editorial_artist(&self, meta: &Meta, region: Pixels) -> Option<(Raster, Pixels)> {
+        let text = clean(&meta.artist)?.to_uppercase();
+        let height = self.spec.height as f32;
+        let size = (height * 0.030).clamp(16.0, 44.0);
+        let color = self.editorial.ink_on_support();
+        let panel = self.editorial_panel();
+        let max_w = (panel.w - region.x * 2.0).max(region.w);
+        let art = self.editorial_text_art(&text, size, &color, max_w)?;
+        let horizontal = self.spec.width >= self.spec.height;
+        let x = region.x;
+        let y = if horizontal {
+            (region.y - art.height() as f32 - height * 0.012).max(height * 0.015)
+        } else {
+            (panel.h - art.height() as f32 - height * 0.008).max(height * 0.01)
+        };
+        let rect = Pixels {
+            x,
+            y,
+            w: art.width() as f32,
+            h: art.height() as f32,
+        };
+        Some((art, rect))
+    }
+
+    /// Disco de vinilo con la portada elegida encima.
+    fn build_editorial_badge(&self, bytes: &[u8], region: Pixels) -> Option<Raster> {
+        let image = Raster::from_image_bytes(bytes).ok()?;
+        let scale = self.editorial.cover_scale.clamp(0.6, 1.4);
+        let side = (region.h * 0.78 * scale).max(24.0);
+        let mut cover = Raster::new(side.ceil() as u32, side.ceil() as u32);
+        let cover_scale = (side / image.width() as f32).max(side / image.height() as f32);
+        cover.draw_centered(&image, side / 2.0, side / 2.0, cover_scale, 1.0);
+
+        let disc = (side * 1.45).max(32.0);
+        let (_, support, accent) = self.editorial.resolved();
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{d}" height="{d}">
+  <circle cx="{c}" cy="{c}" r="{r}" fill="#0B0B0B"/>
+  <circle cx="{c}" cy="{c}" r="{r0}" fill="none" stroke="{support}" stroke-opacity="0.85" stroke-width="{w0}"/>
+  <circle cx="{c}" cy="{c}" r="{r1}" fill="none" stroke="{accent}" stroke-opacity="0.55" stroke-width="{w1}"/>
+  <circle cx="{c}" cy="{c}" r="{r2}" fill="{accent}"/>
+</svg>"##,
+            d = disc,
+            c = disc / 2.0,
+            r = disc / 2.0 - 1.0,
+            r0 = disc * 0.47,
+            r1 = disc * 0.38,
+            r2 = disc * 0.035,
+            support = rgb_hex(support),
+            accent = rgb_hex(accent),
+            w0 = (disc * 0.012).max(1.0),
+            w1 = (disc * 0.006).max(0.8),
+        );
+        let mut layer =
+            rasterize_sized(&self.fonts, &svg, disc.ceil() as u32, disc.ceil() as u32).ok()?;
+        let cover_x = (disc - side) / 2.0 - side * 0.10;
+        let cover_y = (disc - side) / 2.0;
+        layer.draw(&cover, cover_x.round() as i32, cover_y.round() as i32, 1.0);
+        Some(layer)
+    }
+
+    /// Fila horizontal de metadatos de la familia Editorial.
+    fn build_editorial_ficha(&self, meta: &Meta, region: Pixels) -> Option<Raster> {
+        let items = editorial_metadata(meta, self.ficha_level);
+        if items.is_empty() {
+            return None;
+        }
+        let color = self.editorial.ink_on_background();
+        let accent = self.editorial.accent_rgba();
+        let size = (region.h * 0.52).clamp(8.0, 24.0);
+        let mut arts: Vec<Raster> = items
+            .iter()
+            .filter_map(|item| self.editorial_text_art(item, size, &color, region.w * 0.9))
+            .collect();
+        if arts.is_empty() {
+            return None;
+        }
+        let gap = (size * 1.1).max(8.0);
+        let original: f32 =
+            arts.iter().map(|a| a.width() as f32).sum::<f32>() + gap * (arts.len() as f32 - 1.0);
+        let scale = (region.w / original).min(1.0);
+        if scale < 1.0 {
+            for art in &mut arts {
+                let w = (art.width() as f32 * scale).round().max(1.0) as u32;
+                let h = (art.height() as f32 * scale).round().max(1.0) as u32;
+                *art = art.resized(w, h);
+            }
+        }
+        let sum: f32 = arts.iter().map(|a| a.width() as f32).sum();
+        let gap = if arts.len() > 1 {
+            (region.w - sum) / (arts.len() as f32 - 1.0)
+        } else {
+            0.0
+        };
+        let start = if arts.len() > 1 {
+            0.0
+        } else {
+            (region.w - sum) / 2.0
+        };
+        let mut out = Raster::new(region.w.max(1.0) as u32, region.h.max(1.0) as u32);
+        let dot = (size * 0.14).max(2.0);
+        let mut x = start;
+        for (index, art) in arts.iter().enumerate() {
+            let y = (region.h - art.height() as f32) / 2.0;
+            out.draw(art, x as i32, y as i32, 1.0);
+            x += art.width() as f32;
+            if index + 1 < arts.len() {
+                out.fill_rect(
+                    x + gap / 2.0 - dot / 2.0,
+                    region.h / 2.0 - dot / 2.0,
+                    dot,
+                    dot,
+                    accent,
+                );
+                x += gap;
+            }
+        }
+        Some(out)
     }
 
     fn build_ambient_board(&self, bytes: &[u8]) -> Option<Raster> {
@@ -1744,7 +2364,13 @@ impl Renderer {
     }
 
     fn render_line(&self, text: &str, variant: Variant, size: f32) -> Option<Raster> {
-        let color = self.lyric_layout.color.as_deref().and_then(normalize_hex);
+        let editorial = self.backdrop == BackdropMode::Editorial;
+        let mut color = self.lyric_layout.color.as_deref().and_then(normalize_hex);
+        if color.is_none() && editorial {
+            color = Some(self.editorial.accent_hex());
+        }
+        let ink = editorial.then(|| self.editorial.ink_on_background());
+        let next_color = editorial.then(|| self.editorial.ink_on_background());
         let style = LineStyle {
             look: &self.look,
             family: &self.lyric_font.family,
@@ -1753,6 +2379,10 @@ impl Renderer {
             color: color.as_deref(),
             align: self.lyric_layout.align,
             line_height: self.lyric_layout.line_height.clamp(0.8, 1.4),
+            ink,
+            next_color,
+            stroke_scale: if editorial { 0.22 } else { 1.0 },
+            rotation: if editorial { 0.0 } else { -1.2 },
         };
         let svg = line_svg(text, size, variant, &style);
         let first = match rasterize(&self.fonts, &svg) {
@@ -1816,6 +2446,14 @@ struct LineStyle<'a> {
     color: Option<&'a str>,
     align: TextAlign,
     line_height: f32,
+    /// Contorno propio de la familia Editorial.
+    ink: Option<String>,
+    /// Color de las líneas de contexto; en Editorial es la tinta.
+    next_color: Option<String>,
+    /// Multiplicador del contorno (1.0 = el de siempre).
+    stroke_scale: f32,
+    /// Grados de inclinación; la familia Editorial va recta.
+    rotation: f32,
 }
 
 impl LineStyle<'_> {
@@ -1825,13 +2463,11 @@ impl LineStyle<'_> {
     /// neón y sombra sigan teniendo contraste sin perder el color elegido.
     fn colors(&self) -> ([String; 3], String) {
         let palette = self.look.palette;
+        let ink = self.ink.clone().unwrap_or_else(|| palette.ink.to_string());
         if let Some(base) = self.color.and_then(parse_hex_color) {
             let light = mix_rgb(base, [255, 255, 255], 0.35);
             let dark = mix_rgb(base, [0, 0, 0], 0.45);
-            (
-                [rgb_hex(light), rgb_hex(base), rgb_hex(dark)],
-                palette.ink.to_string(),
-            )
+            ([rgb_hex(light), rgb_hex(base), rgb_hex(dark)], ink)
         } else {
             (
                 [
@@ -1839,7 +2475,7 @@ impl LineStyle<'_> {
                     palette.b.to_string(),
                     palette.c.to_string(),
                 ],
-                palette.ink.to_string(),
+                ink,
             )
         }
     }
@@ -1896,7 +2532,7 @@ fn active_row(
     match style.look.style {
         // Relleno en degradado, sombra de color y contorno grueso.
         LyricStyle::Gradient => format!(
-            r##"  <g transform="rotate(-1.2 {x} {y})"{weight}>
+            r##"  <g transform="rotate({rotation} {x} {y})"{weight}>
     <text x="{sx}" y="{sy}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
           font-size="{size}" letter-spacing="-1" fill="{shadow}" opacity="0.85">{spans}</text>
     <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
@@ -1910,7 +2546,8 @@ fn active_row(
             x = x,
             y = baseline,
             anchor = anchor,
-            stroke = size * 0.125,
+            rotation = style.rotation,
+            stroke = size * 0.125 * style.stroke_scale,
             size = size,
             spans = spans,
             family = escape_xml(style.family),
@@ -1921,7 +2558,7 @@ fn active_row(
         ),
         // Color plano: el más legible de todos.
         LyricStyle::Solid => format!(
-            r##"  <g transform="rotate(-1.2 {x} {y})"{weight}>
+            r##"  <g transform="rotate({rotation} {x} {y})"{weight}>
     <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
           font-size="{size}" letter-spacing="-1"
           fill="{fill}" stroke="{ink}" stroke-width="{stroke}" stroke-linejoin="round"
@@ -1931,7 +2568,8 @@ fn active_row(
             x = x,
             y = baseline,
             anchor = anchor,
-            stroke = size * 0.10,
+            rotation = style.rotation,
+            stroke = size * 0.10 * style.stroke_scale,
             size = size,
             spans = spans,
             family = escape_xml(style.family),
@@ -1942,7 +2580,7 @@ fn active_row(
         ),
         // Neón: halo ancho detrás y relleno claro.
         LyricStyle::Neon => format!(
-            r##"  <g transform="rotate(-1.2 {x} {y})"{weight}>
+            r##"  <g transform="rotate({rotation} {x} {y})"{weight}>
     <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
           font-size="{size}" letter-spacing="-1" fill="{glow}" opacity="0.55"
           stroke="{glow}" stroke-width="{halo}" stroke-linejoin="round"
@@ -1956,7 +2594,8 @@ fn active_row(
             x = x,
             y = baseline,
             anchor = anchor,
-            stroke = size * 0.035,
+            rotation = style.rotation,
+            stroke = size * 0.035 * style.stroke_scale,
             halo = size * 0.20,
             size = size,
             spans = spans,
@@ -1969,7 +2608,7 @@ fn active_row(
         ),
         // Sombra dura desplazada, estilo imprenta.
         LyricStyle::Shadow => format!(
-            r##"  <g transform="rotate(-1.2 {x} {y})"{weight}>
+            r##"  <g transform="rotate({rotation} {x} {y})"{weight}>
     <text x="{sx}" y="{sy}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
           font-size="{size}" letter-spacing="-1" fill="{ink}">{spans}</text>
     <text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
@@ -1983,7 +2622,8 @@ fn active_row(
             x = x,
             y = baseline,
             anchor = anchor,
-            stroke = size * 0.055,
+            rotation = style.rotation,
+            stroke = size * 0.055 * style.stroke_scale,
             size = size,
             spans = spans,
             family = escape_xml(style.family),
@@ -2039,7 +2679,11 @@ fn line_svg_wrapped(
             filter = filter,
         ),
         Variant::Next => {
-            let fill = style.color.unwrap_or("#D6D6D6");
+            let fill = style
+                .next_color
+                .as_deref()
+                .or(style.color)
+                .unwrap_or("#D6D6D6");
             format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
 {filter}  <text x="{x}" y="{y1}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
@@ -2115,7 +2759,11 @@ fn line_svg(text: &str, size: f32, variant: Variant, style: &LineStyle<'_>) -> S
         }
         // Rol B: misma familia, plana y atenuada, sin rotación ni degradado.
         Variant::Next => {
-            let fill = style.color.unwrap_or("#D6D6D6");
+            let fill = style
+                .next_color
+                .as_deref()
+                .or(style.color)
+                .unwrap_or("#D6D6D6");
             format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
 {filter}  <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight_num}"
@@ -2496,6 +3144,33 @@ fn rgb_hex([r, g, b]: [u8; 3]) -> String {
     format!("#{r:02X}{g:02X}{b:02X}")
 }
 
+/// Metadatos de la fila editorial, sin repetir el artista (va sobre la foto).
+fn editorial_metadata(meta: &Meta, level: FichaLevel) -> Vec<String> {
+    if level == FichaLevel::Hidden {
+        return Vec::new();
+    }
+    let mut items = Vec::new();
+    if let Some(title) = clean(&meta.title) {
+        items.push(title.to_uppercase());
+    }
+    if level == FichaLevel::Full {
+        if let Some(album) = clean(&meta.album) {
+            items.push(album.to_uppercase());
+        }
+        if let Some(label) = clean(&meta.label) {
+            items.push(label.to_uppercase());
+        }
+    }
+    if let Some(year) = meta.year {
+        items.push(year.to_string());
+    }
+    if let Some(artist) = clean(&meta.artist) {
+        let artist = artist.to_uppercase();
+        items.retain(|item| !item.eq_ignore_ascii_case(&artist));
+    }
+    items
+}
+
 fn ficha_rows(meta: &Meta, level: FichaLevel) -> Vec<(String, &'static str)> {
     if level == FichaLevel::Hidden {
         return Vec::new();
@@ -2674,6 +3349,46 @@ mod tests {
         let (top, glow) = gradient_colors(&preset, None);
         assert_eq!(top, "#0B1D3A");
         assert_eq!(glow, "#3B82F6");
+    }
+
+    #[test]
+    fn el_editorial_tiene_nueve_variaciones_y_la_referencia_es_la_ultima() {
+        assert_eq!(EDITORIAL_PALETTES.len(), 9);
+        let reference = editorial_palette("referencia");
+        assert_eq!(reference.background, "#E9713D");
+        assert_eq!(reference.support, "#F6F6F6");
+        assert_eq!(reference.accent, "#101010");
+    }
+
+    #[test]
+    fn la_fila_editorial_no_repite_el_artista() {
+        let items = editorial_metadata(&meta_completa(), FichaLevel::Full);
+        assert_eq!(
+            items,
+            vec![
+                "LOS OBREROS".to_string(),
+                "SENTIMIENTOS".to_string(),
+                "INFOPESA".to_string(),
+                "1982".to_string()
+            ]
+        );
+        assert!(!items.iter().any(|item| item == "GRUPO CELESTE"));
+    }
+
+    #[test]
+    fn la_tinta_editorial_contrasta_con_el_fondo_y_el_panel() {
+        let reference = EditorialStyle::default();
+        assert_eq!(reference.ink_on_background(), "#101010");
+        assert_eq!(reference.ink_on_support(), "#101010");
+
+        let night = EditorialStyle {
+            background: "#13284A".into(),
+            support: "#A8C8EA".into(),
+            accent: "#FFC61A".into(),
+            ..EditorialStyle::default()
+        };
+        assert_eq!(night.ink_on_background(), "#A8C8EA");
+        assert_eq!(night.ink_on_support(), "#13284A");
     }
 
     #[test]
@@ -2870,7 +3585,7 @@ mod tests {
             &skin,
         )
         .expect("el compositor T3 debe construirse")
-        .with_media(&meta_completa(), None);
+        .with_media(&meta_completa(), None, None);
 
         assert!(r.active_size() <= r.lyric.h * 0.25 + 0.1);
         let frame = r.compose(1_500);

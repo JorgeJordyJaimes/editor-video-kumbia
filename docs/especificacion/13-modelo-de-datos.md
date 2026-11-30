@@ -43,6 +43,14 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "backdrop_glow": "auto",
     "backdrop_intensity": 0.6,
     "backdrop_direction": "diagonal",
+    "badge_path": null,
+    "editorial_palette": "referencia",
+    "editorial_bg": "auto",
+    "editorial_support": "auto",
+    "editorial_accent": "auto",
+    "editorial_show_artist": true,
+    "editorial_show_cover": true,
+    "editorial_cover_scale": 1.0,
     "lyric_size": 1.0,
     "lyric_weight": "normal",
     "lyric_color": "auto",
@@ -93,6 +101,14 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.backdrop_glow` | color o `auto` | Color del resplandor; solo aplica en `manual`. |
 | `params.backdrop_intensity` | número 0.15–1 | Presencia del degradado; 0.6 es el valor de siempre. |
 | `params.backdrop_direction` | `diagonal` / `vertical` / `horizontal` / `diagonal_inv` | Dirección del degradado. |
+| `params.badge_path` | ruta o `null` | Imagen del disco editorial; `null` usa la portada del audio. |
+| `params.editorial_palette` | id de variación o `manual` | Fondo, apoyo y acento de la familia Editorial. |
+| `params.editorial_bg` | color o `auto` | Fondo manual; solo en `manual`. |
+| `params.editorial_support` | color o `auto` | Apoyo manual; solo en `manual`. |
+| `params.editorial_accent` | color o `auto` | Acento manual; solo en `manual`. |
+| `params.editorial_show_artist` | booleano | Dibuja `meta.artist` sobre el panel. |
+| `params.editorial_show_cover` | booleano | Dibuja el disco. |
+| `params.editorial_cover_scale` | número 0.6–1.4 | Tamaño del disco. |
 | `params.lyric_size` | número 0.6–1.6 | Multiplicador del tamaño de letra. |
 | `params.lyric_weight` | `normal` / `semibold` / `bold` | Grosor; se simula con dilatación cuando la fuente trae una sola cara. |
 | `params.lyric_color` | color o `auto` | Color manual de la letra; `auto` usa la paleta del estilo. |

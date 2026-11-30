@@ -58,6 +58,21 @@ Las plantillas **Lyrics** usan `backdrop: gradient`:
 - `framing: true` habilita el punto focal y el zoom en horizontal; en vertical ya estaban disponibles. El encuadre se guarda **por formato**: `artwork_focus_*`/`artwork_zoom` para 9:16 y `artwork_h_*` para 16:9.
 - La letra se compone con `lyric_size` (0.6–1.6), `lyric_weight` (`normal`/`semibold`/`bold`), `lyric_color`, `lyric_align` (`left`/`center`/`right`), `lyric_line_height`, `lyric_lines` (1–3 bloques) y `lyric_gap`. El tamaño se acota a la región y el alto de la línea se ajusta a la caja, así que subirlo no invade la ficha. El grosor se simula con `feMorphology` porque las fuentes empaquetadas traen una sola cara.
 
+### Fondo editorial
+
+La familia **Editorial Music** usa `backdrop: editorial`. El fondo no sale de un SVG de pizarra: lo compone el renderizador con tres colores planos (`editorial_bg`, `editorial_support`, `editorial_accent`).
+
+- **Panel de foto:** el color de apoyo ocupa el lateral izquierdo (16:9) o la banda superior (9:16). La foto se dibuja a sangre dentro de su región, sin máscara; el panel queda como margen de color.
+- **Bloque principal:** el color de fondo ocupa el resto. Una línea fina de acento separa los dos bloques.
+- **Detalles:** retícula de puntos, aro del vinilo detrás de la portada y un cuadrado de acento discreto. Ninguno depende de datos de la canción.
+- **Disco:** `cover` es la región de la portada; se compone con un vinilo oscuro, un aro de apoyo, un aro de acento y la imagen elegida encima. `editorial_cover_scale` cambia su tamaño; `editorial_show_cover` lo oculta. Si no hay imagen, no se reserva un marco vacío.
+- **Artista:** `meta.artist` se dibuja sobre el panel (arriba en 16:9, al pie del panel en 9:16). `editorial_show_artist` lo oculta. Es el único lugar del cuadro donde aparece el artista.
+- **Metadatos:** `ficha_style: editorial` convierte título, álbum, sello y año en una fila horizontal repartida; el artista no se repite. La ficha `minimal` deja título y año; `hidden` no dibuja la fila.
+- **Reproductor:** `progress_style: editorial` dibuja un glifo de pausa, los tiempos y una línea con el tramo escuchado en acento. Va al pie, lejos de la letra.
+- **Tinta:** el texto sobre el fondo y sobre el panel se deriva del contraste entre fondo y apoyo (oscuro o claro), sin un cuarto control de color.
+- **Letra:** en esta familia va recta, con contorno fino y la tinta como color de contexto. El acento pinta la línea activa; `lyric_color: auto` toma el acento.
+- **Sin ruido:** `note: false`, `sticker: false` y sin región `wordmark`; el cierre no dibuja nota ni logo.
+
 ## Tipografía y estilos
 
 - **Dos roles:** display (títulos, stickers) y letra (legible). La misma familia, distinto tratamiento.

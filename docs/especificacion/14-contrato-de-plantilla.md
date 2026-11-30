@@ -1,6 +1,6 @@
 # 14 · Contrato de plantilla
 
-> **Documento canónico del manifiesto.** Define qué es una plantilla, qué puede declarar, qué se valida y qué no se puede tocar. La lista concreta de las 12 está en [31 · Catálogo](../identidad/31-catalogo-de-plantillas.md); el estilo que comparten, en [30 · Estilo chicha](../identidad/30-estilo-chicha.md).
+> **Documento canónico del manifiesto.** Define qué es una plantilla, qué puede declarar, qué se valida y qué no se puede tocar. La lista concreta de las 14 está en [31 · Catálogo](../identidad/31-catalogo-de-plantillas.md); el estilo de la familia chicha, en [30 · Estilo chicha](../identidad/30-estilo-chicha.md).
 > Implementación: `crates/kumbia-core/src/template.rs`, `kumbia-render/src/skin.rs`, `templates/*/manifest.json`.
 
 ## Qué es una plantilla
@@ -38,13 +38,14 @@ Las rutas de `skin` son **relativas a la carpeta del manifiesto**. Una plantilla
 | `safe_area` | `{top,right,bottom,left}` | no | Margen que ninguna interfaz externa debe tapar. |
 | `fonts` | lista de roles | no | `display`, `lyric`. |
 | `skin` | `{board,wordmark,sticker,note,fonts}` | no | Assets de la piel. Sin `skin`, se usa el set embebido de T1. |
-| `backdrop` | `solid` / `ambient_artwork` / `gradient` | no | Fondo sólido, portada ampliada o degradado generado desde la foto. |
+| `backdrop` | `solid` / `ambient_artwork` / `gradient` / `editorial` | no | Fondo sólido, portada ampliada, degradado desde la foto o superficies planas editoriales. |
 | `artwork_style` | `framed` / `bleed` / `polaroid` / `cinematic` | no | Cómo se enmarca la portada dentro de su región. |
-| `ficha_style` | `chicha` / `cinematic` | no | Estilo de la ficha documental. |
-| `progress_style` | `chicha` / `cinematic` | no | Barra con onda o línea fina. |
+| `ficha_style` | `chicha` / `cinematic` / `editorial` | no | Estilo de la ficha documental. |
+| `progress_style` | `chicha` / `cinematic` / `editorial` | no | Barra con onda, línea fina o reproductor con acento. |
 | `framing` | booleano | no | Permite encuadre manual de la portada también en horizontal. |
-| `ficha_align` | `left` / `center` | no | Alineación de las filas de la ficha. |
+| `ficha_align` | `left` / `center` / `right` | no | Alineación de las filas de la ficha. |
 | `sticker` | booleano | no | Dibuja la etiqueta `LETRA` sobre la región de letra (por defecto `true`). |
+| `note` | booleano | no | Dibuja la nota instrumental en los silencios (por defecto `true`). |
 
 ### Regiones
 
@@ -57,6 +58,7 @@ Coordenadas normalizadas: `(0,0)` arriba a la izquierda, `(1,1)` abajo a la dere
 | `ficha` | Artista, álbum, sello, año. |
 | `lyric` | **Obligatoria.** Línea activa y vecinas. |
 | `progress` | Onda y tiempos. |
+| `cover` | Disco/portada de la familia Editorial. |
 | `wordmark` | Logo del canal. |
 | `index`, `runway` | Reservadas para la rockola (fase 2). |
 
@@ -76,7 +78,7 @@ Un parámetro es un valor **tipado y cerrado**:
 
 Tipos admitidos: `bool`, `choice` (lista cerrada) y `number` (rango). Si un ajuste no está en el esquema, no existe para esa plantilla.
 
-La ventana expone un conjunto curado —ficha, formato, tipografía, grosor, tamaño, color, alineación, interlineado, líneas visibles, aire, estilo, paleta, fondo, subrayado, resaltado y fps— y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). Añade el encuadre y el zoom de la portada en vertical y en las plantillas con `framing`; horizontal y vertical guardan su propio encuadre. La ficha se ignora si la plantilla no tiene la región; estilo, paleta, fondo, subrayado, resaltado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI resuelve desde el manifiesto con el mismo fallback (Lilita One) que la app.
+La ventana expone un conjunto curado —ficha, formato, tipografía, grosor, tamaño, color, alineación, interlineado, líneas visibles, aire, estilo, paleta, fondo editorial, subrayado, resaltado y fps— y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). Añade el encuadre y el zoom de la portada en vertical y en las plantillas con `framing`; horizontal y vertical guardan su propio encuadre. La ficha se ignora si la plantilla no tiene la región; estilo, paleta, fondo, subrayado, resaltado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI resuelve desde el manifiesto con el mismo fallback (Lilita One) que la app.
 
 ## Validación
 
@@ -91,7 +93,7 @@ La ventana expone un conjunto curado —ficha, formato, tipografía, grosor, tam
 7. **Solape del `wordmark`** con `ficha`, `lyric`, `title` o `progress`: la marca no puede tapar datos.
 8. **`wordmark` fuera de la zona segura** declarada por la propia plantilla.
 
-Estas reglas corren en el test del catálogo: las 12 plantillas se validan en CI, así que ninguna futura puede reincidir sin romper el build.
+Estas reglas corren en el test del catálogo: las 14 plantillas se validan en CI, así que ninguna futura puede reincidir sin romper el build.
 
 El **ajuste manual del logo** se aplica después de la validación: se salta el solape con datos y la zona segura, porque es una decisión explícita del usuario con la previsualización delante. Las coordenadas se acotan al cuadro; el tamaño lo sigue decidiendo el manifiesto.
 
@@ -117,5 +119,5 @@ Si hace falta código para una plantilla nueva, el contrato está incompleto (ve
 
 - [13 · Modelo de datos](./13-modelo-de-datos.md) — los parámetros que el sidecar guarda.
 - [30 · Estilo chicha](../identidad/30-estilo-chicha.md) — la identidad que toda plantilla comparte.
-- [31 · Catálogo](../identidad/31-catalogo-de-plantillas.md) — las 12 y sus diferencias.
+- [31 · Catálogo](../identidad/31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
 - [32](../identidad/32-referencias-16x9.md) / [33](../identidad/33-referencias-9x16.md) — de dónde sale cada geometría.

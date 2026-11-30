@@ -208,6 +208,14 @@
 - Se corrige el «Fin NaN:NaN.NaN» de las líneas sin fin calculado.
 - Verificado con WebView2/CDP sobre una copia del audio: tres líneas escritas, dos marcas con avance, cuarta línea añadida y sidecar guardado.
 
+## 2026-11-30 — Familia Editorial Music
+
+- Dos plantillas nuevas: **Editorial Music — Horizontal** y **Editorial Music — Vertical**; el catálogo queda en 14 (9 + 5).
+- Tres colores planos (fondo, apoyo, acento) con **nueve variaciones**, incluida la naranja de la referencia; modo manual que no altera el preset ([D-T35](51-decisiones-tecnicas.md#d-t35)).
+- Panel de foto, fila de metadatos sin repetir el artista, disco con vinilo reemplazable, artista opcional y reproductor al pie. La franja `NEXT` de la referencia no existe.
+- Encuadre independiente por formato y respeto de la zona segura de Shorts en la vertical.
+- Previews y exportaciones: `out/editorial-h.png`, `out/editorial-v.png`, `out/editorial_h_v3.png`, `out/editorial_h_manual.png`; 60/60 fotogramas y 2,000 s por formato. 118 pruebas de workspace y 19 de app.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

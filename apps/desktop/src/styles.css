@@ -622,6 +622,42 @@ button.icon:hover {
   border-color: var(--teal);
 }
 
+/* Selector visual de variaciones editoriales. */
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+
+.palette-swatch {
+  display: flex;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+  background: none;
+}
+
+.palette-swatch span {
+  flex: 1;
+}
+
+.palette-swatch.current {
+  outline: 2px solid var(--lime);
+  outline-offset: 1px;
+}
+
+.palette-swatch:hover {
+  border-color: var(--teal);
+}
+
+label.inline input[type="checkbox"] {
+  width: auto;
+}
+
 @media (max-width: 900px) {
   .lyrics-grid {
     grid-template-columns: 1fr;

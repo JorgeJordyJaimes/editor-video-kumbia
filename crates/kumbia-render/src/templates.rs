@@ -93,6 +93,19 @@ const CATALOG: &[TemplateEntry] = &[
         counterpart: "LYRICS_H_DER",
         manifest: include_str!("../../../templates/LYRICS_V/manifest.json"),
     },
+    // --- Editorial Music -----------------------------------------------------
+    TemplateEntry {
+        id: "EDITORIAL_H",
+        format: "landscape",
+        counterpart: "EDITORIAL_V",
+        manifest: include_str!("../../../templates/EDITORIAL_H/manifest.json"),
+    },
+    TemplateEntry {
+        id: "EDITORIAL_V",
+        format: "vertical",
+        counterpart: "EDITORIAL_H",
+        manifest: include_str!("../../../templates/EDITORIAL_V/manifest.json"),
+    },
 ];
 
 /// Descripción resumida de una plantilla para la interfaz.
@@ -105,6 +118,8 @@ pub struct TemplateOption {
     pub counterpart: String,
     /// Degradado de fondo generado a partir de la portada.
     pub gradient: bool,
+    /// Familia Editorial: tres colores planos y disco.
+    pub editorial: bool,
     /// Permite encuadre manual de la portada también en horizontal.
     pub framing: bool,
     pub default_font: Option<String>,
@@ -114,6 +129,14 @@ pub struct TemplateOption {
     pub default_ficha: Option<String>,
     pub default_highlight: Option<String>,
     pub default_backdrop_palette: Option<String>,
+    pub default_editorial_palette: Option<String>,
+    pub default_lyric_size: Option<f32>,
+    pub default_lyric_align: Option<String>,
+    pub default_lyric_weight: Option<String>,
+    pub default_lyric_line_height: Option<f32>,
+    pub default_lyric_lines: Option<u32>,
+    pub default_lyric_gap: Option<f32>,
+    pub default_lyric_color: Option<String>,
 }
 
 /// Lista todas las plantillas embebidas con sus metadatos de interfaz.
@@ -129,6 +152,7 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 has_ficha: t.region("ficha").is_some(),
                 counterpart: entry.counterpart.to_string(),
                 gradient: t.backdrop == kumbia_core::BackdropMode::Gradient,
+                editorial: t.backdrop == kumbia_core::BackdropMode::Editorial,
                 framing: t.framing,
                 default_font: t
                     .param_default("font")
@@ -158,6 +182,38 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                     .param_default("backdrop_palette")
                     .and_then(|v| v.as_str())
                     .map(str::to_string),
+                default_editorial_palette: t
+                    .param_default("editorial_palette")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                default_lyric_size: t
+                    .param_default("lyric_size")
+                    .and_then(|v| v.as_f64())
+                    .map(|v| v as f32),
+                default_lyric_align: t
+                    .param_default("lyric_align")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                default_lyric_weight: t
+                    .param_default("lyric_weight")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
+                default_lyric_line_height: t
+                    .param_default("lyric_line_height")
+                    .and_then(|v| v.as_f64())
+                    .map(|v| v as f32),
+                default_lyric_lines: t
+                    .param_default("lyric_lines")
+                    .and_then(|v| v.as_u64())
+                    .map(|v| v as u32),
+                default_lyric_gap: t
+                    .param_default("lyric_gap")
+                    .and_then(|v| v.as_f64())
+                    .map(|v| v as f32),
+                default_lyric_color: t
+                    .param_default("lyric_color")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string),
             })
         })
         .collect()
@@ -183,7 +239,7 @@ mod tests {
     #[test]
     fn todas_las_plantillas_del_catalogo_son_validas_y_tienen_piel() {
         let catalog = template_catalog();
-        assert_eq!(catalog.len(), 12);
+        assert_eq!(catalog.len(), 14);
 
         let mut ids = HashSet::new();
         for item in &catalog {
@@ -211,5 +267,16 @@ mod tests {
         assert!(lyrics.framing);
         assert_eq!(lyrics.default_font.as_deref(), Some("righteous"));
         assert_eq!(lyrics.default_palette.as_deref(), Some("cine"));
+
+        let editorial = catalog
+            .iter()
+            .find(|t| t.id == "EDITORIAL_H")
+            .expect("la familia Editorial debe existir");
+        assert!(editorial.editorial);
+        assert!(editorial.framing);
+        assert_eq!(
+            editorial.default_editorial_palette.as_deref(),
+            Some("referencia")
+        );
     }
 }

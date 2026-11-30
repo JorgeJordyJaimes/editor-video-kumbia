@@ -86,6 +86,9 @@ Compare-Object (Get-Content out/a.md5) (Get-Content out/b.md5)
 - ¿Subir el tamaño o el grosor de la letra invade la foto o la ficha? ¿Los bloques sobrantes se omiten con aviso?
 - ¿El fondo manual cambia con los dos colores, la dirección y la intensidad, y el automático sigue a la foto?
 - ¿El encuadre del 16:9 y el del 9:16 se mueven por separado?
+- ¿La variación editorial cambia fondo, apoyo y acento sin mover la composición? ¿El preset sigue intacto tras editar un color?
+- ¿Artista y disco se ocultan sin dejar marcos vacíos? ¿La insignia se reemplaza y vuelve a la portada del audio?
+- ¿La vertical editorial deja la barra por encima del 15 % inferior y el 10 % derecho?
 - ¿La portada elegida reemplaza a la del audio y el encuadre vertical desplaza la imagen?
 - ¿Las tres plantillas Lyrics comparten foto, letra y metadatos y solo cambia la composición?
 - ¿El fondo automático cambia con una foto de otro color y el preset manual lo corrige?
@@ -93,7 +96,7 @@ Compare-Object (Get-Content out/a.md5) (Get-Content out/b.md5)
 **Cómo comprobarlo**
 
 ```powershell
-cargo test --workspace          # incluye la validación de las 12
+cargo test --workspace          # incluye la validación de las 14
 cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42 --template "templates/T3_PIZARRA/manifest.json" --out out/p.png
 $env:KUMBIA_DEBUG=1
 cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42 --template "templates/T2/manifest.json" --out out/t2.png

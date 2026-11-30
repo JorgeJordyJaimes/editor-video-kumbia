@@ -1,0 +1,287 @@
+{
+  "schema": 1,
+  "id": "EDITORIAL_V",
+  "name": "Editorial Music — Vertical",
+  "version": "0.1.0",
+  "checksum": "",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": [
+      30,
+      60
+    ]
+  },
+  "backdrop": "editorial",
+  "artwork_style": "bleed",
+  "ficha_style": "editorial",
+  "progress_style": "editorial",
+  "framing": true,
+  "ficha_align": "left",
+  "sticker": false,
+  "note": false,
+  "regions": {
+    "artwork": {
+      "x": 0.04,
+      "y": 0.04,
+      "w": 0.92,
+      "h": 0.34
+    },
+    "cover": {
+      "x": 0.7,
+      "y": 0.415,
+      "w": 0.22,
+      "h": 0.105
+    },
+    "ficha": {
+      "x": 0.06,
+      "y": 0.555,
+      "w": 0.88,
+      "h": 0.028
+    },
+    "lyric": {
+      "x": 0.06,
+      "y": 0.6,
+      "w": 0.88,
+      "h": 0.17
+    },
+    "progress": {
+      "x": 0.06,
+      "y": 0.8,
+      "w": 0.88,
+      "h": 0.03
+    }
+  },
+  "params": {
+    "ficha": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "full",
+          "minimal",
+          "hidden"
+        ]
+      },
+      "default": "full",
+      "label": "Ficha"
+    },
+    "font": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "archivo_black",
+          "anton",
+          "righteous",
+          "paytone_one",
+          "lilita_one",
+          "bungee"
+        ]
+      },
+      "default": "archivo_black",
+      "label": "Tipografía"
+    },
+    "lyric_style": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "gradient",
+          "solid",
+          "neon",
+          "shadow"
+        ]
+      },
+      "default": "solid",
+      "label": "Estilo de letra"
+    },
+    "palette": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "chicha",
+          "fuego",
+          "lima",
+          "oceano",
+          "violeta",
+          "dorado",
+          "cine"
+        ]
+      },
+      "default": "cine",
+      "label": "Paleta"
+    },
+    "underline": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "brush",
+          "thin",
+          "none"
+        ]
+      },
+      "default": "none",
+      "label": "Subrayado"
+    },
+    "highlight": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "wipe",
+          "full"
+        ]
+      },
+      "default": "wipe",
+      "label": "Resaltado"
+    },
+    "lyric_size": {
+      "kind": {
+        "type": "number",
+        "min": 0.6,
+        "max": 1.6
+      },
+      "default": 1,
+      "label": "Tamaño de letra"
+    },
+    "lyric_weight": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "normal",
+          "semibold",
+          "bold"
+        ]
+      },
+      "default": "normal",
+      "label": "Grosor de letra"
+    },
+    "lyric_color": {
+      "kind": {
+        "type": "choice",
+        "options": []
+      },
+      "default": "auto",
+      "label": "Color de la letra"
+    },
+    "lyric_align": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "left",
+          "center",
+          "right"
+        ]
+      },
+      "default": "left",
+      "label": "Alineación de letra"
+    },
+    "lyric_line_height": {
+      "kind": {
+        "type": "number",
+        "min": 0.8,
+        "max": 1.4
+      },
+      "default": 1,
+      "label": "Interlineado"
+    },
+    "lyric_lines": {
+      "kind": {
+        "type": "number",
+        "min": 1,
+        "max": 3
+      },
+      "default": 2,
+      "label": "Líneas visibles"
+    },
+    "lyric_gap": {
+      "kind": {
+        "type": "number",
+        "min": 0.5,
+        "max": 2
+      },
+      "default": 1,
+      "label": "Aire entre bloques"
+    },
+    "editorial_palette": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "variacion_1",
+          "variacion_2",
+          "variacion_3",
+          "variacion_4",
+          "variacion_5",
+          "variacion_6",
+          "variacion_7",
+          "variacion_8",
+          "referencia",
+          "manual"
+        ]
+      },
+      "default": "referencia",
+      "label": "Variación editorial"
+    },
+    "editorial_bg": {
+      "kind": {
+        "type": "choice",
+        "options": []
+      },
+      "default": "auto",
+      "label": "Fondo editorial"
+    },
+    "editorial_support": {
+      "kind": {
+        "type": "choice",
+        "options": []
+      },
+      "default": "auto",
+      "label": "Apoyo editorial"
+    },
+    "editorial_accent": {
+      "kind": {
+        "type": "choice",
+        "options": []
+      },
+      "default": "auto",
+      "label": "Acento editorial"
+    },
+    "editorial_show_artist": {
+      "kind": {
+        "type": "bool"
+      },
+      "default": true,
+      "label": "Mostrar artista"
+    },
+    "editorial_show_cover": {
+      "kind": {
+        "type": "bool"
+      },
+      "default": true,
+      "label": "Mostrar disco"
+    },
+    "editorial_cover_scale": {
+      "kind": {
+        "type": "number",
+        "min": 0.6,
+        "max": 1.4
+      },
+      "default": 1,
+      "label": "Tamaño del disco"
+    }
+  },
+  "safe_area": {
+    "top": 0.04,
+    "right": 0.1,
+    "bottom": 0.15,
+    "left": 0.06
+  },
+  "fonts": [
+    "display",
+    "lyric"
+  ],
+  "skin": {
+    "board": "../EDITORIAL_BASE/layers/board.svg",
+    "fonts": {
+      "display": "../EDITORIAL_BASE/fonts/Sniglet-ExtraBold.ttf",
+      "lyric": "../EDITORIAL_BASE/fonts/ArchivoBlack-Regular.ttf"
+    }
+  }
+}

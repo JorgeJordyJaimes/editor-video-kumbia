@@ -47,7 +47,8 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 |---|---|---|
 | **Ficha** | Artista, Título, Álbum, Sello, Año | se guardan por canción, con 400 ms de retardo |
 | **Portada** | Estado, **Elegir imagen…**, **Usar la del audio**; Encuadre horizontal, Encuadre vertical, Zoom y **Centrar** cuando la plantilla lo permite | la imagen elegida reemplaza a la del tag; el encuadre manual aplica en vertical y en las Lyrics horizontales, y es independiente por formato |
-| **Plantilla** | Ficha (`full`/`minimal`/`hidden`), Formato (`16:9`/`9:16`), Diseño (12 plantillas filtradas por formato), Tipografía, Grosor (`normal`/`semibold`/`bold`), Tamaño, Color de letra, Alineación (`left`/`center`/`right`), Interlineado, Líneas visibles (1–3), Aire, Estilo de letra (`gradient`/`solid`/`neon`/`shadow`), Resaltado (`wipe`/`full`), Paleta (7), Fondo (`auto`/presets/`manual`), Dirección del fondo, Intensidad, Color 1 y Color 2, Subrayado (`brush`/`thin`/`none`), fps (30/60) | cambiar de plantilla o formato reconstruye la previsualización; Fondo solo aplica a las Lyrics |
+| **Plantilla** | Ficha (`full`/`minimal`/`hidden`), Formato (`16:9`/`9:16`), Diseño (14 plantillas filtradas por formato), Tipografía, Grosor (`normal`/`semibold`/`bold`), Tamaño, Color de letra, Alineación (`left`/`center`/`right`), Interlineado, Líneas visibles (1-3), Aire, Estilo de letra (`gradient`/`solid`/`neon`/`shadow`), Resaltado (`wipe`/`full`), Paleta (7), Fondo (`auto`/presets/`manual`), Dirección del fondo, Intensidad, Color 1 y Color 2, Subrayado (`brush`/`thin`/`none`), fps (30/60) | cambiar de plantilla o formato reconstruye la previsualización; Fondo solo aplica a las Lyrics |
+| **Editorial** | Nueve muestras de Fondo/Apoyo/Acento; Fondo, Apoyo y Acento manuales; Mostrar artista, Mostrar disco, Tamaño del disco; insignia con **Elegir imagen…** y **Usar la del audio** | visible solo en la familia Editorial; cambiar la muestra no mueve la composición |
 | **Acciones** | **Ajustar logo…** | el recuadro usa la región de la plantilla activa, también en vertical |
 | Nota | explica dónde se guarda el proyecto y que el audio no se toca | — |
 
@@ -110,7 +111,7 @@ El renderizador sigue partiendo solo las líneas que no entran, con la misma reg
 
 ## Qué NO tiene la interfaz
 
-- Gestión de plantillas: las 12 viajan dentro del binario y son de solo lectura.
+- Gestión de plantillas: las 14 viajan dentro del binario y son de solo lectura.
 - Edición de los tags del audio fuera de **Guardar en el audio…**: el flujo normal es el sidecar; la escritura al audio es explícita y con respaldo.
 - Deshacer paso a paso: **Restablecer valores…** es un reinicio total, no hay historial de cambios.
 - Mover o escalar la portada a mano **en las horizontales chicha** (las Lyrics horizontales sí lo permiten; ver [05 · Deuda](../producto/05-deuda-tecnica.md)).

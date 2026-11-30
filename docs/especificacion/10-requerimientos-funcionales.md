@@ -32,6 +32,7 @@
 | RF-44 | **Editor de letra manual:** si el audio no trae tag, pegar o cargar la letra, que se convierte en líneas por renglón mientras se escribe; marcar inicios mientras suena (la marca avanza a la línea siguiente), reproducir/pausar, retroceder, controlar volumen, dividir/unir/organizar líneas, ajustar/deshacer tiempos, cambiar entre letra del tag y manual, y exportar el LRC. Se guarda en el sidecar. | 1 | confirmado |
 | RF-45 | **Fin por línea:** cada verso puede tener fin manual; si falta, se calcula como el inicio siguiente menos un margen corto. El barrido termina en ese fin y no sigue coloreando durante una pausa instrumental. | 1 | confirmado |
 | RF-46 | **Metadatos en el audio:** guardar LRC estándar y el JSON de tiempos (incluidos fines) en los tags del archivo, con confirmación y copia de respaldo. Si el formato no lo admite, se informa y el sidecar sigue siendo la fuente. | 1 | confirmado |
+| RF-47 | **Familia Editorial Music:** dos composiciones (16:9 y 9:16) con panel de foto, tres colores (fondo, apoyo y acento), nueve variaciones, artista opcional, disco reemplazable, metadatos en fila, letra central y reproductor al pie. Reutiliza el motor, la sincronización y los controles de foto; el encuadre es independiente por formato. | 1 | confirmado |
 
 > RF-05 y RF-07 describen la capacidad completa del sistema. La app **importa y lee** tags, crea una letra manual en el sidecar y, desde RF-46, puede escribirla en el audio solo con confirmación explícita y respaldo. El detalle está en [12 · Contrato LRC](../especificacion/12-contrato-lrc.md).
 
@@ -54,7 +55,7 @@
 | RF-22 | Adornos dibujados (estrellas, corazones, rayitas) como capas reutilizables. | 1 | confirmado |
 | RF-23 | Ranura de imagen variable: portada, cantante o grupo; acepta **PNG con alfa** (recorte) y variante polaroid. | 1 | confirmado |
 | RF-24 | **Familias:** T1 (16:9 reproductor), T2 (16:9 cartel), T3 (9:16 vertical) y R-A/B/C (rockola). | 1–2 | confirmado |
-| RF-25 | Parámetros curados: ficha, formato, tipografía (familia, tamaño, grosor, color, alineación, interlineado, bloques y aire), estilo de letra, resaltado, paleta, fondo (automático, presets o manual con dirección e intensidad) y subrayado; encuadre y zoom de portada por formato donde la plantilla lo permite. | 1 | confirmado |
+| RF-25 | Parámetros curados: ficha, formato, tipografía (familia, tamaño, grosor, color, alineación, interlineado, bloques y aire), estilo de letra, resaltado, paleta, fondo (automático, presets o manual con dirección e intensidad), fondo editorial (tres colores y nueve variaciones) y subrayado; encuadre y zoom de portada por formato donde la plantilla lo permite. | 1 | confirmado |
 | RF-26 | Regla de selección: 9:16 → T3; 16:9 → T1; override manual por canción; rockola → una plantilla para todos por defecto. | 1–2 | confirmado |
 | RF-27 | **Blanco y negro como foco:** tiras y listas de portadas desaturadas salvo la del tema sonando, con transición. | 2 | confirmado |
 | RF-28 | **Play como gesto de apertura:** pausa → reproducción al inicio, luego chico y quieto. No es un control. | 2 | confirmado |

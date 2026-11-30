@@ -54,8 +54,12 @@ embebido de T1.
 | **LYRICS_H_DER** | 1920×1080 | artwork, lyric, ficha, progress, wordmark |
 | **LYRICS_H_IZQ** | 1920×1080 | artwork, lyric, ficha, progress, wordmark |
 | **LYRICS_V** | 1080×1920 | artwork, lyric, ficha, progress, wordmark |
+| **EDITORIAL_H** | 1920×1080 | artwork, cover, ficha, lyric, progress |
+| **EDITORIAL_V** | 1080×1920 | artwork, cover, ficha, lyric, progress |
 
 La familia Lyrics comparte piel en `templates/LYRICS_BASE` (board, nota, Archivo Black y Righteous); sus manifiestos solo cambian las regiones y el formato. El fondo se declara con `backdrop_*` y la letra con `lyric_*`; el encuadre horizontal y el vertical viajan en `artwork_h_*` y `artwork_focus_*`.
+
+La familia **Editorial Music** comparte `templates/EDITORIAL_BASE` (board mínimo y las fuentes Archivo Black y Sniglet) y no usa nota ni wordmark. Sus colores y el disco viven en `editorial_*`; el fondo se dibuja en el renderizador, no en un SVG.
 
 ## Pendiente
 

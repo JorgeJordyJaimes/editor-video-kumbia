@@ -117,6 +117,10 @@ El eje de layout no cambia el estilo; el de fondo y foto no cambian la estructur
 
 Cada plantilla declara su `skin` en el manifiesto; el renderizador no conoce nombres de archivo ([14](../especificacion/14-contrato-de-plantilla.md)).
 
+## Segunda identidad: Editorial Music
+
+La familia **Editorial Music** no es una variante de la pizarra chicha. Usa superficies planas, panel de fotografía, tipografía Archivo Black, disco de vinilo y una fila de metadatos; sus tres colores (fondo, apoyo y acento) y sus nueve variaciones viven en [31 · Catálogo](31-catalogo-de-plantillas.md#familia-editorial-music). La familia chicha no se toca.
+
 ## Relacionado
 
 - [31 · Catálogo](31-catalogo-de-plantillas.md) — qué plantilla usa qué combinación.

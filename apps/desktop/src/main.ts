@@ -32,6 +32,14 @@ type Params = {
   backdrop_glow: string;
   backdrop_intensity: number;
   backdrop_direction: string;
+  badge_path: string | null;
+  editorial_palette: string;
+  editorial_bg: string;
+  editorial_support: string;
+  editorial_accent: string;
+  editorial_show_artist: boolean;
+  editorial_show_cover: boolean;
+  editorial_cover_scale: number;
   lyric_size: number;
   lyric_weight: string;
   lyric_color: string;
@@ -51,6 +59,7 @@ type TemplateOption = {
   has_ficha: boolean;
   counterpart: string;
   gradient: boolean;
+  editorial: boolean;
   framing: boolean;
   default_font: string | null;
   default_lyric_style: string | null;
@@ -59,6 +68,22 @@ type TemplateOption = {
   default_ficha: string | null;
   default_highlight: string | null;
   default_backdrop_palette: string | null;
+  default_editorial_palette: string | null;
+  default_lyric_size: number | null;
+  default_lyric_align: string | null;
+  default_lyric_weight: string | null;
+  default_lyric_line_height: number | null;
+  default_lyric_lines: number | null;
+  default_lyric_gap: number | null;
+  default_lyric_color: string | null;
+};
+
+type EditorialPalette = {
+  id: string;
+  name: string;
+  background: string;
+  support: string;
+  accent: string;
 };
 
 type FontOption = { id: string; label: string };
@@ -89,6 +114,7 @@ type ResetResult = {
   params: Params;
   fps: number;
   has_cover: boolean;
+  has_badge: boolean;
   wordmark: RegionBox;
   warnings: string[];
 };
@@ -100,6 +126,7 @@ type ProjectView = {
   duration_ms: number;
   has_lyrics: boolean;
   has_cover: boolean;
+  has_badge: boolean;
   verses: number;
   synced: number;
   stanzas: number;
@@ -184,6 +211,7 @@ const el = {
   pHighlight: $<HTMLSelectElement>("p-highlight"),
   pPalette: $<HTMLSelectElement>("p-palette"),
   pBackdrop: $<HTMLSelectElement>("p-backdrop"),
+  backdropControls: $<HTMLDivElement>("backdrop-controls"),
   pBackdropColor: $<HTMLInputElement>("p-backdrop-color"),
   pBackdropGlow: $<HTMLInputElement>("p-backdrop-glow"),
   pBackdropIntensity: $<HTMLInputElement>("p-backdrop-intensity"),
@@ -204,6 +232,17 @@ const el = {
   artworkFraming: $<HTMLDivElement>("artwork-framing"),
   pickArtwork: $<HTMLButtonElement>("pick-artwork"),
   resetArtwork: $<HTMLButtonElement>("reset-artwork"),
+  editorialControls: $<HTMLDivElement>("editorial-controls"),
+  editorialPalettes: $<HTMLDivElement>("editorial-palettes"),
+  pEditorialBg: $<HTMLInputElement>("p-editorial-bg"),
+  pEditorialSupport: $<HTMLInputElement>("p-editorial-support"),
+  pEditorialAccent: $<HTMLInputElement>("p-editorial-accent"),
+  pEditorialArtist: $<HTMLInputElement>("p-editorial-artist"),
+  pEditorialCover: $<HTMLInputElement>("p-editorial-cover"),
+  pEditorialScale: $<HTMLInputElement>("p-editorial-cover-scale"),
+  badgeStatus: $<HTMLParagraphElement>("badge-status"),
+  pickBadge: $<HTMLButtonElement>("pick-badge"),
+  resetBadge: $<HTMLButtonElement>("reset-badge"),
   resetFraming: $<HTMLButtonElement>("reset-framing"),
   pFormat: $<HTMLSelectElement>("p-format"),
   pTemplate: $<HTMLSelectElement>("p-template"),
@@ -215,6 +254,7 @@ audio.preload = "auto";
 
 let project: ProjectView | null = null;
 let templates: TemplateOption[] = [];
+let editorialPalettes: EditorialPalette[] = [];
 let lastOut: string | null = null;
 let saving: number | null = null;
 let frameRequest = 0;
@@ -377,21 +417,25 @@ function syncFormatUi() {
   const active = templates.find((t) => t.id === el.pTemplate.value);
   el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
   const gradient = active ? active.gradient : false;
+  const editorial = active ? active.editorial : false;
+  const lyricFamily = gradient || editorial;
+  el.backdropControls.classList.toggle("hidden", !gradient);
   el.pBackdrop.disabled = !gradient;
   el.pBackdropDirection.disabled = !gradient;
   el.pBackdropIntensity.disabled = !gradient;
   el.pBackdropColor.disabled = !gradient;
   el.pBackdropGlow.disabled = !gradient;
-  // La tipografía a medida es de la familia Lyrics: en las demás plantillas
-  // el motor conserva su composición.
-  el.pLyricSize.disabled = !gradient;
-  el.pLyricWeight.disabled = !gradient;
-  el.pLyricColor.disabled = !gradient;
-  el.lyricColorAuto.disabled = !gradient || el.pLyricColor.dataset.auto !== "0";
-  el.pLyricAlign.disabled = !gradient;
-  el.pLyricLineHeight.disabled = !gradient;
-  el.pLyricLines.disabled = !gradient;
-  el.pLyricGap.disabled = !gradient;
+  // La tipografía a medida es de las familias Lyrics y Editorial: en las demás
+  // plantillas el motor conserva su composición.
+  el.pLyricSize.disabled = !lyricFamily;
+  el.pLyricWeight.disabled = !lyricFamily;
+  el.pLyricColor.disabled = !lyricFamily;
+  el.lyricColorAuto.disabled = !lyricFamily || el.pLyricColor.dataset.auto !== "0";
+  el.pLyricAlign.disabled = !lyricFamily;
+  el.pLyricLineHeight.disabled = !lyricFamily;
+  el.pLyricLines.disabled = !lyricFamily;
+  el.pLyricGap.disabled = !lyricFamily;
+  syncEditorialUi(false);
   const vertical = format === "vertical";
   el.fromNow.classList.toggle("hidden", !vertical);
   el.fromNow.disabled = !project;
@@ -542,8 +586,94 @@ function fillParams(params: Params, fps: number) {
   el.pLyricGap.value = String(params.lyric_gap);
   el.pUnderline.value = params.underline;
   el.pFps.value = String(fps);
+  fillEditorial(params);
+  syncBadgeUi();
   syncFormatUi();
   syncArtworkUi();
+}
+
+let editorialChoice = "referencia";
+
+function editorialPreset(id: string): EditorialPalette | undefined {
+  return editorialPalettes.find((preset) => preset.id === id);
+}
+
+function fillEditorial(params: Params) {
+  editorialChoice = params.editorial_palette;
+  const preset = editorialPreset(editorialChoice);
+  el.pEditorialBg.value = preset
+    ? preset.background
+    : hexOr(params.editorial_bg, "#e9713d");
+  el.pEditorialSupport.value = preset
+    ? preset.support
+    : hexOr(params.editorial_support, "#f6f6f6");
+  el.pEditorialAccent.value = preset
+    ? preset.accent
+    : hexOr(params.editorial_accent, "#101010");
+  el.pEditorialArtist.checked = params.editorial_show_artist;
+  el.pEditorialCover.checked = params.editorial_show_cover;
+  el.pEditorialScale.value = String(params.editorial_cover_scale);
+  renderEditorialPalettes();
+}
+
+function renderEditorialPalettes() {
+  if (editorialPalettes.length === 0) return;
+  el.editorialPalettes.replaceChildren();
+  for (const preset of editorialPalettes) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "palette-swatch";
+    if (preset.id === editorialChoice) button.classList.add("current");
+    button.title = preset.name;
+    button.setAttribute("aria-label", preset.name);
+    for (const color of [preset.background, preset.support, preset.accent]) {
+      const stripe = document.createElement("span");
+      stripe.style.background = color;
+      button.appendChild(stripe);
+    }
+    button.addEventListener("click", () => {
+      editorialChoice = preset.id;
+      if (project) project.params.editorial_palette = preset.id;
+      el.pEditorialBg.value = preset.background;
+      el.pEditorialSupport.value = preset.support;
+      el.pEditorialAccent.value = preset.accent;
+      renderEditorialPalettes();
+      scheduleSave();
+    });
+    el.editorialPalettes.appendChild(button);
+  }
+}
+
+function syncEditorialUi(updateColors = false) {
+  const template = templates.find((t) => t.id === el.pTemplate.value);
+  const editorial = !!template?.editorial;
+  el.editorialControls.classList.toggle("hidden", !editorial);
+  const controls = [
+    el.pEditorialBg,
+    el.pEditorialSupport,
+    el.pEditorialAccent,
+    el.pEditorialArtist,
+    el.pEditorialCover,
+    el.pEditorialScale,
+    el.pickBadge,
+    el.resetBadge,
+  ];
+  for (const control of controls) control.disabled = !editorial;
+  el.resetBadge.disabled = !editorial || !project?.params.badge_path;
+  if (editorial && updateColors && project) {
+    fillEditorial(project.params);
+  }
+}
+
+function syncBadgeUi() {
+  if (!project) return;
+  const custom = !!project.params.badge_path;
+  el.badgeStatus.textContent = custom
+    ? "Imagen personalizada."
+    : project.has_badge
+      ? "Portada del audio."
+      : "Sin imagen; el disco no se dibuja.";
+  el.resetBadge.disabled = !custom;
 }
 
 // --- reproducción ---------------------------------------------------------
@@ -763,14 +893,63 @@ el.lyricColorAuto.addEventListener("click", () => {
   scheduleSave();
 });
 
+const manualEditorial = () => {
+  editorialChoice = "manual";
+  if (project) project.params.editorial_palette = "manual";
+  renderEditorialPalettes();
+  scheduleSave();
+};
+for (const input of [
+  el.pEditorialBg,
+  el.pEditorialSupport,
+  el.pEditorialAccent,
+]) {
+  input.addEventListener("input", manualEditorial);
+}
+el.pEditorialArtist.addEventListener("change", () => scheduleSave());
+el.pEditorialCover.addEventListener("change", () => scheduleSave());
+el.pEditorialScale.addEventListener("input", () => scheduleSave(150));
+
+el.pickBadge.addEventListener("click", async () => {
+  if (!project) return;
+  let path: unknown;
+  try {
+    path = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: "Imagen", extensions: ["png", "jpg", "jpeg", "webp"] }],
+    });
+  } catch (e) {
+    setStatus(`No se pudo abrir el diálogo de imagen: ${e}`, "error");
+    return;
+  }
+  if (typeof path !== "string") return;
+  const previous = project.params.badge_path;
+  project.params.badge_path = path;
+  const ok = await saveNow();
+  if (!ok) project.params.badge_path = previous;
+  syncBadgeUi();
+});
+el.resetBadge.addEventListener("click", async () => {
+  if (!project) return;
+  const previous = project.params.badge_path;
+  project.params.badge_path = null;
+  const ok = await saveNow();
+  if (!ok) project.params.badge_path = previous;
+  syncBadgeUi();
+});
+
 // Al cambiar de formato, los deslizadores muestran el encuadre de ese formato.
-el.pFormat.addEventListener("change", () => syncArtworkUi(true));
+el.pFormat.addEventListener("change", () => {
+  syncFormatUi();
+  syncArtworkUi(true);
+});
 
 el.pTemplate.addEventListener("change", () => {
   const template = templates.find((t) => t.id === el.pTemplate.value);
-  // Las plantillas Lyrics traen su propio look por defecto; las demás
-  // conservan lo que el usuario ya tenía.
-  if (template?.gradient) {
+  // Las plantillas Lyrics y Editorial traen su propio look por defecto; las
+  // demás conservan lo que el usuario ya tenía.
+  if (template?.gradient || template?.editorial) {
     if (template.default_font) {
       ensureFontOption(template.default_font);
       el.pFont.value = template.default_font;
@@ -780,11 +959,39 @@ el.pTemplate.addEventListener("change", () => {
     if (template.default_underline) el.pUnderline.value = template.default_underline;
     if (template.default_ficha) el.pFicha.value = template.default_ficha;
     if (template.default_highlight) el.pHighlight.value = template.default_highlight;
+    if (template.default_lyric_size != null) {
+      el.pLyricSize.value = String(template.default_lyric_size);
+    }
+    if (template.default_lyric_align) el.pLyricAlign.value = template.default_lyric_align;
+    if (template.default_lyric_weight) el.pLyricWeight.value = template.default_lyric_weight;
+    if (template.default_lyric_line_height != null) {
+      el.pLyricLineHeight.value = String(template.default_lyric_line_height);
+    }
+    if (template.default_lyric_lines != null) {
+      el.pLyricLines.value = String(template.default_lyric_lines);
+    }
+    if (template.default_lyric_gap != null) {
+      el.pLyricGap.value = String(template.default_lyric_gap);
+    }
+    if (template.default_lyric_color) setLyricColor(template.default_lyric_color);
     el.pBackdrop.value = template.default_backdrop_palette ?? "auto";
     el.pBackdropColor.value = "#1b0b33";
     el.pBackdropGlow.value = "#7c3aed";
     el.pBackdropIntensity.value = "0.6";
     el.pBackdropDirection.value = "diagonal";
+  }
+  if (template?.editorial) {
+    editorialChoice = template.default_editorial_palette ?? "referencia";
+    const preset = editorialPreset(editorialChoice);
+    if (preset) {
+      el.pEditorialBg.value = preset.background;
+      el.pEditorialSupport.value = preset.support;
+      el.pEditorialAccent.value = preset.accent;
+    }
+    el.pEditorialArtist.checked = true;
+    el.pEditorialCover.checked = true;
+    el.pEditorialScale.value = "1";
+    renderEditorialPalettes();
   }
   // La visibilidad de los controles depende de la plantilla, no de que haya
   // una canción abierta: se refresca también en frío.
@@ -1004,7 +1211,13 @@ function ensureFontOption(value: string) {
 /** Carga las plantillas disponibles al arrancar. */
 (async () => {
   try {
-    templates = await invoke<TemplateOption[]>("list_templates");
+    const [list, palettes] = await Promise.all([
+      invoke<TemplateOption[]>("list_templates"),
+      invoke<EditorialPalette[]>("list_editorial_palettes"),
+    ]);
+    templates = list;
+    editorialPalettes = palettes;
+    renderEditorialPalettes();
     const active = project as ProjectView | null;
     const format = active?.params.format ?? el.pFormat.value;
     const selected = active?.params.template ?? (format === "vertical" ? "T3" : "T1");
@@ -1163,6 +1376,14 @@ function currentParams(): Params {
     lyric_line_height: Number(el.pLyricLineHeight.value),
     lyric_lines: Number(el.pLyricLines.value),
     lyric_gap: Number(el.pLyricGap.value),
+    badge_path: stored?.badge_path ?? null,
+    editorial_palette: editorialChoice,
+    editorial_bg: editorialChoice === "manual" ? el.pEditorialBg.value : "auto",
+    editorial_support: editorialChoice === "manual" ? el.pEditorialSupport.value : "auto",
+    editorial_accent: editorialChoice === "manual" ? el.pEditorialAccent.value : "auto",
+    editorial_show_artist: el.pEditorialArtist.checked,
+    editorial_show_cover: el.pEditorialCover.checked,
+    editorial_cover_scale: Number(el.pEditorialScale.value),
     underline: el.pUnderline.value,
     highlight: el.pHighlight.value,
     artwork_path: stored?.artwork_path ?? null,
@@ -2183,6 +2404,7 @@ el.reset.addEventListener("click", async () => {
     project.fps = result.fps;
     project.wordmark = result.wordmark;
     project.has_cover = result.has_cover;
+    project.has_badge = result.has_badge;
 
     fillMeta(result.meta);
     fillParams(result.params, result.fps);

@@ -1,11 +1,11 @@
 # 31 · Catálogo de plantillas
 
-> Documento del catálogo. Lista las **12 plantillas** que viajan en el binario, qué las distingue y cómo se eligen.
+> Documento del catálogo. Lista las **14 plantillas** que viajan en el binario, qué las distingue y cómo se eligen.
 > El contrato técnico está en [14](../especificacion/14-contrato-de-plantilla.md); el estilo compartido, en [30](30-estilo-chicha.md).
 
 ## Composición del catálogo
 
-**8 horizontales (1920×1080) y 4 verticales (1080×1920).** Todas usan el mismo motor y la misma identidad; cambian la geometría y el vestido.
+**9 horizontales (1920×1080) y 5 verticales (1080×1920).** Todas usan el mismo motor; las chicha comparten la pizarra y las familias Lyrics y Editorial tienen su propia identidad.
 
 ### Horizontales
 
@@ -40,17 +40,54 @@ Tres composiciones con la misma identidad: fondo degradado derivado de la foto, 
 
 Las tres comparten fuente display Archivo Black, letra Righteous por defecto, paleta `cine`, resaltado con barrido y encuadre manual de la foto. El fondo extrae **dos acentos** de la fotografía y admite colores, dirección e intensidad manuales. La letra se puede ajustar en tamaño, grosor, color, alineación, interlineado, número de bloques y aire; el encuadre se guarda **por formato**.
 
+### Familia Editorial Music
+
+Dos composiciones nuevas con una identidad distinta: superficies planas de color, panel de fotografía, tipografía gruesa, disco de vinilo y una fila de metadatos. **No** es una variante de la familia cinematográfica.
+
+| ID | Nombre | Composición |
+|---|---|---|
+| `EDITORIAL_H` | Editorial Music — Horizontal | Foto en el panel izquierdo, artista arriba, bloque de color a la derecha con metadatos, disco, letra central y reproductor al pie. |
+| `EDITORIAL_V` | Editorial Music — Vertical | Foto en la banda superior, artista y disco, metadatos compactos, letra central y reproductor sobre la zona segura de Shorts. |
+
+Las dos usan `backdrop: editorial`, `ficha_style: editorial`, `progress_style: editorial`, `artwork_style: bleed`, `framing: true` y `note: false`. La letra por defecto es Archivo Black, sólida y alineada a la izquierda; el acento pinta la letra y la barra.
+
+#### Sistema de tres colores
+
+| Rol | Uso |
+|---|---|
+| **Fondo** | Bloque principal de la composición. |
+| **Apoyo** | Panel de la foto, separaciones y elementos complementarios. |
+| **Acento** | Letra activa, barra de progreso y detalles gráficos. |
+
+Nueve variaciones iniciales; la última reproduce la referencia:
+
+| ID | Nombre | Fondo | Apoyo | Acento |
+|---|---|---|---|---|
+| `variacion_1` | Verde y rosa | `#0F3B2F` | `#A7DCC5` | `#FF2E8B` |
+| `variacion_2` | Crema y azul | `#EAE0CD` | `#3D2318` | `#1F4FFF` |
+| `variacion_3` | Azul y amarillo | `#13284A` | `#A8C8EA` | `#FFC61A` |
+| `variacion_4` | Agua y limón | `#4D8F8D` | `#FEF0EC` | `#E5E460` |
+| `variacion_5` | Grafito y fresa | `#2B2E33` | `#E6D6BC` | `#D93A6E` |
+| `variacion_6` | Lima y carmín | `#D6E18D` | `#2F3E4E` | `#D9143F` |
+| `variacion_7` | Noche y cobre | `#121037` | `#DAEBF3` | `#D07B47` |
+| `variacion_8` | Marino y jade | `#141B3A` | `#D9A21B` | `#3DDC97` |
+| `referencia` | Naranja original | `#E9713D` | `#F6F6F6` | `#101010` |
+
+El selector de la ventana muestra las nueve muestras de tres colores. Elegir una variación no mueve la composición: solo cambian los colores. Si se edita un color, la variación pasa a `manual` y el preset original no se altera. La letra usa el acento mientras `lyric_color` sea `auto`; un color de letra manual lo pisa.
+
 ## Parámetros por familia
 
 | Parámetro | Quién lo declara |
 |---|---|
-| `ficha` | T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3_CARTEL, LYRICS_* |
-| `lyric_style`, `palette`, `underline` | T1 y las Lyrics los declaran; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 12 ([14](../especificacion/14-contrato-de-plantilla.md)) |
-| `font` | Las Lyrics declaran `righteous`; el resto usa el fallback Lilita One |
+| `ficha` | T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3_CARTEL, LYRICS_*, EDITORIAL_* |
+| `lyric_style`, `palette`, `underline` | T1 y las Lyrics los declaran; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 14 ([14](../especificacion/14-contrato-de-plantilla.md)) |
+| `font` | Las Lyrics declaran `righteous`; las Editorial `archivo_black`; el resto usa el fallback Lilita One |
 | `highlight` | Parámetro de aplicación: `wipe` (barrido) o `full` (completo) |
 | `backdrop_palette` | Parámetro de aplicación: `auto`, un preset o `manual`; solo lo usan las Lyrics |
 | `backdrop_color`, `backdrop_glow`, `backdrop_intensity`, `backdrop_direction` | Colores libres, presencia y dirección del degradado; solo en las Lyrics |
-| `lyric_size`, `lyric_weight`, `lyric_color`, `lyric_align`, `lyric_line_height`, `lyric_lines`, `lyric_gap` | Composición tipográfica de la letra; la ventana los inyecta en las 12 |
+| `editorial_palette`, `editorial_bg`, `editorial_support`, `editorial_accent` | Variación o tres colores manuales; solo en las Editorial |
+| `editorial_show_artist`, `editorial_show_cover`, `editorial_cover_scale` | Nombre sobre el panel, disco y tamaño del disco; solo en las Editorial |
+| `lyric_size`, `lyric_weight`, `lyric_color`, `lyric_align`, `lyric_line_height`, `lyric_lines`, `lyric_gap` | Composición tipográfica de la letra; la ventana los inyecta en las 14 |
 | `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Encuadre de portada vertical (y legado de las Lyrics horizontales) |
 | `artwork_h_focus_x`, `artwork_h_focus_y`, `artwork_h_zoom` | Encuadre de portada horizontal, independiente del vertical |
 | `fps` | Global: 30/60, limitado por `format.fps` |

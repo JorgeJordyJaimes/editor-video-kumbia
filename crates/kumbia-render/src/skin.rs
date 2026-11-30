@@ -31,6 +31,12 @@ const LYRICS_DISPLAY_FONT: &[u8] =
 const LYRICS_LYRIC_FONT: &[u8] =
     include_bytes!("../../../templates/LYRICS_BASE/fonts/Righteous-Regular.ttf");
 
+const EDITORIAL_BOARD: &str = include_str!("../../../templates/EDITORIAL_BASE/layers/board.svg");
+const EDITORIAL_DISPLAY_FONT: &[u8] =
+    include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Sniglet-ExtraBold.ttf");
+const EDITORIAL_LYRIC_FONT: &[u8] =
+    include_bytes!("../../../templates/EDITORIAL_BASE/fonts/ArchivoBlack-Regular.ttf");
+
 const DEFAULT_STICKER: &str = include_str!("../../../templates/T1/layers/sticker-letra.svg");
 const DEFAULT_NOTE: &str = include_str!("../../../templates/T1/layers/note.svg");
 const DEFAULT_WORDMARK: &[u8] = include_bytes!("../../../templates/T1/layers/wordmark.png");
@@ -70,6 +76,16 @@ impl Skin {
     /// Permite que la app de escritorio empaquete todas las plantillas dentro
     /// del binario sin perder la pizarra propia de cada diseño.
     pub fn embedded_for(template_id: &str) -> Self {
+        if matches!(template_id, "EDITORIAL_H" | "EDITORIAL_V") {
+            let mut skin = Self::embedded();
+            skin.board_svg = EDITORIAL_BOARD.to_string();
+            skin.note_svg = None;
+            skin.wordmark_png = None;
+            skin.sticker_svg = None;
+            skin.display_font = EDITORIAL_DISPLAY_FONT.to_vec();
+            skin.lyric_font = EDITORIAL_LYRIC_FONT.to_vec();
+            return skin;
+        }
         if matches!(template_id, "LYRICS_H_DER" | "LYRICS_H_IZQ" | "LYRICS_V") {
             let mut skin = Self::embedded();
             skin.board_svg = LYRICS_BOARD.to_string();
@@ -239,5 +255,14 @@ mod tests {
         assert!(skin.board_svg.contains("height=\"1920\""));
         let default = Skin::embedded_for("T1");
         assert!(default.board_svg.contains("height=\"1080\""));
+    }
+
+    #[test]
+    fn editorial_no_carga_nota_ni_wordmark() {
+        let skin = Skin::embedded_for("EDITORIAL_H");
+        assert!(skin.note_svg.is_none());
+        assert!(skin.wordmark_png.is_none());
+        assert!(skin.sticker_svg.is_none());
+        assert!(!skin.lyric_font.is_empty());
     }
 }

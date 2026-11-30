@@ -86,6 +86,8 @@ struct Session {
     fps: u32,
     /// Portada activa: la elegida a mano o la embebida en el audio.
     artwork: Option<Vec<u8>>,
+    /// Imagen del disco editorial: la elegida a mano o la embebida.
+    badge: Option<Vec<u8>>,
     /// Letra original del tag, si existe.
     tag_lrc: Option<String>,
     /// Líneas del tag con fines manuales, si el archivo las trae.
@@ -154,6 +156,25 @@ struct Params {
     /// `diagonal`, `vertical`, `horizontal` o `diagonal_inv`.
     #[serde(default = "default_diagonal")]
     backdrop_direction: String,
+    /// Imagen del disco/insignia de la familia Editorial.
+    #[serde(default)]
+    badge_path: Option<String>,
+    /// Variación editorial: una de las nueve, o `manual`.
+    #[serde(default = "default_editorial_palette")]
+    editorial_palette: String,
+    /// Colores manuales de la familia Editorial.
+    #[serde(default = "default_auto")]
+    editorial_bg: String,
+    #[serde(default = "default_auto")]
+    editorial_support: String,
+    #[serde(default = "default_auto")]
+    editorial_accent: String,
+    #[serde(default = "default_true")]
+    editorial_show_artist: bool,
+    #[serde(default = "default_true")]
+    editorial_show_cover: bool,
+    #[serde(default = "default_one")]
+    editorial_cover_scale: f32,
     /// Multiplicador del tamaño de letra (0.6–1.6).
     #[serde(default = "default_one")]
     lyric_size: f32,
@@ -236,6 +257,14 @@ fn default_lyric_lines() -> u32 {
     3
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_editorial_palette() -> String {
+    "referencia".into()
+}
+
 fn default_font() -> String {
     "lilita_one".into()
 }
@@ -258,6 +287,14 @@ impl Default for Params {
             backdrop_glow: default_auto(),
             backdrop_intensity: default_backdrop_intensity(),
             backdrop_direction: default_diagonal(),
+            badge_path: None,
+            editorial_palette: default_editorial_palette(),
+            editorial_bg: default_auto(),
+            editorial_support: default_auto(),
+            editorial_accent: default_auto(),
+            editorial_show_artist: true,
+            editorial_show_cover: true,
+            editorial_cover_scale: default_one(),
             lyric_size: default_one(),
             lyric_weight: default_lyric_weight(),
             lyric_color: default_auto(),
@@ -332,6 +369,8 @@ struct ProjectView {
     has_lyrics: bool,
     /// Hay una portada disponible (elegida a mano o embebida).
     has_cover: bool,
+    /// Hay una imagen de disco disponible para la familia Editorial.
+    has_badge: bool,
     verses: usize,
     synced: usize,
     stanzas: usize,
@@ -401,6 +440,7 @@ struct ResetResult {
     fps: u32,
     /// Si tras el reinicio hay una portada disponible (la del audio).
     has_cover: bool,
+    has_badge: bool,
     wordmark: RegionBox,
     warnings: Vec<String>,
 }
@@ -523,7 +563,9 @@ fn lines_from_lrc(text: &str) -> Vec<EditorLine> {
                 text: cue.text.clone(),
                 start_ms: cue.start_ms,
                 end_ms: cue.end_ms,
-                effective_end_ms: cue.start_ms.map(|_| kumbia_core::timeline::cue_end_ms(&doc, cue)),
+                effective_end_ms: cue
+                    .start_ms
+                    .map(|_| kumbia_core::timeline::cue_end_ms(&doc, cue)),
                 blank: false,
             });
         }
@@ -915,6 +957,23 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "Alineación de letra",
             &["left", "center", "right"][..],
         ),
+        (
+            "editorial_palette",
+            params.editorial_palette.as_str(),
+            "Variación editorial",
+            &[
+                "variacion_1",
+                "variacion_2",
+                "variacion_3",
+                "variacion_4",
+                "variacion_5",
+                "variacion_6",
+                "variacion_7",
+                "variacion_8",
+                "referencia",
+                "manual",
+            ][..],
+        ),
     ];
     for (key, value, label, options) in choices {
         template.params.insert(
@@ -969,6 +1028,13 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             2.0,
             "Aire entre bloques",
         ),
+        (
+            "editorial_cover_scale",
+            params.editorial_cover_scale.clamp(0.6, 1.4),
+            0.6,
+            1.4,
+            "Tamaño del disco",
+        ),
     ] {
         template.params.insert(
             key.to_string(),
@@ -998,6 +1064,21 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             params.lyric_color.as_str(),
             "Color de la letra",
         ),
+        (
+            "editorial_bg",
+            params.editorial_bg.as_str(),
+            "Fondo editorial",
+        ),
+        (
+            "editorial_support",
+            params.editorial_support.as_str(),
+            "Apoyo editorial",
+        ),
+        (
+            "editorial_accent",
+            params.editorial_accent.as_str(),
+            "Acento editorial",
+        ),
     ] {
         template.params.insert(
             key.to_string(),
@@ -1024,6 +1105,28 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             label: "Tipografía".into(),
         },
     );
+
+    for (key, value, label) in [
+        (
+            "editorial_show_artist",
+            params.editorial_show_artist,
+            "Mostrar artista",
+        ),
+        (
+            "editorial_show_cover",
+            params.editorial_show_cover,
+            "Mostrar disco",
+        ),
+    ] {
+        template.params.insert(
+            key.to_string(),
+            kumbia_core::ParamSpec {
+                kind: kumbia_core::template::ParamKind::Bool,
+                default: serde_json::json!(value),
+                label: label.to_string(),
+            },
+        );
+    }
 }
 
 /// Parámetros de fábrica para una plantilla y un formato.
@@ -1074,6 +1177,30 @@ fn default_params_for(template: &Template, format: &str) -> Params {
     if let Some(value) = text("backdrop_direction") {
         params.backdrop_direction = value;
     }
+    if let Some(value) = text("editorial_palette") {
+        params.editorial_palette = value;
+    }
+    if let Some(value) = text("editorial_bg") {
+        params.editorial_bg = value;
+    }
+    if let Some(value) = text("editorial_support") {
+        params.editorial_support = value;
+    }
+    if let Some(value) = text("editorial_accent") {
+        params.editorial_accent = value;
+    }
+    if let Some(value) = template
+        .param_default("editorial_show_artist")
+        .and_then(serde_json::Value::as_bool)
+    {
+        params.editorial_show_artist = value;
+    }
+    if let Some(value) = template
+        .param_default("editorial_show_cover")
+        .and_then(serde_json::Value::as_bool)
+    {
+        params.editorial_show_cover = value;
+    }
     if let Some(value) = text("lyric_weight") {
         params.lyric_weight = value;
     }
@@ -1095,6 +1222,9 @@ fn default_params_for(template: &Template, format: &str) -> Params {
     if let Some(value) = number("lyric_size") {
         params.lyric_size = value as f32;
     }
+    if let Some(value) = number("editorial_cover_scale") {
+        params.editorial_cover_scale = value as f32;
+    }
     if let Some(value) = number("lyric_line_height") {
         params.lyric_line_height = value as f32;
     }
@@ -1110,6 +1240,7 @@ fn default_params_for(template: &Template, format: &str) -> Params {
 
     // Portada, encuadre y fps: los valores de la primera apertura.
     params.artwork_path = None;
+    params.badge_path = None;
     params.artwork_focus_x = default_half();
     params.artwork_focus_y = default_half();
     params.artwork_zoom = default_one();
@@ -1151,6 +1282,7 @@ fn build_preview(
     template: &Template,
     info: &AudioInfo,
     artwork: Option<&[u8]>,
+    badge: Option<&[u8]>,
     peaks: &[f32],
     params: &Params,
     meta: &Meta,
@@ -1184,8 +1316,9 @@ fn build_preview(
         look.artwork_zoom,
     )
     .with_gradient(look.gradient.clone())
+    .with_editorial(look.editorial.clone())
     .with_lyric_layout(look.lyric_layout.clone())
-    .with_media(meta, artwork);
+    .with_media(meta, artwork, badge);
 
     if !peaks.is_empty() {
         renderer = renderer.with_waveform(peaks.to_vec());
@@ -1200,6 +1333,7 @@ fn refresh_preview(session: &mut Session) -> Result<(), String> {
         &session.template,
         &session.info,
         session.artwork.as_deref(),
+        session.badge.as_deref(),
         &session.peaks,
         &session.params,
         &session.meta,
@@ -1256,6 +1390,17 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
                 None => msg,
             });
         }
+        let (badge, badge_warning) = resolve_artwork(
+            saved.params.badge_path.as_deref(),
+            info.artwork.as_deref(),
+        );
+        if let Some(msg) = badge_warning {
+            saved.params.badge_path = None;
+            sidecar_warning = Some(match sidecar_warning {
+                Some(prev) => format!("{prev} {msg}"),
+                None => msg,
+            });
+        }
 
         let marks_ms = doc
             .stanzas
@@ -1269,6 +1414,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             &template,
             &info,
             artwork.as_deref(),
+            badge.as_deref(),
             &peaks,
             &saved.params,
             &saved.meta,
@@ -1281,6 +1427,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             duration_ms: info.duration_ms,
             has_lyrics: has_lines(&lyrics_lines),
             has_cover: artwork.is_some(),
+            has_badge: badge.is_some(),
             verses: doc.len(),
             synced: doc
                 .stanzas
@@ -1333,6 +1480,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             meta: saved.meta,
             fps: saved.fps,
             artwork,
+            badge,
             tag_lrc,
             tag_lines,
             manual_lrc,
@@ -1375,6 +1523,7 @@ async fn preview_frame(
                     &session.template,
                     &session.info,
                     session.artwork.as_deref(),
+                    session.badge.as_deref(),
                     &session.peaks,
                     &session.params,
                     &session.meta,
@@ -1490,8 +1639,11 @@ async fn apply_manual_lyrics(
         } else {
             None
         };
-        let (source, selected) =
-            select_lines(&session.tag_lines, &session.manual_lines, LyricsSource::Manual);
+        let (source, selected) = select_lines(
+            &session.tag_lines,
+            &session.manual_lines,
+            LyricsSource::Manual,
+        );
         set_selected_lyrics(session, source, selected);
         refresh_preview(session)?;
         write_project(
@@ -1529,9 +1681,7 @@ async fn set_lyrics_source(
             LyricsSource::Tag if session.tag_lines.as_ref().is_some_and(|l| has_lines(l)) => {
                 session.tag_lines.clone().unwrap_or_default()
             }
-            LyricsSource::Manual
-                if session.manual_lines.as_ref().is_some_and(|l| has_lines(l)) =>
-            {
+            LyricsSource::Manual if session.manual_lines.as_ref().is_some_and(|l| has_lines(l)) => {
                 session.manual_lines.clone().unwrap_or_default()
             }
             LyricsSource::Tag => return Err("el audio no tiene letra en el tag".into()),
@@ -1607,11 +1757,7 @@ async fn write_audio_tags(state: State<'_, AppState>) -> Result<TagSaveResult, S
         let lrc = lrc_from_lines(&lines);
         let json = serde_json::to_string(&lines).map_err(|e| e.to_string())?;
         let backup = kumbia_tags::FileStore
-            .write_editor_tags(
-                std::path::Path::new(&session.audio),
-                &lrc,
-                Some(&json),
-            )
+            .write_editor_tags(std::path::Path::new(&session.audio), &lrc, Some(&json))
             .map_err(|e| e.to_string())?;
 
         session.tag_lrc = Some(lrc);
@@ -1669,11 +1815,23 @@ async fn apply_params(
         }
         session.artwork = artwork;
 
+        // La insignia del disco se resuelve aparte: si no hay imagen propia,
+        // usa la portada embebida; si tampoco hay, la familia no dibuja disco.
+        let (badge, badge_warning) = resolve_artwork(
+            params.badge_path.as_deref(),
+            session.info.artwork.as_deref(),
+        );
+        if badge_warning.is_some() {
+            params.badge_path = None;
+        }
+        session.badge = badge;
+
         session.preview = build_preview(
             &session.doc,
             &session.template,
             &session.info,
             session.artwork.as_deref(),
+            session.badge.as_deref(),
             &session.peaks,
             &params,
             &meta,
@@ -1717,7 +1875,10 @@ async fn apply_params(
                 h: 0.0,
             });
 
-        let warnings = artwork_warning.into_iter().collect();
+        let warnings = artwork_warning
+            .into_iter()
+            .chain(badge_warning)
+            .collect();
         Ok(ApplyResult { wordmark, warnings })
     })
     .await
@@ -1754,10 +1915,12 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
         let params = default_params_for(&session.template, &format);
         let meta = session.info.meta();
         let (artwork, artwork_warning) = resolve_artwork(None, session.info.artwork.as_deref());
+        let (badge, badge_warning) = resolve_artwork(None, session.info.artwork.as_deref());
         let template = parse_template(&params)?;
 
         session.template = template;
         session.artwork = artwork;
+        session.badge = badge;
         session.params = params.clone();
         session.meta = meta.clone();
         session.fps = 30;
@@ -1766,6 +1929,7 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
             &session.template,
             &session.info,
             session.artwork.as_deref(),
+            session.badge.as_deref(),
             &session.peaks,
             &params,
             &meta,
@@ -1786,8 +1950,9 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
             params,
             fps: 30,
             has_cover: session.artwork.is_some(),
+            has_badge: session.badge.is_some(),
             wordmark: wordmark_box(&session.template),
-            warnings: artwork_warning.into_iter().collect(),
+            warnings: artwork_warning.into_iter().chain(badge_warning).collect(),
         })
     })
     .await
@@ -1815,7 +1980,7 @@ async fn export_clip(
 
     // Se copia lo necesario y se suelta el candado: un render de minutos no debe
     // bloquear la previsualización.
-    let (audio, doc, mut template, info, meta, params, fps, artwork) = {
+    let (audio, doc, mut template, info, meta, params, fps, artwork, badge) = {
         let slot = lock_session(&state.session)?;
         let s = slot.as_ref().ok_or("no hay canción abierta")?;
         (
@@ -1827,6 +1992,7 @@ async fn export_clip(
             s.params.clone(),
             s.fps,
             s.artwork.clone(),
+            s.badge.clone(),
         )
     };
 
@@ -1860,6 +2026,7 @@ async fn export_clip(
             bpm: meta.bpm.or(info.bpm),
             meta: &meta,
             artwork: artwork.as_deref(),
+            badge: badge.as_deref(),
             skin: &skin,
             cancel: Some(&cancel),
             progress: Some(&|done, total| {
@@ -1903,6 +2070,11 @@ struct SystemReport {
 #[tauri::command]
 fn list_templates() -> Vec<kumbia_render::TemplateOption> {
     kumbia_render::template_catalog()
+}
+
+#[tauri::command]
+fn list_editorial_palettes() -> &'static [kumbia_render::EditorialPalette] {
+    kumbia_render::editorial_palettes()
 }
 
 #[tauri::command]
@@ -1955,6 +2127,7 @@ pub fn run() {
             export_clip,
             cancel_export,
             list_templates,
+            list_editorial_palettes,
             list_fonts,
             set_wordmark,
             system_check
@@ -2382,6 +2555,47 @@ mod tests {
             look.gradient.direction,
             kumbia_render::GradientDirection::Horizontal
         );
+    }
+
+    #[test]
+    fn la_paleta_editorial_llega_al_look_y_el_acento_pinta_la_letra() {
+        let mut template = kumbia_render::embedded_template("EDITORIAL_H").unwrap();
+        let params = Params {
+            editorial_palette: "variacion_3".into(),
+            editorial_show_artist: false,
+            editorial_show_cover: false,
+            editorial_cover_scale: 1.2,
+            ..Params::default()
+        };
+        apply_ui_params(&mut template, &params);
+
+        let look = kumbia_render::manifest_look(&template);
+        assert_eq!(look.editorial.background, "#13284A");
+        assert_eq!(look.editorial.support, "#A8C8EA");
+        assert_eq!(look.editorial.accent, "#FFC61A");
+        assert_eq!(look.lyric_layout.color.as_deref(), Some("#FFC61A"));
+        assert!(!look.editorial.show_artist);
+        assert!(!look.editorial.show_cover);
+        assert_eq!(look.editorial.cover_scale, 1.2);
+    }
+
+    #[test]
+    fn el_editorial_manual_usa_sus_tres_colores() {
+        let mut template = kumbia_render::embedded_template("EDITORIAL_V").unwrap();
+        let params = Params {
+            editorial_palette: "manual".into(),
+            editorial_bg: "#112233".into(),
+            editorial_support: "#445566".into(),
+            editorial_accent: "#778899".into(),
+            ..Params::default()
+        };
+        apply_ui_params(&mut template, &params);
+
+        let look = kumbia_render::manifest_look(&template);
+        assert_eq!(look.editorial.background, "#112233");
+        assert_eq!(look.editorial.support, "#445566");
+        assert_eq!(look.editorial.accent, "#778899");
+        assert_eq!(look.lyric_layout.color.as_deref(), Some("#778899"));
     }
 
     #[test]

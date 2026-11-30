@@ -52,6 +52,8 @@ Detalles que no están en el flujo principal:
 - **Resaltado:** «Barrido progresivo» (por defecto) o «Completo» para que toda la línea cambie a la vez.
 - **Letra:** grosor (normal, semibold, bold), tamaño, color manual o de la paleta, alineación, interlineado, cuántos bloques se ven (1–3) y aire entre bloques. El tamaño se acota a la región para no invadir la foto ni la ficha. Estos controles solo se activan en las plantillas Lyrics; las chicha conservan su composición.
 - **Fondo:** «Automático» extrae los colores de la foto; también hay presets. En «Manual» eliges los dos colores, la dirección y la intensidad. Solo aplica a las plantillas Lyrics.
+- **Editorial Music:** nueve muestras de tres colores. Al elegir una cambian Fondo, Apoyo y Acento sin mover la composición; si editas un color, la variación pasa a «Manual» y el preset original no se altera. También puedes ocultar el nombre del artista o el disco y cambiar el tamaño del disco.
+- **Insignia del disco:** «Elegir imagen…» reemplaza la portada del disco; «Usar la del audio» vuelve a la embebida. Si no hay imagen, el disco no se dibuja. Solo aplica a la familia Editorial.
 
 ## Si el audio no tiene letra
 
@@ -85,7 +87,7 @@ Detalle en [13 · Modelo de datos](../especificacion/13-modelo-de-datos.md).
 
 30 fps por defecto; 60 fps duplica los fotogramas y sirve para piezas cortas, no para videos largos.
 
-Hay **12 plantillas: 8 horizontales y 4 verticales**. Las tres de la familia **Lyrics** (Horizontal Foto derecha, Horizontal Foto izquierda y Vertical Foto superior) usan fondo degradado, foto integrada, letra protagonista y metadatos debajo. Cambiar de formato filtra el selector; la elección se guarda por canción.
+Hay **14 plantillas: 9 horizontales y 5 verticales**. Las tres de la familia **Lyrics** (Horizontal Foto derecha, Horizontal Foto izquierda y Vertical Foto superior) usan fondo degradado, foto integrada, letra protagonista y metadatos debajo. La familia **Editorial Music** (Horizontal y Vertical) usa superficies planas de tres colores, panel de foto, disco, metadatos en fila y letra central. Cambiar de formato filtra el selector; la elección se guarda por canción.
 
 La línea activa se pinta con un **barrido de karaoke** de izquierda a derecha. Se puede cambiar a **resaltado completo** desde el selector «Resaltado».
 
@@ -127,7 +129,7 @@ cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --s
 
 ## Limitaciones conocidas
 
-- **Sin gestión de plantillas en la interfaz.** Las 12 viajan dentro del programa; retocarlas exige recompilar.
+- **Sin gestión de plantillas en la interfaz.** Las 14 viajan dentro del programa; retocarlas exige recompilar.
 - **Sin detección automática de letra.** Si el tag no tiene LRC, hay que escribir la letra manualmente o no habrá video.
 - **La escritura en el audio es explícita y según formato.** La letra manual vive en el sidecar; **Guardar en el audio…** intenta el LRC estándar y el comentario de tiempos, y avisa si el contenedor no lo permite. El corte de líneas largas se resuelve al renderizar.
 - **En horizontal la portada se recorta automáticamente**, salvo en las Lyrics horizontales, que permiten encuadre manual.

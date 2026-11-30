@@ -154,6 +154,8 @@ pub enum BackdropMode {
     AmbientArtwork,
     /// Degradado generado a partir de la portada o de una paleta manual.
     Gradient,
+    /// Grandes superficies planas con panel de foto y bloque de color.
+    Editorial,
 }
 
 /// Estilo de encuadre de la portada.
@@ -179,6 +181,8 @@ pub enum FichaStyle {
     Chicha,
     /// Metadatos compactos en blanco/gris, estilo editorial.
     Cinematic,
+    /// Fila horizontal de metadatos, estilo navegación editorial.
+    Editorial,
 }
 
 /// Estilo de la barra de progreso.
@@ -189,6 +193,8 @@ pub enum ProgressStyle {
     Chicha,
     /// Línea fina y tiempos discretos.
     Cinematic,
+    /// Línea con acento, glifo de reproducción y tiempos.
+    Editorial,
 }
 
 /// Alineación horizontal de texto en la ficha.
@@ -250,6 +256,9 @@ pub struct Template {
     /// Si se dibuja la etiqueta `LETRA` encima de la región de letra.
     #[serde(default = "default_true")]
     pub sticker: bool,
+    /// Si la plantilla usa la nota instrumental en los silencios.
+    #[serde(default = "default_true")]
+    pub note: bool,
     /// La posición del logo se fijó a mano: se saltan solape y zona segura.
     #[serde(skip)]
     pub manual_wordmark: bool,
@@ -403,6 +412,7 @@ mod tests {
             framing: false,
             ficha_align: TextAlign::Left,
             sticker: true,
+            note: true,
             manual_wordmark: false,
         }
     }

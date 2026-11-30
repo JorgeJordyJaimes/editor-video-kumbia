@@ -16,7 +16,7 @@ crates/
   kumbia-cli/      consola: info, lyrics, lint, preview, check, render
 apps/
   desktop/         Tauri (Rust + TS): orquesta, no implementa reglas
-templates/         12 plantillas, cada una con manifiesto, capas y fuentes
+templates/         14 plantillas, cada una con manifiesto, capas y fuentes
 assets/            fuentes de diseño
 docs/              esta documentación
 ```
@@ -105,7 +105,7 @@ Contrato completo en [14](../especificacion/14-contrato-de-plantilla.md).
 | Integración | `render` | fotograma dorado y misma salida para el mismo proyecto |
 | Determinismo | `render` | dos renders del mismo proyecto coinciden |
 | Humo | `cli` | comandos sobre proyectos y plantillas reales |
-| Catálogo | `core`/`render` | las 12 plantillas validan geometría y piel |
+| Catálogo | `core`/`render` | las 14 plantillas validan geometría y piel |
 
 Los fixtures de audio y letra **no se versionan** (son del catálogo del usuario); el repo trae un generador de fixtures sintéticos. El estado de la suite se anota en [52 · Cronología](../historial/52-cronologia.md).
 

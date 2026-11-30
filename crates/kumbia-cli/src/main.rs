@@ -456,8 +456,9 @@ fn cmd_preview(args: &[String]) -> ExitCode {
             look.artwork_zoom,
         )
         .with_gradient(look.gradient.clone())
+        .with_editorial(look.editorial.clone())
         .with_lyric_layout(look.lyric_layout.clone())
-        .with_media(&meta, info.artwork.as_deref());
+        .with_media(&meta, info.artwork.as_deref(), info.artwork.as_deref());
 
     eprintln!("[5] analizando onda");
     match kumbia_render::waveform::analyze(std::path::Path::new(audio), 220) {
@@ -672,6 +673,7 @@ fn cmd_render(args: &[String]) -> ExitCode {
         bpm: info.bpm,
         meta: &meta,
         artwork: info.artwork.as_deref(),
+        badge: info.artwork.as_deref(),
         skin: &skin,
         cancel: None,
         progress: None,
