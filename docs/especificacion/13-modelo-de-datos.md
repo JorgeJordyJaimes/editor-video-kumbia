@@ -92,7 +92,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.ficha` | `full` / `minimal` / `hidden` | Nivel de ficha. |
 | `params.format` | `landscape` / `vertical` | 16:9 o 9:16. |
 | `params.template` | id o `null` | Si falta, se resuelve por formato: `T3` si vertical, `T1` si horizontal. |
-| `params.font` | id | `lilita_one`, `shrikhand`, …, o `system:<Familia>`. |
+| `params.font` | id | `lilita_one`, `sora`, `space_grotesk`, `manrope`, `dmsans`, `montserrat`, …, o `system:<Familia>`. En Lyrics la lista se filtra a las cuatro familias cinematográficas; en Editorial, a Montserrat. |
 | `params.lyric_style` | `gradient` / `solid` / `neon` / `shadow` | |
 | `params.palette` | `chicha` / `fuego` / `lima` / `oceano` / `violeta` / `dorado` / `cine` | |
 | `params.underline` | `brush` / `thin` / `none` | |
@@ -111,7 +111,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.editorial_show_cover` | booleano | Dibuja el disco. |
 | `params.editorial_cover_scale` | número 0.6–1.4 | Tamaño del disco. |
 | `params.lyric_size` | número 0.6–1.6 | Multiplicador del tamaño de letra. |
-| `params.lyric_weight` | `normal` / `medium` / `semibold` / `bold` / `extrabold` / `black` | Grosor; Montserrat usa caras reales y las familias de una sola cara se refuerzan. |
+| `params.lyric_weight` | `normal` / `medium` / `semibold` / `bold` / `extrabold` / `black` | Grosor; Montserrat y Sora usan caras reales y las familias de una sola cara se refuerzan. En Lyrics el default es `bold`. |
 | `params.lyric_color` | color o `auto` | Color manual de la letra; `auto` usa la paleta del estilo o el acento editorial. |
 | `params.lyric_align` | `left` / `center` / `right` | Alineación dentro de la región de letra. |
 | `params.lyric_line_height` | número 0.8–1.4 | Interlineado de una línea partida en dos renglones. |

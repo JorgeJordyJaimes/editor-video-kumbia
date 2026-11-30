@@ -223,6 +223,13 @@
 - El control de grosor llega hasta Black y se añade **espaciado entre caracteres**; la letra por defecto usa tracking negativo editorial.
 - Previews: `out/editorial-h-montserrat.png` y `out/editorial-v-montserrat.png`. 119 pruebas de workspace y 19 de app.
 
+## 2026-11-30 - Sistema tipográfico de Cinematic Lyrics
+
+- La familia Lyrics pasa a **Sora** para la letra, **Space Grotesk** para artista/título, **Manrope** para metadatos y **DM Sans** para tiempos y controles ([D-T37](51-decisiones-tecnicas.md#d-t37)).
+- Las cuatro familias viajan con caras reales (Sora 500–800; Space Grotesk 500/700; Manrope 500/600; DM Sans 400/500) en preview y export.
+- El selector de fuentes se filtra por familia: Lyrics ofrece las cuatro; Editorial se queda en Montserrat; una fuente vieja se conserva como **heredada**.
+- La composición, las regiones y el resto de la identidad no cambian. Previews: `out/lyrics-sora.png`, `out/lyrics-sora-izq.png`, `out/lyrics-sora-v.png` y `out/lyrics-sora-export.png`; 124 pruebas de workspace y 19 de app.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

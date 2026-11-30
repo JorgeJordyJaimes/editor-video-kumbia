@@ -70,6 +70,12 @@ pub struct ManifestLook {
     pub breathe: bool,
     pub look: Look,
     pub lyric_font: crate::LyricFont,
+    /// Familia de la letra para los roles destacados (título/artista).
+    pub title_font: crate::LyricFont,
+    /// Familia de los metadatos de la ficha.
+    pub meta_font: crate::LyricFont,
+    /// Familia de los tiempos y controles pequeños.
+    pub ui_font: crate::LyricFont,
     /// `true` = barrido de karaoke; `false` = resaltado completo.
     pub wipe: bool,
     pub artwork_focus_x: f32,
@@ -94,6 +100,16 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         .and_then(|v| v.as_str())
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("lilita_one");
+    // Cada rol puede declarar su propia familia. Si no lo hace, hereda la de
+    // la letra: así las plantillas chicha y los proyectos viejos no cambian.
+    let role_font = |key: &str| {
+        template
+            .param_default(key)
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(font)
+    };
     let number = |key: &str, fallback: f32| {
         template
             .param_default(key)
@@ -195,6 +211,9 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
                 .unwrap_or("brush"),
         ),
         lyric_font: crate::resolve_lyric_font(Some(font)),
+        title_font: crate::resolve_lyric_font(Some(role_font("font_title"))),
+        meta_font: crate::resolve_lyric_font(Some(role_font("font_meta"))),
+        ui_font: crate::resolve_lyric_font(Some(role_font("font_ui"))),
         wipe: template
             .param_default("highlight")
             .and_then(|v| v.as_str())
@@ -239,7 +258,12 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     let look = manifest_look(job.template);
 
     let mut renderer = Renderer::new(
-        job.skin.fonts_for(&look.lyric_font),
+        job.skin.fonts_for_roles(&[
+            &look.lyric_font,
+            &look.title_font,
+            &look.meta_font,
+            &look.ui_font,
+        ]),
         job.spec.clone(),
         job.template,
         job.lyrics,
@@ -248,6 +272,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     )?
     .with_bpm(job.bpm)
     .with_lyric_font(look.lyric_font)
+    .with_cinematic_fonts(look.title_font, look.meta_font, look.ui_font)
     .with_options(look.ficha, look.breathe)
     .with_look(look.look)
     .with_wipe(look.wipe)
@@ -430,5 +455,25 @@ mod tests {
         assert_eq!(look.lyric_font.family, app_default.family);
         assert_eq!(look.lyric_font.weight, app_default.weight);
         assert_eq!(look.lyric_font.extra_bytes, app_default.extra_bytes);
+    }
+
+    #[test]
+    fn cinematic_resuelve_cuatro_roles_tipograficos() {
+        let template = crate::embedded_template("LYRICS_H_DER").unwrap();
+        let look = manifest_look(&template);
+        assert_eq!(look.lyric_font.family, "Sora");
+        assert_eq!(look.title_font.family, "Space Grotesk");
+        assert_eq!(look.meta_font.family, "Manrope");
+        assert_eq!(look.ui_font.family, "DM Sans");
+        assert_eq!(look.lyric_layout.weight, LyricWeight::Bold);
+    }
+
+    #[test]
+    fn las_plantillas_sin_roles_heredan_la_fuente_de_la_letra() {
+        let template = crate::embedded_template("T1").unwrap();
+        let look = manifest_look(&template);
+        assert_eq!(look.title_font.family, look.lyric_font.family);
+        assert_eq!(look.meta_font.family, look.lyric_font.family);
+        assert_eq!(look.ui_font.family, look.lyric_font.family);
     }
 }

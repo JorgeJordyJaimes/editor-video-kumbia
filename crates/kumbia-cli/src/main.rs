@@ -432,14 +432,22 @@ fn cmd_preview(args: &[String]) -> ExitCode {
         crf: 20,
     };
     let mut renderer = match kumbia_render::Renderer::new(
-        skin.fonts_for(&lyric_font),
+        skin.fonts_for_roles(&[
+            &lyric_font,
+            &look.title_font,
+            &look.meta_font,
+            &look.ui_font,
+        ]),
         spec,
         &template,
         &doc,
         info.duration_ms,
         &skin,
     ) {
-        Ok(r) => r.with_bpm(info.bpm).with_lyric_font(lyric_font),
+        Ok(r) => r
+            .with_bpm(info.bpm)
+            .with_lyric_font(lyric_font)
+            .with_cinematic_fonts(look.title_font, look.meta_font, look.ui_font),
         Err(e) => {
             eprintln!("error: {e}");
             return ExitCode::FAILURE;

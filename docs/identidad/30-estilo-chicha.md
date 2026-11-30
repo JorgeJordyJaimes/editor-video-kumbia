@@ -53,10 +53,11 @@ E2 ya valida la regla: las líneas de arriba y abajo están en gris liso, sin ef
 
 ### Fuentes empaquetadas
 
-- **Display:** Bungee en la familia chicha; Archivo Black en las plantillas Lyrics; Montserrat en la familia Editorial.
-- **Letra:** familia redonda de peso alto. Si el proyecto no elige otra, **app y CLI usan Lilita One**; Sniglet sigue empaquetada como fuente de la piel de T1. Las plantillas Lyrics proponen **Righteous** y las Editorial **Montserrat ExtraBold**.
-- El selector ofrece 15 presets empaquetados (Lilita One, Shrikhand, Chicle, Titan One, Luckiest Guy, Bangers, Knewave, Permanent Marker, Paytone One, Righteous, Archivo Black, Anton, Bungee, Sniglet y Montserrat) y las familias instaladas de Windows con el prefijo `system:`.
-- **Montserrat viaja con cinco caras reales** (Medium 500, SemiBold 600, Bold 700, ExtraBold 800 y Black 900), no con una sola cara estirada. El motor elige la cara por `font-weight`; solo si la familia elegida no tiene ese peso aplica el refuerzo `feMorphology`.
+- **Display:** Bungee en la familia chicha; **Space Grotesk** en las plantillas Lyrics; Montserrat en la familia Editorial.
+- **Letra:** familia redonda de peso alto. Si el proyecto no elige otra, **app y CLI usan Lilita One**; Sniglet sigue empaquetada como fuente de la piel de T1. Las plantillas Lyrics proponen **Sora** y las Editorial **Montserrat ExtraBold**.
+- El selector ofrece **19 presets empaquetados** y las familias instaladas de Windows con el prefijo `system:`. Las familias Lyrics y Editorial filtran la lista: Lyrics ofrece Sora, Space Grotesk, Manrope y DM Sans; Editorial solo Montserrat. La chicha conserva el catálogo completo.
+- **Montserrat viaja con cinco caras reales** (Medium 500, SemiBold 600, Bold 700, ExtraBold 800 y Black 900), no con una sola cara estirada. El motor elige la cara por `font-weight`; si la familia tiene varias caras usa la más cercana y solo las fuentes de una sola cara aplican el refuerzo `feMorphology`.
+- **La familia Cinematic viaja con caras reales**: Sora 500–800, Space Grotesk 500/700, Manrope 500/600 y DM Sans 400/500. Los cuatro archivos se cargan en preview y export.
 
 ### Jerarquía de la familia Editorial
 
@@ -69,6 +70,18 @@ E2 ya valida la regla: las líneas de arriba y abajo están en gris liso, sin ef
 | Tiempos y controles | Montserrat Medium 500 |
 
 El control **Grosor** permite Medium, SemiBold, Bold, ExtraBold y Black; el **Espaciado entre caracteres** ajusta el tracking de la letra. La jerarquía no se aplana: los metadatos siguen por debajo de la letra.
+
+### Jerarquía de la familia Cinematic Lyrics
+
+| Rol | Familia | Peso |
+|---|---|---|
+| Letra de la canción | Sora | Bold 700 por defecto; SemiBold 600 si el texto es largo |
+| Artista y título de la ficha | Space Grotesk | Bold 700 |
+| Álbum | Manrope | SemiBold 600 |
+| Sello / año | Manrope | Medium 500 |
+| Tiempos y controles | DM Sans | Medium 500 |
+
+La letra sigue siendo la protagonista; el título y los metadatos usan familias distintas para que la jerarquía se lea sin competir con la foto. El usuario cambia la familia de la letra, el peso, el tamaño, el color, el interlineado, el espaciado y la alineación; los roles de título y metadatos se mantienen.
 
 Las fuentes del sistema son una grieta del determinismo: ver [05 §7](../producto/05-deuda-tecnica.md). La tipografía no es un adorno: es la mitad del look.
 
@@ -132,7 +145,7 @@ Cada plantilla declara su `skin` en el manifiesto; el renderizador no conoce nom
 
 ## Segunda identidad: Editorial Music
 
-La familia **Editorial Music** no es una variante de la pizarra chicha. Usa superficies planas, panel de fotografía, tipografía Archivo Black, disco de vinilo y una fila de metadatos; sus tres colores (fondo, apoyo y acento) y sus nueve variaciones viven en [31 · Catálogo](31-catalogo-de-plantillas.md#familia-editorial-music). La familia chicha no se toca.
+La familia **Editorial Music** no es una variante de la pizarra chicha. Usa superficies planas, panel de fotografía, tipografía **Montserrat**, disco de vinilo y una fila de metadatos; sus tres colores (fondo, apoyo y acento) y sus nueve variaciones viven en [31 · Catálogo](31-catalogo-de-plantillas.md#familia-editorial-music). La familia chicha no se toca.
 
 ## Relacionado
 

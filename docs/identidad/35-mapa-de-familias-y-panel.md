@@ -1,6 +1,6 @@
 # 35 · Mapa de familias, tipografía y panel
 
-> **Documento de revisión, no contrato canónico.** Fecha: 2026-11-30. Estado del código: HEAD `eab53c5`.
+> **Documento de revisión, no contrato canónico.** Fecha: 2026-11-30. Estado del código: tras [D-T37](../historial/51-decisiones-tecnicas.md#d-t37).
 > El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho **con el contexto real de uso de la app**.
 > La sección 0 explica qué es la app, para quién trabaja, qué salidas produce y qué garantías no se pueden romper; el resto describe el estado actual.
 > Este documento **no cambia** el comportamiento: describe lo que hay, lo que se hereda y lo que hoy se mezcla.
@@ -131,7 +131,7 @@ El panel derecho es **una sola columna larga** con grupos `Ficha`, `Portada` y `
 
 El problema que se percibe no es solo el orden. Es que **la familia no declara qué opciones le pertenecen**:
 
-- El selector de tipografía ofrece **las 15 fuentes empaquetadas a todas las plantillas**.
+- La chicha ofrece **las 19 fuentes empaquetadas**; Lyrics se limita a Sora, Space Grotesk, Manrope y DM Sans, y Editorial a Montserrat.
 - El selector de estilo de letra ofrece los 4 estilos chicha a todas.
 - El selector de paleta ofrece las 7 paletas chicha a todas.
 - El selector de subrayado ofrece los 3 subrayados chicha a todas.
@@ -269,7 +269,9 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 - Fondo degradado generado desde la foto (dos acentos) o presets; intensidad y dirección.
 - Foto a sangre en su región, con máscara que funde el borde que da al texto y el pie.
 - Letra protagonista, ficha compacta debajo, barra fina con tiempos; sin sticker.
-- Fuente display Archivo Black; letra Righteous por defecto; estilos disponibles todos, pero el look por defecto es sólido, paleta `cine`, sin subrayado y con barrido.
+- Fuente display **Space Grotesk**; letra **Sora Bold** por defecto; título Space Grotesk Bold; metadatos Manrope Medium/SemiBold; tiempos DM Sans Medium. El look por defecto sigue siendo sólido, paleta `cine`, sin subrayado y con barrido.
+- Jerarquía fija por rol: la letra manda; el título y los metadatos usan familias distintas para no competir con la foto.
+- El selector de la letra ofrece Sora, Space Grotesk, Manrope y DM Sans; las demás fuentes quedan como opción heredada para proyectos viejos.
 - Encuadre manual por formato (horizontal y vertical).
 - Nota instrumental y logo de esquina.
 
@@ -300,7 +302,7 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 | Logo de esquina | Sí | Sí | No |
 | Disco / insignia | No | No | Sí |
 | Encuadre manual | Solo vertical | Horizontal y vertical | Horizontal y vertical |
-| Fuente por defecto | Lilita One (app/CLI); piel Bungee + Sniglet | Righteous | Montserrat |
+| Fuente por defecto | Lilita One (app/CLI); piel Bungee + Sniglet | Sora | Montserrat |
 | Estilo por defecto | Degradado (T1) / heredado | Sólido | Sólido |
 | Paleta por defecto | Chicha (T1) / heredada | Cine | Cine (la letra usa acento) |
 | Subrayado por defecto | Pincelada (T1) / heredado | Ninguno | Ninguno |
@@ -371,7 +373,7 @@ Esta tabla es clave para entender la falta de uniformidad: **solo los parámetro
 | T3 | **ninguno** |
 | T3_PIZARRA | **ninguno** |
 | T3_CARTEL | `ficha=full` |
-| LYRICS_H_DER / H_IZQ / V | `ficha=full`, `font=righteous`, `lyric_style=solid`, `palette=cine`, `underline=none`, `highlight=wipe`, `backdrop_*`, `lyric_*` (tamaño 1, peso normal, color auto, centro, interlineado 1, 3 líneas, aire 1, tracking −1) |
+| LYRICS_H_DER / H_IZQ / V | `ficha=full`, `font=sora`, `font_title=space_grotesk`, `font_meta=manrope`, `font_ui=dmsans`, `lyric_style=solid`, `palette=cine`, `underline=none`, `highlight=wipe`, `backdrop_*`, `lyric_*` (tamaño 1, peso bold, color auto, centro, interlineado 1, 3 líneas, aire 1, tracking −1) |
 | EDITORIAL_H | `ficha=full`, `font=montserrat`, `lyric_style=solid`, `palette=cine`, `underline=none`, `highlight=wipe`, `lyric_size=1.15`, `lyric_weight=extrabold`, `lyric_color=auto`, `lyric_align=left`, `lyric_line_height=1`, `lyric_lines=1`, `lyric_gap=1`, `lyric_tracking=−2`, `editorial_palette=referencia`, `editorial_show_artist=true`, `editorial_show_cover=true`, `editorial_cover_scale=1` |
 | EDITORIAL_V | Igual que H, con `lyric_size=1`, `lyric_lines=2` |
 
@@ -396,18 +398,22 @@ Esta tabla es clave para entender la falta de uniformidad: **solo los parámetro
 
 | Rol | Chicha | Lyrics | Editorial |
 |---|---|---|---|
-| Display / títulos | Bungee (piel) | Archivo Black (piel) | Sniglet (piel; solo recursos) |
-| Letra | Sniglet (piel) / Lilita One (app y CLI) | Righteous (manifiesto y piel) | Montserrat |
-| Ficha | Sniglet fijo (chicha) | fuente de letra seleccionada (cinematográfica) | fuente de letra seleccionada + pesos por rol |
-| Tiempos | Sniglet | fuente de letra seleccionada | Montserrat Medium |
+| Display / títulos | Bungee (piel) | Space Grotesk (rol) | Sniglet (piel; solo recursos) |
+| Letra | Sniglet (piel) / Lilita One (app y CLI) | Sora (rol; Bold por defecto) | Montserrat |
+| Ficha | Sniglet fijo (chicha) | Space Grotesk + Manrope + DM Sans por rol | fuente de letra seleccionada + pesos por rol |
+| Tiempos | Sniglet | DM Sans Medium | Montserrat Medium |
 | Firma / wordmark | PNG | PNG | — |
 
-Matiz importante: el **selector Tipografía** de la ventana cambia la fuente de la letra, no la fuente display de la piel. En chicha, la ficha y el título de T3 siguen en Sniglet/Bungee; en Lyrics, la ficha y los tiempos usan la fuente elegida; en Editorial, el artista, la fila de metadatos y los tiempos usan la fuente elegida con pesos por rol. La misma elección “Tipografía” no tiene el mismo alcance en las tres familias.
+Matiz importante: el **selector de tipografía** cambia la familia de la letra, no la fuente display de la piel. En chicha, la ficha y el título de T3 siguen en Sniglet/Bungee; en Lyrics, el título y el artista usan Space Grotesk, los metadatos Manrope y los tiempos DM Sans, aunque la letra cambie a otra familia; en Editorial, el artista, la fila de metadatos y los tiempos usan la fuente elegida con pesos por rol. La misma elección no tiene el mismo alcance en las tres familias.
 
 ### 3.2 Fuentes empaquetadas
 
 | id | Etiqueta | Familia | Caras / pesos | Uso actual |
 |---|---|---|---|---|
+| `sora` | Sora — geométrica cinematográfica | Sora | 500, 600, 700, 800 | Default Lyrics; letra. |
+| `space_grotesk` | Space Grotesk — display moderna | Space Grotesk | 500, 700 | Título y artista de Lyrics. |
+| `manrope` | Manrope — metadatos legibles | Manrope | 500, 600 | Metadatos de Lyrics. |
+| `dmsans` | DM Sans — interfaz y detalle | DM Sans | 400, 500 | Tiempos y controles de Lyrics. |
 | `montserrat` | Montserrat — geométrica editorial | Montserrat | 500, 600, 700, 800, 900 | Default Editorial; letra y roles. |
 | `lilita_one` | Lilita One — cartel con fuerza | Lilita One | 400 | Default app/CLI para letra. |
 | `shrikhand` | Shrikhand — chicha retro | Shrikhand | 400 | Chicha. |
@@ -418,24 +424,24 @@ Matiz importante: el **selector Tipografía** de la ventana cambia la fuente de 
 | `knewave` | Knewave — pincel rotulado | Knewave | 400 | Chicha. |
 | `permanent_marker` | Permanent Marker — marcador | Permanent Marker | 400 | Chicha. |
 | `paytone_one` | Paytone One — redonda firme | Paytone One | 400 | Chicha. |
-| `righteous` | Righteous — geométrica retro | Righteous | 400 | Default Lyrics. |
-| `archivo_black` | Archivo Black — lectura sólida | Archivo Black | 400 | Display Lyrics; elección. |
+| `righteous` | Righteous — geométrica retro | Righteous | 400 | Heredada; ya no es default Lyrics. |
+| `archivo_black` | Archivo Black — lectura sólida | Archivo Black | 400 | Heredada; ya no es display Lyrics. |
 | `anton` | Anton — condensada alta | Anton | 400 | Elección. |
 | `bungee` | Bungee — display cuadrada | Bungee | 400 | Display chicha; elección. |
 | `sniglet` | Sniglet — redonda original | Sniglet | 800 | Piel chicha; elección. |
 
-Además, la ventana lista las **familias instaladas de Windows** con el prefijo `system:`.
+Además, la ventana lista las **familias instaladas de Windows** con el prefijo `system:` solo en la familia chicha; en Lyrics y Editorial la lista está cerrada para conservar la identidad.
 
-**Problema actual:** la lista se ofrece completa a las tres familias. Nada impide elegir `bangers` en Editorial ni `montserrat` en una chicha. El default Editorial es Montserrat, pero la lista no está filtrada.
+**Estado actual:** Lyrics filtra a Sora, Space Grotesk, Manrope y DM Sans; Editorial filtra a Montserrat; la chicha conserva el catálogo completo. Una fuente guardada fuera de la lista se muestra como **(heredada)** para no romper proyectos viejos.
 
 ### 3.3 Cómo se resuelve el peso
 
 - La fuente se resuelve a una familia y a una lista de **caras**.
-- Montserrat trae cinco caras reales; el resto trae una.
+- Montserrat trae cinco caras reales; Sora cuatro; Space Grotesk, Manrope y DM Sans dos cada una; el resto de las fuentes chicha trae una.
 - El SVG declara `font-weight`; `fontdb` elige la cara más cercana.
-- Si la familia **no tiene** el peso pedido, el renderer aplica un refuerzo `feMorphology` (faux bold) para la letra.
+- Si la familia **no tiene** el peso pedido, el renderer usa la cara más cercana cuando hay varias; solo las fuentes de una cara aplican el refuerzo `feMorphology` (faux bold).
 - La ventana ofrece `normal`, `medium`, `semibold`, `bold`, `extrabold`, `black`.
-- `normal` conserva el peso intrínseco de la fuente; en Montserrat es 500 (Medium).
+- `normal` conserva el peso intrínseco de la fuente; en Montserrat es 500 (Medium) y en Sora es 600 (SemiBold).
 
 **Matiz actual:** el refuerzo faux se aplica a la letra, no a los textos de rol de Editorial (`editorial_text_art`). Si se elige una fuente chicha de una sola cara en Editorial, el artista 900, el título 700 y los metadatos 600/500 se resuelven con la misma cara o la más cercana, sin refuerzo. La jerarquía puede colapsar.
 
@@ -452,16 +458,29 @@ Además, la ventana lista las **familias instaladas de Windows** con el prefijo 
 
 La jerarquía es **fija por rol**; el usuario solo cambia el peso de la letra. El tamaño, interlineado y tracking de la letra se ajustan; el artista, el título y los metadatos conservan su peso.
 
-### 3.5 Preguntas tipográficas para la revisión
+### 3.5 Jerarquía Cinematic Lyrics
 
-1. ¿La fuente elegida debe afectar a **toda** la familia o solo a la letra?
+| Rol | Familia | Peso | Dónde |
+|---|---|---|---|
+| Letra | Sora | 700 Bold por defecto; 600 SemiBold si se elige | Región de letra |
+| Artista | Space Grotesk | 700 Bold | Ficha compacta |
+| Título | Space Grotesk | 700 Bold | Ficha compacta |
+| Álbum | Manrope | 600 SemiBold | Ficha compacta |
+| Sello / año | Manrope | 500 Medium | Ficha compacta |
+| Tiempos / controles | DM Sans | 500 Medium | Barra cinematográfica |
+
+La letra es la protagonista; el título no compite con ella porque usa una familia distinta. El usuario cambia la familia de la letra, el peso, el tamaño, el color, el interlineado, el espaciado y la alineación; los otros roles se mantienen para conservar la jerarquía.
+
+### 3.6 Preguntas tipográficas para la revisión
+
+1. ¿La fuente elegida debe afectar a **toda** la familia o solo a la letra? Hoy afecta solo a la letra.
 2. Si afecta a toda, ¿qué pasa con las fuentes de una sola cara y la jerarquía Editorial?
-3. ¿La lista de fuentes debe filtrarse por familia? ¿Con qué criterio: “chicha”, “cinematográfica”, “geométrica”, “sistema”?
-4. ¿Montserrat debe ser la única permitida en Editorial o una recomendación?
+3. ¿El filtro por familia debe mantenerse cerrado o permitir fuentes heredadas? Hoy las heredadas se conservan para no romper proyectos viejos.
+4. ¿Montserrat debe seguir siendo la única permitida en Editorial o una recomendación?
 5. ¿El usuario debe poder cambiar los pesos de artista/título/metadatos, o solo el de la letra?
 6. ¿La ficha chicha debe seguir en Sniglet fijo o seguir la fuente elegida?
 7. ¿El título de T3 debe seguir en Bungee o seguir la fuente elegida?
-8. ¿El selector “Tipografía” debería llamarse “Tipografía de la letra” y tener un control aparte para la display?
+8. El selector cambia de nombre según la familia (**de la letra** en Lyrics, **de la familia** en Editorial); ¿debe haber un control aparte para la display de cada familia?
 
 ---
 
@@ -542,8 +561,8 @@ Además: intensidad (0.15–1), dirección (`diagonal`, `vertical`, `horizontal`
 | Editorial + `estilo=neón` | Usa el acento y el `Look` para halo/borde; si hay subrayado fino, sigue la paleta `cine` | Mezcla el sistema Editorial con el chicha. |
 | Editorial + `paleta=chicha` | El relleno sigue el acento; el subrayado fino usa `chicha`; el neón usa el acento | La paleta no es la del sistema Editorial. |
 | Editorial + `subrayado=pincelada` | Trazo fijo magenta/naranja de la piel chicha, no la paleta ni el acento | Elemento ajeno a la identidad. |
-| Editorial + `font=bangers` | Artista/metadatos/tiempos en Bangers; pesos simulados o colapsados | Rompe la jerarquía Montserrat. |
-| Lyrics + `font=montserrat` | Letra y ficha cinematográfica en Montserrat | Cambia la identidad cinematográfica, pero no hay gating. |
+| Editorial + `font=bangers` | Solo si el proyecto viejo la guardó como heredada; artista/metadatos/tiempos en Bangers, pesos simulados o colapsados | Rompe la jerarquía Montserrat; ya no se ofrece en la lista. |
+| Lyrics + `font=montserrat` | Solo si el proyecto viejo la guardó como heredada; la letra sale en Montserrat y los roles siguen en Space Grotesk/Manrope/DM Sans | Se conserva por compatibilidad, pero ya no se ofrece. |
 | Chicha + `font=montserrat` | Letra en Montserrat; ficha/título siguen Bungee/Sniglet | Híbrido; el selector no explica el alcance. |
 | Chicha después de Editorial | Conserva Montserrat, sólido, `cine`, sin subrayado | La chicha no aplica sus defaults. |
 | Editorial después de Chicha | Se aplican Montserrat, sólido, `cine`, sin subrayado y defaults de letra | La Editorial sí resetea. |
@@ -599,7 +618,7 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
    1. Ficha (`full`/`minimal`/`hidden`) — `p-ficha`
    2. Formato (`landscape`/`vertical`) — `p-format`
    3. Diseño (plantilla) — `p-template`
-   4. Tipografía — `p-font`
+   4. Tipografía de la letra — `p-font`
    5. Grosor de letra (`normal`/`medium`/`semibold`/`bold`/`extrabold`/`black`) — `p-lyric-weight`
    6. Tamaño (0.6–1.6) — `p-lyric-size`
    7. Color de letra — `p-lyric-color`
@@ -642,7 +661,7 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 | `p-ficha` | select | full/minimal/hidden | full | Chicha, Lyrics, Editorial | Deshabilitado si la plantilla no tiene región `ficha` (T3, T3_PIZARRA). |
 | `p-format` | select | landscape/vertical | landscape | Todas | Filtra el diseño; no aplica defaults. |
 | `p-template` | select | 14 plantillas filtradas | T1/T3 | Todas | Plano, sin familia. |
-| `p-font` | select | 15 empaquetadas + `system:` | lilita_one | Todas | Afecta letra; en Lyrics/Editorial también ficha/tiempos/roles. |
+| `p-font` | select | 19 empaquetadas filtradas por familia + `system:` solo en chicha | lilita_one | Todas | Afecta la letra; en Lyrics el título, metadatos y tiempos tienen roles propios. |
 | `p-lyric-weight` | select | normal/medium/semibold/bold/extrabold/black | normal | Lyrics, Editorial | En chicha está deshabilitado; el valor persiste. |
 | `p-lyric-size` | range | 0.6–1.6 | 1.0 | Lyrics, Editorial | En chicha deshabilitado. |
 | `p-lyric-color` | color | `#rrggbb` + auto | auto | Lyrics, Editorial | En chicha deshabilitado. |
@@ -678,7 +697,7 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 | Nivel de ficha | Si hay región | Sí | Sí | T3/T3_PIZARRA deshabilitado. |
 | Formato | Sí | Sí | Sí | — |
 | Diseño | Sí | Sí | Sí | Plano. |
-| Tipografía | Sí | Sí | Sí | Todas las fuentes. |
+| Tipografía de la letra | Sí | Sí | Sí | Chicha: catálogo completo; Lyrics: cuatro familias; Editorial: Montserrat. |
 | Grosor | No | Sí | Sí | El valor persiste al cambiar. |
 | Tamaño / color / alineación / interlineado / líneas / aire / tracking | No | Sí | Sí | El valor persiste. |
 | Estilo | Sí | Sí | Sí | Los 4 estilos chicha. |
@@ -702,7 +721,7 @@ Ejemplo real de la secuencia que produce el desorden:
    - T1 conserva **Montserrat, sólido, `cine`, sin subrayado**, alineación/izquierda, 1 línea, tracking −2 (aunque el renderer chicha ignora el layout de letra).
    - La ficha/título chicha siguen en Sniglet/Bungee; la letra queda en Montserrat. Híbrido.
 3. Cambiar a **LYRICS_H_DER**.
-   - Se aplican Righteous, sólido, `cine`, sin subrayado, 3 líneas, tracking −1.
+   - Se aplican Sora Bold, sólido, `cine`, sin subrayado, 3 líneas, tracking −1; el título pasa a Space Grotesk y los metadatos a Manrope.
 4. Cambiar de **16:9** a **9:16**.
    - Se elige la contraparte; **no se aplican sus defaults**. Si se venía de EDITORIAL_H con tamaño 1.15 y 1 línea, EDITORIAL_V recibe 1.15 y 1 línea, aunque su manifiesto pide 1.0 y 2.
 
@@ -722,7 +741,7 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 
 | ID | Sev. | Problema | Efecto |
 |---|---|---|---|
-| P-01 | A | El selector de fuentes ofrece las 15 a todas las familias. | Editorial puede quedar con Bangers/Shrikhand; la jerarquía Montserrat se pierde. |
+| P-01 | B | El selector de fuentes ya se filtra en Lyrics (Sora, Space Grotesk, Manrope, DM Sans) y Editorial (Montserrat), pero la chicha conserva el catálogo completo y las fuentes heredadas siguen visibles. | La identidad nueva está protegida; la chicha y los proyectos viejos mantienen su libertad. |
 | P-02 | A | Los 4 estilos chicha están disponibles en Lyrics y Editorial. | Editorial puede quedar en neón/sombra; Lyrics puede perder su estilo sólido. |
 | P-03 | A | Las 7 paletas chicha están disponibles en todas. | En Editorial la paleta no es su sistema de color; el subrayado fino usa `cine` y no el acento. |
 | P-04 | A | Los 3 subrayados chicha están disponibles en todas. | Editorial puede mostrar pincelada con paleta chicha. |
@@ -737,11 +756,11 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 | P-13 | B | `Ficha` (nivel) está dentro de `Plantilla`, lejos de los metadatos. | Se busca en el lugar equivocado. |
 | P-14 | B | La `Insignia` está dentro del bloque Editorial, lejos de `Portada`. | Dos flujos de imagen separados. |
 | P-15 | C | El bloque Editorial queda **después** de Estilo/Paleta y **antes** de Subrayado. | El color de la familia aparece después de controles que no le pertenecen. |
-| P-16 | C | No hay una etiqueta que diga que `Tipografía` afecta a toda la familia Editorial (letra, artista, metadatos, tiempos). | El usuario cree que solo cambia la letra. |
+| P-16 | C | El selector se llama **Tipografía de la letra** en Lyrics y **Tipografía de la familia** en Editorial, pero no enumera qué roles usa cada familia. | El usuario puede no saber que el título y los metadatos tienen familias propias en Lyrics. |
 | P-17 | C | El panel no indica qué valores son de la familia y cuáles se heredan. | No hay “reset de familia” ni “usar valores de la familia”. |
 | P-18 | C | El `layout` de letra se ignora en chicha, pero los valores se conservan. | Cambiar de familia deja estados invisibles que reaparecen al volver. |
 | P-19 | C | El `logo` se guarda por plantilla, pero el botón no cambia con la familia. | En Editorial no hay logo; en otras sí. |
-| P-20 | C | La ficha chicha usa Sniglet fijo; la ficha Lyrics/Editorial usa la fuente elegida. | La misma opción “Tipografía” no tiene el mismo alcance. |
+| P-20 | C | La ficha chicha usa Sniglet fijo; la ficha Lyrics usa Space Grotesk/Manrope/DM Sans y la Editorial la fuente elegida. | La misma opción “Tipografía de la letra” no tiene el mismo alcance. |
 
 ### 5.8 Lo que hoy **no** existe
 
@@ -749,7 +768,7 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
   - `gradient === true` → Lyrics.
   - `editorial === true` → Editorial.
   - ninguno → Chicha.
-- No hay listas de **fuentes permitidas** por familia.
+- Hay listas de **fuentes permitidas** por familia desde el manifiesto (`fonts` en `TemplateOption`), pero no de estilos/paletas/subrayados.
 - No hay listas de **estilos/paletas/subrayados permitidos** por familia.
 - No hay **presets de familia** guardados por separado; hay un solo `Params` por proyecto.
 - No hay **reset por familia**; solo el reset global.
@@ -868,7 +887,7 @@ Con esto la ventana podría:
 
 | Capacidad | Chicha | Lyrics | Editorial |
 |---|---|---|---|
-| Fuentes | Chicha + display + sistema | Cinematográficas + sistema | Montserrat + geométricas + sistema |
+| Fuentes | Catálogo completo + sistema | Sora, Space Grotesk, Manrope y DM Sans (+ heredadas) | Montserrat (+ heredadas) |
 | Estilos | 4 | `solid` (¿y `gradient`?) | `solid` |
 | Paletas de letra | 7 | 7 (¿o solo `cine`?) | — (acento) |
 | Subrayado | 3 | `none` / `thin` | `none` |

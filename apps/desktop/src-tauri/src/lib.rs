@@ -114,7 +114,7 @@ struct Params {
     /// Identificador de la plantilla (`T1`, `T2`, `T5_SPLIT`, `T3`, ...).
     #[serde(default)]
     template: Option<String>,
-    /// Identificador de la fuente para la letra (`lilita_one`, `shrikhand`, `system:Arial`, ...).
+    /// Identificador de la fuente para la letra (`lilita_one`, `sora`, `montserrat`, `system:Arial`, ...).
     #[serde(default = "default_font")]
     font: String,
     /// `gradient`, `solid`, `neon` o `shadow`.
@@ -1315,7 +1315,12 @@ fn build_preview(
     let look = kumbia_render::manifest_look(&template);
 
     let mut renderer = Renderer::new(
-        skin.fonts_for(&look.lyric_font),
+        skin.fonts_for_roles(&[
+            &look.lyric_font,
+            &look.title_font,
+            &look.meta_font,
+            &look.ui_font,
+        ]),
         spec,
         &template,
         doc,
@@ -1325,6 +1330,7 @@ fn build_preview(
     .map_err(|e| e.to_string())?
     .with_bpm(meta.bpm.or(info.bpm))
     .with_lyric_font(look.lyric_font)
+    .with_cinematic_fonts(look.title_font, look.meta_font, look.ui_font)
     .with_options(look.ficha, look.breathe)
     .with_look(look.look)
     .with_wipe(look.wipe)
@@ -1408,10 +1414,8 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
                 None => msg,
             });
         }
-        let (badge, badge_warning) = resolve_artwork(
-            saved.params.badge_path.as_deref(),
-            info.artwork.as_deref(),
-        );
+        let (badge, badge_warning) =
+            resolve_artwork(saved.params.badge_path.as_deref(), info.artwork.as_deref());
         if let Some(msg) = badge_warning {
             saved.params.badge_path = None;
             sidecar_warning = Some(match sidecar_warning {
@@ -1893,10 +1897,7 @@ async fn apply_params(
                 h: 0.0,
             });
 
-        let warnings = artwork_warning
-            .into_iter()
-            .chain(badge_warning)
-            .collect();
+        let warnings = artwork_warning.into_iter().chain(badge_warning).collect();
         Ok(ApplyResult { wordmark, warnings })
     })
     .await
@@ -2187,12 +2188,13 @@ mod tests {
         let params = default_params_for(&lyrics, "landscape");
         assert_eq!(params.format, "landscape");
         assert_eq!(params.template.as_deref(), Some("LYRICS_H_DER"));
-        assert_eq!(params.font, "righteous");
+        assert_eq!(params.font, "sora");
         assert_eq!(params.lyric_style, "solid");
         assert_eq!(params.palette, "cine");
         assert_eq!(params.underline, "none");
         assert_eq!(params.ficha, "full");
         assert_eq!(params.lyric_size, 1.0);
+        assert_eq!(params.lyric_weight, "bold");
         assert_eq!(params.lyric_lines, 3);
         assert_eq!(params.artwork_path, None);
         assert!(params.artwork_h_focus_x.is_none());

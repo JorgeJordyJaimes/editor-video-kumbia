@@ -62,6 +62,7 @@ type TemplateOption = {
   gradient: boolean;
   editorial: boolean;
   framing: boolean;
+  fonts: string[];
   default_font: string | null;
   default_lyric_style: string | null;
   default_palette: string | null;
@@ -250,6 +251,7 @@ const el = {
   pFormat: $<HTMLSelectElement>("p-format"),
   pTemplate: $<HTMLSelectElement>("p-template"),
   pFont: $<HTMLSelectElement>("p-font"),
+  fontLabel: $<HTMLElement>("font-label"),
 };
 
 const audio = new Audio();
@@ -257,6 +259,7 @@ audio.preload = "auto";
 
 let project: ProjectView | null = null;
 let templates: TemplateOption[] = [];
+let fontCatalog: FontCatalog = { bundled: [], system: [] };
 let editorialPalettes: EditorialPalette[] = [];
 let lastOut: string | null = null;
 let saving: number | null = null;
@@ -422,6 +425,11 @@ function syncFormatUi() {
   const gradient = active ? active.gradient : false;
   const editorial = active ? active.editorial : false;
   const lyricFamily = gradient || editorial;
+  el.fontLabel.textContent = gradient
+    ? "Tipografía de la letra"
+    : editorial
+      ? "Tipografía de la familia"
+      : "Tipografía";
   el.backdropControls.classList.toggle("hidden", !gradient);
   el.pBackdrop.disabled = !gradient;
   el.pBackdropDirection.disabled = !gradient;
@@ -571,7 +579,7 @@ function fillParams(params: Params, fps: number) {
   el.pFormat.value = params.format;
   const defaultId = params.format === "vertical" ? "T3" : "T1";
   populateTemplates(params.format, params.template ?? defaultId);
-  ensureFontOption(params.font);
+  populateFonts(params.font);
   el.pFont.value = params.font;
   el.pStyle.value = params.lyric_style;
   el.pHighlight.value = params.highlight;
@@ -957,8 +965,7 @@ el.pTemplate.addEventListener("change", () => {
   // demás conservan lo que el usuario ya tenía.
   if (template?.gradient || template?.editorial) {
     if (template.default_font) {
-      ensureFontOption(template.default_font);
-      el.pFont.value = template.default_font;
+      populateFonts(template.default_font);
     }
     if (template.default_lyric_style) el.pStyle.value = template.default_lyric_style;
     if (template.default_palette) el.pPalette.value = template.default_palette;
@@ -1002,6 +1009,9 @@ el.pTemplate.addEventListener("change", () => {
     el.pEditorialScale.value = "1";
     renderEditorialPalettes();
   }
+  // Las plantillas sin defaults propios (chicha) recuperan el catálogo
+  // completo después de visitar una familia cerrada.
+  if (!template?.default_font) populateFonts(el.pFont.value);
   // La visibilidad de los controles depende de la plantilla, no de que haya
   // una canción abierta: se refresca también en frío.
   syncFormatUi();
@@ -1207,14 +1217,58 @@ window.addEventListener("keydown", (event) => {
   else startPlayback();
 });
 
-function ensureFontOption(value: string) {
-  if (!value) return;
-  const exists = Array.from(el.pFont.options).some((opt) => opt.value === value);
-  if (exists) return;
-  const opt = document.createElement("option");
-  opt.value = value;
-  opt.textContent = value.startsWith("system:") ? value.slice(7) : value;
-  el.pFont.appendChild(opt);
+function fontLabel(id: string): string {
+  if (id.startsWith("system:")) return id.slice(7);
+  return fontCatalog.bundled.find((f) => f.id === id)?.label ?? id;
+}
+
+/**
+ * Reconstruye el selector con las fuentes que permite la familia de la
+ * plantilla activa. Una fuente guardada fuera de esa lista se conserva como
+ * opción heredada para no romper proyectos viejos.
+ */
+function populateFonts(selected?: string | null) {
+  const current = selected ?? el.pFont.value;
+  const template = templates.find((t) => t.id === el.pTemplate.value);
+  const allowed =
+    template && template.fonts.length > 0 ? new Set(template.fonts) : null;
+
+  el.pFont.innerHTML = "";
+  const recGroup = document.createElement("optgroup");
+  recGroup.label = "Recomendadas (empaquetadas)";
+  const bundled = allowed
+    ? fontCatalog.bundled.filter((f) => allowed.has(f.id))
+    : fontCatalog.bundled;
+  for (const f of bundled) {
+    const opt = document.createElement("option");
+    opt.value = f.id;
+    opt.textContent = f.label;
+    recGroup.appendChild(opt);
+  }
+  el.pFont.appendChild(recGroup);
+
+  // Las fuentes del sistema siguen disponibles en chicha; en las familias
+  // cerradas (Lyrics/Editorial) romperían la identidad determinista.
+  if (!allowed && fontCatalog.system.length > 0) {
+    const sysGroup = document.createElement("optgroup");
+    sysGroup.label = "Fuentes de Windows";
+    for (const family of fontCatalog.system) {
+      const opt = document.createElement("option");
+      opt.value = `system:${family}`;
+      opt.textContent = family;
+      sysGroup.appendChild(opt);
+    }
+    el.pFont.appendChild(sysGroup);
+  }
+
+  const exists = Array.from(el.pFont.options).some((opt) => opt.value === current);
+  if (current && !exists) {
+    const opt = document.createElement("option");
+    opt.value = current;
+    opt.textContent = `${fontLabel(current)} (heredada)`;
+    el.pFont.appendChild(opt);
+  }
+  if (current) el.pFont.value = current;
 }
 
 /** Carga las plantillas disponibles al arrancar. */
@@ -1231,6 +1285,7 @@ function ensureFontOption(value: string) {
     const format = active?.params.format ?? el.pFormat.value;
     const selected = active?.params.template ?? (format === "vertical" ? "T3" : "T1");
     populateTemplates(format, selected);
+    populateFonts(active?.params.font ?? el.pFont.value);
     syncFormatUi();
   } catch {
     // Mantiene la opción por defecto si falla la carga.
@@ -1241,33 +1296,9 @@ function ensureFontOption(value: string) {
 (async () => {
   try {
     const catalog = await invoke<FontCatalog>("list_fonts");
+    fontCatalog = catalog;
     const current = (project as ProjectView | null)?.params.font ?? el.pFont.value;
-    el.pFont.innerHTML = "";
-
-    const recGroup = document.createElement("optgroup");
-    recGroup.label = "Recomendadas (empaquetadas)";
-    for (const f of catalog.bundled) {
-      const opt = document.createElement("option");
-      opt.value = f.id;
-      opt.textContent = f.label;
-      recGroup.appendChild(opt);
-    }
-    el.pFont.appendChild(recGroup);
-
-    if (catalog.system.length > 0) {
-      const sysGroup = document.createElement("optgroup");
-      sysGroup.label = "Fuentes de Windows";
-      for (const family of catalog.system) {
-        const opt = document.createElement("option");
-        opt.value = `system:${family}`;
-        opt.textContent = family;
-        sysGroup.appendChild(opt);
-      }
-      el.pFont.appendChild(sysGroup);
-    }
-
-    ensureFontOption(current);
-    el.pFont.value = current;
+    populateFonts(current);
   } catch {
     // Mantiene la opción por defecto si falla la enumeración.
   }

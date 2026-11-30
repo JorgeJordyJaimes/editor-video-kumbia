@@ -69,13 +69,7 @@
       "kind": {
         "type": "choice",
         "options": [
-          "montserrat",
-          "archivo_black",
-          "anton",
-          "righteous",
-          "paytone_one",
-          "lilita_one",
-          "bungee"
+          "montserrat"
         ]
       },
       "default": "montserrat",

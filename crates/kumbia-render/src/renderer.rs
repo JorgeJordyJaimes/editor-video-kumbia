@@ -636,6 +636,12 @@ pub struct Renderer {
     breathe: bool,
     /// Tipografía elegida para las líneas de letra.
     lyric_font: crate::LyricFont,
+    /// Tipografía de títulos y artista en la familia cinematográfica.
+    title_font: Option<crate::LyricFont>,
+    /// Tipografía de metadatos en la familia cinematográfica.
+    meta_font: Option<crate::LyricFont>,
+    /// Tipografía de tiempos y controles pequeños.
+    ui_font: Option<crate::LyricFont>,
     /// Modo de fondo (sólido o portada difuminada).
     backdrop: BackdropMode,
     /// Colores, intensidad y dirección del degradado.
@@ -767,6 +773,9 @@ impl Renderer {
             ficha_level: FichaLevel::Full,
             breathe: false,
             lyric_font: crate::LyricFont::default(),
+            title_font: None,
+            meta_font: None,
+            ui_font: None,
             backdrop: template.backdrop,
             gradient: GradientStyle::default(),
             lyric_layout: LyricLayout::default(),
@@ -999,6 +1008,19 @@ impl Renderer {
         self
     }
 
+    /// Fija las familias de los roles de la familia cinematográfica.
+    pub fn with_cinematic_fonts(
+        mut self,
+        title: crate::LyricFont,
+        meta: crate::LyricFont,
+        ui: crate::LyricFont,
+    ) -> Self {
+        self.title_font = Some(title);
+        self.meta_font = Some(meta);
+        self.ui_font = Some(ui);
+        self
+    }
+
     /// Altura reservada a la onda dentro de la barra.
     fn build_artwork(&self, bytes: Option<&[u8]>, region: Pixels) -> Option<Raster> {
         let image = Raster::from_image_bytes(bytes?).ok()?;
@@ -1197,16 +1219,20 @@ impl Renderer {
 
     /// Ficha compacta de las plantillas cinematográficas.
     fn build_cinematic_ficha(&self, meta: &Meta, region: Pixels) -> Option<Raster> {
-        let mut rows: Vec<(String, &str)> = Vec::new();
+        // La jerarquía no es un solo selector: el nombre y el título usan la
+        // familia display; álbum y sello/año, la de metadatos.
+        let title_font = self.title_font.as_ref().unwrap_or(&self.lyric_font);
+        let meta_font = self.meta_font.as_ref().unwrap_or(&self.lyric_font);
+        let mut rows: Vec<(String, &str, &crate::LyricFont, u16)> = Vec::new();
         if let Some(artist) = clean(&meta.artist) {
-            rows.push((artist.to_uppercase(), "#E9E4F5"));
+            rows.push((artist.to_uppercase(), "#E9E4F5", title_font, 700));
         }
         if let Some(title) = clean(&meta.title) {
-            rows.push((title.to_uppercase(), "#FFFFFF"));
+            rows.push((title.to_uppercase(), "#FFFFFF", title_font, 700));
         }
         if self.ficha_level == FichaLevel::Full {
             if let Some(album) = clean(&meta.album) {
-                rows.push((album.to_uppercase(), "#BDB6CC"));
+                rows.push((album.to_uppercase(), "#BDB6CC", meta_font, 600));
             }
             let mut bottom = Vec::new();
             if let Some(label) = clean(&meta.label) {
@@ -1216,7 +1242,7 @@ impl Renderer {
                 bottom.push(year.to_string());
             }
             if !bottom.is_empty() {
-                rows.push((bottom.join(" · "), "#8B849C"));
+                rows.push((bottom.join(" · "), "#8B849C", meta_font, 500));
             }
         }
         if rows.is_empty() {
@@ -1226,13 +1252,12 @@ impl Renderer {
         let size = (region.h / (rows.len() as f32 * 1.5 + 0.35)).clamp(10.0, 28.0);
         let step = size * 1.5;
         let mut body = String::new();
-        for (i, (line, color)) in rows.iter().enumerate() {
+        for (i, (line, color, font, weight)) in rows.iter().enumerate() {
             let y = size * 1.15 + step * i as f32;
             body.push_str(&format!(
-                "<text x=\"0\" y=\"{y}\" font-family=\"{}\" font-weight=\"{}\" font-size=\"{size}\" \
+                "<text x=\"0\" y=\"{y}\" font-family=\"{}\" font-weight=\"{weight}\" font-size=\"{size}\" \
                  letter-spacing=\"1.6\" fill=\"{color}\">{}</text>\n",
-                escape_xml(&self.lyric_font.family),
-                self.lyric_font.weight,
+                escape_xml(&font.family),
                 escape_xml(line),
             ));
         }
@@ -1540,16 +1565,21 @@ impl Renderer {
             .fill_rect(line_start, line_y, line_w * p, thickness, accent);
     }
 
-    /// Texto pequeño con la tipografía de la letra, para la barra cinematográfica.
+    /// Texto pequeño con la tipografía de interfaz, para la barra cinematográfica.
     fn cinematic_text(&mut self, text: &str) -> Option<Arc<Raster>> {
         let size = (self.clock_size() * 0.8).clamp(10.0, 24.0);
+        let (family, weight) = self
+            .ui_font
+            .as_ref()
+            .map(|font| (font.family.clone(), font.weight))
+            .unwrap_or_else(|| (self.lyric_font.family.clone(), self.lyric_font.weight));
         let key = format!("c{}|{text}", size.round() as i32);
         if !self.cache.contains_key(&key) {
             let svg = format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="600" height="80"><text x="2" y="{}" font-family="{}" font-weight="{}" font-size="{size}" letter-spacing="1.5" fill="#D8D2E8">{}</text></svg>"##,
                 size * 1.25,
-                escape_xml(&self.lyric_font.family),
-                self.lyric_font.weight,
+                escape_xml(&family),
+                weight,
                 escape_xml(text)
             );
             let full = rasterize(&self.fonts, &svg).ok()?;
@@ -2397,11 +2427,24 @@ impl Renderer {
         let next_color = editorial.then(|| self.editorial.ink_on_background());
         let requested_weight = self.lyric_layout.weight.numeric(self.lyric_font.weight);
         let has_face = self.lyric_font.weights.contains(&requested_weight);
+        // En una familia con varias caras, un peso que no existe se resuelve
+        // con la cara más cercana. El refuerzo faux queda para las familias de
+        // una sola cara, donde no hay otra forma de cambiar el grosor.
+        let weight = if has_face || self.lyric_font.weights.len() <= 1 {
+            requested_weight
+        } else {
+            self.lyric_font
+                .weights
+                .iter()
+                .copied()
+                .min_by_key(|w| (*w as i32 - requested_weight as i32).abs())
+                .unwrap_or(requested_weight)
+        };
         let style = LineStyle {
             look: &self.look,
             family: &self.lyric_font.family,
-            weight: requested_weight,
-            faux: if has_face {
+            weight,
+            faux: if has_face || self.lyric_font.weights.len() > 1 {
                 0.0
             } else {
                 self.lyric_layout.weight.faux()

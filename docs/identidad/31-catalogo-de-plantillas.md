@@ -38,7 +38,19 @@ Tres composiciones con la misma identidad: fondo degradado derivado de la foto, 
 | `LYRICS_H_IZQ` | Lyrics Horizontal — Foto izquierda | Espejo de la anterior: foto a la izquierda, texto a la derecha. |
 | `LYRICS_V` | Lyrics Vertical — Foto superior | Foto arriba, letra al centro y metadatos al pie, con zona segura de Shorts. |
 
-Las tres comparten fuente display Archivo Black, letra Righteous por defecto, paleta `cine`, resaltado con barrido y encuadre manual de la foto. El fondo extrae **dos acentos** de la fotografía y admite colores, dirección e intensidad manuales. La letra se puede ajustar en tamaño, grosor, color, alineación, interlineado, número de bloques y aire; el encuadre se guarda **por formato**.
+Las tres comparten fuente display **Space Grotesk**, letra **Sora** por defecto, paleta `cine`, resaltado con barrido y encuadre manual de la foto. El fondo extrae **dos acentos** de la fotografía y admite colores, dirección e intensidad manuales. La letra se puede ajustar en tamaño, grosor, color, alineación, interlineado, número de bloques y aire; el encuadre se guarda **por formato**.
+
+La jerarquía tipográfica es fija por rol:
+
+| Rol | Familia | Peso |
+|---|---|---|
+| Letra | **Sora** | Bold 700 por defecto; SemiBold 600 si el texto es largo |
+| Artista y título de la ficha | **Space Grotesk** | Bold 700 |
+| Álbum | **Manrope** | SemiBold 600 |
+| Sello / año | **Manrope** | Medium 500 |
+| Tiempos y controles | **DM Sans** | Medium 500 |
+
+El selector **Tipografía de la letra** ofrece Sora, Space Grotesk, Manrope y DM Sans. Las otras familias siguen siendo válidas para los proyectos viejos, pero no se ofrecen como parte de la identidad nueva. Si se elige otra familia para la letra, el título y los metadatos conservan sus roles.
 
 ### Familia Editorial Music
 
@@ -95,7 +107,8 @@ Las caras se cargan en previsualización y exportación; no se simulan con una s
 |---|---|
 | `ficha` | T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3_CARTEL, LYRICS_*, EDITORIAL_* |
 | `lyric_style`, `palette`, `underline` | T1 y las Lyrics los declaran; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 14 ([14](../especificacion/14-contrato-de-plantilla.md)) |
-| `font` | Las Lyrics declaran `righteous`; las Editorial `montserrat`; el resto usa el fallback Lilita One |
+| `font` | Las Lyrics declaran `sora`; las Editorial `montserrat`; el resto usa el fallback Lilita One |
+| `font_title`, `font_meta`, `font_ui` | Roles tipográficos de la familia Lyrics: Space Grotesk, Manrope y DM Sans; si faltan, heredan `font` |
 | `highlight` | Parámetro de aplicación: `wipe` (barrido) o `full` (completo) |
 | `backdrop_palette` | Parámetro de aplicación: `auto`, un preset o `manual`; solo lo usan las Lyrics |
 | `backdrop_color`, `backdrop_glow`, `backdrop_intensity`, `backdrop_direction` | Colores libres, presencia y dirección del degradado; solo en las Lyrics |

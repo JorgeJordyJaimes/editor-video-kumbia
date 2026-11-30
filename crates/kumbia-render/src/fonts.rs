@@ -1,8 +1,9 @@
 //! Catálogo de tipografías empaquetadas y soporte para fuentes del sistema.
 //!
 //! Cada fuente recomendada viaja embebida en el binario para mantener
-//! determinismo entre máquinas, y el usuario también puede elegir cualquier
-//! familia instalada en Windows mediante el prefijo `system:`.
+//! determinismo entre máquinas. El usuario también puede elegir una familia
+//! instalada en Windows mediante el prefijo `system:`; la ventana limita esa
+//! opción a la familia chicha.
 
 use kumbia_paint::Fonts;
 use serde::Serialize;
@@ -40,11 +41,40 @@ const MONTSERRAT_FACES: &[&[u8]] = &[
     MONTSERRAT_BLACK,
 ];
 
+const SORA_MEDIUM: &[u8] = include_bytes!("../../../templates/LYRICS_BASE/fonts/Sora-Medium.ttf");
+const SORA_SEMIBOLD: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/Sora-SemiBold.ttf");
+const SORA_BOLD: &[u8] = include_bytes!("../../../templates/LYRICS_BASE/fonts/Sora-Bold.ttf");
+const SORA_EXTRABOLD: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/Sora-ExtraBold.ttf");
+const SORA_FACES: &[&[u8]] = &[SORA_MEDIUM, SORA_SEMIBOLD, SORA_BOLD, SORA_EXTRABOLD];
+
+const SPACE_GROTESK_MEDIUM: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/SpaceGrotesk-Medium.ttf");
+const SPACE_GROTESK_BOLD: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/SpaceGrotesk-Bold.ttf");
+const SPACE_GROTESK_FACES: &[&[u8]] = &[SPACE_GROTESK_MEDIUM, SPACE_GROTESK_BOLD];
+
+const MANROPE_MEDIUM: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/Manrope-Medium.ttf");
+const MANROPE_SEMIBOLD: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/Manrope-SemiBold.ttf");
+const MANROPE_FACES: &[&[u8]] = &[MANROPE_MEDIUM, MANROPE_SEMIBOLD];
+
+const DM_SANS_REGULAR: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/DMSans-Regular.ttf");
+const DM_SANS_MEDIUM: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/DMSans-Medium.ttf");
+const DM_SANS_FACES: &[&[u8]] = &[DM_SANS_REGULAR, DM_SANS_MEDIUM];
+
 /// Fuente recomendada empaquetada con el motor.
 pub struct FontPreset {
     pub id: &'static str,
     pub label: &'static str,
+    /// Cara base: define familia y peso intrínseco cuando no se pide otro.
     pub data: &'static [u8],
+    /// Caras adicionales para familias con pesos reales. Vacío = una sola cara.
+    pub faces: &'static [&'static [u8]],
 }
 
 /// Colección completa de fuentes recomendadas para chicha, cartel y lectura.
@@ -53,76 +83,115 @@ pub const LYRIC_FONTS: &[FontPreset] = &[
         id: "montserrat",
         label: "Montserrat — geométrica editorial",
         data: MONTSERRAT_MEDIUM,
+        faces: MONTSERRAT_FACES,
     },
     FontPreset {
         id: "lilita_one",
         label: "Lilita One — cartel con fuerza",
         data: LILITA_ONE,
+        faces: &[],
     },
     FontPreset {
         id: "shrikhand",
         label: "Shrikhand — chicha retro",
         data: SHRIKHAND,
+        faces: &[],
     },
     FontPreset {
         id: "chicle",
         label: "Chicle — condensada latina",
         data: CHICLE,
+        faces: &[],
     },
     FontPreset {
         id: "titan_one",
         label: "Titan One — cartel grueso",
         data: TITAN_ONE,
+        faces: &[],
     },
     FontPreset {
         id: "luckiest_guy",
         label: "Luckiest Guy — afiche callejero",
         data: LUCKIEST_GUY,
+        faces: &[],
     },
     FontPreset {
         id: "bangers",
         label: "Bangers — rótulo expresivo",
         data: BANGERS,
+        faces: &[],
     },
     FontPreset {
         id: "knewave",
         label: "Knewave — pincel rotulado",
         data: KNEWAVE,
+        faces: &[],
     },
     FontPreset {
         id: "permanent_marker",
         label: "Permanent Marker — marcador",
         data: PERMANENT_MARKER,
+        faces: &[],
     },
     FontPreset {
         id: "paytone_one",
         label: "Paytone One — redonda firme",
         data: PAYTONE_ONE,
+        faces: &[],
     },
     FontPreset {
         id: "righteous",
         label: "Righteous — geométrica retro",
         data: RIGHTEOUS,
+        faces: &[],
     },
     FontPreset {
         id: "archivo_black",
         label: "Archivo Black — lectura sólida",
         data: ARCHIVO_BLACK,
+        faces: &[],
     },
     FontPreset {
         id: "anton",
         label: "Anton — condensada alta",
         data: ANTON,
+        faces: &[],
     },
     FontPreset {
         id: "bungee",
         label: "Bungee — display cuadrada",
         data: BUNGEE,
+        faces: &[],
     },
     FontPreset {
         id: "sniglet",
         label: "Sniglet — redonda original",
         data: SNIGLET,
+        faces: &[],
+    },
+    FontPreset {
+        id: "sora",
+        label: "Sora — geométrica cinematográfica",
+        data: SORA_SEMIBOLD,
+        faces: SORA_FACES,
+    },
+    FontPreset {
+        id: "space_grotesk",
+        label: "Space Grotesk — display moderna",
+        data: SPACE_GROTESK_BOLD,
+        faces: SPACE_GROTESK_FACES,
+    },
+    FontPreset {
+        id: "manrope",
+        label: "Manrope — metadatos legibles",
+        data: MANROPE_MEDIUM,
+        faces: MANROPE_FACES,
+    },
+    FontPreset {
+        id: "dmsans",
+        label: "DM Sans — interfaz y detalle",
+        data: DM_SANS_MEDIUM,
+        faces: DM_SANS_FACES,
     },
 ];
 
@@ -188,26 +257,25 @@ pub fn resolve_lyric_font(spec: Option<&str>) -> LyricFont {
 
     if let Some(preset) = LYRIC_FONTS.iter().find(|p| p.id == raw) {
         if let Some((family, weight)) = Fonts::inspect_font(preset.data) {
-            if preset.id == "montserrat" {
-                let weights = MONTSERRAT_FACES
+            // Una familia con caras reales no necesita el refuerzo faux: el
+            // motor elige la cara por `font-weight`. Las de una sola cara
+            // llevan su único archivo y conservan el refuerzo.
+            let multi = !preset.faces.is_empty();
+            let weights = if multi {
+                preset
+                    .faces
                     .iter()
                     .filter_map(|data| Fonts::inspect_font(data).map(|(_, weight)| weight))
-                    .collect();
-                return LyricFont {
-                    family,
-                    weight,
-                    extra_bytes: None,
-                    faces: MONTSERRAT_FACES,
-                    weights,
-                    use_system: false,
-                };
-            }
+                    .collect()
+            } else {
+                vec![weight]
+            };
             return LyricFont {
                 family,
                 weight,
-                extra_bytes: Some(preset.data),
-                faces: &[],
-                weights: vec![weight],
+                extra_bytes: if multi { None } else { Some(preset.data) },
+                faces: preset.faces,
+                weights,
                 use_system: false,
             };
         }
@@ -291,6 +359,47 @@ mod tests {
         assert!(
             extent(900) > extent(500),
             "Black debe ser más ancho que Medium"
+        );
+    }
+
+    #[test]
+    fn cinematic_tiene_las_caras_y_los_pesos_de_su_jerarquia() {
+        for (id, family, weights) in [
+            ("sora", "Sora", &[500, 600, 700, 800][..]),
+            ("space_grotesk", "Space Grotesk", &[500, 700][..]),
+            ("manrope", "Manrope", &[500, 600][..]),
+            ("dmsans", "DM Sans", &[400, 500][..]),
+        ] {
+            let resolved = resolve_lyric_font(Some(id));
+            assert_eq!(resolved.family, family);
+            assert_eq!(resolved.faces.len(), weights.len());
+            for weight in weights {
+                assert!(
+                    resolved.weights.contains(weight),
+                    "{id} no declara el peso {weight}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn sora_bold_es_mas_ancha_que_semibold() {
+        let resolved = resolve_lyric_font(Some("sora"));
+        let fonts = Fonts::from_data(resolved.faces);
+        let extent = |weight: u16| {
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="400">
+  <text x="20" y="300" font-family="{}" font-weight="{weight}" font-size="200" fill="#FFFFFF">ATRÉVETE</text>
+</svg>"##,
+                resolved.family
+            );
+            let raster = rasterize(&fonts, &svg).expect("debe rasterizar");
+            let (_, _, width, _) = raster.ink_bbox().expect("debe tener tinta");
+            width
+        };
+        assert!(
+            extent(700) > extent(600),
+            "Bold debe ser más ancha que SemiBold"
         );
     }
 }

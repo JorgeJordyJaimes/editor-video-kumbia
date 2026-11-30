@@ -26,9 +26,24 @@
       "label": "Ficha"
     },
     "font": {
-      "kind": { "type": "choice", "options": ["righteous", "archivo_black", "anton", "paytone_one", "lilita_one", "sniglet"] },
-      "default": "righteous",
-      "label": "Tipografía"
+      "kind": { "type": "choice", "options": ["sora", "space_grotesk", "manrope", "dmsans"] },
+      "default": "sora",
+      "label": "Tipografía de la letra"
+    },
+    "font_title": {
+      "kind": { "type": "choice", "options": ["sora", "space_grotesk"] },
+      "default": "space_grotesk",
+      "label": "Tipografía del título"
+    },
+    "font_meta": {
+      "kind": { "type": "choice", "options": ["manrope", "dmsans"] },
+      "default": "manrope",
+      "label": "Tipografía de metadatos"
+    },
+    "font_ui": {
+      "kind": { "type": "choice", "options": ["dmsans", "manrope"] },
+      "default": "dmsans",
+      "label": "Tipografía de interfaz"
     },
     "lyric_style": {
       "kind": { "type": "choice", "options": ["gradient", "solid", "neon", "shadow"] },
@@ -82,7 +97,7 @@
     },
     "lyric_weight": {
       "kind": { "type": "choice", "options": ["normal", "medium", "semibold", "bold", "extrabold", "black"] },
-      "default": "normal",
+      "default": "bold",
       "label": "Grosor de letra"
     },
     "lyric_color": {
@@ -124,8 +139,8 @@
     "note": "../LYRICS_BASE/layers/note.svg",
     "sticker": "../T1/layers/sticker-letra.svg",
     "fonts": {
-      "display": "../LYRICS_BASE/fonts/ArchivoBlack-Regular.ttf",
-      "lyric": "../LYRICS_BASE/fonts/Righteous-Regular.ttf"
+      "display": "../LYRICS_BASE/fonts/SpaceGrotesk-Bold.ttf",
+      "lyric": "../LYRICS_BASE/fonts/Sora-SemiBold.ttf"
     }
   }
 }

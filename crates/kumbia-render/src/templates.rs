@@ -122,6 +122,8 @@ pub struct TemplateOption {
     pub editorial: bool,
     /// Permite encuadre manual de la portada también en horizontal.
     pub framing: bool,
+    /// Fuentes empaquetadas permitidas por esta familia. Vacío = catálogo completo.
+    pub fonts: Vec<String>,
     pub default_font: Option<String>,
     pub default_lyric_style: Option<String>,
     pub default_palette: Option<String>,
@@ -155,6 +157,10 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 gradient: t.backdrop == kumbia_core::BackdropMode::Gradient,
                 editorial: t.backdrop == kumbia_core::BackdropMode::Editorial,
                 framing: t.framing,
+                fonts: match t.params.get("font").map(|spec| &spec.kind) {
+                    Some(kumbia_core::template::ParamKind::Choice { options }) => options.clone(),
+                    _ => Vec::new(),
+                },
                 default_font: t
                     .param_default("font")
                     .and_then(|v| v.as_str())
@@ -270,7 +276,11 @@ mod tests {
             .expect("la familia Lyrics debe existir");
         assert!(lyrics.gradient);
         assert!(lyrics.framing);
-        assert_eq!(lyrics.default_font.as_deref(), Some("righteous"));
+        assert_eq!(lyrics.default_font.as_deref(), Some("sora"));
+        assert_eq!(
+            lyrics.fonts,
+            vec!["sora", "space_grotesk", "manrope", "dmsans"]
+        );
         assert_eq!(lyrics.default_palette.as_deref(), Some("cine"));
 
         let editorial = catalog
@@ -279,6 +289,7 @@ mod tests {
             .expect("la familia Editorial debe existir");
         assert!(editorial.editorial);
         assert!(editorial.framing);
+        assert_eq!(editorial.fonts, vec!["montserrat"]);
         assert_eq!(
             editorial.default_editorial_palette.as_deref(),
             Some("referencia")

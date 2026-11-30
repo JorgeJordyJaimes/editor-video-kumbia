@@ -27,9 +27,9 @@ const T3_CARTEL_BOARD: &str = include_str!("../../../templates/T3_CARTEL/layers/
 const LYRICS_BOARD: &str = include_str!("../../../templates/LYRICS_BASE/layers/board.svg");
 const LYRICS_NOTE: &str = include_str!("../../../templates/LYRICS_BASE/layers/note.svg");
 const LYRICS_DISPLAY_FONT: &[u8] =
-    include_bytes!("../../../templates/LYRICS_BASE/fonts/ArchivoBlack-Regular.ttf");
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/SpaceGrotesk-Bold.ttf");
 const LYRICS_LYRIC_FONT: &[u8] =
-    include_bytes!("../../../templates/LYRICS_BASE/fonts/Righteous-Regular.ttf");
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/Sora-SemiBold.ttf");
 
 const EDITORIAL_BOARD: &str = include_str!("../../../templates/EDITORIAL_BASE/layers/board.svg");
 const EDITORIAL_DISPLAY_FONT: &[u8] =
@@ -158,12 +158,25 @@ impl Skin {
 
     /// Construye la colección de fuentes añadiendo una tipografía elegida para la letra.
     pub fn fonts_for(&self, lyric: &crate::LyricFont) -> Fonts {
+        self.fonts_for_roles(&[lyric])
+    }
+
+    /// Construye la colección con todos los roles tipográficos de la familia.
+    ///
+    /// La familia Cinematic usa cuatro roles (letra, título, metadatos e
+    /// interfaz). Cargar solo la letra haría que el preview y el export
+    /// cayeran a la fuente de la piel para los otros tres.
+    pub fn fonts_for_roles(&self, roles: &[&crate::LyricFont]) -> Fonts {
         let mut data: Vec<&[u8]> = vec![&self.display_font, &self.lyric_font];
-        if let Some(extra) = lyric.extra_bytes {
-            data.push(extra);
+        let mut use_system = false;
+        for role in roles {
+            if let Some(extra) = role.extra_bytes {
+                data.push(extra);
+            }
+            data.extend(role.faces.iter().copied());
+            use_system |= role.use_system;
         }
-        data.extend(lyric.faces.iter().copied());
-        if lyric.use_system {
+        if use_system {
             Fonts::from_data_with_system(&data)
         } else {
             Fonts::from_data(&data)
@@ -265,5 +278,32 @@ mod tests {
         assert!(skin.wordmark_png.is_none());
         assert!(skin.sticker_svg.is_none());
         assert!(!skin.lyric_font.is_empty());
+    }
+
+    #[test]
+    fn la_piel_cinematic_carga_letra_titulo_metadatos_e_interfaz() {
+        let skin = Skin::embedded_for("LYRICS_H_DER");
+        let lyric = crate::resolve_lyric_font(Some("sora"));
+        let title = crate::resolve_lyric_font(Some("space_grotesk"));
+        let meta = crate::resolve_lyric_font(Some("manrope"));
+        let ui = crate::resolve_lyric_font(Some("dmsans"));
+        let fonts = skin.fonts_for_roles(&[&lyric, &title, &meta, &ui]);
+        for (family, weight) in [
+            (lyric.family.as_str(), lyric.weight),
+            (title.family.as_str(), title.weight),
+            (meta.family.as_str(), meta.weight),
+            (ui.family.as_str(), ui.weight),
+        ] {
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="600" height="120">
+  <text x="10" y="90" font-family="{family}" font-weight="{weight}" font-size="64" fill="#FFFFFF">Kumbia</text>
+</svg>"##
+            );
+            let raster = kumbia_paint::rasterize(&fonts, &svg).expect("debe rasterizar");
+            assert!(
+                raster.ink_bbox().is_some(),
+                "{family} no se cargó en la piel cinematográfica"
+            );
+        }
     }
 }
