@@ -304,6 +304,14 @@
 - **Cómo se integra:** el perfil viaja dentro del `Params` que ya se escribe en el sidecar; un sidecar viejo sin el campo abre con `serde(default)`. No hay archivo nuevo ni se toca `plantillas.json`, que sigue siendo solo para la posición global del logo. La composición y los parámetros no tipográficos no cambian.
 - **Por qué:** la tipografía es una decisión de familia, no de canción ni de plantilla aislada. Reutilizar el sidecar evita un segundo sistema de preferencias y mantiene el autoguardado, el reset y el export actuales.
 
+<a id="d-t39"></a>
+### D-T39 — Inspector en acordeón y filtrado por familia
+
+- **Antes:** el inspector era una columna larga con los grupos Ficha, Portada y Plantilla. Familias, tipografía, color, fondo y controles editoriales convivían en el mismo bloque; el selector de diseño era plano y aparecían controles sin efecto (logo en Editorial, portada en T2/T3_CARTEL, estilo chicha en Lyrics/Editorial).
+- **Ahora:** hay siete secciones plegables (Canción, Identidad, Imagen, Letra, Color y fondo, Salida, Avanzado); Canción e Identidad abren por defecto. El diseño se agrupa por familia con `optgroup`; la familia se anuncia con etiqueta y descripción. Estilo, paleta y subrayado se filtran por familia; la portada, el encuadre, el nivel de ficha y el logo se ocultan cuando la plantilla no tiene su región. Los valores fuera de lista se conservan como **(heredado)** con aviso y **Restablecer esta familia** reinicia tipografía y color. Al volver a chicha desde otra familia, estilo, paleta y subrayado vuelven a sus defaults (regla provisional).
+- **Cómo se integra:** solo cambian `index.html`, `main.ts`, `styles.css` y dos campos de capacidad en `TemplateOption` (`has_artwork`, `has_wordmark`) derivados de las regiones del manifiesto. La familia se sigue infiriendo con `gradient` y `editorial`; no se toca el motor, el sidecar, el preview ni la exportación.
+- **Por qué:** la familia cambia el alcance de cada control; mostrar lo que no aplica obliga al usuario a distinguir controles muertos. El acordeón reduce la carga visual sin agregar pestañas ni estados nuevos, y el filtrado conserva el WYSIWYG de los proyectos viejos. La Fase 2 declarará `family` y las capacidades en el manifiesto; la Fase 3 guardará dos configuraciones por canción.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **124 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los cinco pesos reales de Montserrat y las caras de Sora, Space Grotesk, Manrope y DM Sans.

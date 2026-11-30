@@ -237,6 +237,15 @@
 - **Restaurar tipografía de esta familia** devuelve solo el perfil activo a los defaults del manifiesto. Un sidecar viejo sin el campo sigue abriendo; no hay archivo nuevo de preferencias.
 - Pruebas nuevas de ida y vuelta del perfil y de compatibilidad con sidecars viejos.
 
+## 2026-11-30 - Inspector en acordeón y filtrado por familia
+
+- El panel derecho pasa a **siete secciones plegables**; Canción e Identidad abren por defecto ([D-T39](51-decisiones-tecnicas.md#d-t39)).
+- Canción reúne metadatos y nivel de ficha; Identidad muestra formato, familia y diseño agrupado con `optgroup`; Imagen reúne portada, encuadre, disco e insignia; Letra, Color y fondo, Salida y Avanzado completan el orden.
+- Se ocultan los controles sin efecto: logo sin región `wordmark`, portada y encuadre sin región `artwork`, controles chicha en Lyrics/Editorial. `TemplateOption` expone `has_artwork` y `has_wordmark`.
+- Estilo, paleta y subrayado se filtran por familia; un valor viejo se conserva como **(heredado)** con aviso. **Restablecer esta familia** reinicia tipografía y color.
+- Al volver a chicha desde otra familia, estilo, paleta y subrayado se restablecen a `gradient`, `chicha` y `brush`.
+- 124 pruebas de workspace y 21 de app; `fmt`, `clippy`, `tsc` y `vite build` limpios. Panel verificado en WebView2 con un catálogo simulado: grupos, filtros, avisos y regreso a chicha.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

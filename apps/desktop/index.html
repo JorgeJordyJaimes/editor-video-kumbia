@@ -56,199 +56,260 @@
       </section>
 
       <aside class="inspector">
-        <h2>Ficha</h2>
-        <label>Artista <input id="m-artist" /></label>
-        <label>Título <input id="m-title" /></label>
-        <label>Álbum <input id="m-album" /></label>
-        <div class="row">
-          <label>Sello <input id="m-label" /></label>
-          <label>Año <input id="m-year" type="number" min="1900" max="2100" /></label>
-        </div>
-
-        <h2>Portada</h2>
-        <p id="artwork-status" class="muted">Se usa la portada del audio.</p>
-        <div class="row">
-          <button id="pick-artwork" class="secondary">Elegir imagen…</button>
-          <button id="reset-artwork" class="secondary" disabled>Usar la del audio</button>
-        </div>
-        <div id="artwork-framing" class="hidden">
-          <label>Encuadre horizontal <input id="p-artwork-x" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
-          <label>Encuadre vertical <input id="p-artwork-y" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
-          <label>Zoom <input id="p-artwork-zoom" type="range" min="1" max="3" step="0.01" value="1" /></label>
-          <button id="reset-framing" class="secondary">Centrar</button>
-        </div>
-
-        <h2>Plantilla</h2>
-        <label>
-          Ficha
-          <select id="p-ficha">
-            <option value="full">Completa</option>
-            <option value="minimal">Mínima</option>
-            <option value="hidden">Oculta</option>
-          </select>
-        </label>
-        <label>
-          Formato
-          <select id="p-format">
-            <option value="landscape">16:9 — horizontal</option>
-            <option value="vertical">9:16 — vertical</option>
-          </select>
-        </label>
-        <label>
-          Diseño
-          <select id="p-template">
-            <option value="T1">Chicha Collage</option>
-          </select>
-        </label>
-        <label>
-          <span id="font-label">Tipografía de la letra</span>
-          <select id="p-font">
-            <option value="lilita_one">Lilita One — cartel con fuerza</option>
-          </select>
-        </label>
-        <label>
-          Grosor de letra
-          <select id="p-lyric-weight">
-            <option value="normal">Normal</option>
-            <option value="medium">Medium</option>
-            <option value="semibold">Semibold</option>
-            <option value="bold">Bold</option>
-            <option value="extrabold">ExtraBold</option>
-            <option value="black">Black</option>
-          </select>
-        </label>
-        <label>Tamaño <input id="p-lyric-size" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
-        <label>Color de letra <input id="p-lyric-color" type="color" value="#ffffff" /></label>
-        <button id="lyric-color-auto" class="secondary">Usar el color de la paleta</button>
-        <label>
-          Alineación
-          <select id="p-lyric-align">
-            <option value="left">Izquierda</option>
-            <option value="center" selected>Centro</option>
-            <option value="right">Derecha</option>
-          </select>
-        </label>
-        <label>Interlineado <input id="p-lyric-line-height" type="range" min="0.8" max="1.4" step="0.05" value="1" /></label>
-        <label>
-          Líneas visibles
-          <select id="p-lyric-lines">
-            <option value="1">Solo la activa</option>
-            <option value="2">Activa y siguiente</option>
-            <option value="3" selected>Anterior, activa y siguiente</option>
-          </select>
-        </label>
-        <label>Aire entre bloques <input id="p-lyric-gap" type="range" min="0.5" max="2" step="0.05" value="1" /></label>
-        <label>Espaciado entre caracteres <input id="p-lyric-tracking" type="range" min="-4" max="4" step="0.5" value="-1" /></label>
-        <button id="reset-family-type" class="secondary">Restaurar tipografía de esta familia</button>
-        <label>
-          Estilo de letra
-          <select id="p-style">
-            <option value="gradient">Degradado</option>
-            <option value="solid">Color plano</option>
-            <option value="neon">Neón</option>
-            <option value="shadow">Sombra dura</option>
-          </select>
-        </label>
-        <label>
-          Resaltado
-          <select id="p-highlight">
-            <option value="wipe">Barrido progresivo</option>
-            <option value="full">Completo</option>
-          </select>
-        </label>
-        <label>
-          Paleta
-          <select id="p-palette">
-            <option value="chicha">Chicha</option>
-            <option value="fuego">Fuego</option>
-            <option value="lima">Lima</option>
-            <option value="oceano">Océano</option>
-            <option value="violeta">Violeta</option>
-            <option value="dorado">Dorado</option>
-            <option value="cine">Cine</option>
-          </select>
-        </label>
-        <div id="backdrop-controls">
-          <label>
-            Fondo
-            <select id="p-backdrop">
-              <option value="auto">Automático (de la foto)</option>
-              <option value="violeta">Violeta</option>
-              <option value="azul">Azul</option>
-              <option value="rojo">Rojo</option>
-              <option value="naranja">Naranja</option>
-              <option value="verde">Verde</option>
-              <option value="neutro">Neutro</option>
-              <option value="manual">Manual</option>
-            </select>
-          </label>
-          <label>
-            Dirección del fondo
-            <select id="p-backdrop-direction">
-              <option value="diagonal">Diagonal</option>
-              <option value="vertical">Vertical</option>
-              <option value="horizontal">Horizontal</option>
-              <option value="diagonal_inv">Diagonal invertida</option>
-            </select>
-          </label>
-          <label>Intensidad del fondo <input id="p-backdrop-intensity" type="range" min="0.15" max="1" step="0.05" value="0.6" /></label>
-          <div class="row">
-            <label>Color 1 <input id="p-backdrop-color" type="color" value="#1b0b33" /></label>
-            <label>Color 2 <input id="p-backdrop-glow" type="color" value="#7c3aed" /></label>
+        <details class="panel-section" open>
+          <summary>Canción</summary>
+          <div class="panel-body">
+            <label>Artista <input id="m-artist" /></label>
+            <label>Título <input id="m-title" /></label>
+            <label>Álbum <input id="m-album" /></label>
+            <div class="row">
+              <label>Sello <input id="m-label" /></label>
+              <label>Año <input id="m-year" type="number" min="1900" max="2100" /></label>
+            </div>
+            <label id="ficha-field">
+              Nivel de ficha
+              <select id="p-ficha">
+                <option value="full">Completa</option>
+                <option value="minimal">Mínima</option>
+                <option value="hidden">Oculta</option>
+              </select>
+            </label>
+            <label id="editorial-artist-field" class="inline hidden">
+              <input id="p-editorial-artist" type="checkbox" checked />
+              Mostrar nombre del artista
+            </label>
           </div>
-        </div>
+        </details>
 
-        <div id="editorial-controls" class="hidden">
-          <h2>Editorial Music</h2>
-          <p class="note">
-            Tres colores: fondo, apoyo y acento. Cambiar la variación no mueve
-            la composición.
-          </p>
-          <div id="editorial-palettes" class="palette-grid"></div>
-          <div class="row">
-            <label>Fondo <input id="p-editorial-bg" type="color" value="#e9713d" /></label>
-            <label>Apoyo <input id="p-editorial-support" type="color" value="#f6f6f6" /></label>
-            <label>Acento <input id="p-editorial-accent" type="color" value="#101010" /></label>
+        <details class="panel-section" open>
+          <summary>Identidad</summary>
+          <div class="panel-body">
+            <label>
+              Formato
+              <select id="p-format">
+                <option value="landscape">16:9 — horizontal</option>
+                <option value="vertical">9:16 — vertical</option>
+              </select>
+            </label>
+            <p id="format-note" class="note">
+              Al cambiar a 9:16 se usa la versión vertical. Mientras no existan
+              dos configuraciones por canción, el cambio puede sobrescribir la
+              elección anterior.
+            </p>
+            <div class="family-line">
+              <span id="family-badge" class="family-badge">Chicha</span>
+              <span id="family-desc" class="muted">pizarra y collage del canal</span>
+            </div>
+            <label>
+              Diseño
+              <select id="p-template">
+                <option value="T1">Chicha Collage</option>
+              </select>
+            </label>
           </div>
-          <label class="inline">
-            <input id="p-editorial-artist" type="checkbox" checked />
-            Mostrar nombre del artista
-          </label>
-          <label class="inline">
-            <input id="p-editorial-cover" type="checkbox" checked />
-            Mostrar disco
-          </label>
-          <label>Tamaño del disco <input id="p-editorial-cover-scale" type="range" min="0.6" max="1.4" step="0.05" value="1" /></label>
-          <h2>Insignia del disco</h2>
-          <p id="badge-status" class="muted">Se usa la portada del audio.</p>
-          <div class="row">
-            <button id="pick-badge" class="secondary">Elegir imagen…</button>
-            <button id="reset-badge" class="secondary" disabled>Usar la del audio</button>
+        </details>
+
+        <details id="image-section" class="panel-section">
+          <summary>Imagen</summary>
+          <div class="panel-body">
+            <div id="artwork-group">
+              <p id="artwork-status" class="muted">Se usa la portada del audio.</p>
+              <div class="row">
+                <button id="pick-artwork" class="secondary">Elegir imagen…</button>
+                <button id="reset-artwork" class="secondary" disabled>Usar la del audio</button>
+              </div>
+              <div id="artwork-framing" class="hidden">
+                <label>Encuadre horizontal <input id="p-artwork-x" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
+                <label>Encuadre vertical <input id="p-artwork-y" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
+                <label>Zoom <input id="p-artwork-zoom" type="range" min="1" max="3" step="0.01" value="1" /></label>
+                <button id="reset-framing" class="secondary">Centrar</button>
+              </div>
+            </div>
+            <div id="editorial-media" class="hidden">
+              <label class="inline">
+                <input id="p-editorial-cover" type="checkbox" checked />
+                Mostrar disco
+              </label>
+              <label>Tamaño del disco <input id="p-editorial-cover-scale" type="range" min="0.6" max="1.4" step="0.05" value="1" /></label>
+              <span class="field-label">Insignia del disco</span>
+              <p id="badge-status" class="muted">Se usa la portada del audio.</p>
+              <div class="row">
+                <button id="pick-badge" class="secondary">Elegir imagen…</button>
+                <button id="reset-badge" class="secondary" disabled>Usar la del audio</button>
+              </div>
+            </div>
+            <p id="image-note" class="note hidden">
+              Esta plantilla no usa portada.
+            </p>
           </div>
-        </div>
+        </details>
 
-        <label>
-          Subrayado
-          <select id="p-underline">
-            <option value="brush">Pincelada</option>
-            <option value="thin">Línea fina</option>
-            <option value="none">Sin subrayado</option>
-          </select>
-        </label>
-        <label>
-          Fotogramas por segundo
-          <select id="p-fps">
-            <option value="30">30</option>
-            <option value="60">60</option>
-          </select>
-        </label>
+        <details class="panel-section">
+          <summary>Letra</summary>
+          <div class="panel-body">
+            <label>
+              <span id="font-label">Tipografía de la letra</span>
+              <select id="p-font">
+                <option value="lilita_one">Lilita One — cartel con fuerza</option>
+              </select>
+            </label>
+            <p id="font-note" class="note"></p>
+            <label>
+              Grosor de letra
+              <select id="p-lyric-weight">
+                <option value="normal">Normal</option>
+                <option value="medium">Medium</option>
+                <option value="semibold">Semibold</option>
+                <option value="bold">Bold</option>
+                <option value="extrabold">ExtraBold</option>
+                <option value="black">Black</option>
+              </select>
+            </label>
+            <label>Tamaño <input id="p-lyric-size" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+            <label>
+              Alineación
+              <select id="p-lyric-align">
+                <option value="left">Izquierda</option>
+                <option value="center" selected>Centro</option>
+                <option value="right">Derecha</option>
+              </select>
+            </label>
+            <label>Interlineado <input id="p-lyric-line-height" type="range" min="0.8" max="1.4" step="0.05" value="1" /></label>
+            <label>
+              Líneas visibles
+              <select id="p-lyric-lines">
+                <option value="1">Solo la activa</option>
+                <option value="2">Activa y siguiente</option>
+                <option value="3" selected>Anterior, activa y siguiente</option>
+              </select>
+            </label>
+            <label>Aire entre bloques <input id="p-lyric-gap" type="range" min="0.5" max="2" step="0.05" value="1" /></label>
+            <label>Espaciado entre caracteres <input id="p-lyric-tracking" type="range" min="-4" max="4" step="0.5" value="-1" /></label>
+            <label>Color de letra <input id="p-lyric-color" type="color" value="#ffffff" /></label>
+            <button id="lyric-color-auto" class="secondary">Usar la paleta</button>
+            <label>
+              Resaltado
+              <select id="p-highlight">
+                <option value="wipe">Barrido progresivo</option>
+                <option value="full">Completo</option>
+              </select>
+            </label>
+            <p id="type-note" class="note hidden">
+              En chicha estos ajustes quedan guardados, pero la composición de
+              la letra la decide la plantilla. La fuente sí cambia el rótulo.
+            </p>
+            <p id="type-legacy" class="note warn hidden"></p>
+            <button id="reset-family-type" class="secondary">Restaurar tipografía de esta familia</button>
+          </div>
+        </details>
 
-        <p class="note">
-          Los cambios se guardan solos junto al audio, en un archivo
-          <code>.kumbia.json</code>. El audio y sus etiquetas nunca se tocan.
-        </p>
+        <details class="panel-section">
+          <summary>Color y fondo</summary>
+          <div class="panel-body">
+            <div id="lyric-color-controls">
+              <label>
+                Estilo de letra
+                <select id="p-style">
+                  <option value="gradient">Degradado</option>
+                  <option value="solid">Color plano</option>
+                  <option value="neon">Neón</option>
+                  <option value="shadow">Sombra dura</option>
+                </select>
+              </label>
+              <p id="style-legacy" class="note warn hidden"></p>
+              <label id="palette-field">
+                Paleta de letra
+                <select id="p-palette">
+                  <option value="chicha">Chicha</option>
+                  <option value="fuego">Fuego</option>
+                  <option value="lima">Lima</option>
+                  <option value="oceano">Océano</option>
+                  <option value="violeta">Violeta</option>
+                  <option value="dorado">Dorado</option>
+                  <option value="cine">Cine</option>
+                </select>
+              </label>
+              <p id="palette-legacy" class="note warn hidden"></p>
+              <label id="underline-field">
+                Subrayado
+                <select id="p-underline">
+                  <option value="brush">Pincelada</option>
+                  <option value="thin">Línea fina</option>
+                  <option value="none">Sin subrayado</option>
+                </select>
+              </label>
+              <p id="underline-legacy" class="note warn hidden"></p>
+            </div>
+            <div id="backdrop-controls">
+              <label>
+                Fondo
+                <select id="p-backdrop">
+                  <option value="auto">Automático (de la foto)</option>
+                  <option value="violeta">Violeta</option>
+                  <option value="azul">Azul</option>
+                  <option value="rojo">Rojo</option>
+                  <option value="naranja">Naranja</option>
+                  <option value="verde">Verde</option>
+                  <option value="neutro">Neutro</option>
+                  <option value="manual">Manual</option>
+                </select>
+              </label>
+              <label>
+                Dirección del fondo
+                <select id="p-backdrop-direction">
+                  <option value="diagonal">Diagonal</option>
+                  <option value="vertical">Vertical</option>
+                  <option value="horizontal">Horizontal</option>
+                  <option value="diagonal_inv">Diagonal invertida</option>
+                </select>
+              </label>
+              <label>Intensidad del fondo <input id="p-backdrop-intensity" type="range" min="0.15" max="1" step="0.05" value="0.6" /></label>
+              <div class="row">
+                <label>Color 1 <input id="p-backdrop-color" type="color" value="#1b0b33" /></label>
+                <label>Color 2 <input id="p-backdrop-glow" type="color" value="#7c3aed" /></label>
+              </div>
+            </div>
 
-        <button id="logo-adjust" class="secondary">Ajustar logo…</button>
+            <div id="editorial-controls" class="hidden">
+              <p class="note">
+                Tres colores: fondo, apoyo y acento. Cambiar la variación no
+                mueve la composición.
+              </p>
+              <span class="field-label">Variaciones</span>
+              <div id="editorial-palettes" class="palette-grid"></div>
+              <div class="row">
+                <label>Fondo <input id="p-editorial-bg" type="color" value="#e9713d" /></label>
+                <label>Apoyo <input id="p-editorial-support" type="color" value="#f6f6f6" /></label>
+                <label>Acento <input id="p-editorial-accent" type="color" value="#101010" /></label>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="panel-section">
+          <summary>Salida</summary>
+          <div class="panel-body">
+            <label>
+              Fotogramas por segundo
+              <select id="p-fps">
+                <option value="30">30</option>
+                <option value="60">60</option>
+              </select>
+            </label>
+          </div>
+        </details>
+
+        <details class="panel-section">
+          <summary>Avanzado</summary>
+          <div class="panel-body">
+            <button id="logo-adjust" class="secondary">Ajustar logo…</button>
+            <button id="reset-family" class="secondary">Restablecer esta familia</button>
+            <p class="note">
+              Los cambios se guardan solos junto al audio, en un archivo
+              <code>.kumbia.json</code>. El audio y sus etiquetas nunca se tocan.
+            </p>
+          </div>
+        </details>
       </aside>
     </main>
 

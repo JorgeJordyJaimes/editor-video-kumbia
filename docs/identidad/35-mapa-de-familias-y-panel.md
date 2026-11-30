@@ -599,7 +599,7 @@ Además: intensidad (0.15–1), dirección (`diagonal`, `vertical`, `horizontal`
 ├ barra de exportación: Desde / Hasta / Exportar… ──────┤
 ```
 
-El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni grupos plegables.
+El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni grupos plegables. (La Fase 1, descrita en 5.10, ya lo convirtió en acordeón.)
 
 ### 5.2 Orden exacto de los controles
 
@@ -811,6 +811,24 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 16. ¿La familia es del **proyecto** o de **cada plantilla/formato**? Si una canción tiene 16:9 y 9:16 con familias distintas, ¿qué muestra el panel?
 17. ¿La configuración de 16:9 y 9:16 se guarda por separado, o el formato solo cambia la plantilla y comparte el resto?
 18. ¿Un colaborador ocasional puede saber dónde empezar sin conocer las tres familias?
+
+### 5.10 Fase 1 implementada (2026-11-30)
+
+La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar con lo que ya existía. No cambia el motor, el sidecar, el preview ni la exportación. Las secciones 5.2–5.7 describen el estado **anterior** y quedan como referencia de la revisión.
+
+- Inspector en **acordeón de una columna**; abren por defecto **Canción** e **Identidad**.
+- Orden: Canción · Identidad · Imagen · Letra · Color y fondo · Salida · Avanzado.
+- **Canción** reúne metadatos, nivel de ficha y, en Editorial, «Mostrar nombre del artista».
+- **Identidad** muestra formato, una línea con la familia y su descripción, y el diseño con `optgroup` por familia.
+- **Imagen** reúne portada, encuadre y zoom, y en Editorial el disco y la insignia. Se oculta si la plantilla no tiene región `artwork`.
+- **Letra** reúne tipografía, color de letra y resaltado; en chicha los controles de composición quedan visibles con una nota. La etiqueta de fuente enumera los roles de cada familia.
+- **Color y fondo** muestra un solo sistema: estilo, paleta y subrayado en chicha y Lyrics; fondo degradado solo en Lyrics; tres colores y variaciones solo en Editorial.
+- **Avanzado** contiene «Ajustar logo» (solo con región `wordmark`), «Restablecer esta familia» y la nota de autoguardado.
+- Los valores fuera de la lista se conservan como **(heredado)** con un aviso discreto; «Restablecer esta familia» los corrige.
+- Al volver a chicha desde otra familia, estilo, paleta y subrayado se restablecen a los defaults de chicha (regla provisional de la Fase 1).
+- `TemplateOption` expone `has_artwork` y `has_wordmark` para que la ventana no muestre controles sin efecto.
+
+Quedan para fases posteriores: el campo `family` explícito, el contrato de capacidades y las dos configuraciones por canción.
 
 ---
 

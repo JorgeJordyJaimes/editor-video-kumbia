@@ -80,6 +80,8 @@ type TemplateOption = {
   counterpart: string;
   gradient: boolean;
   editorial: boolean;
+  has_artwork: boolean;
+  has_wordmark: boolean;
   framing: boolean;
   fonts: string[];
   default_font: string | null;
@@ -228,6 +230,11 @@ const el = {
   mYear: $<HTMLInputElement>("m-year"),
   mLabel: $<HTMLInputElement>("m-label"),
   pFicha: $<HTMLSelectElement>("p-ficha"),
+  fichaField: $<HTMLElement>("ficha-field"),
+  editorialArtistField: $<HTMLElement>("editorial-artist-field"),
+  familyBadge: $<HTMLSpanElement>("family-badge"),
+  familyDesc: $<HTMLSpanElement>("family-desc"),
+  formatNote: $<HTMLParagraphElement>("format-note"),
   pFps: $<HTMLSelectElement>("p-fps"),
   pStyle: $<HTMLSelectElement>("p-style"),
   pHighlight: $<HTMLSelectElement>("p-highlight"),
@@ -248,6 +255,19 @@ const el = {
   pLyricGap: $<HTMLInputElement>("p-lyric-gap"),
   pLyricTracking: $<HTMLInputElement>("p-lyric-tracking"),
   pUnderline: $<HTMLSelectElement>("p-underline"),
+  lyricColorControls: $<HTMLElement>("lyric-color-controls"),
+  styleLegacy: $<HTMLParagraphElement>("style-legacy"),
+  paletteLegacy: $<HTMLParagraphElement>("palette-legacy"),
+  underlineLegacy: $<HTMLParagraphElement>("underline-legacy"),
+  typeLegacy: $<HTMLParagraphElement>("type-legacy"),
+  typeNote: $<HTMLParagraphElement>("type-note"),
+  fontNote: $<HTMLParagraphElement>("font-note"),
+  imageSection: $<HTMLElement>("image-section"),
+  artworkGroup: $<HTMLElement>("artwork-group"),
+  editorialMedia: $<HTMLElement>("editorial-media"),
+  imageNote: $<HTMLParagraphElement>("image-note"),
+  resetFamily: $<HTMLButtonElement>("reset-family"),
+  logoAdjust: $<HTMLButtonElement>("logo-adjust"),
   pArtworkX: $<HTMLInputElement>("p-artwork-x"),
   pArtworkY: $<HTMLInputElement>("p-artwork-y"),
   pArtworkZoom: $<HTMLInputElement>("p-artwork-zoom"),
@@ -332,6 +352,103 @@ function familyOf(template: TemplateOption | undefined): FamilyKey {
   if (template?.editorial) return "editorial";
   if (template?.gradient) return "lyrics";
   return "chicha";
+}
+
+const FAMILY_INFO: Record<
+  FamilyKey,
+  { label: string; desc: string; fontNote: string }
+> = {
+  chicha: {
+    label: "Chicha",
+    desc: "pizarra y collage del canal",
+    fontNote:
+      "El título y la ficha usan la piel de la plantilla; la fuente elegida viste el rótulo de la letra.",
+  },
+  lyrics: {
+    label: "Lyrics",
+    desc: "foto a sangre y letra cinematográfica",
+    fontNote:
+      "La letra usa la fuente elegida; el título va en Space Grotesk, los metadatos en Manrope y los tiempos en DM Sans.",
+  },
+  editorial: {
+    label: "Editorial Music",
+    desc: "superficies planas, disco y metadatos en fila",
+    fontNote:
+      "La fuente elegida viste la letra, el artista y los metadatos; el peso de cada rol es fijo.",
+  },
+};
+
+const STYLE_LABELS: Record<string, string> = {
+  gradient: "Degradado",
+  solid: "Color plano",
+  neon: "Neón",
+  shadow: "Sombra dura",
+};
+
+const PALETTE_LABELS: Record<string, string> = {
+  chicha: "Chicha",
+  fuego: "Fuego",
+  lima: "Lima",
+  oceano: "Océano",
+  violeta: "Violeta",
+  dorado: "Dorado",
+  cine: "Cine",
+};
+
+const UNDERLINE_LABELS: Record<string, string> = {
+  brush: "Pincelada",
+  thin: "Línea fina",
+  none: "Sin subrayado",
+};
+
+/** Estilos, paletas y subrayados que pertenecen a cada familia. */
+function familyChoices(kind: "style" | "palette" | "underline", family: FamilyKey): string[] {
+  if (family === "editorial") return [];
+  if (family === "lyrics") {
+    if (kind === "style") return ["solid", "gradient"];
+    if (kind === "palette") return ["cine", "violeta", "oceano"];
+    return ["none", "thin"];
+  }
+  if (kind === "style") return ["gradient", "solid", "neon", "shadow"];
+  if (kind === "palette") return ["chicha", "fuego", "lima", "oceano", "violeta", "dorado", "cine"];
+  return ["brush", "thin", "none"];
+}
+
+/**
+ * Rehace las opciones de un selector con las de la familia activa. Un valor
+ * guardado fuera de la lista se conserva como «heredado» para no romper el
+ * WYSIWYG de proyectos viejos.
+ */
+function setChoices(
+  select: HTMLSelectElement,
+  allowed: string[],
+  labels: Record<string, string>,
+): boolean {
+  const current = select.value;
+  const legacy = current !== "" && !allowed.includes(current);
+  select.replaceChildren();
+  for (const value of allowed) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = labels[value] ?? value;
+    select.appendChild(option);
+  }
+  if (legacy) {
+    const option = document.createElement("option");
+    option.value = current;
+    option.textContent = `${labels[current] ?? current} (heredado)`;
+    select.appendChild(option);
+  }
+  if (current) select.value = current;
+  return legacy;
+}
+
+/** Aviso discreto para un valor heredado que el render sigue respetando. */
+function setLegacyNote(node: HTMLElement, value: string, labels: Record<string, string>, visible: boolean) {
+  node.textContent = visible
+    ? `«${labels[value] ?? value}» no pertenece a esta familia; se conserva para no cambiar el render. Restablecer esta familia lo corrige.`
+    : "";
+  node.classList.toggle("hidden", !visible);
 }
 
 /** Perfil inicial de una familia, derivado de los defaults de su manifiesto. */
@@ -476,12 +593,24 @@ function populateTemplates(format: string, selectedId?: string | null) {
   const list = templates.filter((t) => t.format === format);
   if (list.length === 0) return;
 
-  el.pTemplate.innerHTML = "";
-  for (const t of list) {
-    const opt = document.createElement("option");
-    opt.value = t.id;
-    opt.textContent = t.name;
-    el.pTemplate.appendChild(opt);
+  el.pTemplate.replaceChildren();
+  const groups: { key: FamilyKey; label: string }[] = [
+    { key: "chicha", label: "Chicha" },
+    { key: "lyrics", label: "Lyrics" },
+    { key: "editorial", label: "Editorial Music" },
+  ];
+  for (const group of groups) {
+    const items = list.filter((t) => familyOf(t) === group.key);
+    if (items.length === 0) continue;
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = group.label;
+    for (const t of items) {
+      const opt = document.createElement("option");
+      opt.value = t.id;
+      opt.textContent = t.name;
+      optgroup.appendChild(opt);
+    }
+    el.pTemplate.appendChild(optgroup);
   }
 
   const valid = selectedId && list.some((t) => t.id === selectedId) ? selectedId : list[0].id;
@@ -497,21 +626,79 @@ function syncFormatUi() {
     populateTemplates(format, el.pTemplate.value);
   }
   const active = templates.find((t) => t.id === el.pTemplate.value);
-  el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
-  const gradient = active ? active.gradient : false;
-  const editorial = active ? active.editorial : false;
+  const family = familyOf(active);
+  const info = FAMILY_INFO[family];
+  const gradient = !!active?.gradient;
+  const editorial = !!active?.editorial;
   const lyricFamily = gradient || editorial;
+  const hasArtwork = !!active?.has_artwork;
+  const hasWordmark = !!active?.has_wordmark;
+
+  // Identidad: la familia se entiende sin leer el nombre del diseño.
+  el.familyBadge.textContent = info.label;
+  el.familyDesc.textContent = info.desc;
+  const other = format === "vertical" ? "16:9" : "9:16";
+  const otherVersion = format === "vertical" ? "horizontal" : "vertical";
+  el.formatNote.textContent =
+    `Al cambiar a ${other} se usa la versión ${otherVersion}. Mientras no existan ` +
+    "dos configuraciones por canción, el cambio puede sobrescribir la elección anterior.";
+
+  // Canción: nivel de ficha y nombre del artista viven junto a los metadatos.
+  el.fichaField.classList.toggle("hidden", !active?.has_ficha);
+  el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
+  el.editorialArtistField.classList.toggle("hidden", !editorial);
+
+  // Imagen: portada solo si la plantilla la usa; insignia y disco en Editorial.
+  el.artworkGroup.classList.toggle("hidden", !hasArtwork);
+  el.editorialMedia.classList.toggle("hidden", !editorial);
+  el.imageNote.classList.toggle("hidden", hasArtwork || editorial);
+  el.imageSection.classList.toggle("hidden", !hasArtwork && !editorial);
+  el.logoAdjust.classList.toggle("hidden", !hasWordmark);
+
+  // Letra: etiquetas por familia y nota para la composición de chicha.
   el.fontLabel.textContent = gradient
     ? "Tipografía de la letra"
     : editorial
       ? "Tipografía de la familia"
-      : "Tipografía";
+      : "Tipografía de la letra";
+  el.fontNote.textContent = info.fontNote;
+  el.typeNote.classList.toggle("hidden", family !== "chicha");
+  const allowedFonts = active && active.fonts.length > 0 ? active.fonts : null;
+  const fontValue = el.pFont.value;
+  const fontLegacy = !!allowedFonts && !!fontValue && !allowedFonts.includes(fontValue);
+  el.typeLegacy.textContent = fontLegacy
+    ? `«${fontLabel(fontValue)}» no pertenece a esta familia; se conserva como heredada para no cambiar el render. Restablecer esta familia la corrige.`
+    : "";
+  el.typeLegacy.classList.toggle("hidden", !fontLegacy);
+
+  // Color y fondo: un solo sistema por familia.
   el.backdropControls.classList.toggle("hidden", !gradient);
   el.pBackdrop.disabled = !gradient;
   el.pBackdropDirection.disabled = !gradient;
   el.pBackdropIntensity.disabled = !gradient;
   el.pBackdropColor.disabled = !gradient;
   el.pBackdropGlow.disabled = !gradient;
+
+  el.lyricColorControls.classList.toggle("hidden", editorial);
+  if (!editorial) {
+    const styleLegacy = setChoices(el.pStyle, familyChoices("style", family), STYLE_LABELS);
+    const paletteLegacy = setChoices(el.pPalette, familyChoices("palette", family), PALETTE_LABELS);
+    const underlineLegacy = setChoices(
+      el.pUnderline,
+      familyChoices("underline", family),
+      UNDERLINE_LABELS,
+    );
+    setLegacyNote(el.styleLegacy, el.pStyle.value, STYLE_LABELS, styleLegacy);
+    setLegacyNote(el.paletteLegacy, el.pPalette.value, PALETTE_LABELS, paletteLegacy);
+    setLegacyNote(el.underlineLegacy, el.pUnderline.value, UNDERLINE_LABELS, underlineLegacy);
+  } else {
+    for (const note of [el.styleLegacy, el.paletteLegacy, el.underlineLegacy]) {
+      note.textContent = "";
+      note.classList.add("hidden");
+    }
+  }
+  el.lyricColorAuto.textContent = editorial ? "Usar el acento" : "Usar la paleta";
+
   // La tipografía a medida es de las familias Lyrics y Editorial: en las demás
   // plantillas el motor conserva su composición.
   el.pLyricSize.disabled = !lyricFamily;
@@ -524,6 +711,7 @@ function syncFormatUi() {
   el.pLyricGap.disabled = !lyricFamily;
   el.pLyricTracking.disabled = !lyricFamily;
   el.resetFamilyType.classList.toggle("hidden", !lyricFamily);
+
   syncEditorialUi(false);
   const vertical = format === "vertical";
   el.fromNow.classList.toggle("hidden", !vertical);
@@ -998,8 +1186,69 @@ el.resetFamilyType.addEventListener("click", () => {
   familyProfiles[family] = profile;
   activeFamily = family;
   applyTypeProfile(profile);
+  syncFormatUi();
   scheduleSave();
   setStatus("Tipografía de la familia restaurada.", "ok");
+});
+
+el.resetFamily.addEventListener("click", async () => {
+  if (!project || exporting) return;
+  const template = templates.find((t) => t.id === el.pTemplate.value);
+  const family = familyOf(template);
+  const info = FAMILY_INFO[family];
+  let confirmed = false;
+  try {
+    confirmed = await confirmDialog(
+      `Se reinician la tipografía y el color de la familia ${info.label}. ` +
+        "No cambia la letra, la ficha, la portada ni la insignia.\n\n" +
+        "Esta acción sobrescribe los ajustes guardados de esta canción en esa familia.",
+      {
+        title: `Restablecer ${info.label}`,
+        kind: "warning",
+        okLabel: "Restablecer",
+        cancelLabel: "Cancelar",
+      },
+    );
+  } catch (e) {
+    setStatus(`No se pudo pedir confirmación: ${e}`, "error");
+    return;
+  }
+  if (!confirmed) return;
+
+  const profile = defaultTypeProfile(template);
+  familyProfiles[family] = profile;
+  activeFamily = family;
+  applyTypeProfile(profile);
+
+  if (family === "editorial") {
+    editorialChoice = template?.default_editorial_palette ?? "referencia";
+    const preset = editorialPreset(editorialChoice);
+    if (preset) {
+      el.pEditorialBg.value = preset.background;
+      el.pEditorialSupport.value = preset.support;
+      el.pEditorialAccent.value = preset.accent;
+    }
+    el.pEditorialArtist.checked = true;
+    el.pEditorialCover.checked = true;
+    el.pEditorialScale.value = "1";
+    renderEditorialPalettes();
+  } else {
+    el.pStyle.value = template?.default_lyric_style ?? (family === "chicha" ? "gradient" : "solid");
+    el.pPalette.value = template?.default_palette ?? (family === "chicha" ? "chicha" : "cine");
+    el.pUnderline.value = template?.default_underline ?? (family === "chicha" ? "brush" : "none");
+    if (template?.default_highlight) el.pHighlight.value = template.default_highlight;
+  }
+  if (family === "lyrics") {
+    el.pBackdrop.value = template?.default_backdrop_palette ?? "auto";
+    el.pBackdropColor.value = "#1b0b33";
+    el.pBackdropGlow.value = "#7c3aed";
+    el.pBackdropIntensity.value = "0.6";
+    el.pBackdropDirection.value = "diagonal";
+  }
+
+  syncFormatUi();
+  scheduleSave();
+  setStatus(`Familia ${info.label} restablecida.`, "ok");
 });
 
 const manualEditorial = () => {
@@ -1058,7 +1307,9 @@ el.pTemplate.addEventListener("change", () => {
   // El perfil de la familia anterior ya está en los controles: se guarda antes
   // de que el selector cambie de identidad.
   captureActiveTypeProfile();
+  const previousFamily = activeFamily;
   const template = templates.find((t) => t.id === el.pTemplate.value);
+  const family = familyOf(template);
   // Las plantillas Lyrics y Editorial traen su propio look por defecto; las
   // demás conservan lo que el usuario ya tenía. La tipografía no se toca aquí:
   // se restaura desde el perfil de la familia.
@@ -1074,6 +1325,15 @@ el.pTemplate.addEventListener("change", () => {
     el.pBackdropIntensity.value = "0.6";
     el.pBackdropDirection.value = "diagonal";
   }
+  // Regla provisional hasta la Fase 3: al volver a chicha desde otra familia,
+  // su estilo, paleta y subrayado vuelven a los defaults para no heredar un
+  // aspecto ajeno. El costo es que esos tres valores no se recuperan al volver.
+  if (family === "chicha" && previousFamily !== "chicha") {
+    el.pStyle.value = template?.default_lyric_style ?? "gradient";
+    el.pPalette.value = template?.default_palette ?? "chicha";
+    el.pUnderline.value = template?.default_underline ?? "brush";
+    if (template?.default_highlight) el.pHighlight.value = template.default_highlight;
+  }
   if (template?.editorial) {
     editorialChoice = template.default_editorial_palette ?? "referencia";
     const preset = editorialPreset(editorialChoice);
@@ -1087,7 +1347,6 @@ el.pTemplate.addEventListener("change", () => {
     el.pEditorialScale.value = "1";
     renderEditorialPalettes();
   }
-  const family = familyOf(template);
   const profile = familyProfiles[family] ?? defaultTypeProfile(template);
   familyProfiles[family] = profile;
   activeFamily = family;

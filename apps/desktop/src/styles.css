@@ -209,6 +209,96 @@ input[type="range"]:disabled {
   color: var(--muted);
 }
 
+/* Inspector en acordeón: una columna, secciones plegables. */
+.panel-section {
+  border-top: 1px solid var(--line);
+  padding-top: 3px;
+}
+
+.panel-section:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.panel-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.panel-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.panel-section > summary::after {
+  content: "▸";
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.panel-section[open] > summary {
+  color: var(--text);
+}
+
+.panel-section[open] > summary::after {
+  content: "▾";
+}
+
+.panel-section > summary:hover {
+  color: var(--text);
+}
+
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 2px 0 11px;
+}
+
+.family-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.family-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--board-2);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.family-line .muted {
+  font-size: 11.5px;
+}
+
+.field-label {
+  display: block;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.note.warn {
+  color: #e6b566;
+}
+
 .row {
   display: flex;
   gap: 10px;

@@ -120,6 +120,10 @@ pub struct TemplateOption {
     pub gradient: bool,
     /// Familia Editorial: tres colores planos y disco.
     pub editorial: bool,
+    /// La plantilla tiene región de portada.
+    pub has_artwork: bool,
+    /// La plantilla tiene región de firma/logo.
+    pub has_wordmark: bool,
     /// Permite encuadre manual de la portada también en horizontal.
     pub framing: bool,
     /// Fuentes empaquetadas permitidas por esta familia. Vacío = catálogo completo.
@@ -156,6 +160,8 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 counterpart: entry.counterpart.to_string(),
                 gradient: t.backdrop == kumbia_core::BackdropMode::Gradient,
                 editorial: t.backdrop == kumbia_core::BackdropMode::Editorial,
+                has_artwork: t.region("artwork").is_some(),
+                has_wordmark: t.region("wordmark").is_some(),
                 framing: t.framing,
                 fonts: match t.params.get("font").map(|spec| &spec.kind) {
                     Some(kumbia_core::template::ParamKind::Choice { options }) => options.clone(),
@@ -294,5 +300,20 @@ mod tests {
             editorial.default_editorial_palette.as_deref(),
             Some("referencia")
         );
+
+        // Capacidades de medios: el panel oculta lo que la plantilla no usa.
+        let t1 = catalog
+            .iter()
+            .find(|t| t.id == "T1")
+            .expect("T1 debe existir");
+        assert!(t1.has_artwork);
+        assert!(t1.has_wordmark);
+        let cartel = catalog
+            .iter()
+            .find(|t| t.id == "T3_CARTEL")
+            .expect("T3_CARTEL debe existir");
+        assert!(!cartel.has_artwork);
+        assert!(cartel.has_wordmark);
+        assert!(!editorial.has_wordmark);
     }
 }

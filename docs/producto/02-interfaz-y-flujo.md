@@ -41,17 +41,20 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 | Tiempos | transcurrido / total |
 | **🔊 + deslizador de volumen** | volumen del audio de previsualización; el botón silencia |
 
-### Inspector (columna derecha, desplazable)
+### Inspector (columna derecha, acordeón desplazable)
 
-| Grupo | Controles | Notas |
+| Sección | Controles | Notas |
 |---|---|---|
-| **Ficha** | Artista, Título, Álbum, Sello, Año | se guardan por canción, con 400 ms de retardo |
-| **Portada** | Estado, **Elegir imagen…**, **Usar la del audio**; Encuadre horizontal, Encuadre vertical, Zoom y **Centrar** cuando la plantilla lo permite | la imagen elegida reemplaza a la del tag; el encuadre manual aplica en vertical y en las Lyrics horizontales, y es independiente por formato |
-| **Plantilla** | Ficha (`full`/`minimal`/`hidden`), Formato (`16:9`/`9:16`), Diseño (14 plantillas filtradas por formato), Tipografía (de la letra en Lyrics; de la familia en Editorial), Grosor (`normal`/`medium`/`semibold`/`bold`/`extrabold`/`black`), Tamaño, Color de letra, Alineación (`left`/`center`/`right`), Interlineado, Líneas visibles (1-3), Aire, Espaciado entre caracteres, Estilo de letra (`gradient`/`solid`/`neon`/`shadow`), Resaltado (`wipe`/`full`), Paleta (7), Fondo (`auto`/presets/`manual`), Dirección del fondo, Intensidad, Color 1 y Color 2, Subrayado (`brush`/`thin`/`none`), fps (30/60) | cambiar de plantilla o formato reconstruye la previsualización; Fondo solo aplica a las Lyrics. La lista de fuentes se filtra por familia: Lyrics ofrece Sora, Space Grotesk, Manrope y DM Sans; Editorial, Montserrat. |
-| **Perfil tipográfico** | **Restaurar tipografía de esta familia** | cada familia guarda su propia tipografía, peso, tamaño, color, alineación, interlineado, líneas, aire y espaciado en el sidecar; cambiar de plantilla no reinicia esos valores. |
-| **Editorial** | Nueve muestras de Fondo/Apoyo/Acento; Fondo, Apoyo y Acento manuales; Mostrar artista, Mostrar disco, Tamaño del disco; insignia con **Elegir imagen…** y **Usar la del audio** | visible solo en la familia Editorial; cambiar la muestra no mueve la composición |
-| **Acciones** | **Ajustar logo…** | el recuadro usa la región de la plantilla activa, también en vertical |
+| **Canción** (abierta) | Artista, Título, Álbum, Sello, Año, Nivel de ficha (`full`/`minimal`/`hidden`) | se guardan por canción, con 400 ms de retardo; el nivel de ficha solo aparece si la plantilla tiene región `ficha`. En Editorial incluye «Mostrar nombre del artista» |
+| **Identidad** (abierta) | Formato (`16:9`/`9:16`), etiqueta de familia con una línea descriptiva, Diseño (14 plantillas agrupadas por familia) | cambiar de formato elige la contraparte; mientras no existan dos configuraciones por canción, puede sobrescribir la elección anterior |
+| **Imagen** (plegada) | Portada: estado, **Elegir imagen…**, **Usar la del audio**, encuadre y zoom; en Editorial: Mostrar disco, Tamaño del disco e insignia | la sección se oculta si la plantilla no tiene región `artwork`; el encuadre es independiente por formato |
+| **Letra** (plegada) | Tipografía, Grosor (`normal`…`black`), Tamaño, Alineación, Interlineado, Líneas visibles, Aire, Espaciado, Color de letra, Resaltado, **Restaurar tipografía de esta familia** | en chicha los controles de composición quedan visibles con una nota; la fuente sí cambia el rótulo. La tipografía se filtra por familia: Lyrics ofrece Sora, Space Grotesk, Manrope y DM Sans; Editorial, Montserrat |
+| **Color y fondo** (plegada) | Chicha: Estilo (`gradient`/`solid`/`neon`/`shadow`), Paleta (7) y Subrayado (`brush`/`thin`/`none`). Lyrics: Estilo (`solid`/`gradient`), Paleta (`cine`/`violeta`/`oceano`), Subrayado (`none`/`thin`) y Fondo degradado (`auto`/presets/`manual`). Editorial: nueve muestras y Fondo/Apoyo/Acento | un solo sistema de color por familia; el botón automático dice «Usar la paleta» o «Usar el acento» |
+| **Salida** (plegada) | fps (30/60) | — |
+| **Avanzado** (plegada) | **Ajustar logo…** (solo con región `wordmark`), **Restablecer esta familia** | el reset de familia cubre tipografía y color; «Restablecer valores…» del topbar sigue siendo el reset global |
 | Nota | explica dónde se guarda el proyecto y que el audio no se toca | — |
+
+Un valor guardado fuera de la lista de su familia se conserva como **(heredado)** con un aviso discreto; el render no cambia y **Restablecer esta familia** lo corrige. Al volver a chicha desde otra familia, estilo, paleta y subrayado se restablecen a los defaults de chicha (regla provisional hasta la Fase 3).
 
 ### Barra inferior de exportación
 
