@@ -29,7 +29,7 @@
 | RF-12 | Entrada de línea: **fundido + desplazamiento ~200 ms**; la anterior sube y se atenúa. Fijo, no parámetro. | 1 | confirmado |
 | RF-13 | **Dos roles tipográficos**: display (título, artista, stickers) y letra (sin degradado ni rotación). Solo la línea activa lleva el tratamiento completo. | 1 | confirmado |
 | RF-14 | Exportar el timing editado de vuelta al archivo o a la app de metadatos, sin pérdida. | 4 | confirmado |
-| RF-44 | **Editor de letra manual:** si el audio no trae tag, pegar o cargar la letra, marcar inicios mientras suena, reproducir/pausar, retroceder, controlar volumen, dividir/unir/organizar líneas, ajustar/deshacer tiempos, cambiar entre letra del tag y manual, y exportar el LRC. Se guarda en el sidecar. | 1 | confirmado |
+| RF-44 | **Editor de letra manual:** si el audio no trae tag, pegar o cargar la letra, que se convierte en líneas por renglón mientras se escribe; marcar inicios mientras suena (la marca avanza a la línea siguiente), reproducir/pausar, retroceder, controlar volumen, dividir/unir/organizar líneas, ajustar/deshacer tiempos, cambiar entre letra del tag y manual, y exportar el LRC. Se guarda en el sidecar. | 1 | confirmado |
 | RF-45 | **Fin por línea:** cada verso puede tener fin manual; si falta, se calcula como el inicio siguiente menos un margen corto. El barrido termina en ese fin y no sigue coloreando durante una pausa instrumental. | 1 | confirmado |
 | RF-46 | **Metadatos en el audio:** guardar LRC estándar y el JSON de tiempos (incluidos fines) en los tags del archivo, con confirmación y copia de respaldo. Si el formato no lo admite, se informa y el sidecar sigue siendo la fuente. | 1 | confirmado |
 

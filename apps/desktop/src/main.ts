@@ -69,7 +69,7 @@ type EditorLine = {
   text: string;
   start_ms: number | null;
   end_ms: number | null;
-  effective_end_ms: number | null;
+  effective_end_ms?: number | null;
   blank: boolean;
 };
 type LyricsState = {
@@ -236,6 +236,11 @@ let lyricsTimer: number | null = null;
 let lyricsSaveChain: Promise<void> = Promise.resolve();
 let lyricsClock: number | null = null;
 let lyricsScrubbing = false;
+/// Texto del panel izquierdo pendiente de convertir en líneas.
+let linesSyncPending = false;
+let linesSyncTimer: number | null = null;
+/// Descarta lecturas viejas cuando el usuario sigue escribiendo.
+let linesSyncToken = 0;
 
 const mmss = (ms: number) => {
   const total = Math.floor(Math.max(0, ms) / 1000);
@@ -633,7 +638,10 @@ el.pick.addEventListener("click", async () => {
     return;
   }
   if (typeof path !== "string") return;
+  await openAudioFile(path);
+});
 
+async function openAudioFile(path: string) {
   stopPlayback();
   el.file.textContent = path.split(/[\\/]/).pop() ?? path;
   el.empty.textContent = "Leyendo…";
@@ -693,7 +701,7 @@ el.pick.addEventListener("click", async () => {
     el.empty.classList.remove("hidden");
     setStatus(`Error: ${e}`, "error");
   }
-});
+}
 
 el.scrub.addEventListener("input", () => {
   const t = Number(el.scrub.value);
@@ -1348,7 +1356,9 @@ function markEndAt(index: number) {
   }
   line.end_ms = at;
   markHistory.push({ index, field: "end" });
-  editorCurrent = index;
+  // El foco pasa a la línea siguiente para seguir marcando sin tocar el ratón.
+  const next = nextTextIndex(index, 1);
+  editorCurrent = next >= 0 ? next : index;
   renderEditorLines();
   void saveLyricsNow();
   setLyricsStatus(`Fin marcado en ${mmssPrecise(at)}.`, "ok");
@@ -1456,7 +1466,7 @@ function autoEndAt(index: number): number | null {
 
 function updateLyricsHint() {
   if (editorLines.length === 0) {
-    el.lyricsHint.textContent = "Pega la letra y prepara las líneas para empezar.";
+    el.lyricsHint.textContent = "Escribe o pega la letra para empezar.";
     return;
   }
   if (editorCurrent < 0) {
@@ -1473,7 +1483,8 @@ function renderEditorLines() {
   if (editorLines.length === 0) {
     const empty = document.createElement("p");
     empty.className = "note";
-    empty.textContent = "Todavía no hay líneas. Pega la letra y usa «Preparar líneas».";
+    empty.textContent =
+      "Todavía no hay líneas. Escribe o pega la letra a la izquierda.";
     el.lyricsLines.appendChild(empty);
     updateLyricsHint();
     updateLyricsAvailability();
@@ -1498,7 +1509,7 @@ function renderEditorLines() {
       const manual = line.end_ms !== null;
       const effective = manual
         ? line.end_ms
-        : autoEndAt(index) ?? line.effective_end_ms;
+        : (autoEndAt(index) ?? line.effective_end_ms ?? null);
       end.className = `end ${manual ? "manual" : "auto"}`;
       end.textContent =
         effective === null ? "Fin —" : `Fin ${mmssPrecise(effective)}`;
@@ -1658,6 +1669,12 @@ function seekEditor(ms: number) {
 }
 
 function applyLyricsState(state: LyricsState, resetText = true) {
+  if (linesSyncTimer !== null) {
+    window.clearTimeout(linesSyncTimer);
+    linesSyncTimer = null;
+  }
+  linesSyncPending = false;
+  linesSyncToken += 1;
   editorLines = state.lines.map((line) => ({ ...line }));
   editorSource = state.source;
   editorHasTag = state.has_tag;
@@ -1679,6 +1696,10 @@ function applyLyricsState(state: LyricsState, resetText = true) {
   updateLyricsAvailability();
 }
 
+function needsLyricsSave(): boolean {
+  return lyricsDirty || linesSyncPending;
+}
+
 function scheduleLyricsSave() {
   if (!project) return;
   lyricsDirty = true;
@@ -1690,9 +1711,12 @@ function scheduleLyricsSave() {
   }, 250);
 }
 
-function saveLyricsNow(): Promise<void> {
+async function saveLyricsNow(): Promise<void> {
+  if (linesSyncPending) await flushLinesSync();
   const current = project;
-  if (!current) return Promise.resolve();
+  if (!current) return;
+  // Si el texto aún no se pudo convertir, no se guardan líneas viejas.
+  if (linesSyncPending) return;
   if (lyricsTimer !== null) {
     window.clearTimeout(lyricsTimer);
     lyricsTimer = null;
@@ -1739,44 +1763,136 @@ function saveLyricsNow(): Promise<void> {
   return task;
 }
 
+type TextSyncResult = { lines: number; timed: number };
+
+/**
+ * Convierte el texto del panel izquierdo en líneas del panel derecho.
+ *
+ * Conserva los tiempos de las líneas cuyo texto no cambió. La versión
+ * automática no reescribe el textarea ni salta de línea: el cursor del usuario
+ * se queda donde está.
+ */
+async function applyTextToLines(opts: {
+  rewriteTextarea: boolean;
+  keepCurrent: boolean;
+}): Promise<TextSyncResult | null> {
+  if (linesSyncTimer !== null) {
+    window.clearTimeout(linesSyncTimer);
+    linesSyncTimer = null;
+  }
+  const text = el.lyricsTextarea.value;
+  const token = ++linesSyncToken;
+  const parsed = await invoke<EditorLine[]>("parse_lyrics_text", { text });
+  // Si el usuario siguió escribiendo mientras se leía, manda el texto nuevo.
+  if (token !== linesSyncToken || el.lyricsTextarea.value !== text) return null;
+
+  const previous = new Map<
+    string,
+    { start: number | null; end: number | null }[]
+  >();
+  for (const line of editorLines) {
+    if (line.blank || line.text.trim() === "") continue;
+    const queue = previous.get(line.text) ?? [];
+    queue.push({ start: line.start_ms, end: line.end_ms });
+    previous.set(line.text, queue);
+  }
+  editorLines = parsed.map((line) => {
+    if (line.blank) return { ...line };
+    const old = previous.get(line.text)?.shift();
+    return {
+      ...line,
+      start_ms: line.start_ms ?? old?.start ?? null,
+      end_ms: line.end_ms ?? old?.end ?? null,
+    };
+  });
+
+  const keepCurrent =
+    opts.keepCurrent &&
+    editorCurrent >= 0 &&
+    editorCurrent < editorLines.length &&
+    !editorLines[editorCurrent].blank;
+  if (!keepCurrent) editorCurrent = firstPendingIndex();
+  markHistory = [];
+  linesSyncPending = false;
+  if (opts.rewriteTextarea) {
+    el.lyricsTextarea.value = plainTextFromLines(editorLines);
+  }
+  renderEditorLines();
+  updateLyricsAvailability();
+
+  const lines = editorLines.filter(
+    (line) => !line.blank && line.text.trim() !== "",
+  ).length;
+  const timed = editorLines.filter(
+    (line) => !line.blank && line.start_ms !== null,
+  ).length;
+  return { lines, timed };
+}
+
+/** Vuelca ya mismo el texto pendiente, sin pasar por el temporizador. */
+async function flushLinesSync() {
+  if (linesSyncTimer !== null) {
+    window.clearTimeout(linesSyncTimer);
+    linesSyncTimer = null;
+  }
+  try {
+    await applyTextToLines({ rewriteTextarea: false, keepCurrent: true });
+  } catch (e) {
+    setLyricsStatus(`No se pudieron leer las líneas: ${e}`, "error");
+  }
+  // Si el texto cambió durante la lectura, queda pendiente: se reintenta.
+  if (linesSyncPending) scheduleLinesSync();
+}
+
+function scheduleLinesSync() {
+  linesSyncPending = true;
+  if (linesSyncTimer !== null) window.clearTimeout(linesSyncTimer);
+  // Un vaciado puede ser el paso previo a pegar otra letra: se espera algo
+  // más para no borrar el panel derecho a mitad del reemplazo.
+  const delay = el.lyricsTextarea.value.trim() === "" ? 900 : 350;
+  linesSyncTimer = window.setTimeout(() => {
+    linesSyncTimer = null;
+    void autoSyncLines();
+  }, delay);
+}
+
+async function autoSyncLines() {
+  if (!project) return;
+  try {
+    const result = await applyTextToLines({
+      rewriteTextarea: false,
+      keepCurrent: true,
+    });
+    if (!result) return;
+    if (result.lines === 0) {
+      // No se guarda solo: el usuario puede estar reemplazando la letra.
+      lyricsDirty = true;
+      el.lyricsEditStatus.textContent = "Cambios sin guardar.";
+      setLyricsStatus(
+        "La letra está vacía. Pulsa «Guardar» para confirmarlo.",
+        "info",
+      );
+      return;
+    }
+    scheduleLyricsSave();
+    setLyricsStatus(
+      `${result.lines} líneas listas; marca el inicio de la primera.`,
+      "ok",
+    );
+  } catch (e) {
+    setLyricsStatus(`No se pudieron leer las líneas: ${e}`, "error");
+  }
+}
+
 async function prepareLyrics() {
   setLyricsStatus("Leyendo líneas…");
   try {
-    const parsed = await invoke<EditorLine[]>("parse_lyrics_text", {
-      text: el.lyricsTextarea.value,
+    const result = await applyTextToLines({
+      rewriteTextarea: true,
+      keepCurrent: false,
     });
-    // Conserva los tiempos de las líneas cuyo texto no cambió.
-    const previous = new Map<
-      string,
-      { start: number | null; end: number | null }[]
-    >();
-    for (const line of editorLines) {
-      if (line.blank || line.text.trim() === "") continue;
-      const queue = previous.get(line.text) ?? [];
-      queue.push({ start: line.start_ms, end: line.end_ms });
-      previous.set(line.text, queue);
-    }
-    editorLines = parsed.map((line) => {
-      if (line.blank) return { ...line };
-      const old = previous.get(line.text)?.shift();
-      return {
-        ...line,
-        start_ms: line.start_ms ?? old?.start ?? null,
-        end_ms: line.end_ms ?? old?.end ?? null,
-      };
-    });
-    editorCurrent = firstPendingIndex();
-    markHistory = [];
-    el.lyricsTextarea.value = plainTextFromLines(editorLines);
-    renderEditorLines();
-    updateLyricsAvailability();
-    const timed = editorLines.filter(
-      (line) => !line.blank && line.start_ms !== null,
-    ).length;
-    setLyricsStatus(
-      `${editorLines.filter((line) => !line.blank && line.text.trim() !== "").length} líneas, ${timed} con tiempo.`,
-      "ok",
-    );
+    if (!result) return;
+    setLyricsStatus(`${result.lines} líneas, ${result.timed} con tiempo.`, "ok");
     await saveLyricsNow();
   } catch (e) {
     setLyricsStatus(`No se pudieron preparar las líneas: ${e}`, "error");
@@ -1822,8 +1938,8 @@ async function openLyricsEditor() {
 
 async function closeLyricsEditor() {
   await lyricsSaveChain;
-  if (lyricsDirty) await saveLyricsNow();
-  if (lyricsDirty) return;
+  if (needsLyricsSave()) await saveLyricsNow();
+  if (needsLyricsSave()) return;
   if (lyricsClock !== null) {
     window.clearInterval(lyricsClock);
     lyricsClock = null;
@@ -1836,6 +1952,12 @@ el.lyricsOpen.addEventListener("click", () => void openLyricsEditor());
 el.lyricsClose.addEventListener("click", () => void closeLyricsEditor());
 el.lyricsSave.addEventListener("click", () => void saveLyricsNow());
 el.lyricsPrepare.addEventListener("click", () => void prepareLyrics());
+// Escribir o pegar en el panel izquierdo crea las líneas del panel derecho,
+// conservando los tiempos de las líneas cuyo texto no cambió.
+el.lyricsTextarea.addEventListener("input", () => {
+  el.lyricsEditStatus.textContent = "Cambios sin guardar.";
+  scheduleLinesSync();
+});
 
 el.lyricsLoad.addEventListener("click", async () => {
   let path: unknown;
@@ -1860,8 +1982,8 @@ el.lyricsLoad.addEventListener("click", async () => {
 
 el.lyricsExport.addEventListener("click", async () => {
   if (!project) return;
-  if (lyricsDirty) await saveLyricsNow();
-  if (lyricsDirty) return;
+  if (needsLyricsSave()) await saveLyricsNow();
+  if (needsLyricsSave()) return;
   const base = (project.meta.title ?? project.title ?? "letra").replace(
     /[\\/:*?"<>|]/g,
     "_",
@@ -1887,8 +2009,8 @@ el.lyricsExport.addEventListener("click", async () => {
 
 el.lyricsToAudio.addEventListener("click", async () => {
   if (!project) return;
-  if (lyricsDirty) await saveLyricsNow();
-  if (lyricsDirty) return;
+  if (needsLyricsSave()) await saveLyricsNow();
+  if (needsLyricsSave()) return;
 
   const confirmed = await confirmDialog(
     "Se escribirán la letra y los tiempos en los metadatos del archivo de audio. " +
@@ -1929,8 +2051,8 @@ el.lyricsToAudio.addEventListener("click", async () => {
 });
 
 async function switchLyricsSource(source: "tag" | "manual") {
-  if (lyricsDirty) await saveLyricsNow();
-  if (lyricsDirty) return;
+  if (needsLyricsSave()) await saveLyricsNow();
+  if (needsLyricsSave()) return;
   try {
     const state = await invoke<LyricsState>("set_lyrics_source", { source });
     applyLyricsState(state);

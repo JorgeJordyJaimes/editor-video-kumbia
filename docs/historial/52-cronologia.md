@@ -201,6 +201,13 @@
 - **Guardar en el audio…** escribe el LRC estándar y un comentario `KUMBIA_EDITOR:` con el JSON de líneas, previa confirmación y copia `.kumbia-bak`. Ida y vuelta verificada en MP3, FLAC y M4A; WAV queda por validar.
 - 114 pruebas de workspace y 17 de app.
 
+## 2026-11-30 — El editor de letra sigue la letra
+
+- El texto del panel izquierdo se convierte en líneas del panel derecho mientras se escribe o pega; no reescribe el textarea ni mueve el cursor.
+- «Marcar inicio» y «Marcar fin» avanzan a la línea siguiente; el fin ya no devuelve la selección a la línea terminada ([D-T34](51-decisiones-tecnicas.md#d-t34)).
+- Se corrige el «Fin NaN:NaN.NaN» de las líneas sin fin calculado.
+- Verificado con WebView2/CDP sobre una copia del audio: tres líneas escritas, dos marcas con avance, cuarta línea añadida y sidecar guardado.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

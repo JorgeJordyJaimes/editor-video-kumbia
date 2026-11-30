@@ -260,11 +260,21 @@
 - **Límites:** el tamaño se acota a la región, el alto de la línea se ajusta a la caja y los bloques siguientes se omiten con aviso si no caben. Subir el tamaño nunca invade la ficha. Las plantillas chicha ignoran `lyric_*` en `manifest_look`: conservan su composición de siempre.
 - **Por qué:** la referencia pide que la foto y el fondo sean una sola pieza, y que el texto sea una decisión editorial, no un valor fijo. Guardar el encuadre por formato evita que un primer plano de Shorts arruine el 16:9.
 
+<a id="d-t34"></a>
+### D-T34 · El editor de letra sigue el ritmo
+
+- **Antes:** había que pulsar «Preparar líneas» para volcar el texto, y después de «Marcar fin» la selección volvía a la línea terminada, así que el usuario tenía que hacer clic en la siguiente para seguir.
+- **Ahora:** el texto del panel izquierdo se convierte en filas solo, con un debounce de 350 ms (900 ms si queda vacío, para no borrar el panel a mitad de un reemplazo) y conservando los tiempos de las líneas cuyo texto no cambió. «Marcar inicio» y «Marcar fin» avanzan a la línea siguiente. Los botones de guardar, exportar y cerrar vacían primero el texto pendiente.
+- **Por qué:** el flujo real es marcar y seguir cantando sin volver al ratón. La conversión automática no debe reescribir el textarea ni mover el cursor: solo se refresca el panel derecho.
+- **Cómo se integra:** `parse_lyrics_text` sigue siendo el único parser; no se duplicó la lectura de LRC. `saveLyricsNow` espera la conversión pendiente para no escribir líneas viejas.
+- **Corrección:** el fin automático ausente se muestra «Fin —»; antes el backend omitía `effective_end_ms` y la lista imprimía `Fin NaN:NaN.NaN`.
+
 ## Verificación de la ronda
 
-- `cargo test --workspace`: **111 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor y encuadre por formato.
-- `cargo test` de la app: **9 pruebas**, incluida la paridad de look/resaltado, la prioridad de la portada elegida, el encuadre por formato y el paso de tipografía/fondo al look.
+- `cargo test --workspace`: **114 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor y encuadre por formato.
+- `cargo test` de la app: **17 pruebas**, incluida la paridad de look/resaltado, la prioridad de la portada elegida, el encuadre por formato y el paso de tipografía/fondo al look.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
+- **Editor de letra:** verificado con WebView2/CDP sobre una copia del audio: tres líneas escritas en el panel izquierdo aparecen solas en el derecho, «Marcar inicio» y «Marcar fin» avanzan, una cuarta línea escrita después también aparece, el textarea no se reescribe y el sidecar queda guardado.
 - **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido, el modo completo y el encuadre de portada; **LYRICS_H_DER y LYRICS_V** exportados a 90/90 fotogramas y 3,000 s; **Lyrics personalizado** (bold, color, alineación izquierda, fondo manual horizontal) exportado a 60/60 fotogramas y 2,000 s.
 
 ## Relacionado

@@ -69,13 +69,13 @@ Se abre con **Letra…** y no bloquea el audio: la canción puede seguir sonando
 
 | Zona | Control | Comportamiento |
 |---|---|---|
-| Texto | área de letra | una línea por verso; la línea en blanco separa estrofas |
-| Texto | **Preparar líneas** | parsea LRC o texto plano y conserva los tiempos de las líneas con el mismo texto |
+| Texto | área de letra | una línea por verso; la línea en blanco separa estrofas. Las líneas se crean solas al escribir o pegar |
+| Texto | **Preparar líneas** | vuelve a leer el texto y conserva los tiempos de las líneas con el mismo texto |
 | Texto | **Cargar .lrc…** / **Exportar .lrc…** | lee o escribe un archivo de letra |
 | Texto | **Usar letra del audio** / **Usar letra manual** | cambia la fuente sin borrar la otra |
 | Tiempos | **▶ / ❚❚**, tiempo, línea de tiempo y volumen | reproduce, pausa, salta a cualquier segundo y ajusta el volumen sin salir del editor |
 | Tiempos | **Marcar inicio** | asigna el segundo actual al inicio de la línea seleccionada y avanza |
-| Tiempos | **Marcar fin** | asigna el fin de la línea que se está cantando; si no se marca, se calcula solo |
+| Tiempos | **Marcar fin** | asigna el fin de la línea que se está cantando y avanza a la siguiente; si no se marca, se calcula solo |
 | Tiempos | **Deshacer** | quita la última marca de inicio o fin |
 | Lista | `Inicio` / `Fin` | muestra ambos tiempos; el fin automático va en cursiva y el manual en teal |
 | Lista | ▶ / −50 / +50 / **Fin** / **Auto** | ir al inicio, ajustar 50 ms, marcar fin o volver al fin automático |

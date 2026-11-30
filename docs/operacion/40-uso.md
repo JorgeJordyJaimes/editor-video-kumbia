@@ -57,9 +57,9 @@ Detalles que no están en el flujo principal:
 
 1. Abrir la canción: la app avisa que el archivo no tiene letra.
 2. Pulsar **Letra…** en la barra superior.
-3. Pegar la letra (una línea por verso, línea en blanco entre estrofas) o cargar un `.lrc`.
-4. Pulsar **Preparar líneas**. Se crea una fila por verso, sin tiempos.
-5. Pulsar **▶** y, cuando empiece cada verso, **Marcar inicio**. La marca usa el segundo actual y avanza sola. Si el verso termina antes de una pausa instrumental, pulsa **Marcar fin** en ese momento; si no, el fin se calcula con el inicio siguiente.
+3. Pegar la letra (una línea por verso, línea en blanco entre estrofas) o cargar un `.lrc`. Las filas del panel derecho se crean **solas** mientras escribes o pegas, leyendo renglón por renglón.
+4. **Preparar líneas** ya no hace falta para empezar: vuelve a leer el texto y conserva los tiempos de las líneas con el mismo texto.
+5. Pulsar **▶** y, cuando empiece cada verso, **Marcar inicio**. La marca usa el segundo actual y **avanza a la línea siguiente**. Si el verso termina antes de una pausa instrumental, pulsa **Marcar fin** en ese momento; el foco también pasa a la línea siguiente. Si no marcas el fin, se calcula con el inicio siguiente.
 6. Corregir lo que haga falta: **Deshacer**, **−50 / +50 ms**, clic en una fila para volver a marcarla, **÷** para dividir, **∪** para unir, borrar o añadir líneas. La línea de tiempo y el volumen están dentro del editor.
 7. **Guardar** (también se autoguarda con cada marca). **Guardar en el audio…** escribe LRC y fines en los tags, con confirmación y respaldo. Exportar se habilita cuando hay al menos una línea con tiempo.
 
