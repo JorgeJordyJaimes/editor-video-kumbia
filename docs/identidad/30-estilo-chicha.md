@@ -69,7 +69,7 @@ E2 ya valida la regla: las líneas de arriba y abajo están en gris liso, sin ef
 | Álbum / sello / año | Montserrat SemiBold 600 / Medium 500 |
 | Tiempos y controles | Montserrat Medium 500 |
 
-El control **Grosor** permite Medium, SemiBold, Bold, ExtraBold y Black; el **Espaciado entre caracteres** ajusta el tracking de la letra. La jerarquía no se aplana: los metadatos siguen por debajo de la letra.
+El control **Grosor** permite Medium, SemiBold, Bold, ExtraBold y Black. La jerarquía no se aplana: los metadatos siguen por debajo de la letra.
 
 ### Jerarquía de la familia Cinematic Lyrics
 
@@ -81,7 +81,7 @@ El control **Grosor** permite Medium, SemiBold, Bold, ExtraBold y Black; el **Es
 | Sello / año | Manrope | Medium 500 |
 | Tiempos y controles | DM Sans | Medium 500 |
 
-La letra sigue siendo la protagonista; el título y los metadatos usan familias distintas para que la jerarquía se lea sin competir con la foto. El usuario cambia la familia de la letra, el peso, el tamaño, el color, el interlineado, el espaciado y la alineación; los roles de título y metadatos se mantienen.
+La letra sigue siendo la protagonista; el título y los metadatos usan familias distintas para que la jerarquía se lea sin competir con la foto. El usuario cambia la familia de la letra, el peso, el tamaño, el color y la alineación; los roles de título y metadatos se mantienen.
 
 Las fuentes del sistema son una grieta del determinismo: ver [05 §7](../producto/05-deuda-tecnica.md). La tipografía no es un adorno: es la mitad del look.
 
@@ -126,7 +126,7 @@ El eje de layout no cambia el estilo; el de fondo y foto no cambian la estructur
 
 ## Lo que el usuario puede mover sin romper la identidad
 
-- **Letra:** tipografía, tamaño (0.6–1.6), grosor, color, alineación, interlineado, bloques visibles (1–3) y aire. La región manda: el motor acota el tamaño y omite el bloque que no cabe.
+- **Letra:** tipografía, tamaño (0.6–1.6), grosor, color, alineación y bloques visibles (1–3). La región manda: el motor acota el tamaño y omite el bloque que no cabe.
 - **Fondo cinematográfico:** en las plantillas Lyrics, dos acentos extraídos de la foto; en modo manual, dos colores, dirección e intensidad. La identidad es el degradado oscuro, no un color concreto.
 - **Encuadre:** punto focal y zoom de la foto, guardados por formato (16:9 y 9:16 no se pisan).
 

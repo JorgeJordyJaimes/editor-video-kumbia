@@ -21,10 +21,7 @@ type TypeProfile = {
   size: number;
   color: string;
   align: string;
-  line_height: number;
   lines: number;
-  gap: number;
-  tracking: number;
 };
 
 type FamilyTypeProfiles = {
@@ -108,6 +105,13 @@ type Params = {
   clip_to: number | null;
 };
 
+type FormatSnapshot = {
+  params: Params;
+  fps: number;
+};
+
+type FormatProfiles = Record<string, FormatSnapshot>;
+
 type TemplateOption = {
   id: string;
   name: string;
@@ -175,6 +179,7 @@ type ResetResult = {
   meta: Meta;
   params: Params;
   fps: number;
+  format_profiles: FormatProfiles;
   has_cover: boolean;
   has_badge: boolean;
   wordmark: RegionBox;
@@ -197,6 +202,7 @@ type ProjectView = {
   meta: Meta;
   params: Params;
   fps: number;
+  format_profiles: FormatProfiles;
   audio_bpm: number | null;
   lyrics_source: "tag" | "manual";
   has_tag_lyrics: boolean;
@@ -295,10 +301,7 @@ const el = {
   pLyricColor: $<HTMLInputElement>("p-lyric-color"),
   lyricColorAuto: $<HTMLButtonElement>("lyric-color-auto"),
   pLyricAlign: $<HTMLSelectElement>("p-lyric-align"),
-  pLyricLineHeight: $<HTMLInputElement>("p-lyric-line-height"),
   pLyricLines: $<HTMLSelectElement>("p-lyric-lines"),
-  pLyricGap: $<HTMLInputElement>("p-lyric-gap"),
-  pLyricTracking: $<HTMLInputElement>("p-lyric-tracking"),
   pUnderline: $<HTMLSelectElement>("p-underline"),
   lyricColorControls: $<HTMLElement>("lyric-color-controls"),
   styleLegacy: $<HTMLParagraphElement>("style-legacy"),
@@ -549,10 +552,7 @@ function defaultTypeProfile(template: TemplateOption | undefined): TypeProfile {
     size: template?.default_lyric_size ?? 1,
     color: template?.default_lyric_color ?? "auto",
     align: template?.default_lyric_align ?? "center",
-    line_height: template?.default_lyric_line_height ?? 1,
     lines: template?.default_lyric_lines ?? 3,
-    gap: template?.default_lyric_gap ?? 1,
-    tracking: template?.default_lyric_tracking ?? -1,
   };
 }
 
@@ -563,10 +563,7 @@ function readTypeProfile(): TypeProfile {
     size: Number(el.pLyricSize.value),
     color: el.pLyricColor.dataset.auto === "0" ? el.pLyricColor.value : "auto",
     align: el.pLyricAlign.value,
-    line_height: Number(el.pLyricLineHeight.value),
     lines: Number(el.pLyricLines.value),
-    gap: Number(el.pLyricGap.value),
-    tracking: Number(el.pLyricTracking.value),
   };
 }
 
@@ -578,10 +575,7 @@ function applyTypeProfile(profile: TypeProfile) {
   el.pLyricSize.value = String(profile.size);
   setLyricColor(profile.color);
   el.pLyricAlign.value = profile.align;
-  el.pLyricLineHeight.value = String(profile.line_height);
   el.pLyricLines.value = String(profile.lines);
-  el.pLyricGap.value = String(profile.gap);
-  el.pLyricTracking.value = String(profile.tracking);
 }
 
 /** Guarda en memoria el perfil de la familia activa antes de cambiar de plantilla. */
@@ -602,9 +596,6 @@ const RANGE_IDS = [
   "p-meta-label",
   "p-meta-year",
   "p-lyric-size",
-  "p-lyric-line-height",
-  "p-lyric-gap",
-  "p-lyric-tracking",
   "p-backdrop-intensity",
 ] as const;
 
@@ -660,12 +651,6 @@ function rangeDefault(input: HTMLInputElement): number {
   switch (input.id) {
     case "p-lyric-size":
       return profile.size;
-    case "p-lyric-line-height":
-      return profile.line_height;
-    case "p-lyric-gap":
-      return profile.gap;
-    case "p-lyric-tracking":
-      return profile.tracking;
     default:
       return Number(input.defaultValue) || 0;
   }
@@ -980,8 +965,9 @@ function syncFormatUi() {
   const other = format === "vertical" ? "16:9" : "9:16";
   const otherVersion = format === "vertical" ? "horizontal" : "vertical";
   el.formatNote.textContent =
-    `Al cambiar a ${other} se usa la versión ${otherVersion}. Mientras no existan ` +
-    "dos configuraciones por canción, el cambio puede sobrescribir la elección anterior.";
+    `Al cambiar a ${other} se usa la versión ${otherVersion} y se conserva la ` +
+    "composición propia de cada formato. La canción, la letra y las imágenes " +
+    "elegidas se comparten.";
 
   // Canción: nivel de ficha y nombre del artista viven junto a los metadatos.
   el.fichaField.classList.toggle("hidden", !active?.has_ficha);
@@ -1048,10 +1034,7 @@ function syncFormatUi() {
   el.pLyricColor.disabled = !lyricFamily;
   el.lyricColorAuto.disabled = !lyricFamily || el.pLyricColor.dataset.auto !== "0";
   el.pLyricAlign.disabled = !lyricFamily;
-  el.pLyricLineHeight.disabled = !lyricFamily;
   el.pLyricLines.disabled = !lyricFamily;
-  el.pLyricGap.disabled = !lyricFamily;
-  el.pLyricTracking.disabled = !lyricFamily;
   el.resetFamilyType.classList.toggle("hidden", !lyricFamily);
 
   syncEditorialUi(false);
@@ -1133,15 +1116,18 @@ async function saveNow(): Promise<boolean> {
   const params: Params = currentParams();
   const meta = readMeta();
   const fps = Number(el.pFps.value);
+  const formatProfiles = captureFormatProfiles(params, fps);
   try {
     const result = await invoke<ApplyResult>("apply_params", {
       params,
       meta,
       fps,
+      formatProfiles,
     });
     project.params = params;
     project.meta = meta;
     project.fps = fps;
+    project.format_profiles = formatProfiles;
     project.wordmark = result.wordmark;
     if (adjustingLogo) placeHandle();
     await requestFrame(Number(el.scrub.value), true);
@@ -1207,10 +1193,7 @@ function fillParams(params: Params, fps: number) {
       size: params.lyric_size,
       color: params.lyric_color,
       align: params.lyric_align,
-      line_height: params.lyric_line_height,
       lines: params.lyric_lines,
-      gap: params.lyric_gap,
-      tracking: params.lyric_tracking,
     };
   familyProfiles[activeFamily] = profile;
   applyTypeProfile(profile);
@@ -1345,36 +1328,6 @@ function syncEndScreenUi() {
   ];
   for (const control of controls) control.disabled = !enabled;
   el.pEndTiktokDuration.disabled = !vertical || !el.pEndTiktok.checked;
-}
-
-/** Guarda los tamaños del formato saliente y carga los del entrante. */
-function switchMetaScalesForFormat(nextFormat: string) {
-  if (!project) return;
-  const previousFormat = project.params.format;
-  const current = readMetaScales();
-  if (previousFormat === "vertical") {
-    project.params.editorial_meta_v_album = current[0];
-    project.params.editorial_meta_v_label = current[1];
-    project.params.editorial_meta_v_year = current[2];
-  } else {
-    project.params.editorial_meta_h_album = current[0];
-    project.params.editorial_meta_h_label = current[1];
-    project.params.editorial_meta_h_year = current[2];
-  }
-  project.params.format = nextFormat;
-  writeMetaScales(
-    nextFormat === "vertical"
-      ? [
-          project.params.editorial_meta_v_album,
-          project.params.editorial_meta_v_label,
-          project.params.editorial_meta_v_year,
-        ]
-      : [
-          project.params.editorial_meta_h_album,
-          project.params.editorial_meta_h_label,
-          project.params.editorial_meta_h_year,
-        ],
-  );
 }
 
 function renderEditorialPalettes() {
@@ -1660,7 +1613,6 @@ el.scrub.addEventListener("input", () => {
   el.mLabel,
   el.pFicha,
   el.pFps,
-  el.pFormat,
   el.pFont,
   el.pStyle,
   el.pPalette,
@@ -1692,9 +1644,6 @@ el.pLyricWeight.addEventListener("change", () => scheduleSave(80));
   el.pMetaLabel,
   el.pMetaYear,
   el.pLyricSize,
-  el.pLyricLineHeight,
-  el.pLyricGap,
-  el.pLyricTracking,
 ].forEach((input) =>
   input.addEventListener("input", () => {
     syncRangeReadouts();
@@ -1915,11 +1864,46 @@ el.resetLogo.addEventListener("click", async () => {
   syncLogoUi();
 });
 
-// Al cambiar de formato, los deslizadores muestran el encuadre de ese formato.
+// Al cambiar de formato se guarda la composición del saliente y se carga la del
+// entrante. La canción, la letra, los metadatos y los archivos elegidos siguen
+// siendo los mismos; tamaños, colores, posición, cierre y recorte no se copian.
 el.pFormat.addEventListener("change", () => {
-  switchMetaScalesForFormat(el.pFormat.value);
-  syncFormatUi();
-  syncArtworkUi(true);
+  if (!project) {
+    syncFormatUi();
+    return;
+  }
+  const nextFormat = el.pFormat.value;
+  const previousFormat = project.params.format;
+  if (nextFormat === previousFormat) return;
+
+  const outgoing = currentParams({
+    format: previousFormat,
+    template: el.pTemplate.value || null,
+  });
+  const profiles: FormatProfiles = { ...project.format_profiles };
+  profiles[previousFormat] = {
+    params: outgoing,
+    fps: Number(el.pFps.value),
+  };
+  const target = profiles[nextFormat];
+  if (!target) {
+    el.pFormat.value = previousFormat;
+    setStatus("No se encontró la configuración de ese formato.", "error");
+    return;
+  }
+  for (const snapshot of Object.values(profiles)) {
+    syncSharedParams(snapshot.params, outgoing);
+  }
+
+  project.format_profiles = profiles;
+  project.params = { ...target.params };
+  project.fps = target.fps;
+  fillParams(target.params, target.fps);
+  if (saving !== null) {
+    window.clearTimeout(saving);
+    saving = null;
+  }
+  void saveNow();
 });
 
 el.pTemplate.addEventListener("change", () => {
@@ -2556,11 +2540,14 @@ const logoHandle = document.getElementById("logo-handle") as HTMLDivElement | nu
 let adjustingLogo = false;
 let drag: { x: number; y: number; left: number; top: number } | null = null;
 
-function currentParams(): Params {
+function currentParams(override?: { format?: string; template?: string | null }): Params {
   // Debe llevar TODOS los campos de Params: el backend rellena los que falten
   // con sus valores por defecto y los persiste en el sidecar. Enviarlo
   // parcial hacía que mover el logo restableciera estilo, paleta y subrayado.
-  const vertical = el.pFormat.value === "vertical";
+  const format = override?.format ?? el.pFormat.value;
+  const template = override ? (override.template ?? null) : el.pTemplate.value || null;
+  const vertical = format === "vertical";
+  const templateForDefaults = templates.find((t) => t.id === el.pTemplate.value);
   const fx = Number(el.pArtworkX.value);
   const fy = Number(el.pArtworkY.value);
   const fz = Number(el.pArtworkZoom.value);
@@ -2572,8 +2559,8 @@ function currentParams(): Params {
   captureActiveTypeProfile();
   return {
     ficha: el.pFicha.value,
-    format: el.pFormat.value,
-    template: el.pTemplate.value || null,
+    format,
+    template,
     font: el.pFont.value,
     lyric_style: el.pStyle.value,
     palette: el.pPalette.value,
@@ -2586,10 +2573,10 @@ function currentParams(): Params {
     lyric_weight: el.pLyricWeight.value,
     lyric_color: lyricColorAuto ? "auto" : el.pLyricColor.value,
     lyric_align: el.pLyricAlign.value,
-    lyric_line_height: Number(el.pLyricLineHeight.value),
+    lyric_line_height: templateForDefaults?.default_lyric_line_height ?? 1,
     lyric_lines: Number(el.pLyricLines.value),
-    lyric_gap: Number(el.pLyricGap.value),
-    lyric_tracking: Number(el.pLyricTracking.value),
+    lyric_gap: templateForDefaults?.default_lyric_gap ?? 1,
+    lyric_tracking: templateForDefaults?.default_lyric_tracking ?? -1,
     badge_path: stored?.badge_path ?? null,
     editorial_logo_path: stored?.editorial_logo_path ?? null,
     editorial_show_logo: el.pEditorialLogo.checked,
@@ -2657,6 +2644,30 @@ function currentParams(): Params {
     clip_from: Number(el.from.value),
     clip_to: Number(el.to.value),
   };
+}
+
+function syncSharedParams(target: Params, source: Params) {
+  target.artwork_path = source.artwork_path;
+  target.artwork_none = source.artwork_none;
+  target.badge_path = source.badge_path;
+  target.editorial_logo_path = source.editorial_logo_path;
+  target.font = source.font;
+  target.lyric_weight = source.lyric_weight;
+  target.lyric_size = source.lyric_size;
+  target.lyric_color = source.lyric_color;
+  target.lyric_align = source.lyric_align;
+  target.lyric_lines = source.lyric_lines;
+  target.family_profiles = { ...source.family_profiles };
+}
+
+/** Guarda la composición visible y sincroniza lo que pertenece a la canción. */
+function captureFormatProfiles(params: Params, fps: number): FormatProfiles {
+  const profiles: FormatProfiles = { ...(project?.format_profiles ?? {}) };
+  profiles[params.format] = { params: { ...params }, fps };
+  for (const snapshot of Object.values(profiles)) {
+    syncSharedParams(snapshot.params, params);
+  }
+  return profiles;
 }
 
 /** Coloca el recuadro arrastrable encima del logo, en píxeles de pantalla. */
@@ -2737,11 +2748,18 @@ logoHandle?.addEventListener("pointerup", async (event) => {
 
   try {
     await invoke("set_wordmark", { template: el.pTemplate.value, x, y });
+    const params = currentParams();
+    const fps = Number(el.pFps.value);
+    const formatProfiles = captureFormatProfiles(params, fps);
     const result = await invoke<ApplyResult>("apply_params", {
-      params: currentParams(),
+      params,
       meta: readMeta(),
-      fps: Number(el.pFps.value),
+      fps,
+      formatProfiles,
     });
+    project.params = params;
+    project.fps = fps;
+    project.format_profiles = formatProfiles;
     project.wordmark = result.wordmark;
     await requestFrame(Number(el.scrub.value));
     placeHandle();
@@ -3665,6 +3683,7 @@ el.reset.addEventListener("click", async () => {
     project.meta = result.meta;
     project.params = result.params;
     project.fps = result.fps;
+    project.format_profiles = result.format_profiles;
     project.wordmark = result.wordmark;
     project.has_cover = result.has_cover;
     project.has_audio_cover = result.has_cover;

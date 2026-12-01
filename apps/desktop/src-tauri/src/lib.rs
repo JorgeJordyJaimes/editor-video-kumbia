@@ -7,6 +7,7 @@
 //! La regla sigue siendo la misma: la UI **no implementa reglas**. Pide, muestra
 //! y espera; todo lo que se ve viene calculado desde los crates.
 
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -90,6 +91,8 @@ struct Session {
     badge: Option<Vec<u8>>,
     /// Logotipo superior editorial: propio u oficial.
     logo: Vec<u8>,
+    /// Composición y salida de cada formato.
+    format_profiles: FormatProfiles,
     /// Letra original del tag, si existe.
     tag_lrc: Option<String>,
     /// Líneas del tag con fines manuales, si el archivo las trae.
@@ -117,10 +120,7 @@ struct TypeProfile {
     size: f32,
     color: String,
     align: String,
-    line_height: f32,
     lines: u32,
-    gap: f32,
-    tracking: f32,
 }
 
 /// Perfiles por familia. `None` = esa familia todavía no tiene preferencias.
@@ -324,6 +324,25 @@ struct Params {
     clip_to: Option<f32>,
 }
 
+/// Ajustes de composición y salida de un formato.
+///
+/// Horizontal y vertical guardan su propia copia: cambiar de formato no arrastra
+/// tamaños, posición de letra, colores, cierre ni recorte. La canción, la letra,
+/// los metadatos, la tipografía y los archivos de imagen/logo son compartidos.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct FormatSnapshot {
+    #[serde(default)]
+    params: Params,
+    #[serde(default = "default_fps")]
+    fps: u32,
+}
+
+type FormatProfiles = BTreeMap<String, FormatSnapshot>;
+
+fn default_fps() -> u32 {
+    30
+}
+
 fn default_format() -> String {
     "landscape".into()
 }
@@ -521,6 +540,9 @@ struct ProjectFile {
     meta: Meta,
     params: Params,
     fps: u32,
+    /// Composición y salida independientes por formato.
+    #[serde(default)]
+    format_profiles: FormatProfiles,
     /// LRC escrito o corregido en la app. El audio y sus tags no se tocan.
     #[serde(default)]
     manual_lyrics: Option<String>,
@@ -580,6 +602,8 @@ struct ProjectView {
     meta: Meta,
     params: Params,
     fps: u32,
+    /// Composición y salida de cada formato.
+    format_profiles: FormatProfiles,
     audio_bpm: Option<u32>,
     /// Fuente de la letra activa: `tag` o `manual`.
     lyrics_source: String,
@@ -640,6 +664,8 @@ struct ResetResult {
     meta: Meta,
     params: Params,
     fps: u32,
+    /// Instantáneas de composición y salida por formato.
+    format_profiles: FormatProfiles,
     /// Si tras el reinicio hay una portada disponible (la del audio).
     has_cover: bool,
     has_badge: bool,
@@ -685,6 +711,7 @@ fn load_project(audio: &str, info: &AudioInfo) -> (ProjectFile, Option<String>) 
         meta: info.meta(),
         params: Params::default(),
         fps: 30,
+        format_profiles: FormatProfiles::new(),
         manual_lyrics: None,
         manual_lines: None,
         lyrics_source: LyricsSource::Tag,
@@ -1738,12 +1765,118 @@ fn default_params_for(template: &Template, format: &str) -> Params {
     params
 }
 
+fn template_default_f32(template: &Template, key: &str, fallback: f32) -> f32 {
+    template
+        .param_default(key)
+        .and_then(serde_json::Value::as_f64)
+        .map(|value| value as f32)
+        .unwrap_or(fallback)
+}
+
+/// Los tres controles retirados de Letra vuelven al valor del manifiesto.
+fn reset_removed_lyric_params(params: &mut Params, template: &Template) {
+    params.lyric_line_height = template_default_f32(template, "lyric_line_height", 1.0);
+    params.lyric_gap = template_default_f32(template, "lyric_gap", 1.0);
+    params.lyric_tracking = template_default_f32(template, "lyric_tracking", -1.0);
+}
+
+/// Copia lo que pertenece a la canción y a la identidad, no a la composición.
+fn share_params(target: &mut Params, source: &Params) {
+    target.artwork_path = source.artwork_path.clone();
+    target.artwork_none = source.artwork_none;
+    target.badge_path = source.badge_path.clone();
+    target.editorial_logo_path = source.editorial_logo_path.clone();
+    target.font = source.font.clone();
+    target.lyric_weight = source.lyric_weight.clone();
+    target.lyric_size = source.lyric_size;
+    target.lyric_color = source.lyric_color.clone();
+    target.lyric_align = source.lyric_align.clone();
+    target.lyric_lines = source.lyric_lines;
+    target.lyric_line_height = source.lyric_line_height;
+    target.lyric_gap = source.lyric_gap;
+    target.lyric_tracking = source.lyric_tracking;
+    target.family_profiles = source.family_profiles.clone();
+}
+
+fn counterpart_format(format: &str) -> &'static str {
+    if format == "vertical" {
+        "landscape"
+    } else {
+        "vertical"
+    }
+}
+
+fn counterpart_template_id(params: &Params) -> String {
+    let id = resolve_template_id(params);
+    kumbia_render::template_catalog()
+        .iter()
+        .find(|template| template.id == id)
+        .map(|template| template.counterpart.clone())
+        .unwrap_or_else(|| {
+            if params.format == "vertical" {
+                "T1".to_string()
+            } else {
+                "T3".to_string()
+            }
+        })
+}
+
+/// Garantiza una instantánea por formato y mantiene sincronizados los datos
+/// compartidos. La instantánea del formato activo sale de `params`.
+fn ensure_format_profiles(
+    params: &Params,
+    fps: u32,
+    mut profiles: FormatProfiles,
+) -> FormatProfiles {
+    let current = params.format.clone();
+    let other = counterpart_format(&current).to_string();
+
+    for (format, snapshot) in profiles.iter_mut() {
+        snapshot.params.format = format.clone();
+        if let Ok(template) =
+            kumbia_render::embedded_template(resolve_template_id(&snapshot.params))
+        {
+            reset_removed_lyric_params(&mut snapshot.params, &template);
+        }
+        share_params(&mut snapshot.params, params);
+    }
+
+    let mut current_params = params.clone();
+    if let Ok(template) = kumbia_render::embedded_template(resolve_template_id(params)) {
+        reset_removed_lyric_params(&mut current_params, &template);
+    }
+    profiles.insert(
+        current,
+        FormatSnapshot {
+            params: current_params,
+            fps,
+        },
+    );
+
+    if let std::collections::btree_map::Entry::Vacant(entry) = profiles.entry(other) {
+        let counterpart = counterpart_template_id(params);
+        if let Ok(template) = kumbia_render::embedded_template(&counterpart) {
+            let mut other_params = default_params_for(&template, entry.key());
+            share_params(&mut other_params, params);
+            reset_removed_lyric_params(&mut other_params, &template);
+            entry.insert(FormatSnapshot {
+                params: other_params,
+                fps: default_fps(),
+            });
+        }
+    }
+
+    profiles
+}
+
 /// Escribe el sidecar del proyecto de forma atómica.
+#[allow(clippy::too_many_arguments)]
 fn write_project(
     audio: &str,
     meta: &Meta,
     params: &Params,
     fps: u32,
+    format_profiles: &FormatProfiles,
     manual_lyrics: Option<&str>,
     manual_lines: Option<&[EditorLine]>,
     lyrics_source: LyricsSource,
@@ -1753,6 +1886,7 @@ fn write_project(
         meta: meta.clone(),
         params: params.clone(),
         fps,
+        format_profiles: format_profiles.clone(),
         manual_lyrics: manual_lyrics.map(str::to_string),
         manual_lines: manual_lines.map(<[EditorLine]>::to_vec),
         lyrics_source,
@@ -1911,6 +2045,10 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             });
         }
 
+        reset_removed_lyric_params(&mut saved.params, &template);
+        let format_profiles =
+            ensure_format_profiles(&saved.params, saved.fps, saved.format_profiles.clone());
+
         let marks_ms = doc
             .stanzas
             .iter()
@@ -1955,6 +2093,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             meta: saved.meta.clone(),
             params: saved.params.clone(),
             fps: saved.fps,
+            format_profiles: format_profiles.clone(),
             audio_bpm: info.bpm,
             lyrics_source: lyrics_source.as_str().to_string(),
             has_tag_lyrics: tag_lines.as_ref().is_some_and(|l| has_lines(l)),
@@ -1993,6 +2132,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             artwork,
             badge,
             logo,
+            format_profiles,
             tag_lrc,
             tag_lines,
             manual_lrc,
@@ -2174,6 +2314,7 @@ async fn apply_manual_lyrics(
             &session.meta,
             &session.params,
             session.fps,
+            &session.format_profiles,
             session.manual_lrc.as_deref(),
             session.manual_lines.as_deref(),
             session.lyrics_source,
@@ -2217,6 +2358,7 @@ async fn set_lyrics_source(
             &session.meta,
             &session.params,
             session.fps,
+            &session.format_profiles,
             session.manual_lrc.as_deref(),
             session.manual_lines.as_deref(),
             session.lyrics_source,
@@ -2292,6 +2434,7 @@ async fn write_audio_tags(state: State<'_, AppState>) -> Result<TagSaveResult, S
             &session.meta,
             &session.params,
             session.fps,
+            &session.format_profiles,
             session.manual_lrc.as_deref(),
             session.manual_lines.as_deref(),
             session.lyrics_source,
@@ -2312,6 +2455,7 @@ async fn apply_params(
     params: Params,
     meta: Meta,
     fps: u32,
+    format_profiles: FormatProfiles,
     state: State<'_, AppState>,
 ) -> Result<ApplyResult, String> {
     let session_lock = Arc::clone(&state.session);
@@ -2325,6 +2469,7 @@ async fn apply_params(
         params.artwork_zoom = params.artwork_zoom.clamp(1.0, 3.0);
 
         session.template = parse_template(&params)?;
+        reset_removed_lyric_params(&mut params, &session.template);
 
         // La portada activa puede ser la elegida a mano o la del audio. Se
         // resuelve antes de reconstruir el compositor y se guarda en la sesión
@@ -2371,15 +2516,18 @@ async fn apply_params(
         // El fps llega por IPC y del sidecar: sin cota, un valor disparado
         // haría un render de billones de fotogramas.
         let fps = fps.clamp(1, 240);
+        let format_profiles = ensure_format_profiles(&params, fps, format_profiles);
         session.params = params.clone();
         session.meta = meta.clone();
         session.fps = fps;
+        session.format_profiles = format_profiles.clone();
 
         write_project(
             &session.audio,
             &meta,
             &params,
             fps,
+            &format_profiles,
             session.manual_lrc.as_deref(),
             session.manual_lines.as_deref(),
             session.lyrics_source,
@@ -2449,6 +2597,7 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
         let (badge, badge_warning) = resolve_artwork(None, session.info.artwork.as_deref());
         let (logo, logo_warning) = resolve_editorial_logo(None);
         let template = parse_template(&params)?;
+        let format_profiles = ensure_format_profiles(&params, 30, FormatProfiles::new());
 
         session.template = template;
         session.artwork = artwork;
@@ -2457,6 +2606,7 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
         session.params = params.clone();
         session.meta = meta.clone();
         session.fps = 30;
+        session.format_profiles = format_profiles.clone();
         session.preview = build_preview(
             &session.doc,
             &session.template,
@@ -2474,6 +2624,7 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
             &meta,
             &params,
             30,
+            &format_profiles,
             session.manual_lrc.as_deref(),
             session.manual_lines.as_deref(),
             session.lyrics_source,
@@ -2483,6 +2634,7 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
             meta,
             params,
             fps: 30,
+            format_profiles,
             has_cover: session.artwork.is_some(),
             has_badge: session.badge.is_some(),
             wordmark: wordmark_box(&session.template),
@@ -2773,10 +2925,7 @@ mod tests {
             size: 1.2,
             color: "auto".into(),
             align: "left".into(),
-            line_height: 1.1,
             lines: 2,
-            gap: 1.4,
-            tracking: -0.5,
         });
         params.family_profiles.editorial = Some(TypeProfile {
             font: "montserrat".into(),
@@ -2784,15 +2933,118 @@ mod tests {
             size: 1.15,
             color: "#FFC61A".into(),
             align: "left".into(),
-            line_height: 1.0,
             lines: 1,
-            gap: 1.0,
-            tracking: -2.0,
         });
 
         let raw = serde_json::to_string(&params).expect("debe serializar");
         let back: Params = serde_json::from_str(&raw).expect("debe deserializar");
         assert_eq!(back.family_profiles, params.family_profiles);
+    }
+
+    #[test]
+    fn la_composicion_se_guarda_por_formato_y_comparte_la_imagen() {
+        let params = Params {
+            format: "landscape".into(),
+            template: Some("EDITORIAL_H".into()),
+            editorial_lyric_offset: 0.12,
+            artwork_path: Some("portada.png".into()),
+            lyric_tracking: 3.0,
+            ..Params::default()
+        };
+
+        let profiles = ensure_format_profiles(&params, 60, FormatProfiles::new());
+        let horizontal = profiles.get("landscape").expect("falta horizontal");
+        let vertical = profiles.get("vertical").expect("falta vertical");
+
+        assert_eq!(horizontal.params.template.as_deref(), Some("EDITORIAL_H"));
+        assert_eq!(vertical.params.template.as_deref(), Some("EDITORIAL_V"));
+        assert_eq!(horizontal.params.editorial_lyric_offset, 0.12);
+        assert_eq!(
+            vertical.params.editorial_lyric_offset,
+            default_lyric_offset()
+        );
+        assert_eq!(vertical.params.artwork_path.as_deref(), Some("portada.png"));
+        assert_eq!(horizontal.params.lyric_tracking, -2.0);
+        assert_eq!(vertical.params.lyric_tracking, -2.0);
+        assert_eq!(horizontal.fps, 60);
+        assert_eq!(vertical.fps, 30);
+    }
+
+    #[test]
+    fn cambiar_de_formato_conserva_la_composicion_de_cada_uno() {
+        let horizontal = Params {
+            format: "landscape".into(),
+            template: Some("EDITORIAL_H".into()),
+            editorial_lyric_offset: 0.12,
+            artwork_path: Some("portada.png".into()),
+            ..Params::default()
+        };
+
+        let mut profiles = ensure_format_profiles(&horizontal, 60, FormatProfiles::new());
+
+        // El usuario ajusta la vertical y vuelve a guardar.
+        let mut vertical = profiles
+            .get("vertical")
+            .expect("falta vertical")
+            .params
+            .clone();
+        vertical.editorial_lyric_offset = 0.04;
+        profiles = ensure_format_profiles(&vertical, 30, profiles);
+
+        let horizontal_back = profiles.get("landscape").expect("falta horizontal");
+        let vertical_back = profiles.get("vertical").expect("falta vertical");
+        assert_eq!(horizontal_back.params.editorial_lyric_offset, 0.12);
+        assert_eq!(vertical_back.params.editorial_lyric_offset, 0.04);
+        assert_eq!(
+            vertical_back.params.artwork_path.as_deref(),
+            Some("portada.png")
+        );
+        assert_eq!(
+            horizontal_back.params.template.as_deref(),
+            Some("EDITORIAL_H")
+        );
+        assert_eq!(
+            vertical_back.params.template.as_deref(),
+            Some("EDITORIAL_V")
+        );
+    }
+
+    #[test]
+    fn los_perfiles_por_formato_van_y_vuelven_en_el_sidecar() {
+        let params = Params {
+            format: "landscape".into(),
+            template: Some("EDITORIAL_H".into()),
+            editorial_lyric_offset: 0.12,
+            ..Params::default()
+        };
+        let profiles = ensure_format_profiles(&params, 60, FormatProfiles::new());
+        let file = ProjectFile {
+            schema: PROJECT_FILE_SCHEMA,
+            meta: Meta::default(),
+            params,
+            fps: 60,
+            format_profiles: profiles,
+            manual_lyrics: None,
+            manual_lines: None,
+            lyrics_source: LyricsSource::Manual,
+        };
+
+        let raw = serde_json::to_string(&file).expect("debe serializar");
+        let back: ProjectFile = serde_json::from_str(&raw).expect("debe deserializar");
+        assert_eq!(
+            back.format_profiles["landscape"]
+                .params
+                .editorial_lyric_offset,
+            0.12
+        );
+        assert_eq!(
+            back.format_profiles["vertical"]
+                .params
+                .editorial_lyric_offset,
+            default_lyric_offset()
+        );
+        assert_eq!(back.format_profiles["landscape"].fps, 60);
+        assert_eq!(back.format_profiles["vertical"].fps, 30);
     }
 
     #[test]
@@ -2985,6 +3237,7 @@ mod tests {
             &Meta::default(),
             &Params::default(),
             30,
+            &FormatProfiles::new(),
             Some("[00:01.00] Hola\n"),
             Some(&lines),
             LyricsSource::Manual,

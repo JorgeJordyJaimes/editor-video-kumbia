@@ -106,10 +106,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
         "size": 1.0,
         "color": "auto",
         "align": "center",
-        "line_height": 1.0,
-        "lines": 3,
-        "gap": 1.0,
-        "tracking": -1.0
+        "lines": 3
       },
       "editorial": {
         "font": "montserrat",
@@ -117,10 +114,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
         "size": 1.15,
         "color": "auto",
         "align": "left",
-        "line_height": 1.0,
-        "lines": 1,
-        "gap": 1.0,
-        "tracking": -2.0
+        "lines": 1
       }
     },
     "clip_from": 30.0,
@@ -136,7 +130,11 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 }
 ```
 
+`format_profiles` no se repite en el ejemplo para no duplicar el objeto: cada entrada tiene la forma `{ "params": { … }, "fps": 30 }` y guarda la instantánea de un formato.
+
 ### Campos
+
+El `params` superior es la instantánea del formato activo. `format_profiles` guarda la instantánea de cada formato (`landscape` y `vertical`), con su propio `params` y `fps`; al cambiar de formato se intercambian sin copiar valores.
 
 | Campo | Tipo | Notas |
 |---|---|---|
@@ -205,11 +203,11 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.lyric_weight` | `normal` / `regular` / `medium` / `semibold` / `bold` / `extrabold` / `black` | Grosor. El selector ofrece solo los pesos reales de la fuente elegida; `normal` se conserva como valor heredado. En Lyrics el default es `bold`. |
 | `params.lyric_color` | color o `auto` | Color manual de la letra; `auto` usa la paleta del estilo o el acento editorial. |
 | `params.lyric_align` | `left` / `center` / `right` | Alineación dentro de la región de letra. |
-| `params.lyric_line_height` | número 0.8–1.4 | Interlineado de una línea partida en dos renglones. |
+| `params.lyric_line_height` | número 0.8–1.4 | Interlineado de una línea partida en dos renglones; sin control, usa el default del manifiesto. |
 | `params.lyric_lines` | entero 1–3 | Bloques visibles: activa; activa y siguiente; o anterior, activa y siguiente. |
-| `params.lyric_gap` | número 0.5–2 | Aire entre los bloques de letra. |
-| `params.lyric_tracking` | número -6–6 | Espaciado entre caracteres, en píxeles del tamaño de salida. |
-| `params.family_profiles` | objeto | Perfiles tipográficos por familia: `lyrics`, `editorial` y `chicha`. Cada perfil guarda `font`, `weight`, `size`, `color`, `align`, `line_height`, `lines`, `gap` y `tracking`. Si falta, se deriva de los parámetros actuales al abrir. |
+| `params.lyric_gap` | número 0.5–2 | Aire entre los bloques de letra; sin control, usa el default del manifiesto. |
+| `params.lyric_tracking` | número -6–6 | Espaciado entre caracteres, en píxeles del tamaño de salida; sin control, usa el default del manifiesto. |
+| `params.family_profiles` | objeto | Perfiles tipográficos por familia: `lyrics`, `editorial` y `chicha`. Cada perfil guarda `font`, `weight`, `size`, `color`, `align` y `lines`. Si falta, se deriva de los parámetros actuales al abrir. |
 | `params.clip_from` | número o `null` | Segundo de inicio del fragmento; `null` usa 0. |
 | `params.clip_to` | número o `null` | Segundo final del fragmento; `null` usa la duración del audio. |
 | `params.artwork_path` | ruta o `null` | Imagen elegida a mano; `null` usa la del audio. |
@@ -221,6 +219,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.artwork_h_focus_y` | número o `null` | Punto focal vertical del **horizontal**. |
 | `params.artwork_h_zoom` | número o `null` | Zoom del encuadre horizontal. |
 | `fps` | entero | Se acota a `1..=240` en el borde IPC. |
+| `format_profiles` | objeto | Una instantánea por formato (`landscape`, `vertical`), cada una con su `params` y `fps`. Ver *Perfiles por formato*. |
 | `manual_lyrics` | texto LRC o `null` | Letra creada/corregida en la app; los inicios en LRC. |
 | `manual_lines` | lista de líneas o `null` | Texto, inicio, fin manual y separadores. Es lo que conserva los fines. |
 | `lyrics_source` | `tag` / `manual` | Cuál de las dos letras se usa. Si la elegida no existe, cae a la otra. |
@@ -235,13 +234,23 @@ Un sidecar viejo con `"artwork": "breathe"` sigue abriendo: el campo se ignora y
 
 ### Perfiles tipográficos por familia
 
-Cada canción guarda un perfil por familia (`lyrics`, `editorial`, `chicha`) en `params.family_profiles`. El perfil contiene solo los parámetros que el usuario puede cambiar desde el bloque de tipografía: familia, peso, tamaño, color, alineación, interlineado, líneas visibles, aire y espaciado.
+Cada canción guarda un perfil por familia (`lyrics`, `editorial`, `chicha`) en `params.family_profiles`. El perfil contiene solo los parámetros que el usuario puede cambiar desde el bloque de tipografía: familia, peso, tamaño, color, alineación y líneas visibles. El interlineado, el aire entre bloques y el espaciado entre caracteres se retiraron de la interfaz y vuelven al valor del manifiesto.
 
 - Al abrir una canción, el perfil de la familia activa se aplica; si no existe, se deriva de los parámetros viejos y se guarda en el siguiente autoguardado.
 - Al cambiar de plantilla se guarda el perfil de la familia anterior y se restaura el de la nueva. Cambiar entre variantes de la misma familia conserva el mismo perfil.
 - **Restaurar tipografía de esta familia** borra solo el perfil activo y vuelve a los defaults del manifiesto; los otros perfiles no se tocan.
 - Un sidecar sin `family_profiles` sigue abriendo: `serde` aplica el objeto vacío. No hay migración de esquema.
 - Los perfiles viven en el sidecar, no en `plantillas.json`: cada canción puede tener su propia configuración por familia. La posición del logo sigue siendo el único ajuste global por plantilla.
+
+### Perfiles por formato
+
+`format_profiles` guarda una instantánea de composición y salida por formato. El `params` superior es la instantánea del formato activo; la otra se conserva para cuando se vuelve a él.
+
+- **Independientes por formato:** ficha, estilo de letra, paleta, subrayado, resaltado, fondo (paleta, colores, intensidad y dirección), ajustes editoriales, posición de letra, tamaños de título/artista/línea de tiempo, cierre de YouTube, cierre de TikTok, `clip_from`, `clip_to` y `fps`.
+- **Compartidos:** canción, letra, metadatos, perfil tipográfico por familia, portada elegida, imagen editorial, logo elegido y sus rutas.
+- Al cambiar de formato se guarda la instantánea saliente y se carga la entrante; no se copian tamaños, colores, posición, cierre ni recorte.
+- Si la instantánea del otro formato no existe —por ejemplo, en un sidecar viejo— se crea desde los valores del manifiesto de su plantilla contraparte. No hay migración de esquema.
+- Los tamaños de metadatos y el encuadre siguen teniendo sus propios campos `editorial_meta_h_*`/`editorial_meta_v_*` y `artwork_*`/`artwork_h_*`; cada instantánea conserva ambos juegos.
 
 ### Fragmento y cierre
 
@@ -275,6 +284,7 @@ La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o bo
 - **Nunca se escribe en el audio de forma automática.** Solo el botón **Guardar en el audio…**, con confirmación, escribe LRC y el comentario de tiempos; antes copia `<audio>.kumbia-bak`.
 - La letra manual se guarda en el sidecar con el resto del proyecto; cada marca del editor se autoguarda.
 - Los perfiles tipográficos por familia se autoguardan con el proyecto; no hay un archivo de preferencias aparte.
+- Las instantáneas de composición y salida por formato (`format_profiles`) se autoguardan con el proyecto; cambiar de formato no crea un sidecar adicional.
 - Si el contenedor no admite los campos, la escritura falla con mensaje y el sidecar sigue siendo la fuente.
 
 ## Ajustes globales: posición del logo

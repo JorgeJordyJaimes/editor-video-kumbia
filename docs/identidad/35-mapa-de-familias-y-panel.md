@@ -1,6 +1,6 @@
 # 35 · Mapa de familias, tipografía y panel
 
-> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-01. Estado del código: tras [D-T49](../historial/51-decisiones-tecnicas.md#d-t49).
+> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-01. Estado del código: tras [D-T51](../historial/51-decisiones-tecnicas.md#d-t51).
 > El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho **con el contexto real de uso de la app**.
 > La sección 0 explica qué es la app, para quién trabaja, qué salidas produce y qué garantías no se pueden romper; el resto describe el estado actual.
 > Este documento **no cambia** el comportamiento: describe lo que hay, lo que se hereda y lo que hoy se mezcla.
@@ -41,9 +41,9 @@ Una aplicación de escritorio para **Windows 11 x64** que convierte **una canci�
 
 La fase 1 construyó **tema 16:9 y short 9:16**; lo demás espera ([04 · Fases](../producto/04-fases-y-estado.md), [D-P13](../historial/50-decisiones-de-producto.md#d-p13)). Por eso el catálogo tiene **9 horizontales y 5 verticales**.
 
-Hay una diferencia entre lo que promete el catálogo y lo que guarda el modelo. [31 · Catálogo](31-catalogo-de-plantillas.md) dice que «la misma canción puede tener una plantilla horizontal y otra vertical». En el código, `Params` guarda **un solo `template` y un solo `format`**: al cambiar de formato se elige la contraparte, pero **no se conserva una elección independiente por orientación**. Volver a 16:9 no recupera la plantilla horizontal anterior; toma la contraparte de la vertical activa. Esa frase de 31 describe una intención de producto, no el estado actual, y conviene corregirla cuando se decida el modelo. Esa diferencia es relevante para ordenar el panel: si el producto quiere dos configuraciones por canción, primero hay que decidir dónde viven y cómo se guardan.
+[31 · Catálogo](31-catalogo-de-plantillas.md) dice que «la misma canción puede tener una plantilla horizontal y otra vertical». El modelo ya lo permite: `Params` describe el formato activo y `format_profiles` guarda una instantánea de composición y salida por formato, incluida su plantilla. Volver a 16:9 recupera la plantilla horizontal anterior y sus ajustes.
 
-**Consecuencia para el panel:** la familia **no es hoy una identidad del proyecto entero**, sino una propiedad de la plantilla activa. Un tema puede publicarse en chicha 16:9 y en Editorial 9:16, pero **no puede mantener ambas configuraciones al mismo tiempo** con el modelo actual. Si el panel trata la familia como una decisión global, tiene que decidir qué pasa con la otra orientación; si la trata como propiedad de cada plantilla, debe hacer visible que cambiar de formato puede cambiar de familia y sobrescribir la elección anterior.
+**Consecuencia para el panel:** la familia sigue siendo una propiedad de la plantilla activa, pero cada formato conserva la suya. Un tema puede publicarse en chicha 16:9 y en Editorial 9:16 sin que el cambio de formato arrastre tamaños, colores, posición de letra, cierre ni recorte. La canción, la letra, los metadatos, la tipografía y los archivos de imagen/logo son compartidos.
 
 ### 0.4 El flujo real de trabajo
 
@@ -129,7 +129,7 @@ El sistema tiene **14 plantillas** repartidas en **tres familias**:
 
 El panel derecho es **una sola columna larga** con grupos `Ficha`, `Portada` y `Plantilla`; dentro de `Plantilla` conviven estructura, contenido, tipografía, color y opciones de las tres familias.
 
-**Ya resuelto para tipografía:** cada familia tiene su lista de fuentes, sus roles y un perfil persistente en el sidecar. Cambiar de plantilla o de variante ya no reinicia fuente, peso, tamaño, color, alineación, interlineado, líneas, aire ni espaciado.
+**Ya resuelto para tipografía:** cada familia tiene su lista de fuentes, sus roles y un perfil persistente en el sidecar. Cambiar de plantilla o de variante ya no reinicia fuente, peso, tamaño, color, alineación ni líneas visibles.
 
 **Lo que sigue mezclado:**
 
@@ -375,7 +375,7 @@ Esta tabla es clave para entender la falta de uniformidad: **solo los parámetro
 | T3 | **ninguno** |
 | T3_PIZARRA | **ninguno** |
 | T3_CARTEL | `ficha=full` |
-| LYRICS_H_DER / H_IZQ / V | `ficha=full`, `font=sora`, `font_title=space_grotesk`, `font_meta=manrope`, `font_ui=dmsans`, `lyric_style=solid`, `palette=cine`, `underline=none`, `highlight=wipe`, `backdrop_*`, `lyric_*` (tamaño 1, peso bold, color auto, centro, interlineado 1, 3 líneas, aire 1, tracking −1) |
+| LYRICS_H_DER / H_IZQ / V | `ficha=full`, `font=sora`, `font_title=space_grotesk`, `font_meta=manrope`, `font_ui=dmsans`, `lyric_style=solid`, `palette=cine`, `underline=none`, `highlight=wipe`, `backdrop_*`, `lyric_*` (tamaño 1, peso bold, color auto, centro, 3 líneas) |
 | EDITORIAL_H | `ficha=full`, `font=montserrat`, `lyric_style=solid`, `palette=cine`, `underline=none`, `highlight=wipe`, `lyric_size=1.15`, `lyric_weight=extrabold`, `lyric_color=auto`, `lyric_align=left`, `lyric_line_height=1`, `lyric_lines=1`, `lyric_gap=1`, `lyric_tracking=−2`, `editorial_palette=referencia`, `editorial_show_artist=true`, `editorial_show_cover=true`, `editorial_cover_scale=1` |
 | EDITORIAL_V | Igual que H, con `lyric_size=1`, `lyric_lines=2` |
 
@@ -460,7 +460,7 @@ Además, la ventana lista las **familias instaladas de Windows** con el prefijo 
 | Sello / año | 500 Medium | Fila de metadatos |
 | Tiempos / controles | 500 Medium | Barra inferior |
 
-La jerarquía es **fija por rol**; el usuario solo cambia el peso de la letra. El tamaño, interlineado y tracking de la letra se ajustan; el artista, el título y los metadatos conservan su peso.
+La jerarquía es **fija por rol**; el usuario solo cambia el peso de la letra. El tamaño de la letra se ajusta; el artista, el título y los metadatos conservan su peso.
 
 ### 3.5 Jerarquía Cinematic Lyrics
 
@@ -473,7 +473,7 @@ La jerarquía es **fija por rol**; el usuario solo cambia el peso de la letra. E
 | Sello / año | Manrope | 500 Medium | Ficha compacta |
 | Tiempos / controles | DM Sans | 500 Medium | Barra cinematográfica |
 
-La letra es la protagonista; el título no compite con ella porque usa una familia distinta. El usuario cambia la familia de la letra, el peso, el tamaño, el color, el interlineado, el espaciado y la alineación; los otros roles se mantienen para conservar la jerarquía.
+La letra es la protagonista; el título no compite con ella porque usa una familia distinta. El usuario cambia la familia de la letra, el peso, el tamaño, el color y la alineación; los otros roles se mantienen para conservar la jerarquía.
 
 ### 3.6 Preguntas tipográficas para la revisión
 
@@ -628,34 +628,31 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
    7. Color de letra — `p-lyric-color`
    8. **Usar el color de la paleta** — `lyric-color-auto`
    9. Alineación (`left`/`center`/`right`) — `p-lyric-align`
-   10. Interlineado (0.8–1.4) — `p-lyric-line-height`
-   11. Líneas visibles (`1`/`2`/`3`) — `p-lyric-lines`
-   12. Aire entre bloques (0.5–2) — `p-lyric-gap`
-   13. Espaciado entre caracteres (−4 a 4 en la UI; −6 a 6 en el backend) — `p-lyric-tracking`
-   14. **Restaurar tipografía de esta familia** — `reset-family-type` (solo Lyrics/Editorial)
-   15. Estilo de letra (`gradient`/`solid`/`neon`/`shadow`) — `p-style`
-   16. Resaltado (`wipe`/`full`) — `p-highlight`
-   17. Paleta (7) — `p-palette`
-   18. Bloque `backdrop-controls` (oculto si no es Lyrics)
+   10. Líneas visibles (`1`/`2`/`3`) — `p-lyric-lines`
+   11. **Restaurar tipografía de esta familia** — `reset-family-type` (solo Lyrics/Editorial)
+   12. Estilo de letra (`gradient`/`solid`/`neon`/`shadow`) — `p-style`
+   13. Resaltado (`wipe`/`full`) — `p-highlight`
+   14. Paleta (7) — `p-palette`
+   15. Bloque `backdrop-controls` (oculto si no es Lyrics)
        1. Fondo (`auto`/7 presets/`manual`) — `p-backdrop`
        2. Dirección del fondo — `p-backdrop-direction`
        3. Intensidad del fondo — `p-backdrop-intensity`
        4. Color 1 / Color 2 — `p-backdrop-color` / `p-backdrop-glow`
-   19. Bloque `editorial-controls` (oculto si no es Editorial)
+   16. Bloque `editorial-controls` (oculto si no es Editorial)
        1. Encabezado **Editorial Music**
        2. Nueve muestras — `editorial-palettes`
        3. Fondo / Apoyo / Acento — `p-editorial-bg` / `p-editorial-support` / `p-editorial-accent`
        4. Mostrar nombre del artista — `p-editorial-artist`
-       5. Mostrar disco — `p-editorial-cover`
-       6. Tamaño del disco — `p-editorial-cover-scale`
-       7. Encabezado **Insignia del disco**
+       5. Mostrar imagen — `p-editorial-cover`
+       6. Tamaño de la imagen — `p-editorial-cover-scale`
+       7. Encabezado **Imagen editorial**
        8. Estado — `badge-status`
        9. **Elegir imagen…** — `pick-badge`
        10. **Usar la del audio** — `reset-badge`
-   20. Subrayado (`brush`/`thin`/`none`) — `p-underline`
-   21. Fotogramas por segundo (`30`/`60`) — `p-fps`
-   22. Nota de autoguardado (`.kumbia.json`)
-   23. **Ajustar logo…** — `logo-adjust`
+   17. Subrayado (`brush`/`thin`/`none`) — `p-underline`
+   18. Fotogramas por segundo (`30`/`60`) — `p-fps`
+   19. Nota de autoguardado (`.kumbia.json`)
+   20. **Ajustar logo…** — `logo-adjust`
 4. **Barra de exportación** (fuera del inspector, al pie)
    - Desde (`from`), Hasta (`to`), **Usar este segundo** (solo vertical), **Exportar…**, **Cancelar**, **Abrir video**, barra de progreso.
 
@@ -664,7 +661,7 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 | Control | Tipo | Opciones / rango | Default de `Params` | Familias donde tiene efecto | Notas |
 |---|---|---|---|---|---|
 | `p-ficha` | select | full/minimal/hidden | full | Chicha, Lyrics, Editorial | Deshabilitado si la plantilla no tiene región `ficha` (T3, T3_PIZARRA). |
-| `p-format` | select | landscape/vertical | landscape | Todas | Filtra el diseño; conserva el perfil tipográfico y no aplica defaults no tipográficos. |
+| `p-format` | select | landscape/vertical | landscape | Todas | Filtra el diseño y carga la instantánea de composición y salida de ese formato. |
 | `p-template` | select | 14 plantillas filtradas | T1/T3 | Todas | Plano, sin familia. |
 | `p-font` | select | 19 empaquetadas filtradas por familia + `system:` solo en chicha | lilita_one | Todas | Afecta la letra; en Lyrics el título, metadatos y tiempos tienen roles propios. |
 | `p-lyric-weight` | select | normal/medium/semibold/bold/extrabold/black | normal | Lyrics, Editorial | En chicha está deshabilitado; el valor vive en el perfil de su familia. |
@@ -672,10 +669,7 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 | `p-lyric-color` | color | `#rrggbb` + auto | auto | Lyrics, Editorial | En chicha deshabilitado. |
 | `lyric-color-auto` | button | — | — | Lyrics, Editorial | “Usar el color de la paleta”; en Editorial el auto es el acento. |
 | `p-lyric-align` | select | left/center/right | center | Lyrics, Editorial | En chicha deshabilitado. |
-| `p-lyric-line-height` | range | 0.8–1.4 | 1.0 | Lyrics, Editorial | Solo entre renglones de una línea partida. |
 | `p-lyric-lines` | select | 1/2/3 | 3 | Lyrics, Editorial | 1 activa; 2 + siguiente; 3 + anterior. |
-| `p-lyric-gap` | range | 0.5–2.0 | 1.0 | Lyrics, Editorial | Aire entre bloques. |
-| `p-lyric-tracking` | range | -4..4 UI / -6..6 backend | -1.0 | Lyrics, Editorial | `letter-spacing` en píxeles. |
 | `reset-family-type` | button | — | — | Lyrics, Editorial | Restaura solo el perfil tipográfico de la familia activa; no toca las otras. |
 | `p-style` | select | gradient/solid/neon/shadow | gradient | Todas | Estilos de la familia chicha. |
 | `p-highlight` | select | wipe/full | wipe | Todas | Genérico. |
@@ -705,7 +699,7 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 | Diseño | Sí | Sí | Sí | Plano. |
 | Tipografía de la letra | Sí | Sí | Sí | Chicha: catálogo completo; Lyrics: cuatro familias; Editorial: Montserrat. |
 | Grosor | No | Sí | Sí | Cada familia conserva el suyo en su perfil. |
-| Tamaño / color / alineación / interlineado / líneas / aire / tracking | No | Sí | Sí | Cada familia conserva los suyos; cambiar de plantilla no los reinicia. |
+| Tamaño / color / alineación / líneas | No | Sí | Sí | Cada familia conserva los suyos; cambiar de plantilla no los reinicia. |
 | Restaurar tipografía | No | Sí | Sí | Solo el perfil de la familia activa. |
 | Estilo | Sí | Sí | Sí | Los 4 estilos chicha. |
 | Resaltado | Sí | Sí | Sí | Genérico. |
@@ -734,7 +728,7 @@ Ejemplo real con perfiles por familia:
 
 ### 5.6 Flujos actuales
 
-- **Perfil tipográfico:** cada familia guarda en el sidecar su propio `font`, `weight`, `size`, `color`, `align`, `line_height`, `lines`, `gap` y `tracking`. Al cambiar de plantilla se restaura el perfil de la familia nueva; entre variantes de la misma familia se conserva. **Restaurar tipografía de esta familia** borra solo el perfil activo.
+- **Perfil tipográfico:** cada familia guarda en el sidecar su propio `font`, `weight`, `size`, `color`, `align` y `lines`. Al cambiar de plantilla se restaura el perfil de la familia nueva; entre variantes de la misma familia se conserva. **Restaurar tipografía de esta familia** borra solo el perfil activo.
 - **Autoguardado:** 400 ms para selects/ficha; 150 ms para sliders. Guarda el sidecar junto al audio.
 - **Preview:** cada cambio reconstruye el `Renderer` y pide un fotograma; los sliders se ven casi en vivo.
 - **Reset:** pide confirmación; reinicia el proyecto al manifiesto y a `Params::default`; conserva canción, letra, formato y diseño; borra solo el logo manual de la plantilla actual. Los perfiles familiares vuelven a estar vacíos; el reset selectivo es **Restaurar tipografía de esta familia**.
@@ -792,7 +786,7 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
    - Contenido (ficha, letra, nivel de ficha).
    - Composición (familia, diseño, formato).
    - Medios (foto, encuadre, insignia, visibilidad).
-   - Tipografía (fuente, tamaño, peso, color, alineación, interlineado, líneas, aire, spacing).
+   - Tipografía (fuente, tamaño, peso, color, alineación, líneas).
    - Color/estilo (por familia: chicha / Lyrics / Editorial).
    - Movimiento (resaltado).
    - Salida (fps, clip, exportar).
@@ -831,7 +825,7 @@ La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar
 - Al volver a chicha desde otra familia, estilo, paleta y subrayado se restablecen a los defaults de chicha (regla provisional de la Fase 1).
 - `TemplateOption` expone `has_artwork` y `has_wordmark` para que la ventana no muestre controles sin efecto.
 
-Quedan para fases posteriores: el campo `family` explícito, el contrato de capacidades y las dos configuraciones por canción.
+Quedan para fases posteriores: el campo `family` explícito y el contrato de capacidades.
 
 ### 5.10 Cierre y fragmento
 
@@ -991,7 +985,7 @@ Con esto la ventana podría:
 
 ### 7.2 Persistencia
 
-- Sidecar `<audio>.kumbia.json`, esquema 3; incluye `meta`, `params`, `fps`, `manual_lyrics`, `manual_lines`, `lyrics_source`.
+- Sidecar `<audio>.kumbia.json`, esquema 3; incluye `meta`, `params`, `fps`, `format_profiles`, `manual_lyrics`, `manual_lines`, `lyrics_source`.
 - Autoguardado con debounce; escritura atómica temporal → rename.
 - La posición del logo se guarda aparte, por plantilla, en `%APPDATA%\EditorVideoKumbia\plantillas.json`.
 - El audio y los tags no se escriben salvo “Guardar en el audio…”, con confirmación y copia `.kumbia-bak`.
@@ -1046,7 +1040,7 @@ Con esto la ventana podría:
 - **Barra / progreso:** onda, línea o reproductor.
 - **Track / workout:** no aplica; el producto es un video de letras.
 - **Default de familia:** conjunto de valores que la familia considera su identidad.
-- **Perfil tipográfico:** conjunto persistente de fuente, peso, tamaño, color, alineación, interlineado, líneas, aire y espaciado que pertenece a una familia dentro de un proyecto.
+- **Perfil tipográfico:** conjunto persistente de fuente, peso, tamaño, color, alineación y líneas visibles que pertenece a una familia dentro de un proyecto.
 - **Preset:** combinación guardada; hoy existen perfiles tipográficos por familia y presets de color Editorial, pero no presets completos de familia.
 
 ### 8.3 Checklist para la IA que revisa
@@ -1083,5 +1077,5 @@ Con esto la ventana podría:
 - [31 · Catálogo de plantillas](31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
 - [21 · Motor de render](../arquitectura/21-motor-de-render.md) — composición, fuentes, fondos y barras.
 - [23 · Integridad](../arquitectura/23-integridad-y-errores.md) — autoguardado, sidecar y audio.
-- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t49) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial) y D-T49 (logo de la horizontal).
+- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t51) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial), D-T49 (logo de la horizontal), D-T50 (controles de letra retirados) y D-T51 (perfiles por formato).
 - [52 · Cronología](../historial/52-cronologia.md) — el relato de ambas rondas.

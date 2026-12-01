@@ -313,6 +313,12 @@
 - La letra de Editorial se puede subir o bajar con un control persistente; el valor por defecto la sube respecto de la posición anterior.
 - Solo cambian `EDITORIAL_H` y `EDITORIAL_V`; preview y export usan el mismo compositor ([D-T48](51-decisiones-tecnicas.md#d-t48)).
 
+## 2026-12-01 - Letra simplificada y configuración por formato
+
+- La sección **Letra** retira Interlineado, Aire entre bloques y Espaciado entre caracteres. Los proyectos existentes vuelven al valor del manifiesto ([D-T50](51-decisiones-tecnicas.md#d-t50)).
+- Horizontal y vertical guardan su propia composición y salida: ficha, colores, fondo, posición de letra, tamaños, cierre, recorte y fps. Cambiar de formato ya no copia esos valores ([D-T51](51-decisiones-tecnicas.md#d-t51)).
+- Canción, letra, metadatos, tipografía e imágenes elegidas siguen siendo compartidos; cada formato conserva además su plantilla.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.
