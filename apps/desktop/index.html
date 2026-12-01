@@ -143,15 +143,28 @@
             <div id="editorial-media" class="hidden">
               <label class="inline">
                 <input id="p-editorial-cover" type="checkbox" checked />
-                Mostrar disco
+                Mostrar imagen
               </label>
-              <label>Tamaño del disco <input id="p-editorial-cover-scale" type="range" min="0.6" max="1.4" step="0.05" value="1" /></label>
-              <span class="field-label">Insignia del disco</span>
+              <label>Tamaño de la imagen <input id="p-editorial-cover-scale" type="range" min="0.6" max="1.4" step="0.05" value="1" /></label>
+              <span class="field-label">Imagen editorial</span>
               <p id="badge-status" class="muted">Se usa la portada del audio.</p>
               <div class="row">
                 <button id="pick-badge" class="secondary">Elegir imagen…</button>
                 <button id="reset-badge" class="secondary" disabled>Usar la del audio</button>
               </div>
+            </div>
+            <div id="editorial-logo" class="hidden">
+              <span class="field-label">Logotipo del canal</span>
+              <label class="inline">
+                <input id="p-editorial-logo" type="checkbox" checked />
+                Mostrar logotipo
+              </label>
+              <p id="logo-status" class="muted">Logo del canal.</p>
+              <div class="row">
+                <button id="pick-logo" class="secondary">Elegir logo…</button>
+                <button id="reset-logo" class="secondary" disabled>Usar el del canal</button>
+              </div>
+              <label>Tamaño del logo <input id="p-editorial-logo-scale" type="range" min="0.5" max="1.2" step="0.05" value="1" /></label>
             </div>
             <p id="image-note" class="note hidden">
               Esta plantilla no usa portada.
@@ -218,6 +231,9 @@
             </p>
             <p id="type-legacy" class="note warn hidden"></p>
             <button id="reset-family-type" class="secondary">Restaurar tipografía de esta familia</button>
+            <div id="editorial-lyric-layout" class="hidden">
+              <label>Posición vertical de la letra <input id="p-editorial-lyric-offset" type="range" min="-0.2" max="0.2" step="0.01" value="-0.06" /></label>
+            </div>
           </div>
         </details>
 

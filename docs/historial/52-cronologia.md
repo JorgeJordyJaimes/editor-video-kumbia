@@ -302,8 +302,15 @@
 - El cierre de YouTube usa el logo oficial y la animación original de suscripción; el video se superpone en el espacio libre.
 - **Marcar final** guarda el segundo actual en *Hasta*; *Desde* y *Hasta* se persisten en el sidecar y se recuperan al abrir.
 - En vertical, el cierre empieza 1 segundo después de *Hasta* y su duración se suma al total exportado. En horizontal se mantiene la superposición actual.
-- Nuevo cierre vertical de TikTok, independiente y opcional, renderizado con HyperFrames: logo, `@Kumbia_Sound` y llamada a seguir el canal en YouTube ([D-T39](51-decisiones-tecnicas.md#d-t39)).
+- Nuevo cierre vertical de TikTok, independiente y opcional, renderizado con HyperFrames: logo, `@Kumbia_Sound` y llamada a seguir el canal en YouTube ([D-T47](51-decisiones-tecnicas.md#d-t47)).
 - Preview y export comparten los mismos videos de cierre; el MP4 de prueba vertical dio 9,000 s para 2 s de clip + 1 s + 6 s de cierre.
+
+## 2026-12-01 - Editorial: imagen limpia, logo y posición de letra
+
+- La imagen editorial deja de ser un disco con vinilo: se muestra tal como se carga, conservando su proporción y sin máscaras ni marcos.
+- El logo del canal se suma a la parte superior izquierda de Editorial, con imagen propia u oficial y tamaño ajustable.
+- La letra de Editorial se puede subir o bajar con un control persistente; el valor por defecto la sube respecto de la posición anterior.
+- Solo cambian `EDITORIAL_H` y `EDITORIAL_V`; preview y export usan el mismo compositor ([D-T48](51-decisiones-tecnicas.md#d-t48)).
 
 ## Relacionado
 

@@ -44,6 +44,10 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "backdrop_intensity": 0.6,
     "backdrop_direction": "diagonal",
     "badge_path": null,
+    "editorial_logo_path": null,
+    "editorial_show_logo": true,
+    "editorial_logo_scale": 1.0,
+    "editorial_lyric_offset": -0.06,
     "editorial_palette": "referencia",
     "editorial_bg": "auto",
     "editorial_support": "auto",
@@ -157,15 +161,19 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.backdrop_glow` | color o `auto` | Color del resplandor; solo aplica en `manual`. |
 | `params.backdrop_intensity` | número 0.15–1 | Presencia del degradado; 0.6 es el valor de siempre. |
 | `params.backdrop_direction` | `diagonal` / `vertical` / `horizontal` / `diagonal_inv` | Dirección del degradado. |
-| `params.badge_path` | ruta o `null` | Imagen del disco editorial; `null` usa la portada del audio. |
+| `params.badge_path` | ruta o `null` | Imagen editorial limpia; `null` usa la portada del audio. |
+| `params.editorial_logo_path` | ruta o `null` | Logo superior propio; `null` usa el logo oficial del canal. |
+| `params.editorial_show_logo` | booleano | Dibuja el logo superior. |
+| `params.editorial_logo_scale` | número 0.5-1.2 | Tamaño del logo superior. |
+| `params.editorial_lyric_offset` | número -0.2-0.2 | Desplazamiento vertical de la letra, en fracción del alto. |
 | `params.editorial_palette` | id de variación o `manual` | Fondo, apoyo y acento de la familia Editorial. |
 | `params.editorial_bg` | color o `auto` | Fondo manual; solo en `manual`. |
 | `params.editorial_support` | color o `auto` | Apoyo manual; solo en `manual`. |
 | `params.editorial_accent` | color o `auto` | Acento manual; solo en `manual`. |
 | `params.editorial_show_artist` | booleano | Dibuja el texto sobre el panel de la foto. |
 | `params.editorial_photo_text` | texto | Texto propio sobre la foto; vacío usa `meta.artist`. |
-| `params.editorial_show_cover` | booleano | Dibuja el disco. |
-| `params.editorial_cover_scale` | número 0.6-1.4 | Tamaño del disco. |
+| `params.editorial_show_cover` | booleano | Dibuja la imagen editorial. |
+| `params.editorial_cover_scale` | número 0.6-1.4 | Tamaño de la imagen editorial; no cambia su proporción. |
 | `params.editorial_title_scale` | número 0.6-1.6 | Multiplicador del título junto al reproductor editorial. |
 | `params.editorial_artist_scale` | número 0.6-1.6 | Multiplicador del artista junto al reproductor editorial. |
 | `params.editorial_timeline_scale` | número 0.6-1.6 | Multiplicador del glifo, tiempos y grosor de la línea de tiempo editorial. |

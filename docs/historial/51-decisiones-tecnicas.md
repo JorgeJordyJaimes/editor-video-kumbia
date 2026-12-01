@@ -368,8 +368,8 @@
 - **Cómo se integra:** `EndScreenStyle` viaja en `Params` y `ManifestLook`; `Renderer` compone una capa a tamaño de cuadro una sola vez y la funde al final. `render` aplica `afade` sobre el audio del clip y fija el inicio según `to_ms`; la ventana pasa el final del clip a `preview_frame` para que el preview coincida. El logo cae al wordmark canónico de T1 cuando la plantilla no tiene uno.
 - **Por qué:** el cierre es una decisión del video, no de una familia; una capa común evita duplicar diseño en 14 manifiestos. Las zonas horizontales son guías visuales: YouTube coloca encima sus elementos interactivos.
 
-<a id="d-t39"></a>
-### D-T39 · Cierre de YouTube con animación y cierre independiente de TikTok
+<a id="d-t47"></a>
+### D-T47 · Cierre de YouTube con animación y cierre independiente de TikTok
 
 - **Antes:** el cierre era una pantalla estática con logo, mensaje y zonas; el final del clip se elegía solo con *Desde* y no se persistía.
 - **Ahora:** el cierre de YouTube incorpora la animación original de suscripción de `recursos canal` y usa el logo oficial. En vertical, el clip termina en *Hasta*, se añade 1 segundo y recién entonces empieza el cierre, que suma su duración al MP4. En horizontal se mantiene la superposición sobre el final del clip. *Desde* y *Hasta* se guardan en `params.clip_from`/`clip_to`, y **Marcar final** copia el segundo actual a *Hasta*.
@@ -377,10 +377,18 @@
 - **Cómo se integra:** los videos del cierre viajan embebidos y se materializan en temporal para FFmpeg; el preview usa los mismos archivos con overlays HTML sincronizados. La composición principal, las plantillas y el export de los videos que no usan cierre no cambian.
 - **Por qué:** el cierre de YouTube necesitaba una llamada animada real, y TikTok necesita una pieza distinta que promocione YouTube en lugar de ofrecer un video largo. La regla del segundo extra hace que el corte del Short sea explícito y reproducible.
 
+<a id="d-t48"></a>
+### D-T48 · Imagen limpia, logo superior y posición de letra en Editorial
+
+- **Antes:** la imagen editorial se componía como un disco de vinilo circular con aro y portada recortada; la letra tenía una posición fija y no había logo superior.
+- **Ahora:** la imagen editorial es un contenedor limpio: se ajusta a su región conservando la proporción, sin aro, máscara, vinilo ni fondo. El logo del canal aparece en la parte superior izquierda, con imagen propia u oficial y tamaño ajustable. La letra de Editorial tiene un desplazamiento vertical configurable (`editorial_lyric_offset`), con -0.06 por defecto para subirla.
+- **Cómo se integra:** `EditorialStyle` lleva `show_logo`, `logo_scale` y `lyric_offset`; el renderer ajusta la región de letra antes de componer y dibuja la imagen y el logo con el mismo ajuste de proporción en preview y export. La UI guarda ruta, visibilidad y tamaño en el sidecar. Solo afecta a `EDITORIAL_H` y `EDITORIAL_V`.
+- **Por qué:** la imagen debía poder ser una portada, un logotipo o cualquier recurso sin que el motor le impusiera una forma; el logo necesitaba un lugar propio en la retícula superior y la letra debía poder equilibrarse sin editar el manifiesto.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **138 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre y la selección del cierre TikTok.
-- `cargo test` de la app: **21 pruebas**, incluida la paridad de look/resaltado, la prioridad de la portada elegida, el encuadre por formato, el paso de tipografía/fondo al look, la resolución de las variaciones editoriales (preset y manual) y la ida y vuelta de los perfiles tipográficos por familia.
+- `cargo test` de la app: **22 pruebas**, incluida la paridad de look/resaltado, la prioridad de la portada elegida, el encuadre por formato, el paso de tipografía/fondo al look, la resolución de las variaciones editoriales (preset y manual), la ida y vuelta de los perfiles tipográficos por familia y la caída del logo editorial al oficial.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
 - **Editor de letra:** verificado con WebView2/CDP sobre una copia del audio: tres líneas escritas en el panel izquierdo aparecen solas en el derecho, «Marcar inicio» y «Marcar fin» avanzan, una cuarta línea escrita después también aparece, el textarea no se reescribe y el sidecar queda guardado.
 - **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido, el modo completo y el encuadre de portada; **LYRICS_H_DER y LYRICS_V** exportados a 90/90 fotogramas y 3,000 s; **Lyrics personalizado** (bold, color, alineación izquierda, fondo manual horizontal) exportado a 60/60 fotogramas y 2,000 s; **EDITORIAL_H y EDITORIAL_V** exportados a 60/60 fotogramas y 2,000 s (94,7 y 98,9 fps). La app cambió a la variación 3, ocultó artista y disco, reemplazó la insignia y la restauró, con el preview y el sidecar actualizados. Previews de Montserrat: `out/editorial-h-montserrat.png` y `out/editorial-v-montserrat.png`.

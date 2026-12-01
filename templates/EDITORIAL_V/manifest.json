@@ -50,6 +50,12 @@
       "y": 0.835,
       "w": 0.88,
       "h": 0.028
+    },
+    "logo": {
+      "x": 0.06,
+      "y": 0.04,
+      "w": 0.1,
+      "h": 0.08
     }
   },
   "params": {
@@ -255,7 +261,7 @@
         "type": "bool"
       },
       "default": true,
-      "label": "Mostrar disco"
+      "label": "Mostrar imagen"
     },
     "editorial_cover_scale": {
       "kind": {
@@ -264,7 +270,7 @@
         "max": 1.4
       },
       "default": 1,
-      "label": "Tamaño del disco"
+      "label": "Tamaño de la imagen"
     },
     "lyric_tracking": {
       "kind": {
@@ -274,6 +280,31 @@
       },
       "default": -2,
       "label": "Espaciado de letra"
+    },
+    "editorial_show_logo": {
+      "kind": {
+        "type": "bool"
+      },
+      "default": true,
+      "label": "Mostrar logotipo"
+    },
+    "editorial_logo_scale": {
+      "kind": {
+        "type": "number",
+        "min": 0.5,
+        "max": 1.2
+      },
+      "default": 1,
+      "label": "Tamaño del logo"
+    },
+    "editorial_lyric_offset": {
+      "kind": {
+        "type": "number",
+        "min": -0.2,
+        "max": 0.2
+      },
+      "default": -0.06,
+      "label": "Posición de la letra"
     }
   },
   "safe_area": {

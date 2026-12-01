@@ -510,10 +510,16 @@ pub struct EditorialStyle {
     pub show_artist: bool,
     /// Texto propio sobre la foto; vacío usa el artista.
     pub photo_text: Option<String>,
-    /// Disco/portada en la zona superior.
+    /// Imagen editorial en la zona superior.
     pub show_cover: bool,
-    /// Multiplicador del disco dentro de su región.
+    /// Multiplicador de la imagen dentro de su región, sin cambiar su forma.
     pub cover_scale: f32,
+    /// Logotipo superior.
+    pub show_logo: bool,
+    /// Multiplicador del logotipo.
+    pub logo_scale: f32,
+    /// Desplazamiento vertical de la letra, en fracción del alto.
+    pub lyric_offset: f32,
     /// Multiplicadores independientes del título, artista y línea de tiempo.
     pub title_scale: f32,
     pub artist_scale: f32,
@@ -533,6 +539,9 @@ impl Default for EditorialStyle {
             photo_text: None,
             show_cover: true,
             cover_scale: 1.0,
+            show_logo: true,
+            logo_scale: 1.0,
+            lyric_offset: -0.06,
             title_scale: 1.0,
             artist_scale: 1.0,
             timeline_scale: 1.0,
@@ -632,6 +641,9 @@ impl EditorialStyle {
             photo_text: None,
             show_cover,
             cover_scale: cover_scale.clamp(0.6, 1.4),
+            show_logo: true,
+            logo_scale: 1.0,
+            lyric_offset: -0.06,
             title_scale: 1.0,
             artist_scale: 1.0,
             timeline_scale: 1.0,
@@ -728,8 +740,11 @@ pub struct Renderer {
     end_logo_base: Option<Arc<Raster>>,
     /// Portada ya encuadrada a su región.
     artwork: Option<(Arc<Raster>, Pixels)>,
-    /// Disco/portada de la familia Editorial, ya compuesto con el vinilo.
+    /// Imagen editorial de la familia, limpia y sin máscaras.
     badge: Option<(Arc<Raster>, Pixels)>,
+    /// Logotipo del canal en la esquina superior de Editorial.
+    editorial_logo: Option<(Arc<Raster>, Pixels)>,
+    editorial_logo_base: Option<Arc<Raster>>,
     /// Nombre del artista sobre el panel de la foto.
     artist: Option<(Arc<Raster>, Pixels)>,
     /// Colores y opciones de la familia Editorial.
@@ -748,6 +763,8 @@ pub struct Renderer {
     track_region: Option<Pixels>,
     /// Región del disco/portada editorial.
     cover_region: Option<Pixels>,
+    /// Región del logotipo superior editorial.
+    logo_region: Option<Pixels>,
     /// Picos normalizados del audio para dibujar la onda.
     waveform: Vec<f32>,
     /// Nivel de detalle de la ficha.
@@ -865,6 +882,9 @@ impl Renderer {
         let cover_region = template
             .region("cover")
             .map(|r| Pixels::from_region(r, spec.width, spec.height));
+        let logo_region = template
+            .region("logo")
+            .map(|r| Pixels::from_region(r, spec.width, spec.height));
 
         let mut renderer = Self {
             fonts,
@@ -888,6 +908,8 @@ impl Renderer {
             end_logo_base: None,
             artwork: None,
             badge: None,
+            editorial_logo: None,
+            editorial_logo_base: None,
             artist: None,
             editorial: EditorialStyle::default(),
             ficha: None,
@@ -898,6 +920,7 @@ impl Renderer {
             title_region,
             track_region,
             cover_region,
+            logo_region,
             waveform: Vec::new(),
             ficha_level: FichaLevel::Full,
             breathe: false,
@@ -1014,7 +1037,7 @@ impl Renderer {
             self.board = self.build_gradient_board(artwork);
         }
         if self.backdrop == BackdropMode::Editorial {
-            self.board = self.build_editorial_board(badge.is_some() && self.editorial.show_cover);
+            self.board = self.build_editorial_board();
         }
         if self.backdrop == BackdropMode::AmbientArtwork {
             if let Some(bytes) = artwork {
@@ -1045,6 +1068,18 @@ impl Renderer {
                             "la imagen del disco no se pudo decodificar; el video sale sin ella",
                         );
                     }
+                }
+            }
+        }
+        if self.backdrop == BackdropMode::Editorial && self.editorial.show_logo {
+            if let (Some(region), Some(base)) =
+                (self.logo_region, self.editorial_logo_base.as_deref())
+            {
+                self.editorial_logo = self
+                    .build_editorial_logo(base, region)
+                    .map(|(art, rect)| (Arc::new(art), rect));
+                if self.editorial_logo.is_none() {
+                    self.warn("el logotipo editorial no se pudo decodificar");
                 }
             }
         }
@@ -1104,7 +1139,20 @@ impl Renderer {
 
     /// Elige los tres colores y las opciones de la familia Editorial.
     pub fn with_editorial(mut self, editorial: EditorialStyle) -> Self {
+        if self.backdrop == BackdropMode::Editorial {
+            let dy = editorial.lyric_offset.clamp(-0.2, 0.2) * self.spec.height as f32;
+            self.lyric.y =
+                (self.lyric.y + dy).clamp(0.0, (self.spec.height as f32 - self.lyric.h).max(0.0));
+        }
         self.editorial = editorial;
+        self
+    }
+
+    /// Carga el logotipo superior de Editorial.
+    pub fn with_editorial_logo(mut self, bytes: Option<&[u8]>) -> Self {
+        self.editorial_logo_base = bytes
+            .and_then(|data| Raster::from_image_bytes(data).ok())
+            .map(Arc::new);
         self
     }
 
@@ -1635,6 +1683,9 @@ impl Renderer {
             let cy = rect.y + rect.h / 2.0;
             self.canvas.draw_centered(&badge, cx, cy, 1.0, 1.0);
         }
+        if let Some((logo, rect)) = self.editorial_logo.clone() {
+            self.canvas.draw(&logo, rect.x as i32, rect.y as i32, 1.0);
+        }
         if let Some((artist, rect)) = self.artist.clone() {
             self.canvas
                 .draw(&artist, rect.x as i32, rect.y as i32, 0.96);
@@ -2088,7 +2139,7 @@ impl Renderer {
     /// pudiera interpretar, cae a un fondo plano para no romper el render.
     fn build_board(&self, skin: &Skin) -> Raster {
         if self.backdrop == BackdropMode::Editorial {
-            return self.build_editorial_board(false);
+            return self.build_editorial_board();
         }
         let overlay = rasterize_sized(
             &self.fonts,
@@ -2200,8 +2251,8 @@ impl Renderer {
     }
 
     /// Fondo de la familia Editorial: panel de foto, bloque de color, línea
-    /// de acento, retícula de puntos y el aro del vinilo.
-    fn build_editorial_board(&self, with_cover: bool) -> Raster {
+    /// de acento y retícula de puntos.
+    fn build_editorial_board(&self) -> Raster {
         let (bg, support, accent) = self.editorial.resolved();
         let ink = parse_hex_color(&self.editorial.ink_on_background()).unwrap_or([16, 16, 16]);
         let panel = self.editorial_panel();
@@ -2253,25 +2304,6 @@ impl Renderer {
                         cy = dy + row as f32 * dot_gap,
                         r = dot_r,
                         ink = ink_hex,
-                    ));
-                }
-            }
-        }
-
-        if with_cover {
-            if let Some(cover) = self.cover_region {
-                let cx = cover.x + cover.w / 2.0;
-                let cy = cover.y + cover.h / 2.0;
-                let radius = cover.h * 0.62 * self.editorial.cover_scale.clamp(0.6, 1.4);
-                for (ring, opacity, width) in [(radius, 0.24, 2.0), (radius * 0.84, 0.16, 1.2)] {
-                    shapes.push_str(&format!(
-                        r#"<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{accent}" stroke-opacity="{opacity}" stroke-width="{width}"/>"#,
-                        cx = cx,
-                        cy = cy,
-                        r = ring,
-                        accent = rgb_hex(accent),
-                        opacity = opacity,
-                        width = width,
                     ));
                 }
             }
@@ -2393,7 +2425,27 @@ impl Renderer {
         }
     }
 
-    /// Texto sobre el panel de la foto: el propio o el nombre del artista.
+    /// Logotipo superior limpio, sin máscaras ni marcos.
+    fn build_editorial_logo(&self, image: &Raster, region: Pixels) -> Option<(Raster, Pixels)> {
+        let factor = self.editorial.logo_scale.clamp(0.5, 1.2);
+        let scale =
+            (region.w / image.width() as f32).min(region.h / image.height() as f32) * factor;
+        if scale <= 0.0 {
+            return None;
+        }
+        let width = (image.width() as f32 * scale).round().max(1.0) as u32;
+        let height = (image.height() as f32 * scale).round().max(1.0) as u32;
+        let mut out = Raster::new(width, height);
+        out.draw_centered(image, width as f32 / 2.0, height as f32 / 2.0, scale, 1.0);
+        let rect = Pixels {
+            x: region.x + (region.w - width as f32) / 2.0,
+            y: region.y + (region.h - height as f32) / 2.0,
+            w: width as f32,
+            h: height as f32,
+        };
+        Some((out, rect))
+    }
+
     fn build_editorial_artist(&self, meta: &Meta, region: Pixels) -> Option<(Raster, Pixels)> {
         let text = self
             .editorial
@@ -2425,41 +2477,20 @@ impl Renderer {
         Some((art, rect))
     }
 
-    /// Disco de vinilo con la portada elegida encima.
+    /// Imagen editorial limpia: se ajusta a la región sin cambiar su forma.
     fn build_editorial_badge(&self, bytes: &[u8], region: Pixels) -> Option<Raster> {
         let image = Raster::from_image_bytes(bytes).ok()?;
-        let scale = self.editorial.cover_scale.clamp(0.6, 1.4);
-        let side = (region.h * 0.78 * scale).max(24.0);
-        let mut cover = Raster::new(side.ceil() as u32, side.ceil() as u32);
-        let cover_scale = (side / image.width() as f32).max(side / image.height() as f32);
-        cover.draw_centered(&image, side / 2.0, side / 2.0, cover_scale, 1.0);
-
-        let disc = (side * 1.45).max(32.0);
-        let (_, support, accent) = self.editorial.resolved();
-        let svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{d}" height="{d}">
-  <circle cx="{c}" cy="{c}" r="{r}" fill="#0B0B0B"/>
-  <circle cx="{c}" cy="{c}" r="{r0}" fill="none" stroke="{support}" stroke-opacity="0.85" stroke-width="{w0}"/>
-  <circle cx="{c}" cy="{c}" r="{r1}" fill="none" stroke="{accent}" stroke-opacity="0.55" stroke-width="{w1}"/>
-  <circle cx="{c}" cy="{c}" r="{r2}" fill="{accent}"/>
-</svg>"##,
-            d = disc,
-            c = disc / 2.0,
-            r = disc / 2.0 - 1.0,
-            r0 = disc * 0.47,
-            r1 = disc * 0.38,
-            r2 = disc * 0.035,
-            support = rgb_hex(support),
-            accent = rgb_hex(accent),
-            w0 = (disc * 0.012).max(1.0),
-            w1 = (disc * 0.006).max(0.8),
-        );
-        let mut layer =
-            rasterize_sized(&self.fonts, &svg, disc.ceil() as u32, disc.ceil() as u32).ok()?;
-        let cover_x = (disc - side) / 2.0 - side * 0.10;
-        let cover_y = (disc - side) / 2.0;
-        layer.draw(&cover, cover_x.round() as i32, cover_y.round() as i32, 1.0);
-        Some(layer)
+        let factor = self.editorial.cover_scale.clamp(0.6, 1.4);
+        let scale =
+            (region.w / image.width() as f32).min(region.h / image.height() as f32) * factor;
+        if scale <= 0.0 {
+            return None;
+        }
+        let width = (image.width() as f32 * scale).round().max(1.0) as u32;
+        let height = (image.height() as f32 * scale).round().max(1.0) as u32;
+        let mut out = Raster::new(width, height);
+        out.draw_centered(&image, width as f32 / 2.0, height as f32 / 2.0, scale, 1.0);
+        Some(out)
     }
 
     /// Fila horizontal de metadatos de la familia Editorial.
@@ -4286,6 +4317,9 @@ mod tests {
             photo_text: None,
             show_cover: false,
             cover_scale: 1.0,
+            show_logo: false,
+            logo_scale: 1.0,
+            lyric_offset: 0.0,
             title_scale: 1.0,
             artist_scale: 1.0,
             timeline_scale: 1.0,

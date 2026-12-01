@@ -53,6 +53,10 @@ type Params = {
   backdrop_intensity: number;
   backdrop_direction: string;
   badge_path: string | null;
+  editorial_logo_path: string | null;
+  editorial_show_logo: boolean;
+  editorial_logo_scale: number;
+  editorial_lyric_offset: number;
   editorial_palette: string;
   editorial_bg: string;
   editorial_support: string;
@@ -305,6 +309,14 @@ const el = {
   imageSection: $<HTMLElement>("image-section"),
   artworkGroup: $<HTMLElement>("artwork-group"),
   editorialMedia: $<HTMLElement>("editorial-media"),
+  editorialLogo: $<HTMLElement>("editorial-logo"),
+  editorialLyricLayout: $<HTMLElement>("editorial-lyric-layout"),
+  pEditorialLogo: $<HTMLInputElement>("p-editorial-logo"),
+  pEditorialLogoScale: $<HTMLInputElement>("p-editorial-logo-scale"),
+  pEditorialLyricOffset: $<HTMLInputElement>("p-editorial-lyric-offset"),
+  logoStatus: $<HTMLParagraphElement>("logo-status"),
+  pickLogo: $<HTMLButtonElement>("pick-logo"),
+  resetLogo: $<HTMLButtonElement>("reset-logo"),
   imageNote: $<HTMLParagraphElement>("image-note"),
   resetFamily: $<HTMLButtonElement>("reset-family"),
   pEndEnabled: $<HTMLInputElement>("p-end-enabled"),
@@ -1243,10 +1255,14 @@ function fillEditorial(params: Params) {
   el.pEditorialPhoto.value = params.editorial_photo_text;
   el.pEditorialCover.checked = params.editorial_show_cover;
   el.pEditorialScale.value = String(params.editorial_cover_scale);
+  el.pEditorialLogo.checked = params.editorial_show_logo;
+  el.pEditorialLogoScale.value = String(params.editorial_logo_scale);
+  el.pEditorialLyricOffset.value = String(params.editorial_lyric_offset);
   el.pEditorialTitleScale.value = String(params.editorial_title_scale);
   el.pEditorialArtistScale.value = String(params.editorial_artist_scale);
   el.pEditorialTimelineScale.value = String(params.editorial_timeline_scale);
   fillMetaScales(params);
+  syncLogoUi();
   renderEditorialPalettes();
 }
 
@@ -1392,6 +1408,9 @@ function syncEditorialUi(updateColors = false) {
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const editorial = !!template?.editorial;
   el.editorialControls.classList.toggle("hidden", !editorial);
+  el.editorialLogo.classList.toggle("hidden", !editorial);
+  el.editorialLyricLayout.classList.toggle("hidden", !editorial);
+  el.editorialMedia.classList.toggle("hidden", !editorial || !template?.has_cover);
   const controls = [
     el.pEditorialBg,
     el.pEditorialSupport,
@@ -1400,12 +1419,24 @@ function syncEditorialUi(updateColors = false) {
     el.pEditorialPhoto,
     el.pEditorialCover,
     el.pEditorialScale,
+    el.pEditorialLogo,
+    el.pEditorialLogoScale,
+    el.pEditorialLyricOffset,
     el.pickBadge,
     el.resetBadge,
+    el.pickLogo,
+    el.resetLogo,
   ];
   for (const control of controls) control.disabled = !editorial;
+  const hasCover = editorial && !!template?.has_cover;
+  el.pEditorialCover.disabled = !hasCover;
+  el.pEditorialScale.disabled = !hasCover;
+  el.pickBadge.disabled = !hasCover;
+  el.resetBadge.disabled = !hasCover || !project?.params.badge_path;
   el.pEditorialPhoto.disabled = !editorial || !el.pEditorialArtist.checked;
-  el.resetBadge.disabled = !editorial || !project?.params.badge_path;
+  el.pEditorialLogoScale.disabled = !editorial || !el.pEditorialLogo.checked;
+  el.pickLogo.disabled = !editorial;
+  el.resetLogo.disabled = !editorial || !project?.params.editorial_logo_path;
   if (editorial && updateColors && project) {
     fillEditorial(project.params);
   }
@@ -1418,8 +1449,17 @@ function syncBadgeUi() {
     ? "Imagen personalizada."
     : project.has_badge
       ? "Portada del audio."
-      : "Sin imagen; el disco no se dibuja.";
+      : "Sin imagen; el espacio queda vacío.";
   el.resetBadge.disabled = !custom;
+}
+
+function syncLogoUi() {
+  if (!project) return;
+  const custom = !!project.params.editorial_logo_path;
+  el.logoStatus.textContent = custom
+    ? "Logo personalizado."
+    : "Logo del canal.";
+  el.resetLogo.disabled = !custom;
 }
 
 // --- reproducción ---------------------------------------------------------
@@ -1769,6 +1809,15 @@ el.pEditorialScale.addEventListener("input", () => {
   syncRangeReadouts();
   scheduleSave(150);
 });
+el.pEditorialLogo.addEventListener("change", () => {
+  syncEditorialUi();
+  scheduleSave(120);
+});
+el.pEditorialLogoScale.addEventListener("input", () => {
+  syncRangeReadouts();
+  scheduleSave(150);
+});
+el.pEditorialLyricOffset.addEventListener("input", () => scheduleSave(150));
 
 el.pEndEnabled.addEventListener("change", () => {
   syncEndScreenUi();
@@ -1829,6 +1878,36 @@ el.resetBadge.addEventListener("click", async () => {
   const ok = await saveNow();
   if (!ok) project.params.badge_path = previous;
   syncBadgeUi();
+});
+
+el.pickLogo.addEventListener("click", async () => {
+  if (!project) return;
+  let path: unknown;
+  try {
+    path = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: "Imagen", extensions: ["png", "jpg", "jpeg", "webp"] }],
+    });
+  } catch (e) {
+    setStatus(`No se pudo abrir el diálogo de imagen: ${e}`, "error");
+    return;
+  }
+  if (typeof path !== "string") return;
+  const previous = project.params.editorial_logo_path;
+  project.params.editorial_logo_path = path;
+  const ok = await saveNow();
+  if (!ok) project.params.editorial_logo_path = previous;
+  syncLogoUi();
+});
+
+el.resetLogo.addEventListener("click", async () => {
+  if (!project) return;
+  const previous = project.params.editorial_logo_path;
+  project.params.editorial_logo_path = null;
+  const ok = await saveNow();
+  if (!ok) project.params.editorial_logo_path = previous;
+  syncLogoUi();
 });
 
 // Al cambiar de formato, los deslizadores muestran el encuadre de ese formato.
@@ -2507,6 +2586,10 @@ function currentParams(): Params {
     lyric_gap: Number(el.pLyricGap.value),
     lyric_tracking: Number(el.pLyricTracking.value),
     badge_path: stored?.badge_path ?? null,
+    editorial_logo_path: stored?.editorial_logo_path ?? null,
+    editorial_show_logo: el.pEditorialLogo.checked,
+    editorial_logo_scale: Number(el.pEditorialLogoScale.value),
+    editorial_lyric_offset: Number(el.pEditorialLyricOffset.value),
     editorial_palette: editorialChoice,
     editorial_bg: editorialChoice === "manual" ? el.pEditorialBg.value : "auto",
     editorial_support: editorialChoice === "manual" ? el.pEditorialSupport.value : "auto",

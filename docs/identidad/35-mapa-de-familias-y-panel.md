@@ -1,6 +1,6 @@
 # 35 · Mapa de familias, tipografía y panel
 
-> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-01. Estado del código: tras [D-T39](../historial/51-decisiones-tecnicas.md#d-t39).
+> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-01. Estado del código: tras [D-T48](../historial/51-decisiones-tecnicas.md#d-t48).
 > El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho **con el contexto real de uso de la app**.
 > La sección 0 explica qué es la app, para quién trabaja, qué salidas produce y qué garantías no se pueden romper; el resto describe el estado actual.
 > Este documento **no cambia** el comportamiento: describe lo que hay, lo que se hereda y lo que hoy se mezcla.
@@ -282,14 +282,14 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 ### 2.4 Editorial Music: lenguaje visual
 
 - Dos bloques planos: panel de foto (color de apoyo) y bloque principal (color de fondo), con línea de acento.
-- Retícula de puntos, aro de vinilo, cuadrado de acento; sin textura ni collage.
-- Foto a sangre en su región; texto editable encima del panel (propio o el artista); sin disco en la vertical; metadatos en fila; letra central; título y artista sobre la barra editorial al pie.
+- Retícula de puntos y cuadrado de acento; sin textura ni collage.
+- Foto a sangre en su región; texto editable encima del panel (propio o el artista); metadatos en fila; letra central con posición vertical ajustable; título y artista sobre la barra editorial al pie.
+- Imagen editorial limpia, sin vinilo, máscara circular ni marco; conserva la proporción. Logo del canal en la parte superior izquierda, reemplazable y con tamaño propio.
 - Montserrat con cinco caras; jerarquía por rol (artista Black, letra ExtraBold/Bold, título Bold, metadatos SemiBold/Medium, tiempos Medium).
-- Sin nota, sin sticker, sin logo de esquina.
-- Disco reemplazable; si no hay imagen, no se dibuja.
+- Sin nota, sin sticker, sin logo de esquina en el sentido de la familia chicha.
 - Encuadre manual por formato.
 
-**Cuándo se elige:** cuando se quiere una pieza plana, geométrica y de aire editorial, con el disco como objeto y los metadatos en fila; cuando la identidad del canal debe parecer una ficha de álbum o una revista, no un cartel. Es la familia más restrictiva en tipografía y color, y por eso la que más sufre cuando el panel le ofrece opciones chicha.
+**Cuándo se elige:** cuando se quiere una pieza plana, geométrica y de aire editorial, con la imagen y los metadatos en fila; cuando la identidad del canal debe parecer una ficha de álbum o una revista, no un cartel. Es la familia más restrictiva en tipografía y color, y por eso la que más sufre cuando el panel le ofrece opciones chicha.
 
 ### 2.5 Matriz comparativa
 
@@ -1083,5 +1083,5 @@ Con esto la ventana podría:
 - [31 · Catálogo de plantillas](31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
 - [21 · Motor de render](../arquitectura/21-motor-de-render.md) — composición, fuentes, fondos y barras.
 - [23 · Integridad](../arquitectura/23-integridad-y-errores.md) — autoguardado, sidecar y audio.
-- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t39) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia) y D-T39 (cierres).
+- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t48) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres) y D-T48 (Editorial).
 - [52 · Cronología](../historial/52-cronologia.md) — el relato de ambas rondas.

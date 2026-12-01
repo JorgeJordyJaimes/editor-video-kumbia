@@ -34,6 +34,8 @@ pub struct RenderJob<'a> {
     pub artwork: Option<&'a [u8]>,
     /// Imagen del disco editorial; si falta, la familia no dibuja el disco.
     pub badge: Option<&'a [u8]>,
+    /// Logotipo superior de Editorial; siempre hay uno (propio u oficial).
+    pub logo: &'a [u8],
     /// Capas y fuentes de la plantilla.
     pub skin: &'a Skin,
     /// Si se activa durante el render, el archivo a medias se borra y se aborta.
@@ -166,6 +168,9 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         },
         show_cover: flag("editorial_show_cover", true),
         cover_scale: number("editorial_cover_scale", 1.0).clamp(0.6, 1.4),
+        show_logo: flag("editorial_show_logo", true),
+        logo_scale: number("editorial_logo_scale", 1.0).clamp(0.5, 1.2),
+        lyric_offset: number("editorial_lyric_offset", -0.06).clamp(-0.2, 0.2),
         title_scale: number("editorial_title_scale", 1.0).clamp(0.6, 1.6),
         artist_scale: number("editorial_artist_scale", 1.0).clamp(0.6, 1.6),
         timeline_scale: number("editorial_timeline_scale", 1.0).clamp(0.6, 1.6),
@@ -352,6 +357,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     )
     .with_gradient(look.gradient.clone())
     .with_editorial(look.editorial.clone())
+    .with_editorial_logo(Some(job.logo))
     .with_lyric_layout(look.lyric_layout.clone())
     .with_media(job.meta, job.artwork, job.badge)
     .with_end_screen(look.end_screen.clone(), end_start_ms);

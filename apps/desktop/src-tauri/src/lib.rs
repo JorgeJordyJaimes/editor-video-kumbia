@@ -88,6 +88,8 @@ struct Session {
     artwork: Option<Vec<u8>>,
     /// Imagen del disco editorial: la elegida a mano o la embebida.
     badge: Option<Vec<u8>>,
+    /// Logotipo superior editorial: propio u oficial.
+    logo: Vec<u8>,
     /// Letra original del tag, si existe.
     tag_lrc: Option<String>,
     /// Líneas del tag con fines manuales, si el archivo las trae.
@@ -191,6 +193,16 @@ struct Params {
     /// Imagen del disco/insignia de la familia Editorial.
     #[serde(default)]
     badge_path: Option<String>,
+    /// Logo propio para la esquina superior de Editorial; `null` usa el oficial.
+    #[serde(default)]
+    editorial_logo_path: Option<String>,
+    #[serde(default = "default_true")]
+    editorial_show_logo: bool,
+    #[serde(default = "default_one")]
+    editorial_logo_scale: f32,
+    /// Desplazamiento vertical de la letra editorial, en fracción del alto.
+    #[serde(default = "default_lyric_offset")]
+    editorial_lyric_offset: f32,
     /// Variación editorial: una de las nueve, o `manual`.
     #[serde(default = "default_editorial_palette")]
     editorial_palette: String,
@@ -340,6 +352,10 @@ fn default_one() -> f32 {
     1.0
 }
 
+fn default_lyric_offset() -> f32 {
+    -0.06
+}
+
 fn default_neg_one() -> f32 {
     -1.0
 }
@@ -436,6 +452,10 @@ impl Default for Params {
             backdrop_intensity: default_backdrop_intensity(),
             backdrop_direction: default_diagonal(),
             badge_path: None,
+            editorial_logo_path: None,
+            editorial_show_logo: true,
+            editorial_logo_scale: default_one(),
+            editorial_lyric_offset: default_lyric_offset(),
             editorial_palette: default_editorial_palette(),
             editorial_bg: default_auto(),
             editorial_support: default_auto(),
@@ -993,7 +1013,30 @@ fn resolve_song_artwork(
     resolve_artwork(path, embedded)
 }
 
-/// Posición del logo que el usuario fijó a mano, en coordenadas 0–1.
+/// Resuelve el logotipo editorial: propio si existe, oficial en caso contrario.
+fn resolve_editorial_logo(path: Option<&str>) -> (Vec<u8>, Option<String>) {
+    let official = || kumbia_render::end_screen_assets::LOGO_PNG.to_vec();
+    let Some(path) = path.map(str::trim).filter(|p| !p.is_empty()) else {
+        return (official(), None);
+    };
+    match std::fs::read(path) {
+        Ok(bytes) if !bytes.is_empty() => (bytes, None),
+        Ok(_) => (
+            official(),
+            Some(format!(
+                "El logo «{path}» está vacío; se usa el logo del canal."
+            )),
+        ),
+        Err(e) => (
+            official(),
+            Some(format!(
+                "No se pudo leer el logo «{path}»: {e}. Se usa el logo del canal."
+            )),
+        ),
+    }
+}
+
+/// Posición del logo que el usuario fijó a mano, en coordenadas 0-1.
 ///
 /// Vive en `kumbia_render::overrides` para que la ventana y la CLI lean el
 /// mismo archivo: si no, el mismo proyecto producía dos videos distintos
@@ -1245,7 +1288,21 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             params.editorial_cover_scale.clamp(0.6, 1.4),
             0.6,
             1.4,
-            "Tamaño del disco",
+            "Tamaño de la imagen",
+        ),
+        (
+            "editorial_logo_scale",
+            params.editorial_logo_scale.clamp(0.5, 1.2),
+            0.5,
+            1.2,
+            "Tamaño del logo",
+        ),
+        (
+            "editorial_lyric_offset",
+            params.editorial_lyric_offset.clamp(-0.2, 0.2),
+            -0.2,
+            0.2,
+            "Posición de la letra",
         ),
         (
             "editorial_title_scale",
@@ -1513,7 +1570,12 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
         (
             "editorial_show_cover",
             params.editorial_show_cover,
-            "Mostrar disco",
+            "Mostrar imagen",
+        ),
+        (
+            "editorial_show_logo",
+            params.editorial_show_logo,
+            "Mostrar logotipo",
         ),
     ] {
         template.params.insert(
@@ -1612,6 +1674,12 @@ fn default_params_for(template: &Template, format: &str) -> Params {
     {
         params.editorial_show_cover = value;
     }
+    if let Some(value) = template
+        .param_default("editorial_show_logo")
+        .and_then(serde_json::Value::as_bool)
+    {
+        params.editorial_show_logo = value;
+    }
     if let Some(value) = text("lyric_weight") {
         params.lyric_weight = value;
     }
@@ -1635,6 +1703,12 @@ fn default_params_for(template: &Template, format: &str) -> Params {
     }
     if let Some(value) = number("editorial_cover_scale") {
         params.editorial_cover_scale = value as f32;
+    }
+    if let Some(value) = number("editorial_logo_scale") {
+        params.editorial_logo_scale = value as f32;
+    }
+    if let Some(value) = number("editorial_lyric_offset") {
+        params.editorial_lyric_offset = value as f32;
     }
     if let Some(value) = number("lyric_line_height") {
         params.lyric_line_height = value as f32;
@@ -1697,6 +1771,7 @@ fn build_preview(
     info: &AudioInfo,
     artwork: Option<&[u8]>,
     badge: Option<&[u8]>,
+    logo: &[u8],
     peaks: &[f32],
     params: &Params,
     meta: &Meta,
@@ -1737,6 +1812,7 @@ fn build_preview(
     )
     .with_gradient(look.gradient.clone())
     .with_editorial(look.editorial.clone())
+    .with_editorial_logo(Some(logo))
     .with_lyric_layout(look.lyric_layout.clone())
     .with_media(meta, artwork, badge)
     .with_end_screen(
@@ -1758,6 +1834,7 @@ fn refresh_preview(session: &mut Session) -> Result<(), String> {
         &session.info,
         session.artwork.as_deref(),
         session.badge.as_deref(),
+        session.logo.as_slice(),
         &session.peaks,
         &session.params,
         &session.meta,
@@ -1824,6 +1901,15 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
                 None => msg,
             });
         }
+        let (logo, logo_warning) =
+            resolve_editorial_logo(saved.params.editorial_logo_path.as_deref());
+        if let Some(msg) = logo_warning {
+            saved.params.editorial_logo_path = None;
+            sidecar_warning = Some(match sidecar_warning {
+                Some(prev) => format!("{prev} {msg}"),
+                None => msg,
+            });
+        }
 
         let marks_ms = doc
             .stanzas
@@ -1838,6 +1924,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             &info,
             artwork.as_deref(),
             badge.as_deref(),
+            &logo,
             &peaks,
             &saved.params,
             &saved.meta,
@@ -1905,6 +1992,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             fps: saved.fps,
             artwork,
             badge,
+            logo,
             tag_lrc,
             tag_lines,
             manual_lrc,
@@ -1949,6 +2037,7 @@ async fn preview_frame(
                     &session.info,
                     session.artwork.as_deref(),
                     session.badge.as_deref(),
+                    session.logo.as_slice(),
                     &session.peaks,
                     &session.params,
                     &session.meta,
@@ -2260,6 +2349,11 @@ async fn apply_params(
             params.badge_path = None;
         }
         session.badge = badge;
+        let (logo, logo_warning) = resolve_editorial_logo(params.editorial_logo_path.as_deref());
+        if logo_warning.is_some() {
+            params.editorial_logo_path = None;
+        }
+        session.logo = logo;
 
         session.preview = build_preview(
             &session.doc,
@@ -2267,6 +2361,7 @@ async fn apply_params(
             &session.info,
             session.artwork.as_deref(),
             session.badge.as_deref(),
+            session.logo.as_slice(),
             &session.peaks,
             &params,
             &meta,
@@ -2310,7 +2405,11 @@ async fn apply_params(
                 h: 0.0,
             });
 
-        let warnings = artwork_warning.into_iter().chain(badge_warning).collect();
+        let warnings = artwork_warning
+            .into_iter()
+            .chain(badge_warning)
+            .chain(logo_warning)
+            .collect();
         Ok(ApplyResult { wordmark, warnings })
     })
     .await
@@ -2348,11 +2447,13 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
         let meta = session.info.meta();
         let (artwork, artwork_warning) = resolve_artwork(None, session.info.artwork.as_deref());
         let (badge, badge_warning) = resolve_artwork(None, session.info.artwork.as_deref());
+        let (logo, logo_warning) = resolve_editorial_logo(None);
         let template = parse_template(&params)?;
 
         session.template = template;
         session.artwork = artwork;
         session.badge = badge;
+        session.logo = logo;
         session.params = params.clone();
         session.meta = meta.clone();
         session.fps = 30;
@@ -2362,6 +2463,7 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
             &session.info,
             session.artwork.as_deref(),
             session.badge.as_deref(),
+            session.logo.as_slice(),
             &session.peaks,
             &params,
             &meta,
@@ -2384,7 +2486,11 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
             has_cover: session.artwork.is_some(),
             has_badge: session.badge.is_some(),
             wordmark: wordmark_box(&session.template),
-            warnings: artwork_warning.into_iter().chain(badge_warning).collect(),
+            warnings: artwork_warning
+                .into_iter()
+                .chain(badge_warning)
+                .chain(logo_warning)
+                .collect(),
         })
     })
     .await
@@ -2412,7 +2518,7 @@ async fn export_clip(
 
     // Se copia lo necesario y se suelta el candado: un render de minutos no debe
     // bloquear la previsualización.
-    let (audio, doc, mut template, info, meta, params, fps, artwork, badge) = {
+    let (audio, doc, mut template, info, meta, params, fps, artwork, badge, logo) = {
         let slot = lock_session(&state.session)?;
         let s = slot.as_ref().ok_or("no hay canción abierta")?;
         // El volumen del reproductor de la ventana no entra aquí: el MP4 usa
@@ -2427,6 +2533,7 @@ async fn export_clip(
             s.fps,
             s.artwork.clone(),
             s.badge.clone(),
+            s.logo.clone(),
         )
     };
 
@@ -2468,6 +2575,7 @@ async fn export_clip(
             meta: &meta,
             artwork: artwork.as_deref(),
             badge: badge.as_deref(),
+            logo: logo.as_slice(),
             skin: &skin,
             cancel: Some(&cancel),
             progress: Some(&|done, total| {
@@ -3151,6 +3259,13 @@ mod tests {
         assert_eq!(look.editorial.support, "#445566");
         assert_eq!(look.editorial.accent, "#778899");
         assert_eq!(look.lyric_layout.color.as_deref(), Some("#778899"));
+    }
+
+    #[test]
+    fn el_logo_editorial_cae_al_oficial_si_no_hay_imagen() {
+        let (logo, warning) = resolve_editorial_logo(None);
+        assert_eq!(logo, kumbia_render::end_screen_assets::LOGO_PNG);
+        assert!(warning.is_none());
     }
 
     #[test]
