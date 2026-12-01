@@ -440,6 +440,14 @@
 - **Cómo se integra:** `editorial_cover_x` y `editorial_cover_y` viajan en `Params` y en el perfil de formato. `EditorialStyle` los recibe, `build_editorial_badge` calcula el centro absoluto y `compose` dibuja en el rectángulo resuelto. El manifiesto horizontal declara los defaults y el panel muestra los controles solo cuando hay región `cover`.
 - **Por qué:** la imagen es un objeto de composición, no un adorno fijo. Poder moverla permite equilibrarla con el logo, la letra y los metadatos sin duplicar plantillas ni editar el manifiesto.
 
+<a id="d-t56"></a>
+### D-T56 · Cierre horizontal con el logo a la derecha, como YouTube
+
+- **Antes:** el cierre horizontal ponía el logo arriba a la izquierda, el mensaje debajo y las dos zonas a la derecha. La composición quedaba espejada respecto de la guía de YouTube, donde el contenido principal va a la izquierda y la marca y las recomendaciones a la derecha.
+- **Ahora:** en horizontal el mensaje y la llamada ocupan la esquina superior izquierda; el logo va arriba a la derecha; las zonas **Video recomendado** y **Lista de reproducción** se apilan a la derecha, debajo del logo. El cierre vertical no cambia.
+- **Cómo se integra:** `build_end_screen` usa una rama horizontal propia para la posición del logo, el inicio del texto y la altura de las zonas. La capa final sigue siendo común a todas las plantillas: no hay cambios por familia ni por manifiesto.
+- **Por qué:** el cierre horizontal es una pieza única para todos los videos largos. Alinear marca, mensaje y zonas con la guía de YouTube deja el espacio de las recomendaciones donde el espectador ya lo espera y evita una composición espejada.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **139 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre y la selección del cierre TikTok.

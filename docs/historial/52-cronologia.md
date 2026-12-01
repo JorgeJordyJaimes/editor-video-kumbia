@@ -331,6 +331,11 @@
 - `pipeline.rs` decodifica el WebM de suscripción con `-c:v libvpx-vp9` para preservar su canal alfa, amplía el recorte a `1040x240` (`y=790..1030`) para no cortar el cursor inferior y reproduce los `3,34 s` completos con `eof_action=pass` ([D-T52](51-decisiones-tecnicas.md#d-t52)).
 - El preview de escritorio alinea su geometría, retraso tras el fundido (`0,40 s`) y duración completa para ocultar el overlay al terminar la animación.
 
+## 2026-12-01 - Cierre horizontal alineado con YouTube
+
+- El cierre horizontal mueve el logo a la esquina superior derecha; el mensaje y la llamada quedan arriba a la izquierda y las zonas de video/lista se apilan a la derecha ([D-T56](51-decisiones-tecnicas.md#d-t56)).
+- La misma composición sirve para todas las plantillas horizontales; el cierre vertical y el de TikTok no cambian.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

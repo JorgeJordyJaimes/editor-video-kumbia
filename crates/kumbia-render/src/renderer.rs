@@ -2704,27 +2704,32 @@ impl Renderer {
         let mut out = Raster::new(self.spec.width.max(1), self.spec.height.max(1));
         out.fill([bg[0], bg[1], bg[2], 255]);
 
-        let logo_w = if vertical { w * 0.56 } else { w * 0.20 };
+        let logo_w = if vertical { w * 0.56 } else { w * 0.16 };
         let mut top = if vertical { h * 0.14 } else { h * 0.10 };
         if self.end_screen.show_logo {
             if let Some(logo) = self.end_logo_base.as_deref() {
                 let scale = logo_w / logo.width() as f32;
-                let lw = logo.width() as f32 * scale;
                 let lh = logo.height() as f32 * scale;
-                let cx = if vertical {
-                    w / 2.0
+                let (cx, cy) = if vertical {
+                    (w / 2.0, top + lh / 2.0)
                 } else {
-                    w * 0.07 + lw / 2.0
+                    (w * 0.80, h * 0.16)
                 };
-                out.draw_centered(logo, cx, top + lh / 2.0, scale, 1.0);
-                top += lh + h * 0.08;
+                out.draw_centered(logo, cx, cy, scale, 1.0);
+                if vertical {
+                    top = cy + lh / 2.0 + h * 0.08;
+                }
             }
         }
 
         let left = if vertical { w * 0.09 } else { w * 0.07 };
         let max_w = if vertical { w * 0.82 } else { w * 0.50 };
         let title_size = if vertical { h * 0.045 } else { h * 0.052 };
-        let mut cursor = (top + h * 0.04).max(h * 0.30);
+        let mut cursor = if vertical {
+            (top + h * 0.04).max(h * 0.30)
+        } else {
+            h * 0.16
+        };
         let centered = |art: &Raster| {
             if vertical {
                 (w - art.width() as f32) / 2.0
@@ -2768,7 +2773,7 @@ impl Renderer {
             );
         } else if self.end_screen.show_zones {
             let zone_w = w * 0.31;
-            let zone_h = h * 0.26;
+            let zone_h = h * 0.24;
             let zone_x = w * 0.62;
             for (index, label) in [
                 self.end_screen.video_label.as_str(),
@@ -2777,7 +2782,7 @@ impl Renderer {
             .iter()
             .enumerate()
             {
-                let zone_y = h * (0.24 + index as f32 * 0.32);
+                let zone_y = h * (0.34 + index as f32 * 0.28);
                 self.draw_end_zone(
                     &mut out,
                     (zone_x, zone_y, zone_w, zone_h),

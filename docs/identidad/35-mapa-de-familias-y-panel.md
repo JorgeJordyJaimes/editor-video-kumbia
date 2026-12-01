@@ -1,6 +1,6 @@
 # 35 · Mapa de familias, tipografía y panel
 
-> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-01. Estado del código: tras [D-T55](../historial/51-decisiones-tecnicas.md#d-t55).
+> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-01. Estado del código: tras [D-T56](../historial/51-decisiones-tecnicas.md#d-t56).
 > El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho **con el contexto real de uso de la app**.
 > La sección 0 explica qué es la app, para quién trabaja, qué salidas produce y qué garantías no se pueden romper; el resto describe el estado actual.
 > Este documento **no cambia** el comportamiento: describe lo que hay, lo que se hereda y lo que hoy se mezcla.
@@ -818,7 +818,7 @@ La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar
 - **Imagen** reúne portada, encuadre y zoom, y en Editorial el disco y la insignia cuando la plantilla tiene región `cover`. Se oculta si la plantilla no tiene región `artwork`; **Quitar imagen** deja la canción sin portada.
 - **Letra** reúne tipografía, color de letra y resaltado; en chicha los controles de composición quedan visibles con una nota. La etiqueta de fuente enumera los roles de cada familia. El selector muestra cada nombre en su tipografía, una muestra «Aa Kumbia 123» y solo los pesos reales de la fuente activa.
 - **Pista** (solo Editorial) ajusta por separado el título, el artista, la línea de tiempo y los tres metadatos (álbum, sello, año). Los tamaños de metadatos se guardan por formato.
-- **Cierre** es una pantalla final común a todas las plantillas: duración, transición, fundido de audio, mensaje, llamada, logo y, en horizontal, dos zonas para las recomendaciones de YouTube.
+- **Cierre** es una pantalla final común a todas las plantillas: duración, transición, fundido de audio, mensaje, llamada, logo y, en horizontal, mensaje/llamada a la izquierda, logo a la derecha y dos zonas para las recomendaciones de YouTube.
 - **Color y fondo** muestra un solo sistema: estilo, paleta y subrayado en chicha y Lyrics; fondo degradado solo en Lyrics; tres colores y variaciones solo en Editorial.
 - **Avanzado** contiene «Ajustar logo» (solo con región `wordmark`), «Restablecer esta familia» y la nota de autoguardado.
 - Los valores fuera de la lista se conservan como **(heredado)** con un aviso discreto; «Restablecer esta familia» los corrige.
@@ -1077,5 +1077,5 @@ Con esto la ventana podría:
 - [31 · Catálogo de plantillas](31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
 - [21 · Motor de render](../arquitectura/21-motor-de-render.md) — composición, fuentes, fondos y barras.
 - [23 · Integridad](../arquitectura/23-integridad-y-errores.md) — autoguardado, sidecar y audio.
-- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t55) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial), D-T49 (logo de la horizontal), D-T50 (controles de letra retirados), D-T51 (perfiles por formato), D-T52 (alfa del cierre), D-T53 (posición del logo), D-T54 (horizontal completo y exportación) y D-T55 (posición de la imagen).
+- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t56) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial), D-T49 (logo de la horizontal), D-T50 (controles de letra retirados), D-T51 (perfiles por formato), D-T52 (alfa del cierre), D-T53 (posición del logo), D-T54 (horizontal completo y exportación), D-T55 (posición de la imagen) y D-T56 (cierre horizontal).
 - [52 · Cronología](../historial/52-cronologia.md) — el relato de ambas rondas.
