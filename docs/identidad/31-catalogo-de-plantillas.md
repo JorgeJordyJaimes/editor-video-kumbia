@@ -103,6 +103,8 @@ La familia usa **Montserrat** por defecto, con seis caras reales: Regular 400, M
 
 Las caras se cargan en previsualización y exportación; no se simulan con una sola fuente. El control **Espaciado entre caracteres** ajusta el tracking de la letra. Cada fuente declara solo los pesos que realmente trae: Archivo Black únicamente Regular 400; Sora llega hasta ExtraBold 800; League Spartan cubre 400–900. Si se elige una fuente para la letra, los roles usan sus caras y, cuando falta un peso, el motor elige la cara real más cercana.
 
+La letra se presenta **recta y uniforme**: sin rotación por carácter ni tamaños de palabra distintos. El estilo sólido no lleva contorno; el barrido de karaoke sigue mostrando el avance. La línea activa aparece en su posición definitiva, sin desplazamiento de entrada.
+
 ## Parámetros por familia
 
 | Parámetro | Quién lo declara |
@@ -115,7 +117,7 @@ Las caras se cargan en previsualización y exportación; no se simulan con una s
 | `backdrop_palette` | Parámetro de aplicación: `auto`, un preset o `manual`; solo lo usan las Lyrics |
 | `backdrop_color`, `backdrop_glow`, `backdrop_intensity`, `backdrop_direction` | Colores libres, presencia y dirección del degradado; solo en las Lyrics |
 | `editorial_palette`, `editorial_bg`, `editorial_support`, `editorial_accent` | Variación o tres colores manuales; solo en las Editorial |
-| `editorial_show_artist`, `editorial_photo_text`, `editorial_show_cover`, `editorial_cover_scale` | Texto sobre la foto (propio o del artista), disco y tamaño del disco; solo en las Editorial |
+| `editorial_show_artist`, `editorial_photo_text`, `editorial_show_cover`, `editorial_cover_scale`, `editorial_title_scale`, `editorial_artist_scale`, `editorial_timeline_scale` | Texto sobre la foto, disco y tamaños independientes del título, artista y línea de tiempo; solo en las Editorial |
 | `lyric_size`, `lyric_weight`, `lyric_color`, `lyric_align`, `lyric_line_height`, `lyric_lines`, `lyric_gap`, `lyric_tracking` | Composición tipográfica de la letra; la ventana los inyecta en las 14 |
 | `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Encuadre de portada vertical (y legado de las Lyrics horizontales) |
 | `artwork_h_focus_x`, `artwork_h_focus_y`, `artwork_h_zoom` | Encuadre de portada horizontal, independiente del vertical |

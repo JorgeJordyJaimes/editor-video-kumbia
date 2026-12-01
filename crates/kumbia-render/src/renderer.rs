@@ -514,6 +514,10 @@ pub struct EditorialStyle {
     pub show_cover: bool,
     /// Multiplicador del disco dentro de su región.
     pub cover_scale: f32,
+    /// Multiplicadores independientes del título, artista y línea de tiempo.
+    pub title_scale: f32,
+    pub artist_scale: f32,
+    pub timeline_scale: f32,
 }
 
 impl Default for EditorialStyle {
@@ -527,6 +531,9 @@ impl Default for EditorialStyle {
             photo_text: None,
             show_cover: true,
             cover_scale: 1.0,
+            title_scale: 1.0,
+            artist_scale: 1.0,
+            timeline_scale: 1.0,
         }
     }
 }
@@ -542,6 +549,9 @@ impl EditorialStyle {
             photo_text: None,
             show_cover,
             cover_scale: cover_scale.clamp(0.6, 1.4),
+            title_scale: 1.0,
+            artist_scale: 1.0,
+            timeline_scale: 1.0,
         }
     }
 
@@ -1330,7 +1340,18 @@ impl Renderer {
                 ..
             } => {
                 let prev = self.doc.active_at(t_ms).cloned();
-                self.draw_prev(prev);
+                // Solo la opción de tres bloques conserva la anterior. Con
+                // «activa y siguiente» el hueco muestra la próxima, nunca la
+                // que ya se cantó.
+                if self.lyric_layout.lines >= 3 {
+                    self.draw_prev(prev);
+                }
+                if self.lyric_layout.lines >= 2 {
+                    if let Some(next) = self.doc.next_after(t_ms.saturating_sub(1)) {
+                        let next = next.clone();
+                        self.draw_next(&next.text, 0);
+                    }
+                }
                 if show_note {
                     self.draw_note(t_ms - since_ms);
                 }
@@ -1339,10 +1360,14 @@ impl Renderer {
                 let prev = self.doc.active_at(t_ms).cloned();
                 if outro {
                     let p = ((t_ms - (self.duration_ms - OUTRO_MS)) as f32 / 400.0).clamp(0.0, 1.0);
-                    self.draw_prev_faded(prev, 1.0 - p);
+                    if self.lyric_layout.lines >= 3 {
+                        self.draw_prev_faded(prev, 1.0 - p);
+                    }
                     self.draw_outro(t_ms);
                 } else {
-                    self.draw_prev(prev);
+                    if self.lyric_layout.lines >= 3 {
+                        self.draw_prev(prev);
+                    }
                     self.draw_note(t_ms - since_ms);
                 }
             }
@@ -1568,7 +1593,11 @@ impl Renderer {
         let region = self.progress;
         let ink = parse_hex_color(&self.editorial.ink_on_background()).unwrap_or([16, 16, 16]);
         let accent = self.editorial.accent_rgba();
-        let glyph = (region.h * 0.82).min(region.w * 0.09).max(12.0);
+        let scale = self.editorial.timeline_scale.clamp(0.6, 1.6);
+        let glyph = (region.h * 0.82 * scale)
+            .min(region.w * 0.09 * scale)
+            .min(region.h * 1.15)
+            .max(12.0);
         let gx = region.x;
         let gy = region.y + (region.h - glyph) / 2.0;
         let border = (glyph * 0.09).max(1.5);
@@ -1590,7 +1619,7 @@ impl Renderer {
         self.canvas
             .fill_rect(center + bar_gap / 2.0, bar_y, bar_w, bar_h, accent);
 
-        let size = (region.h * 0.40).clamp(9.0, 20.0);
+        let size = (region.h * 0.40 * scale).clamp(9.0, 32.0);
         let color = rgb_hex(ink);
         let elapsed =
             self.editorial_text_art(&clock(t_ms.max(0)), size, 500, &color, region.w * 0.22);
@@ -1610,7 +1639,7 @@ impl Renderer {
             self.canvas.draw(&art, x as i32, y as i32, 0.65);
             line_end = x - gap;
         }
-        let thickness = (region.h * 0.07).max(1.5);
+        let thickness = (region.h * 0.07 * scale).max(1.5);
         let line_y = region.y + region.h / 2.0 - thickness / 2.0;
         let line_w = (line_end - line_start).max(10.0);
         self.canvas.fill_rect(
@@ -1689,11 +1718,14 @@ impl Renderer {
         self.canvas.draw(&art, rect.x as i32, rect.y as i32, 0.92);
     }
 
-    fn draw_active(&mut self, text: &str, since_ms: i64, progress: f32) -> i32 {
-        let p = (since_ms as f32 / ENTRY_MS as f32).clamp(0.0, 1.0);
+    fn draw_active(&mut self, text: &str, _since_ms: i64, progress: f32) -> i32 {
+        // La línea activa se ve desde el primer fotograma en que la máquina de
+        // estados la considera activa; no hay fundido de entrada.
+        let p = 1.0f32;
         let progress = progress.clamp(0.0, 1.0);
-        let entry_shift = (self.lyric.h * 0.024).clamp(4.0, 16.0);
-        let offset = ((1.0 - p) * (1.0 - (1.0 - p)) * 4.0 * entry_shift) as i32;
+        // La línea aparece en su posición definitiva: sin desplazamiento de
+        // entrada que pueda confundirse con un cambio de línea.
+        let offset = 0;
         let lyric = self.lyric;
         let size = self.active_size();
         let mut bottom = (lyric.y + lyric.h * 0.34) as i32;
@@ -1810,11 +1842,14 @@ impl Renderer {
 
         if let Some(art) = self.line_art(text, Variant::Next, size) {
             let x = self.lyric_x(art.width() as f32);
-            let y = (self.next_base() as i32).max(min_top);
-            // Si la siguiente también va en dos renglones, puede nacer más
-            // abajo de lo que la región permite. Sin este freno se pintaba
-            // por encima del logo de la plantilla (T3 lo sufría).
-            if y + art.height() as i32 > (lyric.y + lyric.h) as i32 {
+            let mut y = (self.next_base() as i32).max(min_top);
+            // Si la siguiente va en dos renglones, se sube lo justo para no
+            // salir de la región. Si aun así invade la activa, se omite.
+            let bottom = (lyric.y + lyric.h) as i32;
+            if y + art.height() as i32 > bottom {
+                y = bottom - art.height() as i32;
+            }
+            if y < min_top {
                 self.warn("la línea siguiente no cabe en la región y se omite");
                 return;
             }
@@ -2173,11 +2208,13 @@ impl Renderer {
     /// Título y artista de la canción sobre la barra editorial.
     fn build_editorial_track(&self, meta: &Meta, region: Pixels) -> Option<TrackArt> {
         let ink = self.editorial.ink_on_background();
-        let base = (self.spec.height as f32 * 0.033).clamp(20.0, 52.0);
+        let base = (self.spec.height as f32 * 0.033).clamp(20.0, 52.0)
+            * self.editorial.title_scale.clamp(0.6, 1.6);
         let title = clean(&meta.title)
             .and_then(|text| self.editorial_text_art(text, base, 800, &ink, region.w));
+        let artist_size = base * 0.52 * self.editorial.artist_scale.clamp(0.6, 1.6);
         let artist = clean(&meta.artist)
-            .and_then(|text| self.editorial_text_art(text, base * 0.52, 600, &ink, region.w));
+            .and_then(|text| self.editorial_text_art(text, artist_size, 600, &ink, region.w));
         if title.is_none() && artist.is_none() {
             return None;
         }
@@ -2559,8 +2596,15 @@ impl Renderer {
             tracking: self.lyric_layout.tracking.clamp(-6.0, 6.0),
             ink,
             next_color,
-            stroke_scale: if editorial { 0.22 } else { 1.0 },
-            rotation: if editorial { 0.0 } else { -1.2 },
+            stroke_scale: if matches!(self.look.style, LyricStyle::Solid) {
+                0.0
+            } else if editorial {
+                0.22
+            } else {
+                1.0
+            },
+            // Presentación limpia: sin inclinación de línea.
+            rotation: 0.0,
         };
         let svg = line_svg(text, size, variant, &style);
         let first = match rasterize(&self.fonts, &svg) {
@@ -3004,63 +3048,15 @@ fn underline_svg(width: u32, height: u32) -> String {
     )
 }
 
-/// Convierte la línea en palabras con baseline y tamaño ligeramente irregulares.
+/// Convierte la línea en texto plano, sin rotaciones ni tamaños por palabra.
 ///
-/// Se apoya en el flujo natural de `<tspan>`: cada palabra continúa donde
-/// terminó la anterior, así que no hace falta medir anchos. El `dy` es relativo
-/// al desplazamiento previo y se compensa para que la línea no derive.
-fn word_spans(text: &str, size: f32) -> String {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let mut out = String::new();
-    let mut previous_offset = 0.0f32;
-
-    for (index, word) in words.iter().enumerate() {
-        let seed = (word.chars().next().unwrap_or('a') as u32)
-            .wrapping_mul(37)
-            .wrapping_add(index as u32 * 101);
-
-        // ±3 % de la altura: suficiente para que la línea respire, no para
-        // convertirla en una escalera.
-        let offset = (((seed >> 3) % 7) as f32 - 3.0) * (size * 0.010);
-        let dy = offset - previous_offset;
-        previous_offset = offset;
-
-        let scale = 0.97 + (((seed >> 7) % 3) as f32) * 0.02;
-        let content = if index + 1 < words.len() {
-            format!("{} ", escape_xml(word))
-        } else {
-            escape_xml(word)
-        };
-        let rotate = glyph_rotations(&content);
-
-        out.push_str(&format!(
-            r##"<tspan dy="{dy:.2}" font-size="{font:.1}" rotate="{rotate}">{content}</tspan>"##,
-            font = size * scale,
-        ));
-    }
-
-    out
-}
-
-/// Lista de rotaciones por carácter para la línea activa.
-///
-/// Es determinista y deriva del propio texto: la misma letra se dibuja igual en
-/// cada fotograma, pero la línea deja de ser una regla perfecta.
-fn glyph_rotations(text: &str) -> String {
-    let mut out = String::new();
-    for (index, ch) in text.chars().enumerate() {
-        if index > 0 {
-            out.push(' ');
-        }
-        let angle = if ch.is_whitespace() {
-            0.0
-        } else {
-            let seed = (ch as u32).wrapping_mul(37).wrapping_add(index as u32 * 19);
-            ((seed % 9) as f32 - 4.0) * 0.65
-        };
-        out.push_str(&format!("{angle:.1}"));
-    }
-    out
+/// La presentación debe ser uniforme: la misma línea se lee igual en todos los
+/// fotogramas y las palabras comparten baseline y cuerpo.
+fn word_spans(text: &str, _size: f32) -> String {
+    text.split_whitespace()
+        .map(escape_xml)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Convierte `#RRGGBB` a RGBA opaco.
@@ -3675,6 +3671,14 @@ mod tests {
     }
 
     #[test]
+    fn la_linea_activa_se_rasteriza_sin_rotaciones_ni_saltos() {
+        let spans = word_spans("ATRÉVETE A SER DISTINTO", 100.0);
+        assert_eq!(spans, "ATRÉVETE A SER DISTINTO");
+        assert!(!spans.contains("rotate"));
+        assert!(!spans.contains("dy="));
+    }
+
+    #[test]
     fn escapa_xml() {
         assert_eq!(escape_xml("A & B < C"), "A &amp; B &lt; C");
     }
@@ -3797,6 +3801,37 @@ mod tests {
     }
 
     #[test]
+    fn el_tamano_del_titulo_editorial_es_independiente() {
+        let raw = include_str!("../../../templates/EDITORIAL_H/manifest.json");
+        let template: Template =
+            serde_json::from_str(raw).expect("el manifiesto Editorial debe ser válido");
+        let height = |scale: f32| {
+            let skin = Skin::embedded_for("EDITORIAL_H");
+            let renderer = Renderer::new(
+                skin.fonts(),
+                RenderSpec::default(),
+                &template,
+                &doc(),
+                10_000,
+                &skin,
+            )
+            .expect("el compositor Editorial debe construirse")
+            .with_editorial(EditorialStyle {
+                title_scale: scale,
+                ..EditorialStyle::default()
+            })
+            .with_media(&meta_completa(), None, None);
+            renderer
+                .track
+                .expect("debe existir la pista")
+                .title
+                .expect("debe existir el título")
+                .height()
+        };
+        assert!(height(1.4) > height(0.8), "el título debe escalar solo");
+    }
+
+    #[test]
     fn el_texto_de_la_foto_puede_ser_independiente_del_artista() {
         let raw = include_str!("../../../templates/EDITORIAL_H/manifest.json");
         let template: Template =
@@ -3855,6 +3890,9 @@ mod tests {
             photo_text: None,
             show_cover: false,
             cover_scale: 1.0,
+            title_scale: 1.0,
+            artist_scale: 1.0,
+            timeline_scale: 1.0,
         })
         .with_media(&meta_completa(), Some(&png), None);
 

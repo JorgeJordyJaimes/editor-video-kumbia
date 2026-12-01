@@ -45,12 +45,14 @@
 
         <div class="transport">
           <button id="play" class="play" disabled title="Reproducir (espacio)" aria-label="Reproducir o pausar">▶</button>
+          <button id="stop" class="play" disabled title="Detener y volver al inicio" aria-label="Detener y volver al inicio">■</button>
           <span id="time" class="mono">0:00</span>
           <input id="scrub" type="range" min="0" max="1000" value="0" step="10" aria-label="Posición del audio" disabled />
           <span id="total" class="mono muted">0:00</span>
           <div class="volume">
             <button id="mute" class="icon" title="Silenciar" aria-label="Silenciar o activar el sonido">🔊</button>
-            <input id="volume" type="range" min="0" max="100" value="100" aria-label="Volumen" />
+            <input id="volume" type="range" min="0" max="100" value="100" title="Solo previsualización: la exportación usa el volumen original" aria-label="Volumen de previsualización" />
+            <span id="volume-value" class="volume-value">100%</span>
           </div>
         </div>
       </section>
@@ -213,6 +215,19 @@
           </div>
         </details>
 
+        <details id="track-section" class="panel-section hidden">
+          <summary>Pista</summary>
+          <div class="panel-body">
+            <p class="note">
+              Tamaño del título, del artista y de la línea de tiempo junto al
+              reproductor. Solo se aplica a Editorial Music.
+            </p>
+            <label>Título de la canción <input id="p-editorial-title-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+            <label>Nombre del artista <input id="p-editorial-artist-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+            <label>Línea de tiempo <input id="p-editorial-timeline-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+          </div>
+        </details>
+
         <details class="panel-section">
           <summary>Color y fondo</summary>
           <div class="panel-body">
@@ -367,6 +382,7 @@
           <section class="lyrics-sync">
             <div class="sync-transport">
               <button id="lyrics-play" class="play" aria-label="Reproducir o pausar">▶</button>
+              <button id="lyrics-stop" class="play" aria-label="Detener y volver al inicio">■</button>
               <span id="lyrics-time" class="mono">0:00</span>
               <input
                 id="lyrics-scrub"
@@ -380,7 +396,8 @@
               />
               <div class="volume">
                 <button id="lyrics-mute" class="icon" title="Silenciar" aria-label="Silenciar o activar el sonido">🔊</button>
-                <input id="lyrics-volume" type="range" min="0" max="100" value="100" aria-label="Volumen" />
+                <input id="lyrics-volume" type="range" min="0" max="100" value="100" title="Solo previsualización: la exportación usa el volumen original" aria-label="Volumen de previsualización" />
+                <span id="lyrics-volume-value" class="volume-value">100%</span>
               </div>
             </div>
             <div class="sync-actions">

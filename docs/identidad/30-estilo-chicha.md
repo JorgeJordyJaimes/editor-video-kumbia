@@ -47,7 +47,7 @@ La paleta **no se deriva de la portada**: es una decisión de identidad ([D-P01]
 Las referencias funcionan porque cada cartel tiene 2–4 palabras. Una línea de letra tiene 8–12; con relleno degradado, contorno y rotación se vuelve ilegible.
 
 - **Rol A — Display (cartel):** rotulada a mano, relleno degradado, contorno grueso, sombra desplazada, rotación por palabra y línea base irregular. Solo para título, artista, stickers y `LETRA`.
-- **Rol B — Letra:** misma familia visual pero **sin degradado y sin rotación**; contorno fino y sombra. Solo la **línea activa** recibe el tratamiento completo del Rol A; las vecinas van en Rol B atenuado.
+- **Rol B — Letra:** misma familia visual pero **sin degradado y sin rotación**; en sólido no lleva contorno. Solo la **línea activa** recibe el tratamiento completo del Rol A; las vecinas van atenuadas.
 
 E2 ya valida la regla: las líneas de arriba y abajo están en gris liso, sin efectos.
 

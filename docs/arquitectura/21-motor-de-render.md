@@ -70,13 +70,14 @@ La familia **Editorial Music** usa `backdrop: editorial`. El fondo no sale de un
 - **Metadatos:** `ficha_style: editorial` convierte título, álbum, sello y año en una fila horizontal repartida; el artista no se repite. La ficha `minimal` deja título y año; `hidden` no dibuja la fila.
 - **Reproductor:** `progress_style: editorial` dibuja un glifo de pausa, los tiempos y una línea con el tramo escuchado en acento. Va al pie, lejos de la letra.
 - **Tinta:** el texto sobre el fondo y sobre el panel se deriva del contraste entre fondo y apoyo (oscuro o claro), sin un cuarto control de color.
-- **Letra:** en esta familia va recta, con contorno fino y la tinta como color de contexto. El acento pinta la línea activa; `lyric_color: auto` toma el acento.
+- **Letra:** en esta familia va recta; en estilo sólido no lleva contorno. El acento pinta la línea activa; `lyric_color: auto` toma el acento.
 - **Sin ruido:** `note: false`, `sticker: false` y sin región `wordmark`; el cierre no dibuja nota ni logo.
 
 ## Tipografía y estilos
 
 - **Dos roles:** display (títulos, stickers) y letra (legible). La misma familia, distinto tratamiento.
 - **Pesos reales:** las familias editoriales y cinematográficas viajan con sus caras reales (Montserrat 400–900, Sora 400–800, Space Grotesk 400–700, Manrope 400–800, DM Sans 400–900, League Spartan 400–900 y Archivo Black 400). El SVG declara `font-weight` y `fontdb` elige la cara; si la familia elegida no tiene ese peso, se usa la cara más cercana. En la familia Editorial los roles usan 900 (artista), 800/700 (letra), 700 (título), 600/500 (metadatos) y 500 (tiempos).
+- **Presentación limpia:** la letra activa se dibuja recta y uniforme, sin rotación por carácter ni tamaños de palabra distintos. El estilo sólido no lleva contorno; el barrido sigue marcando el avance. En los huecos, «Líneas visibles» decide si se muestra la próxima o la anterior.
 - **Espaciado:** `lyric_tracking` ajusta `letter-spacing` en la línea de letra; `lyric_line_height` y `lyric_gap` completan el ritmo vertical.
 - **Estilos de la activa:**
   - `gradient`: relleno degradado, contorno y sombra de color.
@@ -85,7 +86,7 @@ La familia **Editorial Music** usa `backdrop: editorial`. El fondo no sale de un
   - `shadow`: sombra dura tipo imprenta.
 - **Paletas:** chicha, fuego, lima, océano, violeta, dorado, cine. Afectan degradado, sombra, contorno, subrayado y título vertical.
 - **Subrayado:** pincelada dibujada, línea fina o ninguno.
-- **Entrada:** fundido y desplazamiento vertical de ~200 ms.
+- **Entrada:** la línea activa aparece en su posición definitiva, sin fundido ni desplazamiento vertical.
 
 ### Barrido de karaoke
 

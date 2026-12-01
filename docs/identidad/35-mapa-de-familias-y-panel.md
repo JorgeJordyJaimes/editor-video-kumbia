@@ -509,7 +509,7 @@ Afecta al `Look` de la letra: degradado, relleno, sombra, contorno, subrayado y 
 Uso por estilo:
 
 - `gradient`: `a → b → c` en el relleno, `c` en la sombra, `ink` en el contorno.
-- `solid`: `b` en el relleno, `ink` en el contorno.
+- `solid`: `b` en el relleno; sin contorno.
 - `neon`: `b` en el halo, `a` en el relleno, `c` en el borde.
 - `shadow`: `ink` en la sombra, `b` en el relleno, `ink` en el contorno.
 - `underline=thin`: `c`.
@@ -818,11 +818,12 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar con lo que ya existía. No cambia el motor, el sidecar, el preview ni la exportación. Las secciones 5.2–5.7 describen el estado **anterior** y quedan como referencia de la revisión.
 
 - Inspector en **acordeón de una columna**; abren por defecto **Canción** e **Identidad**.
-- Orden: Canción · Identidad · Imagen · Letra · Color y fondo · Salida · Avanzado.
-- **Canción** reúne metadatos, nivel de ficha y, en Editorial, «Mostrar nombre del artista».
+- Orden: Canción · Identidad · Imagen · Letra · Pista · Color y fondo · Salida · Avanzado.
+- **Canción** reúne metadatos, nivel de ficha y, en Editorial, el texto sobre la foto y su visibilidad.
 - **Identidad** muestra formato, una línea con la familia y su descripción, y el diseño con `optgroup` por familia.
 - **Imagen** reúne portada, encuadre y zoom, y en Editorial el disco y la insignia. Se oculta si la plantilla no tiene región `artwork`; **Quitar imagen** deja la canción sin portada.
 - **Letra** reúne tipografía, color de letra y resaltado; en chicha los controles de composición quedan visibles con una nota. La etiqueta de fuente enumera los roles de cada familia. El selector muestra cada nombre en su tipografía, una muestra «Aa Kumbia 123» y solo los pesos reales de la fuente activa.
+- **Pista** (solo Editorial) ajusta por separado el título, el artista y la línea de tiempo. Los tres se guardan con la canción.
 - **Color y fondo** muestra un solo sistema: estilo, paleta y subrayado en chicha y Lyrics; fondo degradado solo en Lyrics; tres colores y variaciones solo en Editorial.
 - **Avanzado** contiene «Ajustar logo» (solo con región `wordmark`), «Restablecer esta familia» y la nota de autoguardado.
 - Los valores fuera de la lista se conservan como **(heredado)** con un aviso discreto; «Restablecer esta familia» los corrige.

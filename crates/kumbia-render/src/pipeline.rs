@@ -165,6 +165,9 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         },
         show_cover: flag("editorial_show_cover", true),
         cover_scale: number("editorial_cover_scale", 1.0).clamp(0.6, 1.4),
+        title_scale: number("editorial_title_scale", 1.0).clamp(0.6, 1.6),
+        artist_scale: number("editorial_artist_scale", 1.0).clamp(0.6, 1.6),
+        timeline_scale: number("editorial_timeline_scale", 1.0).clamp(0.6, 1.6),
     };
     let mut lyric_layout = if matches!(
         template.backdrop,

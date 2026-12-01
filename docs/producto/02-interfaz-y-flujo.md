@@ -37,9 +37,10 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 | Imagen de previsualización | PNG compuesto por el motor, ajustado al ancho real de pantalla (hasta 1600 px) |
 | Recuadro punteado del logo | visible solo en modo «Ajustar logo»; arrastrable con el ratón |
 | **▶ / ❚❚** | reproduce o pausa. También la barra espaciadora (sin autorepeat) |
+| **■ Stop** | detiene la reproducción y vuelve al inicio (0:00); la pausa conserva el segundo |
 | Deslizador de posición | 0 → duración real; buscar **no** interrumpe la reproducción |
 | Tiempos | transcurrido / total |
-| **🔊 + deslizador de volumen** | volumen del audio de previsualización; el botón silencia |
+| **🔊 + deslizador de volumen** | volumen del audio de previsualización con su porcentaje visible; el botón silencia. **No afecta al audio exportado**: el MP4 usa el archivo original |
 
 ### Inspector (columna derecha, acordeón desplazable)
 
@@ -49,6 +50,7 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 | **Identidad** (abierta) | Formato (`16:9`/`9:16`), etiqueta de familia con una línea descriptiva, Diseño (14 plantillas agrupadas por familia) | cambiar de formato elige la contraparte; mientras no existan dos configuraciones por canción, puede sobrescribir la elección anterior |
 | **Imagen** (plegada) | Portada: estado, **Elegir imagen…**, **Usar la del audio**, **Quitar imagen**, encuadre y zoom; en Editorial: Mostrar disco, Tamaño del disco e insignia | la sección se oculta si la plantilla no tiene región `artwork`; el encuadre es independiente por formato. **Quitar imagen** deja la canción sin portada, incluso si el audio trae una. Un PNG recortado conserva su transparencia. |
 | **Letra** (plegada) | Tipografía, Grosor (`regular`…`black`), Tamaño, Alineación, Interlineado, Líneas visibles, Aire, Espaciado, Color de letra, Resaltado, **Restaurar tipografía de esta familia** | en chicha los controles de composición quedan visibles con una nota; la fuente sí cambia el rótulo. La tipografía se filtra por familia: Lyrics ofrece Sora, Manrope, Space Grotesk y DM Sans; Editorial, Montserrat, Archivo Black, Sora y League Spartan. El selector muestra cada nombre en su tipografía y una muestra «Aa Kumbia 123»; el grosor solo lista los pesos reales de la fuente. |
+| **Pista** (plegada) | Tamaño del título, del artista y de la línea de tiempo | solo Editorial Music; los tres controles son independientes y se guardan con la canción |
 | **Color y fondo** (plegada) | Chicha: Estilo (`gradient`/`solid`/`neon`/`shadow`), Paleta (7) y Subrayado (`brush`/`thin`/`none`). Lyrics: Estilo (`solid`/`gradient`), Paleta (`cine`/`violeta`/`oceano`), Subrayado (`none`/`thin`) y Fondo degradado (`auto`/presets/`manual`). Editorial: nueve muestras y Fondo/Apoyo/Acento | un solo sistema de color por familia; el botón automático dice «Usar la paleta» o «Usar el acento» |
 | **Salida** (plegada) | fps (30/60) | — |
 | **Avanzado** (plegada) | **Ajustar logo…** (solo con región `wordmark`), **Restablecer esta familia** | el reset de familia cubre tipografía y color; «Restablecer valores…» del topbar sigue siendo el reset global |
@@ -57,6 +59,8 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 Un valor guardado fuera de la lista de su familia se conserva como **(heredado)** con un aviso discreto; el render no cambia y **Restablecer esta familia** lo corrige. Al volver a chicha desde otra familia, estilo, paleta y subrayado se restablecen a los defaults de chicha (regla provisional hasta la Fase 3).
 
 Todas las barras de parámetros muestran su **diferencia respecto al valor por defecto** (`0` en el punto de fábrica, `+0.15` o `−2` al moverlo). La marca blanca sobre la pista señala ese punto de partida; el tooltip indica el valor actual y el de fábrica. Las barras de transporte (posición y volumen) no usan este criterio.
+
+La letra se dibuja **recta y uniforme**: sin rotación por carácter ni tamaños de palabra distintos. El estilo sólido no lleva contorno. «Líneas visibles» manda: con **Activa y siguiente** solo se ven la línea actual y la próxima; durante un hueco se muestra la próxima, nunca la anterior.
 
 ### Barra inferior de exportación
 

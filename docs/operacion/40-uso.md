@@ -34,23 +34,24 @@ npm run installer
 ## El flujo normal
 
 1. **Elegir canción…** — la app muestra cuántos versos encontró y cuántos están sincronizados. Si no hay letra, lo dice y ofrece crearla con **Letra…**.
-2. **Reproducir o recorrer** — play o barra espaciadora; el deslizador salta a cualquier instante sin cortar el audio.
+2. **Reproducir o recorrer** - play o barra espaciadora; el deslizador salta a cualquier instante sin cortar el audio. **Stop** detiene y vuelve a 0:00; la pausa conserva el segundo.
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Lo que falte no se dibuja.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
-5. **Ajustar parámetros** — diseño, ficha, tipografía, grosor, tamaño, color, alineación, líneas visibles y aire de la letra; estilo, resaltado, paleta, fondo (dirección, intensidad y colores), subrayado y fps; encuadre y zoom de la portada cuando la plantilla lo permite.
+5. **Ajustar parámetros** - diseño, ficha, tipografía, grosor, tamaño, color, alineación, líneas visibles y aire de la letra; estilo, resaltado, paleta, fondo (dirección, intensidad y colores), subrayado y fps; encuadre y zoom de la portada cuando la plantilla lo permite. En Editorial, **Pista** ajusta por separado el título, el artista y la línea de tiempo.
 6. **Elegir el fragmento** — *Desde* y *Hasta*; por defecto, todo el tema. En vertical, **«Usar este segundo»** copia el instante actual del reproductor a *Desde*.
 7. **Exportar…** — elegir destino. La barra muestra el avance real y hay botón de cancelar.
 8. **Abrir video** — reproduce el resultado con el reproductor del sistema.
 
 Detalles que no están en el flujo principal:
 
-- **Volumen:** deslizador junto a la posición y botón de silencio.
+- **Volumen:** deslizador junto a la posición, porcentaje visible y botón de silencio. Solo afecta a la escucha y la previsualización; el MP4 exportado usa el volumen original del archivo.
 - **Ajustar logo:** arrastrar el logo sobre la previsualización. El recuadro usa la región de la plantilla activa, también en vertical. El ajuste es **global para la plantilla**: queda guardado para todas las canciones que la usen.
 - **Volver a los valores por defecto:** el botón **Restablecer valores…** de la barra superior pide confirmación y devuelve estilo, tipografía, colores, fondo, ficha, portada, encuadre, fps y la posición del logo de la plantilla actual a sus valores de fábrica. Conserva la canción, la letra, el formato y el diseño elegido; la ficha vuelve a los datos del archivo de audio. Después del reinicio, la canción queda guardada con esos valores.
 - **Usar este segundo:** visible en vertical; toma el instante actual del reproductor como inicio del clip.
 - **Portada:** «Elegir imagen…» reemplaza la del audio; «Usar la del audio» vuelve a la original y «Quitar imagen» deja la canción sin portada. Un PNG recortado conserva su transparencia. El encuadre horizontal, vertical y el zoom aparecen cuando la plantilla lo permite: en vertical y en las Lyrics horizontales. **El encuadre es independiente por formato:** el 16:9 y el 9:16 guardan su propio punto focal y zoom.
 - **Resaltado:** «Barrido progresivo» (por defecto) o «Completo» para que toda la línea cambie a la vez.
 - **Letra:** fuente de la familia, grosor, tamaño, color manual o de la paleta, alineación, interlineado, cuántos bloques se ven (1-3), aire entre bloques y espaciado entre caracteres. El selector muestra cada familia con su propia tipografía y una muestra «Aa Kumbia 123»; el grosor solo ofrece los pesos reales de la fuente elegida. El tamaño se acota a la región para no invadir la foto ni la ficha. Estos controles solo se activan en las plantillas Lyrics y Editorial; las chicha conservan su composición. En Lyrics se elige entre Sora, Manrope, Space Grotesk y DM Sans; en Editorial, entre Montserrat, Archivo Black, Sora y League Spartan. Cada familia guarda su propio perfil tipográfico en el proyecto: cambiar de plantilla no reinicia esos ajustes. **Restaurar tipografía de esta familia** vuelve a los valores del manifiesto sin tocar los de las otras familias.
+- **Pista (Editorial):** tres controles independientes para el tamaño del título, del artista y de la línea de tiempo. Se guardan con la canción y no cambian el tamaño de la letra.
 - **Fondo:** «Automático» extrae los colores de la foto; también hay presets. En «Manual» eliges los dos colores, la dirección y la intensidad. Solo aplica a las plantillas Lyrics.
 - **Editorial Music:** nueve muestras de tres colores. Al elegir una cambian Fondo, Apoyo y Acento sin mover la composición; si editas un color, la variación pasa a «Manual» y el preset original no se altera. También puedes ocultar el nombre del artista o el disco y cambiar el tamaño del disco. La tipografía por defecto sigue siendo **Montserrat** con jerarquía de pesos: artista Black, letra ExtraBold, título Bold, metadatos SemiBold/Medium y controles Medium. Para la letra también puedes elegir Archivo Black, Sora o League Spartan.
 - **Texto sobre la foto (Editorial):** el campo de la sección Canción reemplaza el nombre sobre el panel; si se deja vacío, usa el artista. La casilla «Mostrar texto sobre la foto» lo oculta y el título/artista de la canción aparecen junto al reproductor.
@@ -90,7 +91,7 @@ Detalle en [13 · Modelo de datos](../especificacion/13-modelo-de-datos.md).
 
 Hay **14 plantillas: 9 horizontales y 5 verticales**. Las tres de la familia **Lyrics** (Horizontal Foto derecha, Horizontal Foto izquierda y Vertical Foto superior) usan fondo degradado, foto integrada, letra protagonista y metadatos debajo. La familia **Editorial Music** (Horizontal y Vertical) usa superficies planas de tres colores, panel de foto, disco, metadatos en fila y letra central. Cambiar de formato filtra el selector; la elección se guarda por canción.
 
-La línea activa se pinta con un **barrido de karaoke** de izquierda a derecha. Se puede cambiar a **resaltado completo** desde el selector «Resaltado».
+La línea activa se pinta con un **barrido de karaoke** de izquierda a derecha. Se puede cambiar a **resaltado completo** desde el selector «Resaltado». La letra se dibuja recta y uniforme, sin rotaciones ni tamaños por palabra; el estilo sólido no lleva contorno. «Líneas visibles» manda: con **Activa y siguiente** solo se ven la actual y la próxima; durante un hueco se muestra la próxima, no la anterior.
 
 ## Cuánto tarda
 

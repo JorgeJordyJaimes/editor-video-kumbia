@@ -61,6 +61,9 @@ type Params = {
   editorial_photo_text: string;
   editorial_show_cover: boolean;
   editorial_cover_scale: number;
+  editorial_title_scale: number;
+  editorial_artist_scale: number;
+  editorial_timeline_scale: number;
   lyric_size: number;
   lyric_weight: string;
   lyric_color: string;
@@ -217,6 +220,10 @@ const el = {
   empty: $<HTMLParagraphElement>("empty"),
   frame: $<HTMLDivElement>("frame"),
   play: $<HTMLButtonElement>("play"),
+  stop: $<HTMLButtonElement>("stop"),
+  volumeValue: $<HTMLSpanElement>("volume-value"),
+  lyricsStop: $<HTMLButtonElement>("lyrics-stop"),
+  lyricsVolumeValue: $<HTMLSpanElement>("lyrics-volume-value"),
   scrub: $<HTMLInputElement>("scrub"),
   time: $<HTMLSpanElement>("time"),
   total: $<HTMLSpanElement>("total"),
@@ -290,6 +297,10 @@ const el = {
   pEditorialPhoto: $<HTMLInputElement>("p-editorial-photo"),
   pEditorialCover: $<HTMLInputElement>("p-editorial-cover"),
   pEditorialScale: $<HTMLInputElement>("p-editorial-cover-scale"),
+  pEditorialTitleScale: $<HTMLInputElement>("p-editorial-title-scale"),
+  pEditorialArtistScale: $<HTMLInputElement>("p-editorial-artist-scale"),
+  pEditorialTimelineScale: $<HTMLInputElement>("p-editorial-timeline-scale"),
+  trackSection: $<HTMLElement>("track-section"),
   badgeStatus: $<HTMLParagraphElement>("badge-status"),
   pickBadge: $<HTMLButtonElement>("pick-badge"),
   resetBadge: $<HTMLButtonElement>("reset-badge"),
@@ -514,6 +525,9 @@ const RANGE_IDS = [
   "p-artwork-y",
   "p-artwork-zoom",
   "p-editorial-cover-scale",
+  "p-editorial-title-scale",
+  "p-editorial-artist-scale",
+  "p-editorial-timeline-scale",
   "p-lyric-size",
   "p-lyric-line-height",
   "p-lyric-gap",
@@ -774,6 +788,7 @@ function syncFormatUi() {
   el.fichaField.classList.toggle("hidden", !active?.has_ficha);
   el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
   el.editorialArtistField.classList.toggle("hidden", !editorial);
+  el.trackSection.classList.toggle("hidden", !editorial);
 
   // Imagen: portada solo si la plantilla la usa; insignia y disco en Editorial.
   el.artworkGroup.classList.toggle("hidden", !hasArtwork);
@@ -1032,6 +1047,9 @@ function fillEditorial(params: Params) {
   el.pEditorialPhoto.value = params.editorial_photo_text;
   el.pEditorialCover.checked = params.editorial_show_cover;
   el.pEditorialScale.value = String(params.editorial_cover_scale);
+  el.pEditorialTitleScale.value = String(params.editorial_title_scale);
+  el.pEditorialArtistScale.value = String(params.editorial_artist_scale);
+  el.pEditorialTimelineScale.value = String(params.editorial_timeline_scale);
   renderEditorialPalettes();
 }
 
@@ -1167,10 +1185,27 @@ function startPlayback() {
   window.requestAnimationFrame(loop);
 }
 
+/** Detiene la reproducción y devuelve el cabezal al inicio. */
+function stopAndRewind() {
+  playing = false;
+  audio.pause();
+  audio.currentTime = 0;
+  el.play.textContent = "▶";
+  el.play.title = "Reproducir (espacio)";
+  el.scrub.value = "0";
+  el.lyricsScrub.value = "0";
+  updateTime(0);
+  el.lyricsTime.textContent = mmssPrecise(0);
+  void requestFrame(0, true);
+}
+
 el.play.addEventListener("click", () => {
   if (playing) stopPlayback();
   else startPlayback();
 });
+
+el.stop.addEventListener("click", stopAndRewind);
+el.lyricsStop.addEventListener("click", stopAndRewind);
 
 audio.addEventListener("ended", () => stopPlayback());
 
@@ -1214,6 +1249,7 @@ async function openAudioFile(path: string) {
     el.to.value = (view.duration_ms / 1000).toFixed(1);
 
     el.play.disabled = false;
+    el.stop.disabled = false;
     el.reset.disabled = false;
     el.lyricsOpen.disabled = false;
     updateExportEnabled();
@@ -1299,6 +1335,9 @@ el.pLyricWeight.addEventListener("change", () => scheduleSave(80));
   el.pArtworkY,
   el.pArtworkZoom,
   el.pBackdropIntensity,
+  el.pEditorialTitleScale,
+  el.pEditorialArtistScale,
+  el.pEditorialTimelineScale,
   el.pLyricSize,
   el.pLyricLineHeight,
   el.pLyricGap,
@@ -1957,7 +1996,8 @@ function populateFonts(selected?: string | null) {
 // existen en este módulo.
 
 // --- volumen ---------------------------------------------------------------
-// Se añade al final para no tocar el resto del módulo.
+// Se añade al final para no tocar el resto del módulo. Este volumen es solo
+// del elemento Audio de la ventana: el export lee el archivo original.
 
 const volumeInput = document.getElementById("volume") as HTMLInputElement | null;
 const muteBtn = document.getElementById("mute") as HTMLButtonElement | null;
@@ -1976,6 +2016,8 @@ function applyVolume(value: number) {
   const percent = String(Math.round(volume * 100));
   if (volumeInput) volumeInput.value = percent;
   el.lyricsVolume.value = percent;
+  el.volumeValue.textContent = `${percent}%`;
+  el.lyricsVolumeValue.textContent = `${percent}%`;
   if (volume > 0) lastVolume = volume;
   paintVolumeIcon();
 }
@@ -1998,6 +2040,7 @@ el.lyricsVolume.addEventListener("input", () => {
   applyVolume(Number(el.lyricsVolume.value) / 100);
 });
 el.lyricsMute.addEventListener("click", toggleMute);
+applyVolume(audio.volume);
 
 el.lyricsScrub.addEventListener("pointerdown", () => {
   lyricsScrubbing = true;
@@ -2059,6 +2102,9 @@ function currentParams(): Params {
     editorial_photo_text: el.pEditorialPhoto.value.trim(),
     editorial_show_cover: el.pEditorialCover.checked,
     editorial_cover_scale: Number(el.pEditorialScale.value),
+    editorial_title_scale: Number(el.pEditorialTitleScale.value),
+    editorial_artist_scale: Number(el.pEditorialArtistScale.value),
+    editorial_timeline_scale: Number(el.pEditorialTimelineScale.value),
     underline: el.pUnderline.value,
     highlight: el.pHighlight.value,
     artwork_path: stored?.artwork_path ?? null,
@@ -2348,6 +2394,7 @@ function updateLyricsAvailability() {
   el.lyricsSave.disabled = !project;
   el.lyricsScrub.disabled = !project;
   el.lyricsVolume.disabled = !project;
+  el.lyricsStop.disabled = !project;
 }
 
 function autoEndAt(index: number): number | null {

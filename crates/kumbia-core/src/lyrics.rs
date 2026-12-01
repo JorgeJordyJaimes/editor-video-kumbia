@@ -123,6 +123,19 @@ impl LyricDoc {
         flat.get(pos + 1).copied()
     }
 
+    /// Primer verso sincronizado que empieza después de `t_ms`.
+    ///
+    /// Se usa en los huecos, donde no hay línea activa: permite mostrar la
+    /// siguiente sin recurrir a la anterior.
+    pub fn next_after(&self, t_ms: i64) -> Option<&Cue> {
+        self.stanzas
+            .iter()
+            .flatten()
+            .filter(|cue| cue.kind == CueKind::Lyric && cue.is_synced())
+            .filter(|cue| cue.start_ms.unwrap_or(i64::MAX) > t_ms)
+            .min_by_key(|cue| cue.start_ms)
+    }
+
     /// Cantidad total de versos, sincronizados o no.
     pub fn len(&self) -> usize {
         self.stanzas.iter().map(Vec::len).sum()
@@ -343,6 +356,20 @@ mod tests {
             Some("segunda")
         );
         assert_eq!(doc.next_after_active(22_000), None);
+    }
+
+    #[test]
+    fn el_hueco_sabe_cual_es_la_siguiente_sin_linea_activa() {
+        let doc = sample();
+        assert_eq!(
+            doc.next_after(13_000).map(|c| c.text.as_str()),
+            Some("segunda")
+        );
+        assert_eq!(
+            doc.next_after(17_000).map(|c| c.text.as_str()),
+            Some("tercera")
+        );
+        assert_eq!(doc.next_after(30_000), None);
     }
 
     #[test]

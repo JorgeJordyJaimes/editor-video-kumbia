@@ -210,6 +210,15 @@ struct Params {
     editorial_show_cover: bool,
     #[serde(default = "default_one")]
     editorial_cover_scale: f32,
+    /// Multiplicador del título junto a la barra editorial.
+    #[serde(default = "default_one")]
+    editorial_title_scale: f32,
+    /// Multiplicador del artista junto a la barra editorial.
+    #[serde(default = "default_one")]
+    editorial_artist_scale: f32,
+    /// Multiplicador de la línea de tiempo editorial.
+    #[serde(default = "default_one")]
+    editorial_timeline_scale: f32,
     /// Multiplicador del tamaño de letra (0.6–1.6).
     #[serde(default = "default_one")]
     lyric_size: f32,
@@ -342,6 +351,9 @@ impl Default for Params {
             editorial_photo_text: String::new(),
             editorial_show_cover: true,
             editorial_cover_scale: default_one(),
+            editorial_title_scale: default_one(),
+            editorial_artist_scale: default_one(),
+            editorial_timeline_scale: default_one(),
             lyric_size: default_one(),
             lyric_weight: default_lyric_weight(),
             lyric_color: default_auto(),
@@ -1107,6 +1119,27 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             0.6,
             1.4,
             "Tamaño del disco",
+        ),
+        (
+            "editorial_title_scale",
+            params.editorial_title_scale.clamp(0.6, 1.6),
+            0.6,
+            1.6,
+            "Tamaño del título",
+        ),
+        (
+            "editorial_artist_scale",
+            params.editorial_artist_scale.clamp(0.6, 1.6),
+            0.6,
+            1.6,
+            "Tamaño del artista",
+        ),
+        (
+            "editorial_timeline_scale",
+            params.editorial_timeline_scale.clamp(0.6, 1.6),
+            0.6,
+            1.6,
+            "Tamaño de la línea de tiempo",
         ),
     ] {
         template.params.insert(
@@ -2076,6 +2109,8 @@ async fn export_clip(
     let (audio, doc, mut template, info, meta, params, fps, artwork, badge) = {
         let slot = lock_session(&state.session)?;
         let s = slot.as_ref().ok_or("no hay canción abierta")?;
+        // El volumen del reproductor de la ventana no entra aquí: el MP4 usa
+        // siempre el audio original del archivo, sin atenuaciones de edición.
         (
             s.audio.clone(),
             s.doc.clone(),
@@ -2704,6 +2739,9 @@ mod tests {
             editorial_photo_text: "Cantante".into(),
             editorial_show_cover: false,
             editorial_cover_scale: 1.2,
+            editorial_title_scale: 1.3,
+            editorial_artist_scale: 0.8,
+            editorial_timeline_scale: 1.2,
             lyric_weight: "black".into(),
             lyric_tracking: -2.5,
             ..Params::default()
@@ -2719,6 +2757,9 @@ mod tests {
         assert_eq!(look.editorial.photo_text.as_deref(), Some("Cantante"));
         assert!(!look.editorial.show_cover);
         assert_eq!(look.editorial.cover_scale, 1.2);
+        assert_eq!(look.editorial.title_scale, 1.3);
+        assert_eq!(look.editorial.artist_scale, 0.8);
+        assert_eq!(look.editorial.timeline_scale, 1.2);
         assert_eq!(look.lyric_layout.weight, kumbia_render::LyricWeight::Black);
         assert_eq!(look.lyric_layout.tracking, -2.5);
     }

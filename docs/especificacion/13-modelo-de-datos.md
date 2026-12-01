@@ -52,6 +52,9 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "editorial_photo_text": "",
     "editorial_show_cover": true,
     "editorial_cover_scale": 1.0,
+    "editorial_title_scale": 1.0,
+    "editorial_artist_scale": 1.0,
+    "editorial_timeline_scale": 1.0,
     "lyric_size": 1.0,
     "lyric_weight": "normal",
     "lyric_color": "auto",
@@ -136,7 +139,10 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.editorial_show_artist` | booleano | Dibuja el texto sobre el panel de la foto. |
 | `params.editorial_photo_text` | texto | Texto propio sobre la foto; vacío usa `meta.artist`. |
 | `params.editorial_show_cover` | booleano | Dibuja el disco. |
-| `params.editorial_cover_scale` | número 0.6–1.4 | Tamaño del disco. |
+| `params.editorial_cover_scale` | número 0.6-1.4 | Tamaño del disco. |
+| `params.editorial_title_scale` | número 0.6-1.6 | Multiplicador del título junto al reproductor editorial. |
+| `params.editorial_artist_scale` | número 0.6-1.6 | Multiplicador del artista junto al reproductor editorial. |
+| `params.editorial_timeline_scale` | número 0.6-1.6 | Multiplicador del glifo, tiempos y grosor de la línea de tiempo editorial. |
 | `params.lyric_size` | número 0.6–1.6 | Multiplicador del tamaño de letra. |
 | `params.lyric_weight` | `normal` / `regular` / `medium` / `semibold` / `bold` / `extrabold` / `black` | Grosor. El selector ofrece solo los pesos reales de la fuente elegida; `normal` se conserva como valor heredado. En Lyrics el default es `bold`. |
 | `params.lyric_color` | color o `auto` | Color manual de la letra; `auto` usa la paleta del estilo o el acento editorial. |
