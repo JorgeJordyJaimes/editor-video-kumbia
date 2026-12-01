@@ -228,6 +228,12 @@ struct Params {
     editorial_show_cover: bool,
     #[serde(default = "default_one")]
     editorial_cover_scale: f32,
+    /// Centro horizontal de la imagen editorial, en fracción del ancho.
+    #[serde(default = "default_cover_x")]
+    editorial_cover_x: f32,
+    /// Centro vertical de la imagen editorial, en fracción del alto.
+    #[serde(default = "default_cover_y")]
+    editorial_cover_y: f32,
     /// Multiplicador del título junto a la barra editorial.
     #[serde(default = "default_one")]
     editorial_title_scale: f32,
@@ -389,6 +395,14 @@ fn default_logo_y() -> f32 {
     0.08
 }
 
+fn default_cover_x() -> f32 {
+    0.4375
+}
+
+fn default_cover_y() -> f32 {
+    0.2475
+}
+
 fn default_neg_one() -> f32 {
     -1.0
 }
@@ -499,6 +513,8 @@ impl Default for Params {
             editorial_photo_text: String::new(),
             editorial_show_cover: true,
             editorial_cover_scale: default_one(),
+            editorial_cover_x: default_cover_x(),
+            editorial_cover_y: default_cover_y(),
             editorial_title_scale: default_one(),
             editorial_artist_scale: default_one(),
             editorial_timeline_scale: default_one(),
@@ -1334,6 +1350,20 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "Tamaño de la imagen",
         ),
         (
+            "editorial_cover_x",
+            params.editorial_cover_x.clamp(0.0, 1.0),
+            0.0,
+            1.0,
+            "Posición horizontal de la imagen",
+        ),
+        (
+            "editorial_cover_y",
+            params.editorial_cover_y.clamp(0.0, 1.0),
+            0.0,
+            1.0,
+            "Posición vertical de la imagen",
+        ),
+        (
             "editorial_logo_scale",
             params.editorial_logo_scale.clamp(0.5, 1.2),
             0.5,
@@ -1760,6 +1790,12 @@ fn default_params_for(template: &Template, format: &str) -> Params {
     }
     if let Some(value) = number("editorial_cover_scale") {
         params.editorial_cover_scale = value as f32;
+    }
+    if let Some(value) = number("editorial_cover_x") {
+        params.editorial_cover_x = value as f32;
+    }
+    if let Some(value) = number("editorial_cover_y") {
+        params.editorial_cover_y = value as f32;
     }
     if let Some(value) = number("editorial_logo_scale") {
         params.editorial_logo_scale = value as f32;
@@ -2983,6 +3019,14 @@ mod tests {
         let params = default_params_for(&template, "vertical");
         assert_eq!(params.editorial_logo_x, 0.11);
         assert_eq!(params.editorial_logo_y, 0.08);
+    }
+
+    #[test]
+    fn la_imagen_editorial_lee_su_posicion_del_manifiesto() {
+        let template = kumbia_render::embedded_template("EDITORIAL_H").expect("debe existir");
+        let params = default_params_for(&template, "landscape");
+        assert_eq!(params.editorial_cover_x, 0.4375);
+        assert_eq!(params.editorial_cover_y, 0.2475);
     }
 
     #[test]

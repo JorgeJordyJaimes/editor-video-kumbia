@@ -322,6 +322,7 @@
 ## 2026-12-01 - Logo móvil, horizontal completo y exportación con aviso
 
 - El logo de Editorial V se puede mover en horizontal y vertical con dos controles; sus valores por defecto mantienen la posición actual ([D-T53](51-decisiones-tecnicas.md#d-t53)).
+- La imagen editorial de la horizontal también gana **Posición horizontal** y **Posición vertical**, además del tamaño ([D-T55](51-decisiones-tecnicas.md#d-t55)).
 - En 16:9 desaparecen **Desde** y **Hasta**: el video se exporta completo. En 9:16 se mantienen para elegir el extracto.
 - La barra de exportación muestra porcentaje, tiempo restante estimado y emite una campana al terminar; el aviso es común a todas las plantillas y formatos ([D-T54](51-decisiones-tecnicas.md#d-t54)).
 

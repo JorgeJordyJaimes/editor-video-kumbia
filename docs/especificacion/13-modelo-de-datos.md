@@ -58,6 +58,8 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "editorial_photo_text": "",
     "editorial_show_cover": true,
     "editorial_cover_scale": 1.0,
+    "editorial_cover_x": 0.4375,
+    "editorial_cover_y": 0.2475,
     "editorial_title_scale": 1.0,
     "editorial_artist_scale": 1.0,
     "editorial_timeline_scale": 1.0,
@@ -176,6 +178,8 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.editorial_photo_text` | texto | Texto propio sobre la foto; vacío usa `meta.artist`. |
 | `params.editorial_show_cover` | booleano | Dibuja la imagen editorial. |
 | `params.editorial_cover_scale` | número 0.6-1.4 | Tamaño de la imagen editorial; no cambia su proporción. |
+| `params.editorial_cover_x` | número 0-1 | Centro horizontal de la imagen editorial, en fracción del ancho. |
+| `params.editorial_cover_y` | número 0-1 | Centro vertical de la imagen editorial, en fracción del alto. |
 | `params.editorial_title_scale` | número 0.6-1.6 | Multiplicador del título junto al reproductor editorial. |
 | `params.editorial_artist_scale` | número 0.6-1.6 | Multiplicador del artista junto al reproductor editorial. |
 | `params.editorial_timeline_scale` | número 0.6-1.6 | Multiplicador del glifo, tiempos y grosor de la línea de tiempo editorial. |
@@ -250,7 +254,7 @@ Cada canción guarda un perfil por familia (`lyrics`, `editorial`, `chicha`) en 
 
 `format_profiles` guarda una instantánea de composición y salida por formato. El `params` superior es la instantánea del formato activo; la otra se conserva para cuando se vuelve a él.
 
-- **Independientes por formato:** ficha, estilo de letra, paleta, subrayado, resaltado, fondo (paleta, colores, intensidad y dirección), ajustes editoriales (incluida la posición y el tamaño del logo), posición de letra, tamaños de título/artista/línea de tiempo, cierre de YouTube, cierre de TikTok, `clip_from`, `clip_to` y `fps`.
+- **Independientes por formato:** ficha, estilo de letra, paleta, subrayado, resaltado, fondo (paleta, colores, intensidad y dirección), ajustes editoriales (incluida la posición y el tamaño de la imagen y del logo), posición de letra, tamaños de título/artista/línea de tiempo, cierre de YouTube, cierre de TikTok, `clip_from`, `clip_to` y `fps`.
 - **Compartidos:** canción, letra, metadatos, perfil tipográfico por familia, portada elegida, imagen editorial, logo elegido y sus rutas.
 - Al cambiar de formato se guarda la instantánea saliente y se carga la entrante; no se copian tamaños, colores, posición, cierre ni recorte.
 - Si la instantánea del otro formato no existe —por ejemplo, en un sidecar viejo— se crea desde los valores del manifiesto de su plantilla contraparte. No hay migración de esquema.

@@ -514,6 +514,10 @@ pub struct EditorialStyle {
     pub show_cover: bool,
     /// Multiplicador de la imagen dentro de su región, sin cambiar su forma.
     pub cover_scale: f32,
+    /// Centro horizontal de la imagen editorial, en fracción del ancho.
+    pub cover_x: f32,
+    /// Centro vertical de la imagen editorial, en fracción del alto.
+    pub cover_y: f32,
     /// Logotipo superior.
     pub show_logo: bool,
     /// Multiplicador del logotipo.
@@ -543,6 +547,8 @@ impl Default for EditorialStyle {
             photo_text: None,
             show_cover: true,
             cover_scale: 1.0,
+            cover_x: 0.4375,
+            cover_y: 0.2475,
             show_logo: true,
             logo_scale: 1.0,
             logo_x: 0.11,
@@ -647,6 +653,8 @@ impl EditorialStyle {
             photo_text: None,
             show_cover,
             cover_scale: cover_scale.clamp(0.6, 1.4),
+            cover_x: 0.4375,
+            cover_y: 0.2475,
             show_logo: true,
             logo_scale: 1.0,
             logo_x: 0.11,
@@ -1070,7 +1078,7 @@ impl Renderer {
                 if let Some(bytes) = badge {
                     self.badge = self
                         .build_editorial_badge(bytes, region)
-                        .map(|composite| (Arc::new(composite), region));
+                        .map(|(composite, rect)| (Arc::new(composite), rect));
                     if self.badge.is_none() {
                         self.warn(
                             "la imagen del disco no se pudo decodificar; el video sale sin ella",
@@ -1687,9 +1695,7 @@ impl Renderer {
             }
         }
         if let Some((badge, rect)) = self.badge.clone() {
-            let cx = rect.x + rect.w / 2.0;
-            let cy = rect.y + rect.h / 2.0;
-            self.canvas.draw_centered(&badge, cx, cy, 1.0, 1.0);
+            self.canvas.draw(&badge, rect.x as i32, rect.y as i32, 1.0);
         }
         if let Some((logo, rect)) = self.editorial_logo.clone() {
             self.canvas.draw(&logo, rect.x as i32, rect.y as i32, 1.0);
@@ -2494,7 +2500,7 @@ impl Renderer {
     }
 
     /// Imagen editorial limpia: se ajusta a la región sin cambiar su forma.
-    fn build_editorial_badge(&self, bytes: &[u8], region: Pixels) -> Option<Raster> {
+    fn build_editorial_badge(&self, bytes: &[u8], region: Pixels) -> Option<(Raster, Pixels)> {
         let image = Raster::from_image_bytes(bytes).ok()?;
         let factor = self.editorial.cover_scale.clamp(0.6, 1.4);
         let scale =
@@ -2506,7 +2512,21 @@ impl Renderer {
         let height = (image.height() as f32 * scale).round().max(1.0) as u32;
         let mut out = Raster::new(width, height);
         out.draw_centered(&image, width as f32 / 2.0, height as f32 / 2.0, scale, 1.0);
-        Some(out)
+        let frame_w = self.spec.width as f32;
+        let frame_h = self.spec.height as f32;
+        let half_w = width as f32 / 2.0;
+        let half_h = height as f32 / 2.0;
+        let center_x = (self.editorial.cover_x.clamp(0.0, 1.0) * frame_w)
+            .clamp(half_w, (frame_w - half_w).max(half_w));
+        let center_y = (self.editorial.cover_y.clamp(0.0, 1.0) * frame_h)
+            .clamp(half_h, (frame_h - half_h).max(half_h));
+        let rect = Pixels {
+            x: center_x - half_w,
+            y: center_y - half_h,
+            w: width as f32,
+            h: height as f32,
+        };
+        Some((out, rect))
     }
 
     /// Fila horizontal de metadatos de la familia Editorial.
@@ -4333,6 +4353,8 @@ mod tests {
             photo_text: None,
             show_cover: false,
             cover_scale: 1.0,
+            cover_x: 0.4375,
+            cover_y: 0.2475,
             show_logo: false,
             logo_scale: 1.0,
             logo_x: 0.11,

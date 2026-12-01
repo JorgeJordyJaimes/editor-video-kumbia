@@ -432,10 +432,18 @@
 - **Cómo se integra:** `syncFormatUi` oculta el bloque `clip-fields` y `currentParams` fuerza `clip_from = 0`, `clip_to = null` en horizontal; el export resuelve el rango completo antes de invocar. El evento `export-progress` alimenta barra, porcentaje y ETA; un `AudioContext` creado al pulsar **Exportar** emite dos tonos al terminar.
 - **Por qué:** el recorte es una decisión del Short, no del video largo. El ETA y el sonido reducen la incertidumbre de una espera que puede durar minutos, sin depender de la plantilla.
 
+<a id="d-t55"></a>
+### D-T55 · La imagen editorial se mueve en horizontal y vertical
+
+- **Antes:** la imagen editorial solo cambiaba de tamaño; siempre se centraba en su región `cover`, así que no había forma de acomodarla sobre el bloque de color.
+- **Ahora:** la sección **Imagen editorial** tiene **Posición horizontal** y **Posición vertical** además del tamaño. Los valores por defecto coinciden con el centro de la región (`0.4375`, `0.2475`) y el render mantiene la imagen dentro del cuadro.
+- **Cómo se integra:** `editorial_cover_x` y `editorial_cover_y` viajan en `Params` y en el perfil de formato. `EditorialStyle` los recibe, `build_editorial_badge` calcula el centro absoluto y `compose` dibuja en el rectángulo resuelto. El manifiesto horizontal declara los defaults y el panel muestra los controles solo cuando hay región `cover`.
+- **Por qué:** la imagen es un objeto de composición, no un adorno fijo. Poder moverla permite equilibrarla con el logo, la letra y los metadatos sin duplicar plantillas ni editar el manifiesto.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **139 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre y la selección del cierre TikTok.
-- `cargo test` de la app: **26 pruebas**, incluida la paridad de look/resaltado, la prioridad de la portada elegida, el encuadre por formato, el paso de tipografía/fondo al look, la resolución de las variaciones editoriales (preset y manual), la ida y vuelta de los perfiles tipográficos por familia, la caída del logo editorial al oficial, la independencia de la composición por formato y la posición del logo vertical.
+- `cargo test` de la app: **27 pruebas**, incluida la paridad de look/resaltado, la prioridad de la portada elegida, el encuadre por formato, el paso de tipografía/fondo al look, la resolución de las variaciones editoriales (preset y manual), la ida y vuelta de los perfiles tipográficos por familia, la caída del logo editorial al oficial, la independencia de la composición por formato y la posición del logo y de la imagen editorial.
 - **Perfiles por formato:** las pruebas comprueban que horizontal y vertical conservan su propia posición de letra y su plantilla, que la portada elegida se comparte y que el interlineado, el aire y el espaciado vuelven al default del manifiesto al abrir.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
 - **Editor de letra:** verificado con WebView2/CDP sobre una copia del audio: tres líneas escritas en el panel izquierdo aparecen solas en el derecho, «Marcar inicio» y «Marcar fin» avanzan, una cuarta línea escrita después también aparece, el textarea no se reescribe y el sidecar queda guardado.

@@ -64,6 +64,8 @@ type Params = {
   editorial_photo_text: string;
   editorial_show_cover: boolean;
   editorial_cover_scale: number;
+  editorial_cover_x: number;
+  editorial_cover_y: number;
   editorial_title_scale: number;
   editorial_artist_scale: number;
   editorial_timeline_scale: number;
@@ -372,6 +374,8 @@ const el = {
   pEditorialPhoto: $<HTMLInputElement>("p-editorial-photo"),
   pEditorialCover: $<HTMLInputElement>("p-editorial-cover"),
   pEditorialScale: $<HTMLInputElement>("p-editorial-cover-scale"),
+  pEditorialCoverX: $<HTMLInputElement>("p-editorial-cover-x"),
+  pEditorialCoverY: $<HTMLInputElement>("p-editorial-cover-y"),
   pEditorialTitleScale: $<HTMLInputElement>("p-editorial-title-scale"),
   pEditorialArtistScale: $<HTMLInputElement>("p-editorial-artist-scale"),
   pEditorialTimelineScale: $<HTMLInputElement>("p-editorial-timeline-scale"),
@@ -638,6 +642,8 @@ const RANGE_IDS = [
   "p-artwork-y",
   "p-artwork-zoom",
   "p-editorial-cover-scale",
+  "p-editorial-cover-x",
+  "p-editorial-cover-y",
   "p-editorial-logo-scale",
   "p-editorial-logo-x",
   "p-editorial-logo-y",
@@ -1296,6 +1302,8 @@ function fillEditorial(params: Params) {
   el.pEditorialPhoto.value = params.editorial_photo_text;
   el.pEditorialCover.checked = params.editorial_show_cover;
   el.pEditorialScale.value = String(params.editorial_cover_scale);
+  el.pEditorialCoverX.value = String(params.editorial_cover_x);
+  el.pEditorialCoverY.value = String(params.editorial_cover_y);
   el.pEditorialLogo.checked = params.editorial_show_logo;
   el.pEditorialLogoScale.value = String(params.editorial_logo_scale);
   el.pEditorialLogoX.value = String(params.editorial_logo_x);
@@ -1445,6 +1453,8 @@ function syncEditorialUi(updateColors = false) {
   const hasCover = editorial && !!template?.has_cover;
   el.pEditorialCover.disabled = !hasCover;
   el.pEditorialScale.disabled = !hasCover;
+  el.pEditorialCoverX.disabled = !hasCover;
+  el.pEditorialCoverY.disabled = !hasCover;
   el.pickBadge.disabled = !hasCover;
   el.resetBadge.disabled = !hasCover || !project?.params.badge_path;
   el.pEditorialPhoto.disabled = !editorial || !el.pEditorialArtist.checked;
@@ -1821,6 +1831,14 @@ el.pEditorialArtist.addEventListener("change", () => {
 el.pEditorialPhoto.addEventListener("input", () => scheduleSave(400));
 el.pEditorialCover.addEventListener("change", () => scheduleSave());
 el.pEditorialScale.addEventListener("input", () => {
+  syncRangeReadouts();
+  scheduleSave(150);
+});
+el.pEditorialCoverX.addEventListener("input", () => {
+  syncRangeReadouts();
+  scheduleSave(150);
+});
+el.pEditorialCoverY.addEventListener("input", () => {
   syncRangeReadouts();
   scheduleSave(150);
 });
@@ -2686,6 +2704,8 @@ function currentParams(override?: { format?: string; template?: string | null })
     editorial_photo_text: el.pEditorialPhoto.value.trim(),
     editorial_show_cover: el.pEditorialCover.checked,
     editorial_cover_scale: Number(el.pEditorialScale.value),
+    editorial_cover_x: Number(el.pEditorialCoverX.value),
+    editorial_cover_y: Number(el.pEditorialCoverY.value),
     editorial_title_scale: Number(el.pEditorialTitleScale.value),
     editorial_artist_scale: Number(el.pEditorialArtistScale.value),
     editorial_timeline_scale: Number(el.pEditorialTimelineScale.value),

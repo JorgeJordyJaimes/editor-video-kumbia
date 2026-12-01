@@ -168,6 +168,22 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         },
         show_cover: flag("editorial_show_cover", true),
         cover_scale: number("editorial_cover_scale", 1.0).clamp(0.6, 1.4),
+        cover_x: number(
+            "editorial_cover_x",
+            template
+                .region("cover")
+                .map(|region| region.x + region.w / 2.0)
+                .unwrap_or(0.4375),
+        )
+        .clamp(0.0, 1.0),
+        cover_y: number(
+            "editorial_cover_y",
+            template
+                .region("cover")
+                .map(|region| region.y + region.h / 2.0)
+                .unwrap_or(0.2475),
+        )
+        .clamp(0.0, 1.0),
         show_logo: flag("editorial_show_logo", true),
         logo_scale: number("editorial_logo_scale", 1.0).clamp(0.5, 1.2),
         logo_x: number(
