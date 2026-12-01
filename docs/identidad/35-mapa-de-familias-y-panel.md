@@ -125,7 +125,7 @@ El sistema tiene **14 plantillas** repartidas en **tres familias**:
 |---|---|---|
 | **Chicha** | 9 (6 horizontales, 3 verticales) | Pizarra, collage, tipografía rotulada, stickers, nota y logo. |
 | **Lyrics cinematográfica** | 3 (2 horizontales, 1 vertical) | Foto grande, degradado derivado de la foto, letra protagonista, ficha compacta. |
-| **Editorial Music** | 2 (1 horizontal, 1 vertical) | Superficies planas de tres colores, panel de foto, Montserrat, disco, metadatos en fila, letra central. |
+| **Editorial Music** | 2 (1 horizontal, 1 vertical) | Superficies planas de tres colores, panel de foto, Montserrat/Archivo Black/Sora/League Spartan, disco, metadatos en fila, letra central. |
 
 El panel derecho es **una sola columna larga** con grupos `Ficha`, `Portada` y `Plantilla`; dentro de `Plantilla` conviven estructura, contenido, tipografía, color y opciones de las tres familias.
 
@@ -413,11 +413,12 @@ Matiz importante: el **selector de tipografía** cambia la familia de la letra, 
 
 | id | Etiqueta | Familia | Caras / pesos | Uso actual |
 |---|---|---|---|---|
-| `sora` | Sora — geométrica cinematográfica | Sora | 500, 600, 700, 800 | Default Lyrics; letra. |
-| `space_grotesk` | Space Grotesk — display moderna | Space Grotesk | 500, 700 | Título y artista de Lyrics. |
-| `manrope` | Manrope — metadatos legibles | Manrope | 500, 600 | Metadatos de Lyrics. |
-| `dmsans` | DM Sans — interfaz y detalle | DM Sans | 400, 500 | Tiempos y controles de Lyrics. |
-| `montserrat` | Montserrat — geométrica editorial | Montserrat | 500, 600, 700, 800, 900 | Default Editorial; letra y roles. |
+| `sora` | Sora — geométrica cinematográfica | Sora | 400, 500, 600, 700, 800 | Default Lyrics; letra y opción Editorial. |
+| `space_grotesk` | Space Grotesk — display moderna | Space Grotesk | 400, 500, 600, 700 | Título y artista de Lyrics; opción de letra. |
+| `manrope` | Manrope — metadatos legibles | Manrope | 400, 500, 600, 700, 800 | Metadatos de Lyrics; opción de letra. |
+| `dmsans` | DM Sans — interfaz y detalle | DM Sans | 400, 500, 600, 700, 800, 900 | Tiempos y controles de Lyrics; opción de letra. |
+| `montserrat` | Montserrat — geométrica editorial | Montserrat | 400, 500, 600, 700, 800, 900 | Default Editorial; letra y roles. |
+| `league_spartan` | League Spartan — geométrica compacta | League Spartan | 400, 500, 600, 700, 800, 900 | Opción de letra Editorial. |
 | `lilita_one` | Lilita One — cartel con fuerza | Lilita One | 400 | Default app/CLI para letra. |
 | `shrikhand` | Shrikhand — chicha retro | Shrikhand | 400 | Chicha. |
 | `chicle` | Chicle — condensada latina | Chicle | 400 | Chicha. |
@@ -428,22 +429,22 @@ Matiz importante: el **selector de tipografía** cambia la familia de la letra, 
 | `permanent_marker` | Permanent Marker — marcador | Permanent Marker | 400 | Chicha. |
 | `paytone_one` | Paytone One — redonda firme | Paytone One | 400 | Chicha. |
 | `righteous` | Righteous — geométrica retro | Righteous | 400 | Heredada; ya no es default Lyrics. |
-| `archivo_black` | Archivo Black — lectura sólida | Archivo Black | 400 | Heredada; ya no es display Lyrics. |
+| `archivo_black` | Archivo Black — display sólida | Archivo Black | 400 | Opción de letra Editorial; una sola cara. |
 | `anton` | Anton — condensada alta | Anton | 400 | Elección. |
 | `bungee` | Bungee — display cuadrada | Bungee | 400 | Display chicha; elección. |
 | `sniglet` | Sniglet — redonda original | Sniglet | 800 | Piel chicha; elección. |
 
 Además, la ventana lista las **familias instaladas de Windows** con el prefijo `system:` solo en la familia chicha; en Lyrics y Editorial la lista está cerrada para conservar la identidad.
 
-**Estado actual:** Lyrics filtra a Sora, Space Grotesk, Manrope y DM Sans; Editorial filtra a Montserrat; la chicha conserva el catálogo completo. Una fuente guardada fuera de la lista se muestra como **(heredada)** para no romper proyectos viejos.
+**Estado actual:** Lyrics filtra a Sora, Manrope, Space Grotesk y DM Sans; Editorial filtra a Montserrat, Archivo Black, Sora y League Spartan; la chicha conserva el catálogo completo. El selector de grosor ofrece solo los pesos reales de la fuente elegida. Una fuente o un peso guardado fuera de la lista se muestra como **(heredado)** para no romper proyectos viejos.
 
 ### 3.3 Cómo se resuelve el peso
 
 - La fuente se resuelve a una familia y a una lista de **caras**.
-- Montserrat trae cinco caras reales; Sora cuatro; Space Grotesk, Manrope y DM Sans dos cada una; el resto de las fuentes chicha trae una.
+- Montserrat trae seis caras reales (400–900); Sora cinco (400–800); Space Grotesk cuatro (400–700); Manrope cinco (400–800); DM Sans seis (400–900); League Spartan seis (400–900); Archivo Black una (400); el resto de las fuentes chicha trae una.
 - El SVG declara `font-weight`; `fontdb` elige la cara más cercana.
 - Si la familia **no tiene** el peso pedido, el renderer usa la cara más cercana cuando hay varias; solo las fuentes de una cara aplican el refuerzo `feMorphology` (faux bold).
-- La ventana ofrece `normal`, `medium`, `semibold`, `bold`, `extrabold`, `black`.
+- La ventana ofrece `regular`, `medium`, `semibold`, `bold`, `extrabold` y `black`, filtrados por los pesos reales de la fuente. `normal` se conserva como valor heredado para proyectos viejos.
 - `normal` conserva el peso intrínseco de la fuente; en Montserrat es 500 (Medium) y en Sora es 600 (SemiBold). Sora no tiene 900: `black` se resuelve con ExtraBold 800.
 
 **Matiz actual:** el refuerzo faux se aplica a la letra, no a los textos de rol de Editorial (`editorial_text_art`). Si se elige una fuente chicha de una sola cara en Editorial, el artista 900, el título 700 y los metadatos 600/500 se resuelven con la misma cara o la más cercana, sin refuerzo. La jerarquía puede colapsar.
@@ -821,7 +822,7 @@ La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar
 - **Canción** reúne metadatos, nivel de ficha y, en Editorial, «Mostrar nombre del artista».
 - **Identidad** muestra formato, una línea con la familia y su descripción, y el diseño con `optgroup` por familia.
 - **Imagen** reúne portada, encuadre y zoom, y en Editorial el disco y la insignia. Se oculta si la plantilla no tiene región `artwork`; **Quitar imagen** deja la canción sin portada.
-- **Letra** reúne tipografía, color de letra y resaltado; en chicha los controles de composición quedan visibles con una nota. La etiqueta de fuente enumera los roles de cada familia.
+- **Letra** reúne tipografía, color de letra y resaltado; en chicha los controles de composición quedan visibles con una nota. La etiqueta de fuente enumera los roles de cada familia. El selector muestra cada nombre en su tipografía, una muestra «Aa Kumbia 123» y solo los pesos reales de la fuente activa.
 - **Color y fondo** muestra un solo sistema: estilo, paleta y subrayado en chicha y Lyrics; fondo degradado solo en Lyrics; tres colores y variaciones solo en Editorial.
 - **Avanzado** contiene «Ajustar logo» (solo con región `wordmark`), «Restablecer esta familia» y la nota de autoguardado.
 - Los valores fuera de la lista se conservan como **(heredado)** con un aviso discreto; «Restablecer esta familia» los corrige.

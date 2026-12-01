@@ -1015,7 +1015,7 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "lyric_weight",
             params.lyric_weight.as_str(),
             "Grosor de letra",
-            &["normal", "medium", "semibold", "bold", "extrabold", "black"][..],
+            &["normal", "regular", "medium", "semibold", "bold", "extrabold", "black"][..],
         ),
         (
             "lyric_align",

@@ -23,6 +23,8 @@ const ANTON: &[u8] = include_bytes!("../../../assets/fonts/Anton-Regular.ttf");
 const BUNGEE: &[u8] = include_bytes!("../../../templates/T1/fonts/Bungee-Regular.ttf");
 const SNIGLET: &[u8] = include_bytes!("../../../templates/T1/fonts/Sniglet-ExtraBold.ttf");
 
+const MONTSERRAT_REGULAR: &[u8] =
+    include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Montserrat-Regular.ttf");
 const MONTSERRAT_MEDIUM: &[u8] =
     include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Montserrat-Medium.ttf");
 const MONTSERRAT_SEMIBOLD: &[u8] =
@@ -34,6 +36,7 @@ const MONTSERRAT_EXTRABOLD: &[u8] =
 const MONTSERRAT_BLACK: &[u8] =
     include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Montserrat-Black.ttf");
 const MONTSERRAT_FACES: &[&[u8]] = &[
+    MONTSERRAT_REGULAR,
     MONTSERRAT_MEDIUM,
     MONTSERRAT_SEMIBOLD,
     MONTSERRAT_BOLD,
@@ -41,31 +44,91 @@ const MONTSERRAT_FACES: &[&[u8]] = &[
     MONTSERRAT_BLACK,
 ];
 
+const SORA_REGULAR: &[u8] = include_bytes!("../../../templates/LYRICS_BASE/fonts/Sora-Regular.ttf");
 const SORA_MEDIUM: &[u8] = include_bytes!("../../../templates/LYRICS_BASE/fonts/Sora-Medium.ttf");
 const SORA_SEMIBOLD: &[u8] =
     include_bytes!("../../../templates/LYRICS_BASE/fonts/Sora-SemiBold.ttf");
 const SORA_BOLD: &[u8] = include_bytes!("../../../templates/LYRICS_BASE/fonts/Sora-Bold.ttf");
 const SORA_EXTRABOLD: &[u8] =
     include_bytes!("../../../templates/LYRICS_BASE/fonts/Sora-ExtraBold.ttf");
-const SORA_FACES: &[&[u8]] = &[SORA_MEDIUM, SORA_SEMIBOLD, SORA_BOLD, SORA_EXTRABOLD];
+const SORA_FACES: &[&[u8]] = &[
+    SORA_REGULAR,
+    SORA_MEDIUM,
+    SORA_SEMIBOLD,
+    SORA_BOLD,
+    SORA_EXTRABOLD,
+];
 
+const SPACE_GROTESK_REGULAR: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/SpaceGrotesk-Regular.ttf");
 const SPACE_GROTESK_MEDIUM: &[u8] =
     include_bytes!("../../../templates/LYRICS_BASE/fonts/SpaceGrotesk-Medium.ttf");
+const SPACE_GROTESK_SEMIBOLD: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/SpaceGrotesk-SemiBold.ttf");
 const SPACE_GROTESK_BOLD: &[u8] =
     include_bytes!("../../../templates/LYRICS_BASE/fonts/SpaceGrotesk-Bold.ttf");
-const SPACE_GROTESK_FACES: &[&[u8]] = &[SPACE_GROTESK_MEDIUM, SPACE_GROTESK_BOLD];
+const SPACE_GROTESK_FACES: &[&[u8]] = &[
+    SPACE_GROTESK_REGULAR,
+    SPACE_GROTESK_MEDIUM,
+    SPACE_GROTESK_SEMIBOLD,
+    SPACE_GROTESK_BOLD,
+];
 
+const MANROPE_REGULAR: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/Manrope-Regular.ttf");
 const MANROPE_MEDIUM: &[u8] =
     include_bytes!("../../../templates/LYRICS_BASE/fonts/Manrope-Medium.ttf");
 const MANROPE_SEMIBOLD: &[u8] =
     include_bytes!("../../../templates/LYRICS_BASE/fonts/Manrope-SemiBold.ttf");
-const MANROPE_FACES: &[&[u8]] = &[MANROPE_MEDIUM, MANROPE_SEMIBOLD];
+const MANROPE_BOLD: &[u8] = include_bytes!("../../../templates/LYRICS_BASE/fonts/Manrope-Bold.ttf");
+const MANROPE_EXTRABOLD: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/Manrope-ExtraBold.ttf");
+const MANROPE_FACES: &[&[u8]] = &[
+    MANROPE_REGULAR,
+    MANROPE_MEDIUM,
+    MANROPE_SEMIBOLD,
+    MANROPE_BOLD,
+    MANROPE_EXTRABOLD,
+];
 
 const DM_SANS_REGULAR: &[u8] =
     include_bytes!("../../../templates/LYRICS_BASE/fonts/DMSans-Regular.ttf");
 const DM_SANS_MEDIUM: &[u8] =
     include_bytes!("../../../templates/LYRICS_BASE/fonts/DMSans-Medium.ttf");
-const DM_SANS_FACES: &[&[u8]] = &[DM_SANS_REGULAR, DM_SANS_MEDIUM];
+const DM_SANS_SEMIBOLD: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/DMSans-SemiBold.ttf");
+const DM_SANS_BOLD: &[u8] = include_bytes!("../../../templates/LYRICS_BASE/fonts/DMSans-Bold.ttf");
+const DM_SANS_EXTRABOLD: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/DMSans-ExtraBold.ttf");
+const DM_SANS_BLACK: &[u8] =
+    include_bytes!("../../../templates/LYRICS_BASE/fonts/DMSans-Black.ttf");
+const DM_SANS_FACES: &[&[u8]] = &[
+    DM_SANS_REGULAR,
+    DM_SANS_MEDIUM,
+    DM_SANS_SEMIBOLD,
+    DM_SANS_BOLD,
+    DM_SANS_EXTRABOLD,
+    DM_SANS_BLACK,
+];
+
+const LEAGUE_SPARTAN_REGULAR: &[u8] =
+    include_bytes!("../../../assets/fonts/LeagueSpartan-Regular.ttf");
+const LEAGUE_SPARTAN_MEDIUM: &[u8] =
+    include_bytes!("../../../assets/fonts/LeagueSpartan-Medium.ttf");
+const LEAGUE_SPARTAN_SEMIBOLD: &[u8] =
+    include_bytes!("../../../assets/fonts/LeagueSpartan-SemiBold.ttf");
+const LEAGUE_SPARTAN_BOLD: &[u8] = include_bytes!("../../../assets/fonts/LeagueSpartan-Bold.ttf");
+const LEAGUE_SPARTAN_EXTRABOLD: &[u8] =
+    include_bytes!("../../../assets/fonts/LeagueSpartan-ExtraBold.ttf");
+const LEAGUE_SPARTAN_BLACK: &[u8] = include_bytes!("../../../assets/fonts/LeagueSpartan-Black.ttf");
+const LEAGUE_SPARTAN_FACES: &[&[u8]] = &[
+    LEAGUE_SPARTAN_REGULAR,
+    LEAGUE_SPARTAN_MEDIUM,
+    LEAGUE_SPARTAN_SEMIBOLD,
+    LEAGUE_SPARTAN_BOLD,
+    LEAGUE_SPARTAN_EXTRABOLD,
+    LEAGUE_SPARTAN_BLACK,
+];
 
 /// Fuente recomendada empaquetada con el motor.
 pub struct FontPreset {
@@ -147,9 +210,15 @@ pub const LYRIC_FONTS: &[FontPreset] = &[
     },
     FontPreset {
         id: "archivo_black",
-        label: "Archivo Black — lectura sólida",
+        label: "Archivo Black — display sólida",
         data: ARCHIVO_BLACK,
         faces: &[],
+    },
+    FontPreset {
+        id: "league_spartan",
+        label: "League Spartan — geométrica compacta",
+        data: LEAGUE_SPARTAN_REGULAR,
+        faces: LEAGUE_SPARTAN_FACES,
     },
     FontPreset {
         id: "anton",
@@ -226,6 +295,10 @@ impl Default for LyricFont {
 pub struct FontOption {
     pub id: String,
     pub label: String,
+    /// Peso intrínseco de la cara base; para `normal`.
+    pub base_weight: u16,
+    /// Pesos reales disponibles, ordenados de menor a mayor.
+    pub weights: Vec<u16>,
 }
 
 /// Catálogo completo de fuentes disponibles para la interfaz.
@@ -288,9 +361,17 @@ pub fn resolve_lyric_font(spec: Option<&str>) -> LyricFont {
 pub fn font_catalog() -> FontCatalog {
     let bundled = LYRIC_FONTS
         .iter()
-        .map(|p| FontOption {
-            id: p.id.to_string(),
-            label: p.label.to_string(),
+        .map(|p| {
+            let resolved = resolve_lyric_font(Some(p.id));
+            let mut weights = resolved.weights.clone();
+            weights.sort_unstable();
+            weights.dedup();
+            FontOption {
+                id: p.id.to_string(),
+                label: p.label.to_string(),
+                base_weight: resolved.weight,
+                weights,
+            }
         })
         .collect();
     let system = Fonts::system_families();
@@ -336,11 +417,11 @@ mod tests {
     }
 
     #[test]
-    fn montserrat_tiene_los_cinco_pesos_y_se_rasterizan_distintos() {
+    fn montserrat_tiene_los_seis_pesos_y_se_rasterizan_distintos() {
         let resolved = resolve_lyric_font(Some("montserrat"));
         assert_eq!(resolved.family, "Montserrat");
-        assert!(resolved.faces.len() >= 5);
-        for weight in [500, 600, 700, 800, 900] {
+        assert_eq!(resolved.faces.len(), 6);
+        for weight in [400, 500, 600, 700, 800, 900] {
             assert!(resolved.weights.contains(&weight), "falta el peso {weight}");
         }
 
@@ -363,12 +444,81 @@ mod tests {
     }
 
     #[test]
+    fn editorial_ofrece_sus_cuatro_familias_y_los_pesos_reales() {
+        for (id, family, weights) in [
+            (
+                "montserrat",
+                "Montserrat",
+                &[400, 500, 600, 700, 800, 900][..],
+            ),
+            ("archivo_black", "Archivo Black", &[400][..]),
+            ("sora", "Sora", &[400, 500, 600, 700, 800][..]),
+            (
+                "league_spartan",
+                "League Spartan",
+                &[400, 500, 600, 700, 800, 900][..],
+            ),
+        ] {
+            let resolved = resolve_lyric_font(Some(id));
+            assert_eq!(resolved.family, family);
+            for weight in weights {
+                assert!(
+                    resolved.weights.contains(weight),
+                    "{id} no declara el peso {weight}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn todas_las_caras_empaquetadas_rasterizan() {
+        for preset in LYRIC_FONTS {
+            for face in preset.faces {
+                let (family, weight) = Fonts::inspect_font(face).expect("cara válida");
+                let fonts = Fonts::from_data(&[face]);
+                let svg = format!(
+                    r##"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200">
+  <text x="20" y="140" font-family="{family}" font-weight="{weight}" font-size="90" fill="#F4EFE2">Kumbia ñá¡!</text>
+</svg>"##
+                );
+                let raster = rasterize(&fonts, &svg).expect("debe rasterizar");
+                assert!(
+                    raster.ink_bbox().is_some(),
+                    "la cara {family} {weight} de {} no produjo tinta",
+                    preset.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn el_catalogo_expone_los_pesos_reales_de_cada_familia() {
+        let catalog = font_catalog();
+        for (id, weights) in [
+            ("montserrat", &[400, 500, 600, 700, 800, 900][..]),
+            ("archivo_black", &[400][..]),
+            ("sora", &[400, 500, 600, 700, 800][..]),
+            ("league_spartan", &[400, 500, 600, 700, 800, 900][..]),
+            ("manrope", &[400, 500, 600, 700, 800][..]),
+            ("space_grotesk", &[400, 500, 600, 700][..]),
+            ("dmsans", &[400, 500, 600, 700, 800, 900][..]),
+        ] {
+            let option = catalog
+                .bundled
+                .iter()
+                .find(|font| font.id == id)
+                .unwrap_or_else(|| panic!("falta {id} en el catálogo"));
+            assert_eq!(option.weights, weights, "pesos inesperados para {id}");
+        }
+    }
+
+    #[test]
     fn cinematic_tiene_las_caras_y_los_pesos_de_su_jerarquia() {
         for (id, family, weights) in [
-            ("sora", "Sora", &[500, 600, 700, 800][..]),
-            ("space_grotesk", "Space Grotesk", &[500, 700][..]),
-            ("manrope", "Manrope", &[500, 600][..]),
-            ("dmsans", "DM Sans", &[400, 500][..]),
+            ("sora", "Sora", &[400, 500, 600, 700, 800][..]),
+            ("space_grotesk", "Space Grotesk", &[400, 500, 600, 700][..]),
+            ("manrope", "Manrope", &[400, 500, 600, 700, 800][..]),
+            ("dmsans", "DM Sans", &[400, 500, 600, 700, 800, 900][..]),
         ] {
             let resolved = resolve_lyric_font(Some(id));
             assert_eq!(resolved.family, family);

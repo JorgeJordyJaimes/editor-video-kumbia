@@ -26,7 +26,7 @@
       "label": "Ficha"
     },
     "font": {
-      "kind": { "type": "choice", "options": ["sora", "space_grotesk", "manrope", "dmsans"] },
+      "kind": { "type": "choice", "options": ["sora", "manrope", "space_grotesk", "dmsans"] },
       "default": "sora",
       "label": "Tipografía de la letra"
     },

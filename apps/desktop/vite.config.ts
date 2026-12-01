@@ -28,5 +28,9 @@ export default defineConfig(() => ({
       // 3. tell Vite to ignore watching `src-tauri`
       ignored: ["**/src-tauri/**"],
     },
+    fs: {
+      // Las caras viajan en el repo (templates/assets), fuera de la raíz Vite.
+      allow: ["..", "../.."],
+    },
   },
 }));

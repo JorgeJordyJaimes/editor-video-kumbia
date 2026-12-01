@@ -138,7 +138,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.editorial_show_cover` | booleano | Dibuja el disco. |
 | `params.editorial_cover_scale` | número 0.6–1.4 | Tamaño del disco. |
 | `params.lyric_size` | número 0.6–1.6 | Multiplicador del tamaño de letra. |
-| `params.lyric_weight` | `normal` / `medium` / `semibold` / `bold` / `extrabold` / `black` | Grosor; Montserrat y Sora usan caras reales y las familias de una sola cara se refuerzan. En Lyrics el default es `bold`. |
+| `params.lyric_weight` | `normal` / `regular` / `medium` / `semibold` / `bold` / `extrabold` / `black` | Grosor. El selector ofrece solo los pesos reales de la fuente elegida; `normal` se conserva como valor heredado. En Lyrics el default es `bold`. |
 | `params.lyric_color` | color o `auto` | Color manual de la letra; `auto` usa la paleta del estilo o el acento editorial. |
 | `params.lyric_align` | `left` / `center` / `right` | Alineación dentro de la región de letra. |
 | `params.lyric_line_height` | número 0.8–1.4 | Interlineado de una línea partida en dos renglones. |

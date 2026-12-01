@@ -324,6 +324,7 @@ impl Default for GradientStyle {
 pub enum LyricWeight {
     #[default]
     Normal,
+    Regular,
     Medium,
     Semibold,
     Bold,
@@ -334,6 +335,7 @@ pub enum LyricWeight {
 impl LyricWeight {
     pub fn parse(value: &str) -> Self {
         match value {
+            "regular" => Self::Regular,
             "medium" => Self::Medium,
             "semibold" => Self::Semibold,
             "bold" => Self::Bold,
@@ -349,6 +351,7 @@ impl LyricWeight {
     fn numeric(self, base: u16) -> u16 {
         match self {
             Self::Normal => base,
+            Self::Regular => 400,
             Self::Medium => base.max(500),
             Self::Semibold => base.max(600),
             Self::Bold => base.max(700),
@@ -362,6 +365,7 @@ impl LyricWeight {
     fn faux(self) -> f32 {
         match self {
             Self::Normal => 0.0,
+            Self::Regular => 0.0,
             Self::Medium => 0.008,
             Self::Semibold => 0.016,
             Self::Bold => 0.032,

@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { confirm as confirmDialog, open, save } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { fontPreviewFamily, installFontPreviews } from "./font-preview";
 
 type Meta = {
   title: string | null;
@@ -112,7 +113,7 @@ type EditorialPalette = {
   accent: string;
 };
 
-type FontOption = { id: string; label: string };
+type FontOption = { id: string; label: string; base_weight: number; weights: number[] };
 type FontCatalog = { bundled: FontOption[]; system: string[] };
 
 type RegionBox = { x: number; y: number; w: number; h: number };
@@ -250,6 +251,7 @@ const el = {
   pBackdropDirection: $<HTMLSelectElement>("p-backdrop-direction"),
   pLyricSize: $<HTMLInputElement>("p-lyric-size"),
   pLyricWeight: $<HTMLSelectElement>("p-lyric-weight"),
+  weightLegacy: $<HTMLParagraphElement>("weight-legacy"),
   pLyricColor: $<HTMLInputElement>("p-lyric-color"),
   lyricColorAuto: $<HTMLButtonElement>("lyric-color-auto"),
   pLyricAlign: $<HTMLSelectElement>("p-lyric-align"),
@@ -296,11 +298,13 @@ const el = {
   pTemplate: $<HTMLSelectElement>("p-template"),
   pFont: $<HTMLSelectElement>("p-font"),
   fontLabel: $<HTMLElement>("font-label"),
+  fontPreview: $<HTMLParagraphElement>("font-preview"),
   resetFamilyType: $<HTMLButtonElement>("reset-family-type"),
 };
 
 const audio = new Audio();
 audio.preload = "auto";
+installFontPreviews();
 
 let project: ProjectView | null = null;
 let templates: TemplateOption[] = [];
@@ -488,6 +492,7 @@ function readTypeProfile(): TypeProfile {
 function applyTypeProfile(profile: TypeProfile) {
   populateFonts(profile.font);
   el.pFont.value = profile.font;
+  populateWeights(profile.weight);
   el.pLyricWeight.value = profile.weight;
   el.pLyricSize.value = String(profile.size);
   setLyricColor(profile.color);
@@ -1282,6 +1287,13 @@ el.scrub.addEventListener("input", () => {
   el.pLyricLines,
 ].forEach((input) => input.addEventListener("change", () => scheduleSave()));
 
+el.pFont.addEventListener("change", () => {
+  populateWeights(el.pLyricWeight.value, true);
+  updateFontPreview();
+  scheduleSave(80);
+});
+el.pLyricWeight.addEventListener("change", () => scheduleSave(80));
+
 [
   el.pArtworkX,
   el.pArtworkY,
@@ -1729,6 +1741,109 @@ function fontLabel(id: string): string {
   return fontCatalog.bundled.find((f) => f.id === id)?.label ?? id;
 }
 
+type WeightChoice = { value: string; weight: number; label: string };
+
+const WEIGHT_CHOICES: WeightChoice[] = [
+  { value: "regular", weight: 400, label: "Regular (400)" },
+  { value: "medium", weight: 500, label: "Medium (500)" },
+  { value: "semibold", weight: 600, label: "SemiBold (600)" },
+  { value: "bold", weight: 700, label: "Bold (700)" },
+  { value: "extrabold", weight: 800, label: "ExtraBold (800)" },
+  { value: "black", weight: 900, label: "Black (900)" },
+];
+
+const STATIC_WEIGHT_CHOICES: WeightChoice[] = [
+  { value: "normal", weight: 0, label: "Normal" },
+  ...WEIGHT_CHOICES,
+];
+
+const LEGACY_WEIGHT_LABELS: Record<string, string> = {
+  normal: "Normal",
+  regular: "Regular (400)",
+  medium: "Medium (500)",
+  semibold: "SemiBold (600)",
+  bold: "Bold (700)",
+  extrabold: "ExtraBold (800)",
+  black: "Black (900)",
+};
+
+function weightNumber(value: string, font: FontOption | undefined): number {
+  if (value === "normal") return font?.base_weight ?? 400;
+  return WEIGHT_CHOICES.find((choice) => choice.value === value)?.weight ?? font?.base_weight ?? 400;
+}
+
+/**
+ * El peso solo se filtra en las familias con catálogo cerrado. La chicha
+ * conserva los pesos históricos porque sus fuentes de una cara usan refuerzo.
+ * `clamp` elige el peso real más cercano al cambiar de fuente; al abrir un
+ * proyecto se conserva el valor viejo como heredado.
+ */
+function populateWeights(selected?: string | null, clamp = false) {
+  const current = selected ?? el.pLyricWeight.value;
+  const family = familyOf(templates.find((t) => t.id === el.pTemplate.value));
+  const font = fontCatalog.bundled.find((f) => f.id === el.pFont.value);
+  const weights = font?.weights ?? [];
+  const filtered =
+    (family === "lyrics" || family === "editorial") && !!font && weights.length > 0;
+  const choices =
+    filtered && font
+      ? WEIGHT_CHOICES.filter((choice) => weights.includes(choice.weight))
+      : STATIC_WEIGHT_CHOICES;
+
+  el.pLyricWeight.replaceChildren();
+  for (const choice of choices) {
+    const option = document.createElement("option");
+    option.value = choice.value;
+    option.textContent = choice.label;
+    el.pLyricWeight.appendChild(option);
+  }
+
+  let chosen = current;
+  let legacy = !!current && !choices.some((choice) => choice.value === current);
+  if (legacy && clamp && filtered && font && choices.length > 0) {
+    const target = weightNumber(current, font);
+    const nearest = choices.reduce((best, choice) =>
+      Math.abs(choice.weight - target) < Math.abs(best.weight - target) ? choice : best,
+    );
+    chosen = nearest.value;
+    legacy = false;
+  }
+  if (legacy) {
+    const option = document.createElement("option");
+    option.value = current;
+    option.textContent = `${LEGACY_WEIGHT_LABELS[current] ?? current} (heredado)`;
+    el.pLyricWeight.appendChild(option);
+  }
+  if (chosen) el.pLyricWeight.value = chosen;
+
+  if (legacy && font) {
+    const familyName = font.label.split(" — ")[0];
+    el.weightLegacy.textContent =
+      `«${LEGACY_WEIGHT_LABELS[current] ?? current}» no es un peso real de ${familyName}; ` +
+      "se conserva para no cambiar el render. Elige uno de los pesos disponibles.";
+    el.weightLegacy.classList.remove("hidden");
+  } else {
+    el.weightLegacy.textContent = "";
+    el.weightLegacy.classList.add("hidden");
+  }
+}
+
+/** Muestra el nombre de la familia en su propia tipografía. */
+function updateFontPreview() {
+  const css = fontPreviewFamily(el.pFont.value);
+  const family = familyOf(templates.find((t) => t.id === el.pTemplate.value));
+  if (!css || family === "chicha") {
+    el.fontPreview.classList.add("hidden");
+    el.fontPreview.style.fontFamily = "";
+    return;
+  }
+  const font = fontCatalog.bundled.find((f) => f.id === el.pFont.value);
+  el.fontPreview.classList.remove("hidden");
+  el.fontPreview.style.fontFamily = `${css}, sans-serif`;
+  el.fontPreview.textContent = "Aa Kumbia 123";
+  el.fontPreview.title = font?.label ?? "";
+}
+
 /**
  * Reconstruye el selector con las fuentes que permite la familia de la
  * plantilla activa. Una fuente guardada fuera de esa lista se conserva como
@@ -1737,19 +1852,24 @@ function fontLabel(id: string): string {
 function populateFonts(selected?: string | null) {
   const current = selected ?? el.pFont.value;
   const template = templates.find((t) => t.id === el.pTemplate.value);
-  const allowed =
-    template && template.fonts.length > 0 ? new Set(template.fonts) : null;
+  const allowed = template && template.fonts.length > 0 ? template.fonts : null;
 
   el.pFont.innerHTML = "";
   const recGroup = document.createElement("optgroup");
   recGroup.label = "Recomendadas (empaquetadas)";
+  // El manifiesto manda en el orden; así cada familia muestra primero su
+  // identidad base y después las alternativas.
   const bundled = allowed
-    ? fontCatalog.bundled.filter((f) => allowed.has(f.id))
+    ? allowed
+        .map((id) => fontCatalog.bundled.find((font) => font.id === id))
+        .filter((font): font is FontOption => !!font)
     : fontCatalog.bundled;
   for (const f of bundled) {
     const opt = document.createElement("option");
     opt.value = f.id;
     opt.textContent = f.label;
+    const css = fontPreviewFamily(f.id);
+    if (css) opt.style.fontFamily = `${css}, sans-serif`;
     recGroup.appendChild(opt);
   }
   el.pFont.appendChild(recGroup);
@@ -1776,6 +1896,8 @@ function populateFonts(selected?: string | null) {
     el.pFont.appendChild(opt);
   }
   if (current) el.pFont.value = current;
+  populateWeights();
+  updateFontPreview();
 }
 
 /** Carga las plantillas disponibles al arrancar. */

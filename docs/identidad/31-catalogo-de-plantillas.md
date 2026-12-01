@@ -63,7 +63,7 @@ Dos composiciones nuevas con una identidad distinta: superficies planas de color
 | `EDITORIAL_H` | Editorial Music - Horizontal | Foto en el panel izquierdo, texto sobre la foto, bloque de color a la derecha con metadatos, disco, letra central, título y artista sobre el reproductor al pie. |
 | `EDITORIAL_V` | Editorial Music - Vertical | Foto en la banda superior, texto sobre la foto, disco, metadatos compactos, letra central, título/artista y reproductor sobre la zona segura de Shorts. |
 
-Las dos usan `backdrop: editorial`, `ficha_style: editorial`, `progress_style: editorial`, `artwork_style: bleed`, `framing: true` y `note: false`. La letra por defecto es **Montserrat ExtraBold**, sólida y alineada a la izquierda; el acento pinta la letra y la barra.
+Las dos usan `backdrop: editorial`, `ficha_style: editorial`, `progress_style: editorial`, `artwork_style: bleed`, `framing: true` y `note: false`. La letra por defecto es **Montserrat ExtraBold**, sólida y alineada a la izquierda; el acento pinta la letra y la barra. Para la letra se puede elegir además Archivo Black, Sora o League Spartan.
 
 #### Sistema de tres colores
 
@@ -91,17 +91,17 @@ El selector de la ventana muestra las nueve muestras de tres colores. Elegir una
 
 #### Tipografía
 
-La familia usa **Montserrat** con cinco caras reales: Medium 500, SemiBold 600, Bold 700, ExtraBold 800 y Black 900. La jerarquía es fija por rol:
+La familia usa **Montserrat** por defecto, con seis caras reales: Regular 400, Medium 500, SemiBold 600, Bold 700, ExtraBold 800 y Black 900. El selector también ofrece **Archivo Black**, **Sora** y **League Spartan**; la jerarquía de pesos por rol se mantiene fija:
 
 | Rol | Peso |
 |---|---|
 | Artista | Black 900 |
-| Letra | ExtraBold 800 por defecto; el control permite 500–900 |
+| Letra | ExtraBold 800 por defecto; el control ofrece los pesos reales de la fuente elegida |
 | Título (fila de metadatos) | Bold 700 |
 | Metadatos | SemiBold 600 / Medium 500 |
 | Tiempos y controles | Medium 500 |
 
-Las caras se cargan en previsualización y exportación; no se simulan con una sola fuente. El control **Espaciado entre caracteres** ajusta el tracking de la letra. Si se elige otra familia para la letra, los roles usan las caras de esa familia y, cuando falta el peso, el motor aplica el refuerzo habitual.
+Las caras se cargan en previsualización y exportación; no se simulan con una sola fuente. El control **Espaciado entre caracteres** ajusta el tracking de la letra. Cada fuente declara solo los pesos que realmente trae: Archivo Black únicamente Regular 400; Sora llega hasta ExtraBold 800; League Spartan cubre 400–900. Si se elige una fuente para la letra, los roles usan sus caras y, cuando falta un peso, el motor elige la cara real más cercana.
 
 ## Parámetros por familia
 
@@ -109,7 +109,7 @@ Las caras se cargan en previsualización y exportación; no se simulan con una s
 |---|---|
 | `ficha` | T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3_CARTEL, LYRICS_*, EDITORIAL_* |
 | `lyric_style`, `palette`, `underline` | T1 y las Lyrics los declaran; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 14 ([14](../especificacion/14-contrato-de-plantilla.md)) |
-| `font` | Las Lyrics declaran `sora`; las Editorial `montserrat`; el resto usa el fallback Lilita One |
+| `font` | Las Lyrics ofrecen Sora, Manrope, Space Grotesk y DM Sans; las Editorial, Montserrat, Archivo Black, Sora y League Spartan; el resto usa el fallback Lilita One |
 | `font_title`, `font_meta`, `font_ui` | Roles tipográficos de la familia Lyrics: Space Grotesk, Manrope y DM Sans; si faltan, heredan `font` |
 | `highlight` | Parámetro de aplicación: `wipe` (barrido) o `full` (completo) |
 | `backdrop_palette` | Parámetro de aplicación: `auto`, un preset o `manual`; solo lo usan las Lyrics |

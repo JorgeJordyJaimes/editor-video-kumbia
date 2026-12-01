@@ -285,7 +285,7 @@ mod tests {
         assert_eq!(lyrics.default_font.as_deref(), Some("sora"));
         assert_eq!(
             lyrics.fonts,
-            vec!["sora", "space_grotesk", "manrope", "dmsans"]
+            vec!["sora", "manrope", "space_grotesk", "dmsans"]
         );
         assert_eq!(lyrics.default_palette.as_deref(), Some("cine"));
 
@@ -295,7 +295,10 @@ mod tests {
             .expect("la familia Editorial debe existir");
         assert!(editorial.editorial);
         assert!(editorial.framing);
-        assert_eq!(editorial.fonts, vec!["montserrat"]);
+        assert_eq!(
+            editorial.fonts,
+            vec!["montserrat", "archivo_black", "sora", "league_spartan"]
+        );
         assert_eq!(
             editorial.default_editorial_palette.as_deref(),
             Some("referencia")

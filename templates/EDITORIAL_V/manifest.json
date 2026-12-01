@@ -75,7 +75,10 @@
       "kind": {
         "type": "choice",
         "options": [
-          "montserrat"
+          "montserrat",
+          "archivo_black",
+          "sora",
+          "league_spartan"
         ]
       },
       "default": "montserrat",

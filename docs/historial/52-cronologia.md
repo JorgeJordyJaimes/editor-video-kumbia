@@ -267,6 +267,14 @@
 - El texto sobre la foto es editable y opcional: `editorial_photo_text` permite escribir otro nombre; vacío usa el artista. La casilla «Mostrar texto sobre la foto» lo oculta.
 - La vertical ajusta la letra y baja el reproductor para dejar sitio al nuevo bloque. Previews: `out/editorial-track-h5.png`, `out/editorial-track-h30.png` y `out/editorial-track-v5.png`.
 
+## 2026-11-30 - Catálogo tipográfico por familia
+
+- Editorial amplía su selector a **Montserrat, Archivo Black, Sora y League Spartan**; Lyrics mantiene **Sora, Manrope, Space Grotesk y DM Sans** y ahora ofrece todas sus caras reales ([D-T43](51-decisiones-tecnicas.md#d-t43)).
+- Se incorporan Montserrat 400, Sora 400, Space Grotesk 400/600, Manrope 400/700/800, DM Sans 600–900 y League Spartan 400–900. Archivo Black conserva su única cara 400.
+- El selector de grosor se filtra por los pesos reales de la fuente; al cambiar de fuente se elige el peso más cercano disponible. Los valores viejos quedan como **(heredado)**.
+- La interfaz muestra cada nombre en su tipografía y una muestra «Aa Kumbia 123». El render y la exportación siguen usando las caras embebidas en Rust.
+- Previews: `out/font-league.png` y `out/font-manrope.png`. 130 pruebas de workspace y 21 de app.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

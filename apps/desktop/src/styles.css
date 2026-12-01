@@ -360,6 +360,19 @@ input[type="range"]:disabled {
   color: #e6b566;
 }
 
+.font-preview {
+  margin: 0;
+  padding: 7px 10px;
+  overflow: hidden;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 #editorial-artist-field {
   display: flex;
   flex-direction: column;
