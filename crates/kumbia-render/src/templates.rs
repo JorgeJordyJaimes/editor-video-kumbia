@@ -126,6 +126,8 @@ pub struct TemplateOption {
     pub has_wordmark: bool,
     /// La plantilla tiene región de disco/insignia.
     pub has_cover: bool,
+    /// La plantilla tiene región de logotipo propio.
+    pub has_logo: bool,
     /// Permite encuadre manual de la portada también en horizontal.
     pub framing: bool,
     /// Fuentes empaquetadas permitidas por esta familia. Vacío = catálogo completo.
@@ -165,6 +167,7 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 has_artwork: t.region("artwork").is_some(),
                 has_wordmark: t.region("wordmark").is_some(),
                 has_cover: t.region("cover").is_some(),
+                has_logo: t.region("logo").is_some(),
                 framing: t.framing,
                 fonts: match t.params.get("font").map(|spec| &spec.kind) {
                     Some(kumbia_core::template::ParamKind::Choice { options }) => options.clone(),
@@ -322,11 +325,13 @@ mod tests {
         assert!(cartel.has_wordmark);
         assert!(!editorial.has_wordmark);
         assert!(editorial.has_cover);
+        assert!(!editorial.has_logo);
         let editorial_v = catalog
             .iter()
             .find(|t| t.id == "EDITORIAL_V")
             .expect("EDITORIAL_V debe existir");
         assert!(!editorial_v.has_cover);
+        assert!(editorial_v.has_logo);
 
         // La vertical reserva bloques separados para letra, pista y progreso.
         let vertical: Template =

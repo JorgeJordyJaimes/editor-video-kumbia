@@ -162,8 +162,8 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.backdrop_intensity` | número 0.15–1 | Presencia del degradado; 0.6 es el valor de siempre. |
 | `params.backdrop_direction` | `diagonal` / `vertical` / `horizontal` / `diagonal_inv` | Dirección del degradado. |
 | `params.badge_path` | ruta o `null` | Imagen editorial limpia; `null` usa la portada del audio. |
-| `params.editorial_logo_path` | ruta o `null` | Logo superior propio; `null` usa el logo oficial del canal. |
-| `params.editorial_show_logo` | booleano | Dibuja el logo superior. |
+| `params.editorial_logo_path` | ruta o `null` | Logo superior propio de la vertical; `null` usa el logo oficial del canal. |
+| `params.editorial_show_logo` | booleano | Dibuja el logo superior en las plantillas que declaran región `logo`. |
 | `params.editorial_logo_scale` | número 0.5-1.2 | Tamaño del logo superior. |
 | `params.editorial_lyric_offset` | número -0.2-0.2 | Desplazamiento vertical de la letra, en fracción del alto. |
 | `params.editorial_palette` | id de variación o `manual` | Fondo, apoyo y acento de la familia Editorial. |

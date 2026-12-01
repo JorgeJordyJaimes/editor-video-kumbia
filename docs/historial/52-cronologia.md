@@ -308,7 +308,8 @@
 ## 2026-12-01 - Editorial: imagen limpia, logo y posición de letra
 
 - La imagen editorial deja de ser un disco con vinilo: se muestra tal como se carga, conservando su proporción y sin máscaras ni marcos.
-- El logo del canal se suma a la parte superior izquierda de Editorial, con imagen propia u oficial y tamaño ajustable.
+- El logo del canal se suma a la parte superior izquierda de la vertical, con imagen propia u oficial y tamaño ajustable.
+- La horizontal no lleva logo en la fila superior: los metadatos conservan su ancho y su posición originales ([D-T49](51-decisiones-tecnicas.md#d-t49)).
 - La letra de Editorial se puede subir o bajar con un control persistente; el valor por defecto la sube respecto de la posición anterior.
 - Solo cambian `EDITORIAL_H` y `EDITORIAL_V`; preview y export usan el mismo compositor ([D-T48](51-decisiones-tecnicas.md#d-t48)).
 

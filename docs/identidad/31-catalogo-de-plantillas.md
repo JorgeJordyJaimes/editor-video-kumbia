@@ -60,12 +60,12 @@ Dos composiciones nuevas con una identidad distinta: superficies planas de color
 
 | ID | Nombre | Composición |
 |---|---|---|
-| `EDITORIAL_H` | Editorial Music - Horizontal | Foto en el panel izquierdo, texto sobre la foto, bloque de color a la derecha con logo, metadatos, imagen editorial limpia, letra central, título y artista sobre el reproductor al pie. |
+| `EDITORIAL_H` | Editorial Music - Horizontal | Foto en el panel izquierdo, texto sobre la foto, bloque de color a la derecha con metadatos, imagen editorial limpia, letra central, título y artista sobre el reproductor al pie. |
 | `EDITORIAL_V` | Editorial Music - Vertical | Foto en la banda superior, logo sobre la foto, texto sobre la foto, metadatos compactos, letra central, título/artista y reproductor sobre la zona segura de Shorts. |
 
 Las dos usan `backdrop: editorial`, `ficha_style: editorial`, `progress_style: editorial`, `artwork_style: bleed`, `framing: true` y `note: false`. La vertical no declara región `cover`: no reserva imagen editorial y usa ese alto para la foto, los metadatos y la letra. La letra por defecto es **Montserrat ExtraBold**, sólida y alineada a la izquierda; el acento pinta la letra y la barra. Para la letra se puede elegir además Archivo Black, Sora o League Spartan.
 
-La imagen editorial es un **contenedor limpio**: se carga cualquier imagen, se ajusta a su región conservando la proporción y no lleva aro, máscara circular, vinilo ni fondo impuesto. El logo superior también es una imagen limpia, propia o el logo oficial del canal, con tamaño ajustable. La posición vertical de la letra tiene un control propio para subirla o bajarla.
+La imagen editorial es un **contenedor limpio**: se carga cualquier imagen, se ajusta a su región conservando la proporción y no lleva aro, máscara circular, vinilo ni fondo impuesto. En la vertical, el logo superior también es una imagen limpia, propia o el logo oficial del canal, con tamaño ajustable; la horizontal mantiene la fila de metadatos sin logo. La posición vertical de la letra tiene un control propio para subirla o bajarla.
 
 #### Sistema de tres colores
 
@@ -119,7 +119,7 @@ La letra se presenta **recta y uniforme**: sin rotación por carácter ni tamañ
 | `backdrop_palette` | Parámetro de aplicación: `auto`, un preset o `manual`; solo lo usan las Lyrics |
 | `backdrop_color`, `backdrop_glow`, `backdrop_intensity`, `backdrop_direction` | Colores libres, presencia y dirección del degradado; solo en las Lyrics |
 | `editorial_palette`, `editorial_bg`, `editorial_support`, `editorial_accent` | Variación o tres colores manuales; solo en las Editorial |
-| `editorial_show_artist`, `editorial_photo_text`, `editorial_show_cover`, `editorial_cover_scale`, `editorial_show_logo`, `editorial_logo_scale`, `editorial_lyric_offset`, `editorial_title_scale`, `editorial_artist_scale`, `editorial_timeline_scale`, `editorial_meta_h_*`, `editorial_meta_v_*` | Texto sobre la foto, imagen editorial limpia, logo superior, posición de la letra, tamaños del título/artista/línea de tiempo y tamaño de álbum/sello/año por formato; solo en las Editorial |
+| `editorial_show_artist`, `editorial_photo_text`, `editorial_show_cover`, `editorial_cover_scale`, `editorial_show_logo`, `editorial_logo_scale`, `editorial_lyric_offset`, `editorial_title_scale`, `editorial_artist_scale`, `editorial_timeline_scale`, `editorial_meta_h_*`, `editorial_meta_v_*` | Texto sobre la foto, imagen editorial limpia, logo superior de la vertical, posición de la letra, tamaños del título/artista/línea de tiempo y tamaño de álbum/sello/año por formato; solo en las Editorial |
 | `lyric_size`, `lyric_weight`, `lyric_color`, `lyric_align`, `lyric_line_height`, `lyric_lines`, `lyric_gap`, `lyric_tracking` | Composición tipográfica de la letra; la ventana los inyecta en las 14 |
 | `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Encuadre de portada vertical (y legado de las Lyrics horizontales) |
 | `artwork_h_focus_x`, `artwork_h_focus_y`, `artwork_h_zoom` | Encuadre de portada horizontal, independiente del vertical |

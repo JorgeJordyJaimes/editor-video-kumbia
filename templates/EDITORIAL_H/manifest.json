@@ -34,9 +34,9 @@
       "h": 0.185
     },
     "ficha": {
-      "x": 0.47,
+      "x": 0.4,
       "y": 0.065,
-      "w": 0.48,
+      "w": 0.55,
       "h": 0.035
     },
     "lyric": {
@@ -56,12 +56,6 @@
       "y": 0.88,
       "w": 0.55,
       "h": 0.035
-    },
-    "logo": {
-      "x": 0.4,
-      "y": 0.05,
-      "w": 0.06,
-      "h": 0.05
     }
   },
   "params": {
@@ -286,22 +280,6 @@
       },
       "default": -2,
       "label": "Espaciado de letra"
-    },
-    "editorial_show_logo": {
-      "kind": {
-        "type": "bool"
-      },
-      "default": true,
-      "label": "Mostrar logotipo"
-    },
-    "editorial_logo_scale": {
-      "kind": {
-        "type": "number",
-        "min": 0.5,
-        "max": 1.2
-      },
-      "default": 1,
-      "label": "Tamaño del logo"
     },
     "editorial_lyric_offset": {
       "kind": {

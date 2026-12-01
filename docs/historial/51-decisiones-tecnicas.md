@@ -385,6 +385,14 @@
 - **Cómo se integra:** `EditorialStyle` lleva `show_logo`, `logo_scale` y `lyric_offset`; el renderer ajusta la región de letra antes de componer y dibuja la imagen y el logo con el mismo ajuste de proporción en preview y export. La UI guarda ruta, visibilidad y tamaño en el sidecar. Solo afecta a `EDITORIAL_H` y `EDITORIAL_V`.
 - **Por qué:** la imagen debía poder ser una portada, un logotipo o cualquier recurso sin que el motor le impusiera una forma; el logo necesitaba un lugar propio en la retícula superior y la letra debía poder equilibrarse sin editar el manifiesto.
 
+<a id="d-t49"></a>
+### D-T49 · El logo sale de la fila de metadatos de Editorial H
+
+- **Antes:** la horizontal colocaba el logo del canal a la izquierda de la fila superior y desplazaba los metadatos a la derecha. El resultado se leía como un icono suelto dentro de la ficha y rompía la simetría original de la cabecera.
+- **Ahora:** `EDITORIAL_H` no declara región `logo`; la ficha vuelve a su posición y ancho anteriores. El logo propio se conserva en `EDITORIAL_V`, donde vive sobre la foto. La ventana oculta los controles de logo cuando la plantilla no declara esa región (`TemplateOption.has_logo`).
+- **Cómo se integra:** se elimina la región `logo` del manifiesto horizontal, se restaura la geometría de `ficha` y la capacidad `has_logo` filtra el panel. `editorial_logo_path`, `editorial_show_logo` y `editorial_logo_scale` siguen en el sidecar y solo actúan en las plantillas con región.
+- **Por qué:** la cabecera de metadatos es una sola fila de lectura continua; un logo intercalado la parte y compite con el primer dato. La vertical sí tiene un lugar natural para la marca sobre la foto, sin tocar la ficha.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **138 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre y la selección del cierre TikTok.

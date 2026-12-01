@@ -119,6 +119,7 @@ type TemplateOption = {
   has_artwork: boolean;
   has_wordmark: boolean;
   has_cover: boolean;
+  has_logo: boolean;
   framing: boolean;
   fonts: string[];
   default_font: string | null;
@@ -1407,8 +1408,9 @@ function renderEditorialPalettes() {
 function syncEditorialUi(updateColors = false) {
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const editorial = !!template?.editorial;
+  const hasLogo = editorial && !!template?.has_logo;
   el.editorialControls.classList.toggle("hidden", !editorial);
-  el.editorialLogo.classList.toggle("hidden", !editorial);
+  el.editorialLogo.classList.toggle("hidden", !hasLogo);
   el.editorialLyricLayout.classList.toggle("hidden", !editorial);
   el.editorialMedia.classList.toggle("hidden", !editorial || !template?.has_cover);
   const controls = [
@@ -1434,9 +1436,10 @@ function syncEditorialUi(updateColors = false) {
   el.pickBadge.disabled = !hasCover;
   el.resetBadge.disabled = !hasCover || !project?.params.badge_path;
   el.pEditorialPhoto.disabled = !editorial || !el.pEditorialArtist.checked;
-  el.pEditorialLogoScale.disabled = !editorial || !el.pEditorialLogo.checked;
-  el.pickLogo.disabled = !editorial;
-  el.resetLogo.disabled = !editorial || !project?.params.editorial_logo_path;
+  el.pEditorialLogo.disabled = !hasLogo;
+  el.pEditorialLogoScale.disabled = !hasLogo || !el.pEditorialLogo.checked;
+  el.pickLogo.disabled = !hasLogo;
+  el.resetLogo.disabled = !hasLogo || !project?.params.editorial_logo_path;
   if (editorial && updateColors && project) {
     fillEditorial(project.params);
   }
@@ -1455,11 +1458,13 @@ function syncBadgeUi() {
 
 function syncLogoUi() {
   if (!project) return;
+  const template = templates.find((t) => t.id === el.pTemplate.value);
+  const hasLogo = !!template?.editorial && !!template.has_logo;
   const custom = !!project.params.editorial_logo_path;
   el.logoStatus.textContent = custom
     ? "Logo personalizado."
     : "Logo del canal.";
-  el.resetLogo.disabled = !custom;
+  el.resetLogo.disabled = !hasLogo || !custom;
 }
 
 // --- reproducción ---------------------------------------------------------
