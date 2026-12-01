@@ -319,6 +319,11 @@
 - Horizontal y vertical guardan su propia composición y salida: ficha, colores, fondo, posición de letra, tamaños, cierre, recorte y fps. Cambiar de formato ya no copia esos valores ([D-T51](51-decisiones-tecnicas.md#d-t51)).
 - Canción, letra, metadatos, tipografía e imágenes elegidas siguen siendo compartidos; cada formato conserva además su plantilla.
 
+## 2026-12-01 - Animación completa y transparencia en el cierre de YouTube
+
+- `pipeline.rs` decodifica el WebM de suscripción con `-c:v libvpx-vp9` para preservar su canal alfa, amplía el recorte a `1040x240` (`y=790..1030`) para no cortar el cursor inferior y reproduce los `3,34 s` completos con `eof_action=pass` ([D-T52](51-decisiones-tecnicas.md#d-t52)).
+- El preview de escritorio alinea su geometría, retraso tras el fundido (`0,40 s`) y duración completa para ocultar el overlay al terminar la animación.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

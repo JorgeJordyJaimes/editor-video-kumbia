@@ -813,9 +813,13 @@ function syncEndScreenPreview(tMs: number) {
   const showTiktok = active && tiktok && tiktokUrl !== null;
   const showSubscribe =
     active && youtube && params.end_screen_show_subscribe_video && subscribeUrl !== null;
-  el.endOverlay.classList.toggle("hidden", !showTiktok && !showSubscribe);
+  const subDelay = params.end_screen_transition === "fade" && duration >= 3800 ? 0.4 : 0;
+  const subRel = relative - subDelay;
+  const subDuration = 3.34;
+  const subActive = showSubscribe && subRel >= 0 && subRel < subDuration;
+  el.endOverlay.classList.toggle("hidden", !showTiktok && !subActive);
   el.endTiktokVideo.classList.toggle("hidden", !showTiktok);
-  el.endSubscribeWrap.classList.toggle("hidden", !showSubscribe);
+  el.endSubscribeWrap.classList.toggle("hidden", !subActive);
 
   if (showTiktok) {
     if (el.endTiktokVideo.dataset.src !== tiktokUrl) {
@@ -828,25 +832,25 @@ function syncEndScreenPreview(tMs: number) {
   }
 
   if (showSubscribe) {
-    const box = el.endOverlay.getBoundingClientRect();
-    const cardW = (vertical ? 0.80 : 0.44) * box.width;
-    const cardH = (cardW * 170) / 1030;
-    const x = vertical ? (box.width - cardW) / 2 : box.width * 0.07;
-    const y = vertical ? box.height * 0.78 : box.height * 0.80;
-    el.endSubscribeWrap.style.left = `${x}px`;
-    el.endSubscribeWrap.style.top = `${y}px`;
-    el.endSubscribeWrap.style.width = `${cardW}px`;
-    el.endSubscribeWrap.style.height = `${cardH}px`;
-    const scale = cardW / 1030;
     if (el.endSubscribeVideo.dataset.src !== subscribeUrl) {
       el.endSubscribeVideo.src = subscribeUrl!;
       el.endSubscribeVideo.dataset.src = subscribeUrl!;
     }
+    const box = el.endOverlay.getBoundingClientRect();
+    const cardW = (vertical ? 0.80 : 0.44) * box.width;
+    const cardH = (cardW * 240) / 1040;
+    const x = vertical ? (box.width - cardW) / 2 : box.width * 0.07;
+    const y = vertical ? box.height * 0.76 : box.height * 0.78;
+    el.endSubscribeWrap.style.left = `${x}px`;
+    el.endSubscribeWrap.style.top = `${y}px`;
+    el.endSubscribeWrap.style.width = `${cardW}px`;
+    el.endSubscribeWrap.style.height = `${cardH}px`;
+    const scale = cardW / 1040;
     el.endSubscribeVideo.style.width = `${1920 * scale}px`;
     el.endSubscribeVideo.style.height = `${1080 * scale}px`;
     el.endSubscribeVideo.style.left = `${-440 * scale}px`;
     el.endSubscribeVideo.style.top = `${-790 * scale}px`;
-    syncOverlayVideo(el.endSubscribeVideo, true, relative, 2.6, 0.6);
+    syncOverlayVideo(el.endSubscribeVideo, subActive, Math.max(0, subRel), subDuration, 0);
   } else {
     syncOverlayVideo(el.endSubscribeVideo, false, relative);
   }

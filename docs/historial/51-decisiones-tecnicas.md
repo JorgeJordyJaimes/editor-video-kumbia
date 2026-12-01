@@ -409,6 +409,13 @@
 - **Cómo se integra:** `ProjectFile` y `ProjectView` llevan `format_profiles`; `apply_params` lo recibe y lo persiste. Al abrir, si falta la instantánea del otro formato, se crea desde `default_params_for` de su plantilla contraparte y se copian los campos compartidos. La ventana captura la configuración visible al cambiar de formato y la carga con `fillParams`, sin reabrir el audio.
 - **Por qué:** horizontal y vertical son dos piezas distintas del mismo tema. Reutilizar una sola configuración obligaba a rehacer la composición en cada cambio y hacía que un ajuste pensado para 16:9 rompiera el 9:16. Separar composición y salida conserva ambos trabajos sin duplicar canción ni letra.
 
+<a id="d-t52"></a>
+### D-T52 · Canal alfa y ciclo completo del WebM de suscripción
+
+- **Antes:** `pipeline.rs` pasaba `subscribe.webm` sin `-c:v libvpx-vp9`, por lo que el decodificador nativo de FFmpeg descartaba `alpha_mode=1` y volvía negro el lienzo y las máscaras cinéticas; además `trim=start=0.600:end=2.600` + `tpad=stop_mode=clone` cortaba la entrada (`0.00–0.60 s`) y congelaba el cierre a mitad de la transición de salida (`2.60 s`), mientras `crop=1030:170:440:790` cercenaba el cursor inferior. El preview web replicaba `2.6` y `0.6`.
+- **Ahora:** el input WebM declara `-c:v libvpx-vp9` antes de `-i`, usa `crop=1040:240:440:790` para incluir el recorrido completo del cursor y reproduce sin recortes de principio a fin (`3.34 s`, arrancando tras el fundido de `0.40 s` cuando la duración alcanza), desapareciendo con `eof_action=pass` y dejando visible el cierre estático. El preview en `apps/desktop/src/main.ts` usa la misma ventana temporal y geometría.
+- **Por qué:** la animación original de YouTube incluye transición de entrada, clic de suscripción y barrido de salida sobre canal transparente; recortarla y decodificarla sin alfa rompía tanto el fondo del cierre como la salida de la tarjeta.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **138 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre y la selección del cierre TikTok.

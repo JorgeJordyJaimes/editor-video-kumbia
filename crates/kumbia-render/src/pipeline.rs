@@ -447,7 +447,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     // los fotogramas ya compuestos, así el preview y el MP4 comparten base.
     let end_start_s = (end_start_ms - job.from_ms) as f64 / 1000.0;
     let end_duration_s = look.end_screen.duration_ms as f64 / 1000.0;
-    let mut end_video: Option<std::path::PathBuf> = None;
+    let mut end_video: Option<(std::path::PathBuf, Option<&'static str>)> = None;
     let mut end_filter: Option<String> = None;
     if look.end_screen.enabled {
         let out_w = job.spec.width as f32;
@@ -455,7 +455,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         match look.end_screen.kind {
             EndScreenKind::Tiktok => {
                 if let Ok(path) = crate::end_screen_assets::tiktok_path() {
-                    end_video = Some(path);
+                    end_video = Some((path, None));
                     end_filter = Some(format!(
                         "[2:v]scale={out_w:.0}:{out_h:.0},trim=duration={end_duration_s:.3},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={end_duration_s:.3},setpts=PTS+{end_start_s:.3}/TB[fin];\
                          [0:v][fin]overlay=0:0:enable='between(t,{end_start_s:.3},{:.3})'[vout]",
@@ -470,19 +470,16 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
             EndScreenKind::Youtube => {
                 if look.end_screen.show_subscribe_video {
                     if let Ok(path) = crate::end_screen_assets::subscribe_path() {
-                        let card_w = if vertical { out_w * 0.80 } else { out_w * 0.44 };
-                        let card_h = card_w * 170.0 / 1030.0;
-                        let card_x = if vertical {
-                            (out_w - card_w) / 2.0
-                        } else {
-                            out_w * 0.07
-                        };
-                        let card_y = if vertical { out_h * 0.78 } else { out_h * 0.80 };
-                        end_video = Some(path);
-                        end_filter = Some(format!(
-                            "[2:v]crop=1030:170:440:790,scale={card_w:.0}:{card_h:.0},trim=start=0.600:end=2.600,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={end_duration_s:.3},setpts=PTS+{end_start_s:.3}/TB[sub];\
-                             [0:v][sub]overlay={card_x:.0}:{card_y:.0}:enable='between(t,{end_start_s:.3},{:.3})'[vout]",
-                            end_start_s + end_duration_s
+                        // El WebM usa alpha VP9 (`alpha_mode=1`): sin `-c:v libvpx-vp9`
+                        // FFmpeg descarta el canal alfa y pinta un rectángulo negro.
+                        end_video = Some((path, Some("libvpx-vp9")));
+                        end_filter = Some(build_subscribe_filter(
+                            out_w,
+                            out_h,
+                            vertical,
+                            end_start_s,
+                            end_duration_s,
+                            look.end_screen.transition,
                         ));
                     } else {
                         warnings.push(
@@ -494,14 +491,11 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
             }
         }
     }
-    if let Some(path) = &end_video {
+    if let Some((path, codec)) = &end_video {
         // El input debe quedar junto a los demás inputs, antes de -af y de
         // -filter_complex: FFmpeg interpreta lo contrario como opción de salida.
         let audio_path = job.audio.display().to_string();
-        if let Some(pos) = args.iter().position(|arg| arg == &audio_path) {
-            args.insert(pos + 1, path.display().to_string());
-            args.insert(pos + 1, "-i".into());
-        }
+        insert_end_video_input(&mut args, &audio_path, path, *codec);
     }
     if let Some(filter) = &end_filter {
         args.push("-filter_complex".into());
@@ -610,6 +604,61 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     })
 }
 
+/// Duración real de `Animación Suscribirse.webm` (entrada, clic y salida cinética).
+const SUBSCRIBE_DURATION_S: f64 = 3.34;
+
+/// Construye el grafo de overlay para el WebM de suscripción de YouTube.
+/// Reproduce la animación completa sin recorte temporal y usa `eof_action=pass`
+/// para dejar limpio el fondo estático al finalizar.
+fn build_subscribe_filter(
+    out_w: f32,
+    out_h: f32,
+    vertical: bool,
+    end_start_s: f64,
+    end_duration_s: f64,
+    transition: EndTransition,
+) -> String {
+    let card_w = if vertical { out_w * 0.80 } else { out_w * 0.44 };
+    // Incluye y=790..1030 del lienzo 1080p para capturar también el cursor manual inferior.
+    let card_h = card_w * 240.0 / 1040.0;
+    let card_x = if vertical {
+        (out_w - card_w) / 2.0
+    } else {
+        out_w * 0.07
+    };
+    let card_y = if vertical { out_h * 0.76 } else { out_h * 0.78 };
+    let sub_delay = if matches!(transition, EndTransition::Fade) && end_duration_s >= 3.8 {
+        0.40
+    } else {
+        0.0
+    };
+    let sub_start_s = end_start_s + sub_delay;
+    let sub_end_s = (sub_start_s + SUBSCRIBE_DURATION_S).min(end_start_s + end_duration_s);
+    format!(
+        "[2:v]crop=1040:240:440:790,scale={card_w:.0}:{card_h:.0},setpts=PTS+{sub_start_s:.3}/TB[sub];\
+         [0:v][sub]overlay={card_x:.0}:{card_y:.0}:eof_action=pass:enable='between(t,{sub_start_s:.3},{sub_end_s:.3})'[vout]"
+    )
+}
+
+/// Inserta el video de cierre como tercer input justo después del audio, con
+/// su decodificador explícito cuando el formato requiere alfa (`libvpx-vp9`).
+fn insert_end_video_input(
+    args: &mut Vec<String>,
+    audio_path: &str,
+    path: &Path,
+    video_codec: Option<&str>,
+) {
+    let Some(pos) = args.iter().position(|arg| arg == audio_path) else {
+        return;
+    };
+    args.insert(pos + 1, path.display().to_string());
+    args.insert(pos + 1, "-i".into());
+    if let Some(codec) = video_codec {
+        args.insert(pos + 1, codec.into());
+        args.insert(pos + 1, "-c:v".into());
+    }
+}
+
 /// Borra el archivo a medias, con reintentos: en Windows, un antivirus o el
 /// explorador con el archivo en vista pueden retenerlo un instante.
 fn remove_partial(path: &Path) {
@@ -686,5 +735,41 @@ mod tests {
         set_param(&mut horizontal, "end_screen_enabled", true.into());
         let look = manifest_look(&horizontal);
         assert_eq!(look.end_screen.kind, EndScreenKind::Youtube);
+    }
+
+    #[test]
+    fn suscripcion_usa_crop_completo_y_alpha_libvpx() {
+        let filter = build_subscribe_filter(1080.0, 1920.0, true, 30.0, 6.0, EndTransition::Fade);
+        assert!(filter.contains("crop=1040:240:440:790"));
+        assert!(filter.contains("setpts=PTS+30.400/TB"));
+        assert!(filter.contains("eof_action=pass:enable='between(t,30.400,33.740)'"));
+        assert!(!filter.contains("trim="));
+        assert!(!filter.contains("tpad="));
+
+        let mut args = vec![
+            "-i".to_string(),
+            "audio.mp3".to_string(),
+            "-c:v".to_string(),
+            "libx264".to_string(),
+        ];
+        insert_end_video_input(
+            &mut args,
+            "audio.mp3",
+            Path::new("sub.webm"),
+            Some("libvpx-vp9"),
+        );
+        assert_eq!(
+            args,
+            vec![
+                "-i",
+                "audio.mp3",
+                "-c:v",
+                "libvpx-vp9",
+                "-i",
+                "sub.webm",
+                "-c:v",
+                "libx264",
+            ]
+        );
     }
 }
