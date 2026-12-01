@@ -1128,7 +1128,15 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "lyric_weight",
             params.lyric_weight.as_str(),
             "Grosor de letra",
-            &["normal", "regular", "medium", "semibold", "bold", "extrabold", "black"][..],
+            &[
+                "normal",
+                "regular",
+                "medium",
+                "semibold",
+                "bold",
+                "extrabold",
+                "black",
+            ][..],
         ),
         (
             "lyric_align",
@@ -3029,7 +3037,10 @@ mod tests {
         assert_eq!(look.end_screen.message, "Mira más");
         assert_eq!(look.end_screen.cta, "Suscríbete");
         assert!(!look.end_screen.show_zones);
-        assert_eq!(look.end_screen.transition, kumbia_render::EndTransition::Cut);
+        assert_eq!(
+            look.end_screen.transition,
+            kumbia_render::EndTransition::Cut
+        );
         assert_eq!(look.end_screen.background, "#112233");
         assert_eq!(look.lyric_layout.weight, kumbia_render::LyricWeight::Black);
         assert_eq!(look.lyric_layout.tracking, -2.5);
