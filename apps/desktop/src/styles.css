@@ -411,7 +411,8 @@ label.inline input {
 }
 
 input,
-select {
+select,
+textarea {
   font: inherit;
   font-size: 13.5px;
   text-transform: none;
@@ -425,8 +426,13 @@ select {
   min-width: 0;
 }
 
+textarea {
+  resize: vertical;
+}
+
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   outline: 2px solid var(--teal);
   outline-offset: 1px;
 }

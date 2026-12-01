@@ -61,6 +61,21 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "editorial_meta_v_album": 1.0,
     "editorial_meta_v_label": 1.0,
     "editorial_meta_v_year": 1.0,
+    "end_screen_enabled": false,
+    "end_screen_duration": 6.0,
+    "end_screen_message": "Mira el video completo con letra en el canal",
+    "end_screen_cta": "Suscríbete para más",
+    "end_screen_show_logo": true,
+    "end_screen_show_message": true,
+    "end_screen_show_cta": true,
+    "end_screen_show_zones": true,
+    "end_screen_audio_fade": true,
+    "end_screen_transition": "fade",
+    "end_screen_bg": "#101010",
+    "end_screen_text": "#F4EFE2",
+    "end_screen_accent": "#C6F24B",
+    "end_screen_video_label": "Video recomendado",
+    "end_screen_playlist_label": "Lista de reproducción",
     "lyric_size": 1.0,
     "lyric_weight": "normal",
     "lyric_color": "auto",
@@ -155,6 +170,21 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.editorial_meta_v_album` | número 0.6-1.6 | Tamaño del álbum en la fila vertical. |
 | `params.editorial_meta_v_label` | número 0.6-1.6 | Tamaño del sello en la fila vertical. |
 | `params.editorial_meta_v_year` | número 0.6-1.6 | Tamaño del año en la fila vertical. |
+| `params.end_screen_enabled` | booleano | Incluye la pantalla final en el video. |
+| `params.end_screen_duration` | número 2-20 | Segundos que permanece visible. |
+| `params.end_screen_message` | texto | Invitación principal del cierre. |
+| `params.end_screen_cta` | texto | Llamada a la acción secundaria. |
+| `params.end_screen_show_logo` | booleano | Dibuja el logo del canal. |
+| `params.end_screen_show_message` | booleano | Dibuja el mensaje. |
+| `params.end_screen_show_cta` | booleano | Dibuja la llamada. |
+| `params.end_screen_show_zones` | booleano | Dibuja las dos zonas para YouTube (solo horizontal). |
+| `params.end_screen_audio_fade` | booleano | Funde el audio durante el cierre. |
+| `params.end_screen_transition` | `fade` / `cut` | Entrada visual del cierre. |
+| `params.end_screen_bg` | color | Fondo del cierre. |
+| `params.end_screen_text` | color | Color del mensaje. |
+| `params.end_screen_accent` | color | Acento y llamada. |
+| `params.end_screen_video_label` | texto | Rótulo de la zona de video. |
+| `params.end_screen_playlist_label` | texto | Rótulo de la zona de lista. |
 | `params.lyric_size` | número 0.6–1.6 | Multiplicador del tamaño de letra. |
 | `params.lyric_weight` | `normal` / `regular` / `medium` / `semibold` / `bold` / `extrabold` / `black` | Grosor. El selector ofrece solo los pesos reales de la fuente elegida; `normal` se conserva como valor heredado. En Lyrics el default es `bold`. |
 | `params.lyric_color` | color o `auto` | Color manual de la letra; `auto` usa la paleta del estilo o el acento editorial. |

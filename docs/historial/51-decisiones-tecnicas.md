@@ -360,6 +360,14 @@
 - **Cómo se integra:** `EDITORIAL_V` reajusta `artwork`, `ficha` y `lyric` y ya no declara `cover`; `build_editorial_board` dibuja la retícula solo en horizontal. `Params` guarda seis escalas (`editorial_meta_h_*` y `editorial_meta_v_*`); `apply_ui_params` elige las del formato activo y las inyecta como `editorial_meta_album/label/year`; `EditorialStyle.meta_scales` las aplica por elemento. La ventana cambia los tres valores al cambiar de formato y conserva los del otro.
 - **Por qué:** el espacio reservado no aportaba información y comprimía la composición. Separar los tamaños por formato respeta que 16:9 y 9:16 tienen áreas y lecturas distintas, sin obligar a reajustar todo al alternar.
 
+<a id="d-t46"></a>
+### D-T46 — Pantalla final configurable
+
+- **Antes:** el cierre era el wordmark de la plantilla durante los últimos 8 s, solo si la piel tenía logo. No se podía cambiar el mensaje, la duración ni fundir el audio.
+- **Ahora:** una pantalla final común a todas las plantillas y formatos ocupa los últimos segundos configurados. En vertical muestra logo, mensaje y llamada; en horizontal deja dos zonas para las recomendaciones de YouTube. Se controlan duración, transición, fundido de audio, textos, elementos visibles y colores. El fundido forma parte del MP4; el volumen del reproductor sigue siendo solo de escucha.
+- **Cómo se integra:** `EndScreenStyle` viaja en `Params` y `ManifestLook`; `Renderer` compone una capa a tamaño de cuadro una sola vez y la funde al final. `render` aplica `afade` sobre el audio del clip y fija el inicio según `to_ms`; la ventana pasa el final del clip a `preview_frame` para que el preview coincida. El logo cae al wordmark canónico de T1 cuando la plantilla no tiene uno.
+- **Por qué:** el cierre es una decisión del video, no de una familia; una capa común evita duplicar diseño en 14 manifiestos. Las zonas horizontales son guías visuales: YouTube coloca encima sus elementos interactivos.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **124 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los cinco pesos reales de Montserrat y las caras de Sora, Space Grotesk, Manrope y DM Sans.

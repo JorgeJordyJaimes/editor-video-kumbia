@@ -232,6 +232,37 @@ struct Params {
     editorial_meta_v_label: f32,
     #[serde(default = "default_one")]
     editorial_meta_v_year: f32,
+    /// Pantalla final compartida por todas las plantillas.
+    #[serde(default)]
+    end_screen_enabled: bool,
+    #[serde(default = "default_end_duration")]
+    end_screen_duration: f32,
+    #[serde(default = "default_end_message")]
+    end_screen_message: String,
+    #[serde(default = "default_end_cta")]
+    end_screen_cta: String,
+    #[serde(default = "default_true")]
+    end_screen_show_logo: bool,
+    #[serde(default = "default_true")]
+    end_screen_show_message: bool,
+    #[serde(default = "default_true")]
+    end_screen_show_cta: bool,
+    #[serde(default = "default_true")]
+    end_screen_show_zones: bool,
+    #[serde(default = "default_true")]
+    end_screen_audio_fade: bool,
+    #[serde(default = "default_end_transition")]
+    end_screen_transition: String,
+    #[serde(default = "default_end_bg")]
+    end_screen_bg: String,
+    #[serde(default = "default_end_text")]
+    end_screen_text: String,
+    #[serde(default = "default_end_accent")]
+    end_screen_accent: String,
+    #[serde(default = "default_end_video_label")]
+    end_screen_video_label: String,
+    #[serde(default = "default_end_playlist_label")]
+    end_screen_playlist_label: String,
     /// Multiplicador del tamaño de letra (0.6–1.6).
     #[serde(default = "default_one")]
     lyric_size: f32,
@@ -336,6 +367,42 @@ fn default_font() -> String {
     "lilita_one".into()
 }
 
+fn default_end_duration() -> f32 {
+    6.0
+}
+
+fn default_end_message() -> String {
+    "Mira el video completo con letra en el canal".into()
+}
+
+fn default_end_cta() -> String {
+    "Suscríbete para más".into()
+}
+
+fn default_end_transition() -> String {
+    "fade".into()
+}
+
+fn default_end_bg() -> String {
+    "#101010".into()
+}
+
+fn default_end_text() -> String {
+    "#F4EFE2".into()
+}
+
+fn default_end_accent() -> String {
+    "#C6F24B".into()
+}
+
+fn default_end_video_label() -> String {
+    "Video recomendado".into()
+}
+
+fn default_end_playlist_label() -> String {
+    "Lista de reproducción".into()
+}
+
 impl Default for Params {
     fn default() -> Self {
         Self {
@@ -373,6 +440,21 @@ impl Default for Params {
             editorial_meta_v_album: default_one(),
             editorial_meta_v_label: default_one(),
             editorial_meta_v_year: default_one(),
+            end_screen_enabled: false,
+            end_screen_duration: default_end_duration(),
+            end_screen_message: default_end_message(),
+            end_screen_cta: default_end_cta(),
+            end_screen_show_logo: true,
+            end_screen_show_message: true,
+            end_screen_show_cta: true,
+            end_screen_show_zones: true,
+            end_screen_audio_fade: true,
+            end_screen_transition: default_end_transition(),
+            end_screen_bg: default_end_bg(),
+            end_screen_text: default_end_text(),
+            end_screen_accent: default_end_accent(),
+            end_screen_video_label: default_end_video_label(),
+            end_screen_playlist_label: default_end_playlist_label(),
             lyric_size: default_one(),
             lyric_weight: default_lyric_weight(),
             lyric_color: default_auto(),
@@ -1253,6 +1335,114 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
         );
     }
 
+    // Pantalla final: parámetros globales que la ventana inyecta en cualquier
+    // plantilla. Los textos y colores libres usan `choice` sin opciones.
+    template.params.insert(
+        "end_screen_duration".into(),
+        kumbia_core::ParamSpec {
+            kind: kumbia_core::template::ParamKind::Number {
+                min: 2.0,
+                max: 20.0,
+            },
+            default: serde_json::json!(params.end_screen_duration.clamp(2.0, 20.0)),
+            label: "Duración del cierre".into(),
+        },
+    );
+    for (key, value, label) in [
+        (
+            "end_screen_enabled",
+            params.end_screen_enabled,
+            "Incluir pantalla final",
+        ),
+        (
+            "end_screen_show_logo",
+            params.end_screen_show_logo,
+            "Mostrar logo",
+        ),
+        (
+            "end_screen_show_message",
+            params.end_screen_show_message,
+            "Mostrar mensaje",
+        ),
+        (
+            "end_screen_show_cta",
+            params.end_screen_show_cta,
+            "Mostrar llamada",
+        ),
+        (
+            "end_screen_show_zones",
+            params.end_screen_show_zones,
+            "Mostrar zonas de YouTube",
+        ),
+        (
+            "end_screen_audio_fade",
+            params.end_screen_audio_fade,
+            "Fundir audio",
+        ),
+    ] {
+        template.params.insert(
+            key.to_string(),
+            kumbia_core::ParamSpec {
+                kind: kumbia_core::template::ParamKind::Bool,
+                default: serde_json::json!(value),
+                label: label.to_string(),
+            },
+        );
+    }
+    for (key, value, label) in [
+        (
+            "end_screen_message",
+            params.end_screen_message.as_str(),
+            "Mensaje del cierre",
+        ),
+        (
+            "end_screen_cta",
+            params.end_screen_cta.as_str(),
+            "Llamada a la acción",
+        ),
+        (
+            "end_screen_transition",
+            params.end_screen_transition.as_str(),
+            "Transición del cierre",
+        ),
+        (
+            "end_screen_bg",
+            params.end_screen_bg.as_str(),
+            "Fondo del cierre",
+        ),
+        (
+            "end_screen_text",
+            params.end_screen_text.as_str(),
+            "Texto del cierre",
+        ),
+        (
+            "end_screen_accent",
+            params.end_screen_accent.as_str(),
+            "Acento del cierre",
+        ),
+        (
+            "end_screen_video_label",
+            params.end_screen_video_label.as_str(),
+            "Zona de video",
+        ),
+        (
+            "end_screen_playlist_label",
+            params.end_screen_playlist_label.as_str(),
+            "Zona de lista",
+        ),
+    ] {
+        template.params.insert(
+            key.to_string(),
+            kumbia_core::ParamSpec {
+                kind: kumbia_core::template::ParamKind::Choice {
+                    options: Vec::new(),
+                },
+                default: serde_json::json!(value),
+                label: label.to_string(),
+            },
+        );
+    }
+
     // La tipografía es un catálogo dinámico (empaquetadas + sistema), no una
     // lista fija del manifiesto; el tipo `choice` sin opciones solo documenta
     // que se elige de una lista.
@@ -1501,7 +1691,11 @@ fn build_preview(
     .with_gradient(look.gradient.clone())
     .with_editorial(look.editorial.clone())
     .with_lyric_layout(look.lyric_layout.clone())
-    .with_media(meta, artwork, badge);
+    .with_media(meta, artwork, badge)
+    .with_end_screen(
+        look.end_screen.clone(),
+        (info.duration_ms - look.end_screen.duration_ms).max(0),
+    );
 
     if !peaks.is_empty() {
         renderer = renderer.with_waveform(peaks.to_vec());
@@ -1684,6 +1878,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
 async fn preview_frame(
     t_ms: i64,
     width: Option<u32>,
+    end_ms: Option<i64>,
     state: State<'_, AppState>,
 ) -> Result<tauri::ipc::Response, String> {
     let session_lock = Arc::clone(&state.session);
@@ -1714,6 +1909,9 @@ async fn preview_frame(
                 )?;
                 session.preview_width = requested;
             }
+        }
+        if let Some(end_ms) = end_ms {
+            session.preview.set_end_screen_end(end_ms.max(0));
         }
 
         let raster = session.preview.compose(t_ms);
@@ -2800,6 +2998,13 @@ mod tests {
             editorial_meta_h_album: 1.1,
             editorial_meta_h_label: 0.9,
             editorial_meta_h_year: 1.2,
+            end_screen_enabled: true,
+            end_screen_duration: 8.0,
+            end_screen_message: "Mira más".into(),
+            end_screen_cta: "Suscríbete".into(),
+            end_screen_show_zones: false,
+            end_screen_transition: "cut".into(),
+            end_screen_bg: "#112233".into(),
             lyric_weight: "black".into(),
             lyric_tracking: -2.5,
             ..Params::default()
@@ -2819,6 +3024,13 @@ mod tests {
         assert_eq!(look.editorial.artist_scale, 0.8);
         assert_eq!(look.editorial.timeline_scale, 1.2);
         assert_eq!(look.editorial.meta_scales, [1.1, 0.9, 1.2]);
+        assert!(look.end_screen.enabled);
+        assert_eq!(look.end_screen.duration_ms, 8_000);
+        assert_eq!(look.end_screen.message, "Mira más");
+        assert_eq!(look.end_screen.cta, "Suscríbete");
+        assert!(!look.end_screen.show_zones);
+        assert_eq!(look.end_screen.transition, kumbia_render::EndTransition::Cut);
+        assert_eq!(look.end_screen.background, "#112233");
         assert_eq!(look.lyric_layout.weight, kumbia_render::LyricWeight::Black);
         assert_eq!(look.lyric_layout.tracking, -2.5);
 

@@ -53,6 +53,7 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 | **Pista** (plegada) | Tamaño del título, del artista, de la línea de tiempo y de los metadatos (álbum, sello, año) | solo Editorial Music; cada control es independiente. Los tamaños de metadatos se guardan por formato: vertical y horizontal conservan los suyos. |
 | **Color y fondo** (plegada) | Chicha: Estilo (`gradient`/`solid`/`neon`/`shadow`), Paleta (7) y Subrayado (`brush`/`thin`/`none`). Lyrics: Estilo (`solid`/`gradient`), Paleta (`cine`/`violeta`/`oceano`), Subrayado (`none`/`thin`) y Fondo degradado (`auto`/presets/`manual`). Editorial: nueve muestras y Fondo/Apoyo/Acento | un solo sistema de color por familia; el botón automático dice «Usar la paleta» o «Usar el acento» |
 | **Salida** (plegada) | fps (30/60) | — |
+| **Cierre** (plegada) | Interruptor, duración (2–20 s), transición (fundido/corte), fundido de audio, mensaje, llamada, logo/mensaje/llamada, zonas YouTube (horizontal) y colores | pantalla final disponible en todas las plantillas y formatos. En vertical muestra logo y mensaje; en horizontal deja dos zonas para las recomendaciones de YouTube. El fundido de audio del cierre sí forma parte del MP4; el volumen del reproductor no. |
 | **Avanzado** (plegada) | **Ajustar logo…** (solo con región `wordmark`), **Restablecer esta familia** | el reset de familia cubre tipografía y color; «Restablecer valores…» del topbar sigue siendo el reset global |
 | Nota | explica dónde se guarda el proyecto y que el audio no se toca | — |
 

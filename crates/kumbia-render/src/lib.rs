@@ -28,7 +28,8 @@ pub use pipeline::{manifest_look, render, ManifestLook, RenderJob, RenderStats};
 pub use renderer::FichaLevel;
 pub use renderer::Renderer;
 pub use renderer::{
-    editorial_palette, editorial_palettes, EditorialPalette, EditorialStyle, EDITORIAL_PALETTES,
+    editorial_palette, editorial_palettes, EditorialPalette, EditorialStyle, EndScreenStyle,
+    EndTransition, EDITORIAL_PALETTES,
 };
 pub use renderer::{GradientDirection, GradientStyle, LyricLayout, LyricWeight};
 pub use renderer::{Look, LyricStyle, Palette, Underline, PALETTES};

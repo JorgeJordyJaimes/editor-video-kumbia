@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 
 use crate::renderer::{
-    editorial_palette, EditorialStyle, FichaLevel, GradientDirection, GradientStyle, Look,
-    LyricLayout, LyricWeight, Renderer,
+    editorial_palette, EditorialStyle, EndScreenStyle, EndTransition, FichaLevel,
+    GradientDirection, GradientStyle, Look, LyricLayout, LyricWeight, Renderer,
 };
 use crate::{RenderError, Skin};
 
@@ -84,6 +84,7 @@ pub struct ManifestLook {
     pub gradient: GradientStyle,
     pub editorial: EditorialStyle,
     pub lyric_layout: LyricLayout,
+    pub end_screen: EndScreenStyle,
 }
 
 /// Resuelve ficha/portada/estilo/paleta/subrayado/tipografía del manifiesto.
@@ -203,6 +204,25 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         lyric_layout.color = Some(editorial.accent.clone());
     }
 
+    let defaults = EndScreenStyle::default();
+    let end_screen = EndScreenStyle {
+        enabled: flag("end_screen_enabled", false),
+        duration_ms: (number("end_screen_duration", 6.0).clamp(2.0, 20.0) * 1000.0).round() as i64,
+        audio_fade: flag("end_screen_audio_fade", true),
+        transition: EndTransition::parse(&text("end_screen_transition", "fade")),
+        message: text("end_screen_message", &defaults.message),
+        cta: text("end_screen_cta", &defaults.cta),
+        show_logo: flag("end_screen_show_logo", true),
+        show_message: flag("end_screen_show_message", true),
+        show_cta: flag("end_screen_show_cta", true),
+        show_zones: flag("end_screen_show_zones", true),
+        background: color("end_screen_bg").unwrap_or(defaults.background),
+        text: color("end_screen_text").unwrap_or(defaults.text),
+        accent: color("end_screen_accent").unwrap_or(defaults.accent),
+        video_label: text("end_screen_video_label", &defaults.video_label),
+        playlist_label: text("end_screen_playlist_label", &defaults.playlist_label),
+    };
+
     ManifestLook {
         ficha: FichaLevel::parse(template.param_default("ficha").and_then(|v| v.as_str())),
         breathe: matches!(
@@ -244,6 +264,7 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         },
         editorial,
         lyric_layout,
+        end_screen,
     }
 }
 
@@ -297,7 +318,11 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     .with_gradient(look.gradient.clone())
     .with_editorial(look.editorial.clone())
     .with_lyric_layout(look.lyric_layout.clone())
-    .with_media(job.meta, job.artwork, job.badge);
+    .with_media(job.meta, job.artwork, job.badge)
+    .with_end_screen(
+        look.end_screen.clone(),
+        job.to_ms - look.end_screen.duration_ms,
+    );
 
     // La onda se analiza una sola vez por render, no por fotograma. Si falla,
     // el video sale sin barra: se avisa en vez de tragárselo.
@@ -310,47 +335,64 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
 
     let from_s = job.from_ms as f64 / 1000.0;
     let dur_s = (job.to_ms - job.from_ms) as f64 / 1000.0;
+    let fade_s = if look.end_screen.enabled && look.end_screen.audio_fade {
+        (look.end_screen.duration_ms as f64 / 1000.0).min(dur_s)
+    } else {
+        0.0
+    };
+    let afade = (fade_s > 0.0).then(|| {
+        format!(
+            "afade=t=out:st={:.3}:d={:.3}",
+            (dur_s - fade_s).max(0.0),
+            fade_s
+        )
+    });
+
+    let mut args: Vec<String> = vec![
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-y".into(),
+        "-f".into(),
+        "rawvideo".into(),
+        "-pix_fmt".into(),
+        "rgba".into(),
+        "-s".into(),
+        format!("{}x{}", job.spec.width, job.spec.height),
+        "-r".into(),
+        fps.to_string(),
+        "-i".into(),
+        "-".into(),
+        "-ss".into(),
+        format!("{from_s:.3}"),
+        "-t".into(),
+        format!("{dur_s:.3}"),
+        "-i".into(),
+        job.audio.display().to_string(),
+        "-c:v".into(),
+        "libx264".into(),
+        "-preset".into(),
+        "veryfast".into(),
+        "-crf".into(),
+        job.spec.crf.to_string(),
+        "-pix_fmt".into(),
+        "yuv420p".into(),
+        "-movflags".into(),
+        "+faststart".into(),
+    ];
+    if let Some(filter) = &afade {
+        args.push("-af".into());
+        args.push(filter.clone());
+    }
+    args.extend(
+        ["-c:a", "aac", "-b:a", "192k", "-shortest", "--"]
+            .iter()
+            .map(|value| value.to_string()),
+    );
+    args.push(job.out.display().to_string());
 
     let mut child = Command::new("ffmpeg")
-        .args([
-            "-hide_banner".to_string(),
-            "-loglevel".to_string(),
-            "error".to_string(),
-            "-y".to_string(),
-            "-f".to_string(),
-            "rawvideo".to_string(),
-            "-pix_fmt".to_string(),
-            "rgba".to_string(),
-            "-s".to_string(),
-            format!("{}x{}", job.spec.width, job.spec.height),
-            "-r".to_string(),
-            fps.to_string(),
-            "-i".to_string(),
-            "-".to_string(),
-            "-ss".to_string(),
-            format!("{from_s:.3}"),
-            "-t".to_string(),
-            format!("{dur_s:.3}"),
-            "-i".to_string(),
-            job.audio.display().to_string(),
-            "-c:v".to_string(),
-            "libx264".to_string(),
-            "-preset".to_string(),
-            "veryfast".to_string(),
-            "-crf".to_string(),
-            job.spec.crf.to_string(),
-            "-pix_fmt".to_string(),
-            "yuv420p".to_string(),
-            "-movflags".to_string(),
-            "+faststart".to_string(),
-            "-c:a".to_string(),
-            "aac".to_string(),
-            "-b:a".to_string(),
-            "192k".to_string(),
-            "-shortest".to_string(),
-            "--".to_string(),
-            job.out.display().to_string(),
-        ])
+        .args(args)
         .stdin(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()

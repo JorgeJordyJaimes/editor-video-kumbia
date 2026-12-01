@@ -541,6 +541,65 @@ impl Default for EditorialStyle {
     }
 }
 
+/// Cómo entra la pantalla final.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EndTransition {
+    Fade,
+    Cut,
+}
+
+impl EndTransition {
+    pub fn parse(value: &str) -> Self {
+        if value == "cut" {
+            Self::Cut
+        } else {
+            Self::Fade
+        }
+    }
+}
+
+/// Configuración de la pantalla final, compartida por todas las plantillas.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EndScreenStyle {
+    pub enabled: bool,
+    pub duration_ms: i64,
+    pub audio_fade: bool,
+    pub transition: EndTransition,
+    pub message: String,
+    pub cta: String,
+    pub show_logo: bool,
+    pub show_message: bool,
+    pub show_cta: bool,
+    pub show_zones: bool,
+    pub background: String,
+    pub text: String,
+    pub accent: String,
+    pub video_label: String,
+    pub playlist_label: String,
+}
+
+impl Default for EndScreenStyle {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            duration_ms: 6_000,
+            audio_fade: true,
+            transition: EndTransition::Fade,
+            message: "Mira el video completo con letra en el canal".into(),
+            cta: "Suscríbete para más".into(),
+            show_logo: true,
+            show_message: true,
+            show_cta: true,
+            show_zones: true,
+            background: "#101010".into(),
+            text: "#F4EFE2".into(),
+            accent: "#C6F24B".into(),
+            video_label: "Video recomendado".into(),
+            playlist_label: "Lista de reproducción".into(),
+        }
+    }
+}
+
 impl EditorialStyle {
     pub fn from_preset(id: &str, show_artist: bool, show_cover: bool, cover_scale: f32) -> Self {
         let preset = editorial_palette(id);
@@ -640,6 +699,12 @@ pub struct Renderer {
     sticker: Option<(Raster, Pixels)>,
     /// Wordmark grande del cierre.
     outro_wordmark: Option<Raster>,
+    /// Configuración de la pantalla final.
+    end_screen: EndScreenStyle,
+    end_screen_start_ms: i64,
+    end_screen_art: Option<Arc<Raster>>,
+    /// Logo canónico para la pantalla final (cae al wordmark de T1).
+    end_logo_base: Option<Arc<Raster>>,
     /// Portada ya encuadrada a su región.
     artwork: Option<(Arc<Raster>, Pixels)>,
     /// Disco/portada de la familia Editorial, ya compuesto con el vinilo.
@@ -796,6 +861,10 @@ impl Renderer {
             wordmark_base: None,
             sticker: None,
             outro_wordmark: None,
+            end_screen: EndScreenStyle::default(),
+            end_screen_start_ms: 0,
+            end_screen_art: None,
+            end_logo_base: None,
             artwork: None,
             badge: None,
             artist: None,
@@ -863,8 +932,35 @@ impl Renderer {
         renderer.outro_wordmark = brand
             .as_deref()
             .and_then(|base| renderer.build_outro_wordmark(base));
+        // La pantalla final debe tener logo en todas las familias. Editorial no
+        // trae wordmark, así que cae al logo canónico de T1.
+        let end_logo = brand.clone().or_else(|| {
+            Skin::embedded()
+                .wordmark_png
+                .as_deref()
+                .and_then(|bytes| Raster::from_png(bytes).ok())
+                .map(Arc::new)
+        });
+        renderer.end_logo_base = end_logo;
         renderer.wordmark_base = brand;
         Ok(renderer)
+    }
+
+    /// Adjunta la pantalla final y el instante en que empieza.
+    pub fn with_end_screen(mut self, style: EndScreenStyle, start_ms: i64) -> Self {
+        self.end_screen = style;
+        self.end_screen_start_ms = start_ms.max(0);
+        self.end_screen_art = if self.end_screen.enabled {
+            Some(Arc::new(self.build_end_screen()))
+        } else {
+            None
+        };
+        self
+    }
+
+    /// Cambia el final del clip sin reconstruir el arte del cierre.
+    pub fn set_end_screen_end(&mut self, end_ms: i64) {
+        self.end_screen_start_ms = (end_ms - self.end_screen.duration_ms).max(0);
     }
 
     /// Fija el BPM del tema, que gobierna el latido de la nota.
@@ -1386,6 +1482,17 @@ impl Renderer {
                 self.draw_sticker();
             }
             self.draw_corner_wordmark();
+        }
+        if self.end_screen.enabled && t_ms >= self.end_screen_start_ms {
+            let p = match self.end_screen.transition {
+                EndTransition::Cut => 1.0,
+                EndTransition::Fade => {
+                    ((t_ms - self.end_screen_start_ms) as f32 / 400.0).clamp(0.0, 1.0)
+                }
+            };
+            if let Some(art) = self.end_screen_art.as_deref() {
+                self.canvas.draw(art, 0, 0, p);
+            }
         }
         &self.canvas
     }
@@ -2478,6 +2585,131 @@ impl Renderer {
     }
 
     /// Logo grande que entra en el cierre.
+    /// Compone una sola vez la pantalla final completa.
+    fn build_end_screen(&self) -> Raster {
+        let w = self.spec.width as f32;
+        let h = self.spec.height as f32;
+        let vertical = h > w;
+        let bg = parse_hex_color(&self.end_screen.background).unwrap_or([16, 16, 16]);
+        let text = parse_hex_color(&self.end_screen.text).unwrap_or([244, 239, 226]);
+        let accent = parse_hex_color(&self.end_screen.accent).unwrap_or([198, 242, 75]);
+        let text_hex = rgb_hex(text);
+        let accent_hex = rgb_hex(accent);
+        let mut out = Raster::new(self.spec.width.max(1), self.spec.height.max(1));
+        out.fill([bg[0], bg[1], bg[2], 255]);
+
+        let logo_w = if vertical { w * 0.56 } else { w * 0.20 };
+        let mut top = if vertical { h * 0.14 } else { h * 0.10 };
+        if self.end_screen.show_logo {
+            if let Some(logo) = self.end_logo_base.as_deref() {
+                let scale = logo_w / logo.width() as f32;
+                let lw = logo.width() as f32 * scale;
+                let lh = logo.height() as f32 * scale;
+                let cx = if vertical {
+                    w / 2.0
+                } else {
+                    w * 0.07 + lw / 2.0
+                };
+                out.draw_centered(logo, cx, top + lh / 2.0, scale, 1.0);
+                top += lh + h * 0.08;
+            }
+        }
+
+        let left = if vertical { w * 0.09 } else { w * 0.07 };
+        let max_w = if vertical { w * 0.82 } else { w * 0.50 };
+        let title_size = if vertical { h * 0.045 } else { h * 0.052 };
+        let mut cursor = (top + h * 0.04).max(h * 0.30);
+        let centered = |art: &Raster| {
+            if vertical {
+                (w - art.width() as f32) / 2.0
+            } else {
+                left
+            }
+        };
+
+        if self.end_screen.show_message {
+            let max_chars = (max_w / (title_size * 0.54)).max(12.0) as usize;
+            for line in wrap_end_text(&self.end_screen.message, max_chars) {
+                if let Some(art) = self.editorial_text_art(&line, title_size, 800, &text_hex, max_w)
+                {
+                    let x = centered(&art);
+                    out.draw(&art, x as i32, cursor as i32, 1.0);
+                    cursor += art.height() as f32 + title_size * 0.18;
+                }
+            }
+            cursor += title_size * 0.22;
+        }
+
+        if self.end_screen.show_cta && !self.end_screen.cta.trim().is_empty() {
+            let size = title_size * 0.55;
+            if let Some(art) =
+                self.editorial_text_art(self.end_screen.cta.trim(), size, 600, &accent_hex, max_w)
+            {
+                let x = centered(&art);
+                out.draw(&art, x as i32, cursor as i32, 1.0);
+                cursor += art.height() as f32 + size * 0.30;
+            }
+        }
+
+        if vertical {
+            let bar_w = w * 0.22;
+            out.fill_rect(
+                (w - bar_w) / 2.0,
+                cursor.max(h * 0.82),
+                bar_w,
+                (h * 0.0035).max(2.0),
+                [accent[0], accent[1], accent[2], 255],
+            );
+        } else if self.end_screen.show_zones {
+            let zone_w = w * 0.31;
+            let zone_h = h * 0.26;
+            let zone_x = w * 0.62;
+            for (index, label) in [
+                self.end_screen.video_label.as_str(),
+                self.end_screen.playlist_label.as_str(),
+            ]
+            .iter()
+            .enumerate()
+            {
+                let zone_y = h * (0.24 + index as f32 * 0.32);
+                self.draw_end_zone(
+                    &mut out,
+                    (zone_x, zone_y, zone_w, zone_h),
+                    label,
+                    accent,
+                    &text_hex,
+                );
+            }
+        }
+
+        out
+    }
+
+    fn draw_end_zone(
+        &self,
+        out: &mut Raster,
+        rect: (f32, f32, f32, f32),
+        label: &str,
+        accent: [u8; 3],
+        text_hex: &str,
+    ) {
+        let (x, y, w, h) = rect;
+        let fill = [accent[0], accent[1], accent[2], 26];
+        out.fill_rect(x, y, w, h, fill);
+        let stroke = (h * 0.012).max(2.0);
+        let border = [accent[0], accent[1], accent[2], 210];
+        out.fill_rect(x, y, w, stroke, border);
+        out.fill_rect(x, y + h - stroke, w, stroke, border);
+        out.fill_rect(x, y, stroke, h, border);
+        out.fill_rect(x + w - stroke, y, stroke, h, border);
+        let size = (h * 0.12).clamp(14.0, 34.0);
+        if let Some(art) = self.editorial_text_art(label, size, 600, text_hex, w * 0.86) {
+            let ax = x + (w - art.width() as f32) / 2.0;
+            let ay = y + (h - art.height() as f32) / 2.0;
+            out.draw(&art, ax as i32, ay as i32, 1.0);
+        }
+    }
+
     fn build_outro_wordmark(&self, base: &Raster) -> Option<Raster> {
         let w = (self.lyric.w * 0.52).round().max(64.0);
         let h = (w * base.height() as f32 / base.width() as f32)
@@ -3064,6 +3296,34 @@ fn word_spans(text: &str, _size: f32) -> String {
         .map(escape_xml)
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Parte un mensaje en líneas de longitud aproximada para la pantalla final.
+fn wrap_end_text(text: &str, max_chars: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.lines() {
+        let mut line = String::new();
+        for word in paragraph.split_whitespace() {
+            let next_len =
+                line.chars().count() + usize::from(!line.is_empty()) + word.chars().count();
+            if !line.is_empty() && next_len > max_chars {
+                lines.push(line);
+                line = word.to_string();
+            } else {
+                if !line.is_empty() {
+                    line.push(' ');
+                }
+                line.push_str(word);
+            }
+        }
+        if !line.is_empty() {
+            lines.push(line);
+        }
+    }
+    if lines.is_empty() && !text.trim().is_empty() {
+        lines.push(text.trim().to_string());
+    }
+    lines
 }
 
 /// Convierte `#RRGGBB` a RGBA opaco.
@@ -3683,6 +3943,40 @@ mod tests {
         assert_eq!(spans, "ATRÉVETE A SER DISTINTO");
         assert!(!spans.contains("rotate"));
         assert!(!spans.contains("dy="));
+    }
+
+    #[test]
+    fn el_cierre_se_compone_en_todas_las_familias() {
+        for id in ["T1", "LYRICS_H_DER", "EDITORIAL_V"] {
+            let template = crate::embedded_template(id).expect("plantilla embebida");
+            let skin = Skin::embedded_for(id);
+            let spec = if template.format.width >= template.format.height {
+                RenderSpec::default()
+            } else {
+                RenderSpec::vertical()
+            };
+            let renderer = Renderer::new(skin.fonts(), spec, &template, &doc(), 10_000, &skin)
+                .expect("compositor")
+                .with_media(&meta_completa(), None, None)
+                .with_end_screen(
+                    EndScreenStyle {
+                        enabled: true,
+                        ..EndScreenStyle::default()
+                    },
+                    0,
+                );
+            assert!(
+                renderer.end_screen_art.is_some(),
+                "{id} debe tener pantalla final"
+            );
+        }
+    }
+
+    #[test]
+    fn el_mensaje_del_cierre_se_parte_en_lineas() {
+        let lines = wrap_end_text("Mira el video completo con letra en el canal", 18);
+        assert!(lines.len() >= 2);
+        assert!(lines.iter().all(|line| line.chars().count() <= 18));
     }
 
     #[test]

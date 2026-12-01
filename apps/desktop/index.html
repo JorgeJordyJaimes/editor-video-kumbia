@@ -330,6 +330,57 @@
         </details>
 
         <details class="panel-section">
+          <summary>Cierre</summary>
+          <div class="panel-body">
+            <label class="inline">
+              <input id="p-end-enabled" type="checkbox" />
+              Incluir pantalla final
+            </label>
+            <label>Duración (s) <input id="p-end-duration" type="number" min="2" max="20" step="0.5" value="6" /></label>
+            <label>
+              Transición
+              <select id="p-end-transition">
+                <option value="fade">Fundido</option>
+                <option value="cut">Corte</option>
+              </select>
+            </label>
+            <label class="inline">
+              <input id="p-end-fade" type="checkbox" checked />
+              Fundir audio al final
+            </label>
+            <label>Mensaje <textarea id="p-end-message" rows="2"></textarea></label>
+            <label>Llamada a la acción <input id="p-end-cta" /></label>
+            <span class="field-label">Elementos</span>
+            <label class="inline">
+              <input id="p-end-logo" type="checkbox" checked />
+              Logo del canal
+            </label>
+            <label class="inline">
+              <input id="p-end-show-message" type="checkbox" checked />
+              Mensaje
+            </label>
+            <label class="inline">
+              <input id="p-end-show-cta" type="checkbox" checked />
+              Llamada a la acción
+            </label>
+            <div id="end-youtube-fields">
+              <label class="inline">
+                <input id="p-end-zones" type="checkbox" checked />
+                Zonas para YouTube
+              </label>
+              <label>Zona de video <input id="p-end-video-label" /></label>
+              <label>Zona de lista <input id="p-end-playlist-label" /></label>
+            </div>
+            <span class="field-label">Colores</span>
+            <div class="row">
+              <label>Fondo <input id="p-end-bg" type="color" value="#101010" /></label>
+              <label>Texto <input id="p-end-text" type="color" value="#f4efe2" /></label>
+              <label>Acento <input id="p-end-accent" type="color" value="#c6f24b" /></label>
+            </div>
+          </div>
+        </details>
+
+        <details class="panel-section">
           <summary>Avanzado</summary>
           <div class="panel-body">
             <button id="logo-adjust" class="secondary">Ajustar logo…</button>

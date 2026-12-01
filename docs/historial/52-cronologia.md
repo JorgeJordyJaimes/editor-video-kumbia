@@ -290,6 +290,13 @@
 - Los controles de disco/insignia se ocultan en la vertical porque no hay región `cover`; `TemplateOption.has_cover` expone esa capacidad.
 - Preview: `out/editorial-v-sin-logo.png`. 133 pruebas de workspace y 21 de app.
 
+## 2026-11-30 - Pantalla final configurable
+
+- Nueva sección **Cierre**, disponible en todas las plantillas y formatos: activación, duración, transición, fundido de audio, mensaje, llamada, logo, elementos y colores ([D-T46](51-decisiones-tecnicas.md#d-t46)).
+- En vertical muestra logo y mensaje promocional; en horizontal deja dos zonas visuales para las recomendaciones de YouTube.
+- El fundido de audio se aplica al MP4 con `afade`; el volumen del reproductor no se exporta. El preview recibe el final del clip para mostrar el cierre en el mismo punto que la exportación.
+- Previews: `out/end-h2.png` (horizontal) y `out/end-h.png` (vertical). Clip de prueba con fundido: `out/end-h2.mp4`. 135 pruebas de workspace y 21 de app.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

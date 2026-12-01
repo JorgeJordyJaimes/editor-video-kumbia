@@ -70,6 +70,21 @@ type Params = {
   editorial_meta_v_album: number;
   editorial_meta_v_label: number;
   editorial_meta_v_year: number;
+  end_screen_enabled: boolean;
+  end_screen_duration: number;
+  end_screen_message: string;
+  end_screen_cta: string;
+  end_screen_show_logo: boolean;
+  end_screen_show_message: boolean;
+  end_screen_show_cta: boolean;
+  end_screen_show_zones: boolean;
+  end_screen_audio_fade: boolean;
+  end_screen_transition: string;
+  end_screen_bg: string;
+  end_screen_text: string;
+  end_screen_accent: string;
+  end_screen_video_label: string;
+  end_screen_playlist_label: string;
   lyric_size: number;
   lyric_weight: string;
   lyric_color: string;
@@ -286,6 +301,22 @@ const el = {
   editorialMedia: $<HTMLElement>("editorial-media"),
   imageNote: $<HTMLParagraphElement>("image-note"),
   resetFamily: $<HTMLButtonElement>("reset-family"),
+  pEndEnabled: $<HTMLInputElement>("p-end-enabled"),
+  pEndDuration: $<HTMLInputElement>("p-end-duration"),
+  pEndTransition: $<HTMLSelectElement>("p-end-transition"),
+  pEndFade: $<HTMLInputElement>("p-end-fade"),
+  pEndMessage: $<HTMLTextAreaElement>("p-end-message"),
+  pEndCta: $<HTMLInputElement>("p-end-cta"),
+  pEndLogo: $<HTMLInputElement>("p-end-logo"),
+  pEndShowMessage: $<HTMLInputElement>("p-end-show-message"),
+  pEndShowCta: $<HTMLInputElement>("p-end-show-cta"),
+  pEndZones: $<HTMLInputElement>("p-end-zones"),
+  pEndVideoLabel: $<HTMLInputElement>("p-end-video-label"),
+  pEndPlaylistLabel: $<HTMLInputElement>("p-end-playlist-label"),
+  pEndBg: $<HTMLInputElement>("p-end-bg"),
+  pEndText: $<HTMLInputElement>("p-end-text"),
+  pEndAccent: $<HTMLInputElement>("p-end-accent"),
+  endYoutubeFields: $<HTMLElement>("end-youtube-fields"),
   logoAdjust: $<HTMLButtonElement>("logo-adjust"),
   pArtworkX: $<HTMLInputElement>("p-artwork-x"),
   pArtworkY: $<HTMLInputElement>("p-artwork-y"),
@@ -704,9 +735,19 @@ async function requestFrame(t: number, force = false) {
   const token = ++frameRequest;
   try {
     // Llegan bytes PNG crudos, no una URL base64: menos peso por fotograma.
+    const endMs = project
+      ? Math.max(
+          0,
+          Math.min(
+            project.duration_ms,
+            Math.round(Number(el.to.value) * 1000) || project.duration_ms,
+          ),
+        )
+      : 0;
     const bytes = await invoke<ArrayBuffer>("preview_frame", {
       tMs: Math.round(t),
       width: previewWidth(),
+      endMs,
     });
     if (token === frameRequest) showPreviewBytes(bytes);
   } catch (e) {
@@ -802,6 +843,7 @@ function syncFormatUi() {
   el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
   el.editorialArtistField.classList.toggle("hidden", !editorial);
   el.trackSection.classList.toggle("hidden", !editorial);
+  syncEndScreenUi();
 
   // Imagen: portada solo si la plantilla la usa; insignia y disco en Editorial.
   el.artworkGroup.classList.toggle("hidden", !hasArtwork);
@@ -923,6 +965,7 @@ function updateTime(t: number) {
   el.lyricsTime.textContent = mmssPrecise(t);
   el.scrub.value = String(Math.round(t));
   if (!lyricsScrubbing) el.lyricsScrub.value = String(Math.round(t));
+  audio.volume = effectiveVolume(t);
 }
 
 function scheduleSave(delay = 400) {
@@ -1033,6 +1076,7 @@ function fillParams(params: Params, fps: number) {
   el.pUnderline.value = params.underline;
   el.pFps.value = String(fps);
   fillEditorial(params);
+  fillEndScreen(params);
   syncBadgeUi();
   syncFormatUi();
   syncArtworkUi();
@@ -1096,6 +1140,49 @@ function fillMetaScales(params: Params) {
           params.editorial_meta_h_year,
         ],
   );
+}
+
+function fillEndScreen(params: Params) {
+  el.pEndEnabled.checked = params.end_screen_enabled;
+  el.pEndDuration.value = String(params.end_screen_duration);
+  el.pEndTransition.value = params.end_screen_transition;
+  el.pEndFade.checked = params.end_screen_audio_fade;
+  el.pEndMessage.value = params.end_screen_message;
+  el.pEndCta.value = params.end_screen_cta;
+  el.pEndLogo.checked = params.end_screen_show_logo;
+  el.pEndShowMessage.checked = params.end_screen_show_message;
+  el.pEndShowCta.checked = params.end_screen_show_cta;
+  el.pEndZones.checked = params.end_screen_show_zones;
+  el.pEndVideoLabel.value = params.end_screen_video_label;
+  el.pEndPlaylistLabel.value = params.end_screen_playlist_label;
+  el.pEndBg.value = hexOr(params.end_screen_bg, "#101010");
+  el.pEndText.value = hexOr(params.end_screen_text, "#f4efe2");
+  el.pEndAccent.value = hexOr(params.end_screen_accent, "#c6f24b");
+  syncEndScreenUi();
+}
+
+function syncEndScreenUi() {
+  if (!el.endYoutubeFields) return;
+  const enabled = el.pEndEnabled.checked;
+  const vertical = el.pFormat.value === "vertical";
+  el.endYoutubeFields.classList.toggle("hidden", vertical);
+  const controls: (HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)[] = [
+    el.pEndDuration,
+    el.pEndTransition,
+    el.pEndFade,
+    el.pEndMessage,
+    el.pEndCta,
+    el.pEndLogo,
+    el.pEndShowMessage,
+    el.pEndShowCta,
+    el.pEndZones,
+    el.pEndVideoLabel,
+    el.pEndPlaylistLabel,
+    el.pEndBg,
+    el.pEndText,
+    el.pEndAccent,
+  ];
+  for (const control of controls) control.disabled = !enabled;
 }
 
 /** Guarda los tamaños del formato saliente y carga los del entrante. */
@@ -1253,6 +1340,7 @@ function startPlayback() {
       el.scrub.value = String(Math.round(t));
     }
     el.time.textContent = mmss(t);
+    audio.volume = effectiveVolume(t);
     void requestFrame(t);
 
     if (playing) window.requestAnimationFrame(loop);
@@ -1539,6 +1627,32 @@ el.pEditorialScale.addEventListener("input", () => {
   syncRangeReadouts();
   scheduleSave(150);
 });
+
+el.pEndEnabled.addEventListener("change", () => {
+  syncEndScreenUi();
+  applyVolume(volumeLevel);
+  scheduleSave(80);
+});
+for (const control of [
+  el.pEndDuration,
+  el.pEndTransition,
+  el.pEndFade,
+  el.pEndLogo,
+  el.pEndShowMessage,
+  el.pEndShowCta,
+  el.pEndZones,
+]) {
+  control.addEventListener("change", () => {
+    applyVolume(volumeLevel);
+    scheduleSave(120);
+  });
+}
+for (const control of [el.pEndMessage, el.pEndCta, el.pEndVideoLabel, el.pEndPlaylistLabel]) {
+  control.addEventListener("input", () => scheduleSave(300));
+}
+for (const control of [el.pEndBg, el.pEndText, el.pEndAccent]) {
+  control.addEventListener("input", () => scheduleSave(150));
+}
 
 el.pickBadge.addEventListener("click", async () => {
   if (!project) return;
@@ -2081,29 +2195,53 @@ function populateFonts(selected?: string | null) {
 const volumeInput = document.getElementById("volume") as HTMLInputElement | null;
 const muteBtn = document.getElementById("mute") as HTMLButtonElement | null;
 let lastVolume = 1;
+let volumeLevel = 1;
+
+/** Factor de fade de la pantalla final; no altera el volumen elegido. */
+function endScreenFadeAt(tMs: number): number {
+  const params = project?.params;
+  if (!project || !params?.end_screen_enabled || !params.end_screen_audio_fade) {
+    return 1;
+  }
+  const duration = Math.max(1, params.end_screen_duration * 1000);
+  const end = Math.max(
+    1,
+    Math.min(
+      project.duration_ms,
+      Math.round(Number(el.to.value) * 1000) || project.duration_ms,
+    ),
+  );
+  const start = Math.max(0, end - duration);
+  if (tMs < start) return 1;
+  return Math.max(0, 1 - (tMs - start) / duration);
+}
+
+function effectiveVolume(tMs: number): number {
+  return volumeLevel * endScreenFadeAt(tMs);
+}
 
 function paintVolumeIcon() {
   const icon =
-    audio.volume === 0 ? "🔇" : audio.volume < 0.5 ? "🔉" : "🔊";
+    volumeLevel === 0 ? "🔇" : volumeLevel < 0.5 ? "🔉" : "🔊";
   if (muteBtn) muteBtn.textContent = icon;
   el.lyricsMute.textContent = icon;
 }
 
 function applyVolume(value: number) {
-  const volume = Math.max(0, Math.min(1, value));
-  audio.volume = volume;
-  const percent = String(Math.round(volume * 100));
+  volumeLevel = Math.max(0, Math.min(1, value));
+  audio.volume = effectiveVolume(currentTimeMs());
+  const percent = String(Math.round(volumeLevel * 100));
   if (volumeInput) volumeInput.value = percent;
   el.lyricsVolume.value = percent;
   el.volumeValue.textContent = `${percent}%`;
   el.lyricsVolumeValue.textContent = `${percent}%`;
-  if (volume > 0) lastVolume = volume;
+  if (volumeLevel > 0) lastVolume = volumeLevel;
   paintVolumeIcon();
 }
 
 function toggleMute() {
-  if (audio.volume > 0) {
-    lastVolume = audio.volume;
+  if (volumeLevel > 0) {
+    lastVolume = volumeLevel;
     applyVolume(0);
   } else {
     applyVolume(lastVolume || 1);
@@ -2119,7 +2257,7 @@ el.lyricsVolume.addEventListener("input", () => {
   applyVolume(Number(el.lyricsVolume.value) / 100);
 });
 el.lyricsMute.addEventListener("click", toggleMute);
-applyVolume(audio.volume);
+applyVolume(1);
 
 el.lyricsScrub.addEventListener("pointerdown", () => {
   lyricsScrubbing = true;
@@ -2214,6 +2352,21 @@ function currentParams(): Params {
     artwork_h_focus_x: vertical ? (stored?.artwork_h_focus_x ?? null) : fx,
     artwork_h_focus_y: vertical ? (stored?.artwork_h_focus_y ?? null) : fy,
     artwork_h_zoom: vertical ? (stored?.artwork_h_zoom ?? null) : fz,
+    end_screen_enabled: el.pEndEnabled.checked,
+    end_screen_duration: Number(el.pEndDuration.value) || 6,
+    end_screen_message: el.pEndMessage.value.trim(),
+    end_screen_cta: el.pEndCta.value.trim(),
+    end_screen_show_logo: el.pEndLogo.checked,
+    end_screen_show_message: el.pEndShowMessage.checked,
+    end_screen_show_cta: el.pEndShowCta.checked,
+    end_screen_show_zones: el.pEndZones.checked,
+    end_screen_audio_fade: el.pEndFade.checked,
+    end_screen_transition: el.pEndTransition.value,
+    end_screen_bg: el.pEndBg.value,
+    end_screen_text: el.pEndText.value,
+    end_screen_accent: el.pEndAccent.value,
+    end_screen_video_label: el.pEndVideoLabel.value.trim(),
+    end_screen_playlist_label: el.pEndPlaylistLabel.value.trim(),
     family_profiles: familyProfiles,
   };
 }
@@ -2965,7 +3118,7 @@ async function openLyricsEditor() {
     el.lyricsScrub.max = String(project.duration_ms);
     el.lyricsScrub.value = el.scrub.value;
   }
-  el.lyricsVolume.value = String(Math.round(audio.volume * 100));
+  el.lyricsVolume.value = String(Math.round(volumeLevel * 100));
   paintVolumeIcon();
   el.lyricsPlay.textContent = playing ? "❚❚" : "▶";
 
