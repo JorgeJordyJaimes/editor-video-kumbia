@@ -65,7 +65,7 @@ Dos composiciones nuevas con una identidad distinta: superficies planas de color
 
 Las dos usan `backdrop: editorial`, `ficha_style: editorial`, `progress_style: editorial`, `artwork_style: bleed`, `framing: true` y `note: false`. La vertical no declara región `cover`: no reserva imagen editorial y usa ese alto para la foto, los metadatos y la letra. La letra por defecto es **Montserrat ExtraBold**, sólida y alineada a la izquierda; el acento pinta la letra y la barra. Para la letra se puede elegir además Archivo Black, Sora o League Spartan.
 
-La imagen editorial es un **contenedor limpio**: se carga cualquier imagen, se ajusta a su región conservando la proporción y no lleva aro, máscara circular, vinilo ni fondo impuesto. En la vertical, el logo superior también es una imagen limpia, propia o el logo oficial del canal, con tamaño ajustable; la horizontal mantiene la fila de metadatos sin logo. La posición vertical de la letra tiene un control propio para subirla o bajarla.
+La imagen editorial es un **contenedor limpio**: se carga cualquier imagen, se ajusta a su región conservando la proporción y no lleva aro, máscara circular, vinilo ni fondo impuesto. En la vertical, el logo superior también es una imagen limpia, propia o el logo oficial del canal, con tamaño y posición horizontal/vertical ajustables; la horizontal mantiene la fila de metadatos sin logo. La posición vertical de la letra tiene un control propio para subirla o bajarla.
 
 #### Sistema de tres colores
 

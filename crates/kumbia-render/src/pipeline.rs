@@ -170,6 +170,22 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         cover_scale: number("editorial_cover_scale", 1.0).clamp(0.6, 1.4),
         show_logo: flag("editorial_show_logo", true),
         logo_scale: number("editorial_logo_scale", 1.0).clamp(0.5, 1.2),
+        logo_x: number(
+            "editorial_logo_x",
+            template
+                .region("logo")
+                .map(|region| region.x + region.w / 2.0)
+                .unwrap_or(0.11),
+        )
+        .clamp(0.0, 1.0),
+        logo_y: number(
+            "editorial_logo_y",
+            template
+                .region("logo")
+                .map(|region| region.y + region.h / 2.0)
+                .unwrap_or(0.08),
+        )
+        .clamp(0.0, 1.0),
         lyric_offset: number("editorial_lyric_offset", -0.06).clamp(-0.2, 0.2),
         title_scale: number("editorial_title_scale", 1.0).clamp(0.6, 1.6),
         artist_scale: number("editorial_artist_scale", 1.0).clamp(0.6, 1.6),

@@ -47,6 +47,8 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "editorial_logo_path": null,
     "editorial_show_logo": true,
     "editorial_logo_scale": 1.0,
+    "editorial_logo_x": 0.11,
+    "editorial_logo_y": 0.08,
     "editorial_lyric_offset": -0.06,
     "editorial_palette": "referencia",
     "editorial_bg": "auto",
@@ -163,6 +165,8 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.editorial_logo_path` | ruta o `null` | Logo superior propio de la vertical; `null` usa el logo oficial del canal. |
 | `params.editorial_show_logo` | booleano | Dibuja el logo superior en las plantillas que declaran región `logo`. |
 | `params.editorial_logo_scale` | número 0.5-1.2 | Tamaño del logo superior. |
+| `params.editorial_logo_x` | número 0-1 | Centro horizontal del logo, en fracción del ancho. |
+| `params.editorial_logo_y` | número 0-1 | Centro vertical del logo, en fracción del alto. |
 | `params.editorial_lyric_offset` | número -0.2-0.2 | Desplazamiento vertical de la letra, en fracción del alto. |
 | `params.editorial_palette` | id de variación o `manual` | Fondo, apoyo y acento de la familia Editorial. |
 | `params.editorial_bg` | color o `auto` | Fondo manual; solo en `manual`. |
@@ -208,8 +212,8 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.lyric_gap` | número 0.5–2 | Aire entre los bloques de letra; sin control, usa el default del manifiesto. |
 | `params.lyric_tracking` | número -6–6 | Espaciado entre caracteres, en píxeles del tamaño de salida; sin control, usa el default del manifiesto. |
 | `params.family_profiles` | objeto | Perfiles tipográficos por familia: `lyrics`, `editorial` y `chicha`. Cada perfil guarda `font`, `weight`, `size`, `color`, `align` y `lines`. Si falta, se deriva de los parámetros actuales al abrir. |
-| `params.clip_from` | número o `null` | Segundo de inicio del fragmento; `null` usa 0. |
-| `params.clip_to` | número o `null` | Segundo final del fragmento; `null` usa la duración del audio. |
+| `params.clip_from` | número o `null` | Segundo de inicio del fragmento; solo se usa en vertical. En horizontal el export empieza en 0. |
+| `params.clip_to` | número o `null` | Segundo final del fragmento; solo se usa en vertical. En horizontal el export usa la duración completa. |
 | `params.artwork_path` | ruta o `null` | Imagen elegida a mano; `null` usa la del audio. |
 | `params.artwork_none` | booleano | `true` oculta la portada aunque el audio traiga una. Se guarda con `false` por defecto; los sidecars viejos siguen abriendo. |
 | `params.artwork_focus_x` | número 0-1 | Punto focal horizontal del **vertical**. |
@@ -246,7 +250,7 @@ Cada canción guarda un perfil por familia (`lyrics`, `editorial`, `chicha`) en 
 
 `format_profiles` guarda una instantánea de composición y salida por formato. El `params` superior es la instantánea del formato activo; la otra se conserva para cuando se vuelve a él.
 
-- **Independientes por formato:** ficha, estilo de letra, paleta, subrayado, resaltado, fondo (paleta, colores, intensidad y dirección), ajustes editoriales, posición de letra, tamaños de título/artista/línea de tiempo, cierre de YouTube, cierre de TikTok, `clip_from`, `clip_to` y `fps`.
+- **Independientes por formato:** ficha, estilo de letra, paleta, subrayado, resaltado, fondo (paleta, colores, intensidad y dirección), ajustes editoriales (incluida la posición y el tamaño del logo), posición de letra, tamaños de título/artista/línea de tiempo, cierre de YouTube, cierre de TikTok, `clip_from`, `clip_to` y `fps`.
 - **Compartidos:** canción, letra, metadatos, perfil tipográfico por familia, portada elegida, imagen editorial, logo elegido y sus rutas.
 - Al cambiar de formato se guarda la instantánea saliente y se carga la entrante; no se copian tamaños, colores, posición, cierre ni recorte.
 - Si la instantánea del otro formato no existe —por ejemplo, en un sidecar viejo— se crea desde los valores del manifiesto de su plantilla contraparte. No hay migración de esquema.
@@ -254,7 +258,7 @@ Cada canción guarda un perfil por familia (`lyrics`, `editorial`, `chicha`) en 
 
 ### Fragmento y cierre
 
-`params.clip_from` y `params.clip_to` guardan las marcas del fragmento. La ventana las carga al abrir y las actualiza con **Usar este segundo** y **Marcar final**.
+`params.clip_from` y `params.clip_to` guardan las marcas del fragmento vertical. La ventana las carga al abrir y las actualiza con **Usar este segundo** y **Marcar final**. En horizontal no se muestran y el export usa el tema completo.
 
 - **Horizontal:** el cierre se superpone a los últimos `end_screen_duration` segundos del clip. La duración total no cambia.
 - **Vertical:** el clip termina en `clip_to`; se añade **1 segundo** de video y audio, y después el cierre. La duración total es `(clip_to - clip_from) + 1 + duración del cierre`.

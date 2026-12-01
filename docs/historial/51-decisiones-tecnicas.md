@@ -416,10 +416,26 @@
 - **Ahora:** el input WebM declara `-c:v libvpx-vp9` antes de `-i`, usa `crop=1040:240:440:790` para incluir el recorrido completo del cursor y reproduce sin recortes de principio a fin (`3.34 s`, arrancando tras el fundido de `0.40 s` cuando la duración alcanza), desapareciendo con `eof_action=pass` y dejando visible el cierre estático. El preview en `apps/desktop/src/main.ts` usa la misma ventana temporal y geometría.
 - **Por qué:** la animación original de YouTube incluye transición de entrada, clic de suscripción y barrido de salida sobre canal transparente; recortarla y decodificarla sin alfa rompía tanto el fondo del cierre como la salida de la tarjeta.
 
+<a id="d-t53"></a>
+### D-T53 · El logo editorial se mueve en horizontal y vertical
+
+- **Antes:** el logo de Editorial V se centraba siempre en su región; tamaño sí, posición no. La única forma de moverlo era editar el manifiesto.
+- **Ahora:** el logo tiene dos controles, **Posición horizontal** y **Posición vertical**, en fracción del cuadro. Los valores por defecto coinciden con el centro de la región (`0.11`, `0.08`), así que la composición no cambia hasta que el usuario la mueve. El render lo mantiene dentro del cuadro.
+- **Cómo se integra:** `editorial_logo_x` y `editorial_logo_y` viajan en `Params` y en el perfil de formato; `EditorialStyle` los recibe y `build_editorial_logo` posiciona el centro absoluto. El manifiesto vertical declara los defaults y el panel los muestra solo cuando hay región `logo`.
+- **Por qué:** la marca es parte de la composición y necesita ajustarse al rostro, al texto o a los metadatos sin tocar el manifiesto ni duplicar plantillas.
+
+<a id="d-t54"></a>
+### D-T54 · Horizontal completo, exportación con ETA y aviso sonoro
+
+- **Antes:** la barra inferior mostraba **Desde** y **Hasta** en todos los formatos, aunque el horizontal se publica entero. La barra de exportación avanzaba, pero el porcentaje solo aparecía en el texto de estado y no había tiempo restante ni aviso al terminar.
+- **Ahora:** en horizontal los campos de recorte y las marcas desaparecen; el export siempre usa `0` y la duración completa. La barra muestra el porcentaje en un indicador propio, calcula el tiempo restante a partir del ritmo real de fotogramas y reproduce una campana breve al completar. El aviso vive en el flujo común de exportación, así que cubre todas las plantillas y formatos actuales y futuros.
+- **Cómo se integra:** `syncFormatUi` oculta el bloque `clip-fields` y `currentParams` fuerza `clip_from = 0`, `clip_to = null` en horizontal; el export resuelve el rango completo antes de invocar. El evento `export-progress` alimenta barra, porcentaje y ETA; un `AudioContext` creado al pulsar **Exportar** emite dos tonos al terminar.
+- **Por qué:** el recorte es una decisión del Short, no del video largo. El ETA y el sonido reducen la incertidumbre de una espera que puede durar minutos, sin depender de la plantilla.
+
 ## Verificación de la ronda
 
-- `cargo test --workspace`: **138 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre y la selección del cierre TikTok.
-- `cargo test` de la app: **25 pruebas**, incluida la paridad de look/resaltado, la prioridad de la portada elegida, el encuadre por formato, el paso de tipografía/fondo al look, la resolución de las variaciones editoriales (preset y manual), la ida y vuelta de los perfiles tipográficos por familia, la caída del logo editorial al oficial y la independencia de la composición por formato.
+- `cargo test --workspace`: **139 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre y la selección del cierre TikTok.
+- `cargo test` de la app: **26 pruebas**, incluida la paridad de look/resaltado, la prioridad de la portada elegida, el encuadre por formato, el paso de tipografía/fondo al look, la resolución de las variaciones editoriales (preset y manual), la ida y vuelta de los perfiles tipográficos por familia, la caída del logo editorial al oficial, la independencia de la composición por formato y la posición del logo vertical.
 - **Perfiles por formato:** las pruebas comprueban que horizontal y vertical conservan su propia posición de letra y su plantilla, que la portada elegida se comparte y que el interlineado, el aire y el espaciado vuelven al default del manifiesto al abrir.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
 - **Editor de letra:** verificado con WebView2/CDP sobre una copia del audio: tres líneas escritas en el panel izquierdo aparecen solas en el derecho, «Marcar inicio» y «Marcar fin» avanzan, una cuarta línea escrita después también aparece, el textarea no se reescribe y el sidecar queda guardado.

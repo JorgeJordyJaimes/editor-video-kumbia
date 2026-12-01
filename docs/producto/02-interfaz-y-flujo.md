@@ -10,8 +10,8 @@
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Se leen de los tags y se pueden corregir a mano. Lo que falta se omite; no hay rótulos vacíos.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
 5. **Ajustar parámetros** — diseño (plantilla), nivel de ficha, tipografía, estilo de letra, resaltado, paleta, fondo, subrayado y 30/60 fps; encuadre y zoom de la portada cuando la plantilla lo permite.
-6. **Elegir el fragmento** - *Desde* y *Hasta* (por defecto, el tema completo). En vertical, **«Usar este segundo»** toma el instante actual como inicio y **«Marcar final»** como final.
-7. **Exportar…** — diálogo de guardado; barra de progreso real y botón de cancelar.
+6. **Elegir el fragmento (solo vertical)** - *Desde* y *Hasta* (por defecto, el tema completo). En horizontal el video se exporta entero. En vertical, **«Usar este segundo»** toma el instante actual como inicio y **«Marcar final»** como final.
+7. **Exportar…** — diálogo de guardado; barra con porcentaje y tiempo restante, botón de cancelar y campana al terminar.
 8. **Abrir video** — abre el MP4 con el reproductor del sistema.
 
 El flujo mínimo no exige tocar nada más: abrir, elegir plantilla y exportar. Los pasos 3 a 6 son ajustes opcionales. Si un ajuste se descontrola, **Restablecer valores…** vuelve todo al inicio con una confirmación previa.
@@ -48,7 +48,7 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 |---|---|---|
 | **Canción** (abierta) | Artista, Título, Álbum, Sello, Año, Nivel de ficha (`full`/`minimal`/`hidden`) | se guardan por canción, con 400 ms de retardo; el nivel de ficha solo aparece si la plantilla tiene región `ficha`. En Editorial incluye «Mostrar texto sobre la foto» y un campo para ese texto (si está vacío, usa el artista). |
 | **Identidad** (abierta) | Formato (`16:9`/`9:16`), etiqueta de familia con una línea descriptiva, Diseño (14 plantillas agrupadas por familia) | cambiar de formato carga la configuración de esa orientación: conserva su plantilla y su composición; no copia tamaños, colores, posición, cierre ni recorte del otro formato |
-| **Imagen** (plegada) | Portada: estado, **Elegir imagen…**, **Usar la del audio**, **Quitar imagen**, encuadre y zoom; en Editorial, cuando la plantilla tiene región `cover`: Mostrar imagen, Tamaño de la imagen e imagen editorial limpia. En las Editorial con región `logo` (vertical): logotipo del canal, **Elegir logo…**, **Usar el del canal** y Tamaño del logo | la sección se oculta si la plantilla no tiene región `artwork`; el encuadre es independiente por formato. **Quitar imagen** deja la canción sin portada, incluso si el audio trae una. Un PNG recortado conserva su transparencia. El logo y la imagen editorial no llevan máscaras ni marcos. |
+| **Imagen** (plegada) | Portada: estado, **Elegir imagen…**, **Usar la del audio**, **Quitar imagen**, encuadre y zoom; en Editorial, cuando la plantilla tiene región `cover`: Mostrar imagen, Tamaño de la imagen e imagen editorial limpia. En las Editorial con región `logo` (vertical): logotipo del canal, **Elegir logo…**, **Usar el del canal**, Tamaño del logo y posición horizontal/vertical | la sección se oculta si la plantilla no tiene región `artwork`; el encuadre es independiente por formato. **Quitar imagen** deja la canción sin portada, incluso si el audio trae una. Un PNG recortado conserva su transparencia. El logo y la imagen editorial no llevan máscaras ni marcos. |
 | **Letra** (plegada) | Tipografía, Grosor (`regular`…`black`), Tamaño, Alineación, Líneas visibles, Color de letra, Resaltado, **Restaurar tipografía de esta familia**; en Editorial, **Posición vertical de la letra** | en chicha los controles de composición quedan visibles con una nota; la fuente sí cambia el rótulo. La tipografía se filtra por familia: Lyrics ofrece Sora, Manrope, Space Grotesk y DM Sans; Editorial, Montserrat, Archivo Black, Sora y League Spartan. El selector muestra cada nombre en su tipografía y una muestra «Aa Kumbia 123»; el grosor solo lista los pesos reales de la fuente. El interlineado, el aire y el espaciado se retiraron: usan el valor del manifiesto. |
 | **Pista** (plegada) | Tamaño del título, del artista, de la línea de tiempo y de los metadatos (álbum, sello, año) | solo Editorial Music; cada control es independiente. Los tamaños se guardan por formato: vertical y horizontal conservan los suyos. |
 | **Color y fondo** (plegada) | Chicha: Estilo (`gradient`/`solid`/`neon`/`shadow`), Paleta (7) y Subrayado (`brush`/`thin`/`none`). Lyrics: Estilo (`solid`/`gradient`), Paleta (`cine`/`violeta`/`oceano`), Subrayado (`none`/`thin`) y Fondo degradado (`auto`/presets/`manual`). Editorial: nueve muestras y Fondo/Apoyo/Acento | un solo sistema de color por familia; el botón automático dice «Usar la paleta» o «Usar el acento». Se guarda por formato. |
@@ -67,13 +67,14 @@ La letra se dibuja **recta y uniforme**: sin rotación por carácter ni tamaños
 
 | Control | Comportamiento |
 |---|---|
-| Desde / Hasta (s) | valores guardados en el proyecto; por defecto `0` y la duración real |
+| Desde / Hasta (s) | solo visibles en vertical; en horizontal el video se exporta completo y las marcas se ignoran |
 | **Usar este segundo** | visible en vertical; copia el instante actual del reproductor a *Desde* |
 | **Marcar final** | visible en vertical; copia el instante actual a *Hasta* y lo persiste |
-| **Exportar…** | diálogo de guardado → render con progreso |
+| **Exportar…** | diálogo de guardado → render con progreso, porcentaje y tiempo restante estimado |
 | **Cancelar** | solo visible mientras renderiza; borra el archivo a medias |
 | **Abrir video** | solo tras exportar; abre el MP4 con el reproductor del sistema |
-| Barra de progreso | avanza con eventos del motor cada 24 fotogramas |
+| Barra de progreso | avanza con eventos del motor cada 24 fotogramas; el porcentaje y el tiempo restante se muestran al lado |
+| Aviso sonoro | campana breve al terminar una exportación correcta, común a todas las plantillas y formatos |
 | Estado | mensajes de una línea, con color según resultado |
 
 ### Editor de letra y sincronización

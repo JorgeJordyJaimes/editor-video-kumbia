@@ -518,6 +518,10 @@ pub struct EditorialStyle {
     pub show_logo: bool,
     /// Multiplicador del logotipo.
     pub logo_scale: f32,
+    /// Centro horizontal del logotipo, en fracción del ancho.
+    pub logo_x: f32,
+    /// Centro vertical del logotipo, en fracción del alto.
+    pub logo_y: f32,
     /// Desplazamiento vertical de la letra, en fracción del alto.
     pub lyric_offset: f32,
     /// Multiplicadores independientes del título, artista y línea de tiempo.
@@ -541,6 +545,8 @@ impl Default for EditorialStyle {
             cover_scale: 1.0,
             show_logo: true,
             logo_scale: 1.0,
+            logo_x: 0.11,
+            logo_y: 0.08,
             lyric_offset: -0.06,
             title_scale: 1.0,
             artist_scale: 1.0,
@@ -643,6 +649,8 @@ impl EditorialStyle {
             cover_scale: cover_scale.clamp(0.6, 1.4),
             show_logo: true,
             logo_scale: 1.0,
+            logo_x: 0.11,
+            logo_y: 0.08,
             lyric_offset: -0.06,
             title_scale: 1.0,
             artist_scale: 1.0,
@@ -2437,9 +2445,17 @@ impl Renderer {
         let height = (image.height() as f32 * scale).round().max(1.0) as u32;
         let mut out = Raster::new(width, height);
         out.draw_centered(image, width as f32 / 2.0, height as f32 / 2.0, scale, 1.0);
+        let frame_w = self.spec.width as f32;
+        let frame_h = self.spec.height as f32;
+        let half_w = width as f32 / 2.0;
+        let half_h = height as f32 / 2.0;
+        let center_x = (self.editorial.logo_x.clamp(0.0, 1.0) * frame_w)
+            .clamp(half_w, (frame_w - half_w).max(half_w));
+        let center_y = (self.editorial.logo_y.clamp(0.0, 1.0) * frame_h)
+            .clamp(half_h, (frame_h - half_h).max(half_h));
         let rect = Pixels {
-            x: region.x + (region.w - width as f32) / 2.0,
-            y: region.y + (region.h - height as f32) / 2.0,
+            x: center_x - half_w,
+            y: center_y - half_h,
             w: width as f32,
             h: height as f32,
         };
@@ -4319,6 +4335,8 @@ mod tests {
             cover_scale: 1.0,
             show_logo: false,
             logo_scale: 1.0,
+            logo_x: 0.11,
+            logo_y: 0.08,
             lyric_offset: 0.0,
             title_scale: 1.0,
             artist_scale: 1.0,

@@ -164,6 +164,8 @@
                 <button id="reset-logo" class="secondary" disabled>Usar el del canal</button>
               </div>
               <label>Tamaño del logo <input id="p-editorial-logo-scale" type="range" min="0.5" max="1.2" step="0.05" value="1" /></label>
+              <label>Posición horizontal <input id="p-editorial-logo-x" type="range" min="0" max="1" step="0.01" value="0.11" /></label>
+              <label>Posición vertical <input id="p-editorial-logo-y" type="range" min="0" max="1" step="0.01" value="0.08" /></label>
             </div>
             <p id="image-note" class="note hidden">
               Esta plantilla no usa portada.
@@ -512,14 +514,18 @@
     </div>
 
     <footer class="exportbar">
-      <label class="inline">Desde (s) <input id="from" type="number" value="0" min="0" step="0.5" /></label>
-      <button id="from-now" class="secondary hidden" title="Usar el segundo actual del reproductor">Usar este segundo</button>
-      <label class="inline">Hasta (s) <input id="to" type="number" value="0" min="0" step="0.5" /></label>
-      <button id="to-now" class="secondary hidden" title="Usar el segundo actual como final del Short">Marcar final</button>
+      <span id="clip-fields" class="clip-fields hidden">
+        <label class="inline">Desde (s) <input id="from" type="number" value="0" min="0" step="0.5" /></label>
+        <button id="from-now" class="secondary hidden" title="Usar el segundo actual del reproductor">Usar este segundo</button>
+        <label class="inline">Hasta (s) <input id="to" type="number" value="0" min="0" step="0.5" /></label>
+        <button id="to-now" class="secondary hidden" title="Usar el segundo actual como final del Short">Marcar final</button>
+      </span>
       <button id="export" class="primary" disabled>Exportar…</button>
       <button id="cancel" class="secondary hidden">Cancelar</button>
       <button id="open" class="secondary hidden">Abrir video</button>
       <div class="bar"><div id="progress"></div></div>
+      <span id="progress-pct" class="progress-pct">0 %</span>
+      <span id="progress-eta" class="progress-eta"></span>
       <span id="status" class="status"></span>
     </footer>
 

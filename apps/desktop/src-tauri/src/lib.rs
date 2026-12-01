@@ -200,6 +200,12 @@ struct Params {
     editorial_show_logo: bool,
     #[serde(default = "default_one")]
     editorial_logo_scale: f32,
+    /// Centro horizontal del logo editorial, en fracción del ancho.
+    #[serde(default = "default_logo_x")]
+    editorial_logo_x: f32,
+    /// Centro vertical del logo editorial, en fracción del alto.
+    #[serde(default = "default_logo_y")]
+    editorial_logo_y: f32,
     /// Desplazamiento vertical de la letra editorial, en fracción del alto.
     #[serde(default = "default_lyric_offset")]
     editorial_lyric_offset: f32,
@@ -375,6 +381,14 @@ fn default_lyric_offset() -> f32 {
     -0.06
 }
 
+fn default_logo_x() -> f32 {
+    0.11
+}
+
+fn default_logo_y() -> f32 {
+    0.08
+}
+
 fn default_neg_one() -> f32 {
     -1.0
 }
@@ -474,6 +488,8 @@ impl Default for Params {
             editorial_logo_path: None,
             editorial_show_logo: true,
             editorial_logo_scale: default_one(),
+            editorial_logo_x: default_logo_x(),
+            editorial_logo_y: default_logo_y(),
             editorial_lyric_offset: default_lyric_offset(),
             editorial_palette: default_editorial_palette(),
             editorial_bg: default_auto(),
@@ -1325,6 +1341,20 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "Tamaño del logo",
         ),
         (
+            "editorial_logo_x",
+            params.editorial_logo_x.clamp(0.0, 1.0),
+            0.0,
+            1.0,
+            "Posición horizontal del logo",
+        ),
+        (
+            "editorial_logo_y",
+            params.editorial_logo_y.clamp(0.0, 1.0),
+            0.0,
+            1.0,
+            "Posición vertical del logo",
+        ),
+        (
             "editorial_lyric_offset",
             params.editorial_lyric_offset.clamp(-0.2, 0.2),
             -0.2,
@@ -1733,6 +1763,12 @@ fn default_params_for(template: &Template, format: &str) -> Params {
     }
     if let Some(value) = number("editorial_logo_scale") {
         params.editorial_logo_scale = value as f32;
+    }
+    if let Some(value) = number("editorial_logo_x") {
+        params.editorial_logo_x = value as f32;
+    }
+    if let Some(value) = number("editorial_logo_y") {
+        params.editorial_logo_y = value as f32;
     }
     if let Some(value) = number("editorial_lyric_offset") {
         params.editorial_lyric_offset = value as f32;
@@ -2939,6 +2975,14 @@ mod tests {
         let raw = serde_json::to_string(&params).expect("debe serializar");
         let back: Params = serde_json::from_str(&raw).expect("debe deserializar");
         assert_eq!(back.family_profiles, params.family_profiles);
+    }
+
+    #[test]
+    fn el_logo_editorial_lee_su_posicion_del_manifiesto() {
+        let template = kumbia_render::embedded_template("EDITORIAL_V").expect("debe existir");
+        let params = default_params_for(&template, "vertical");
+        assert_eq!(params.editorial_logo_x, 0.11);
+        assert_eq!(params.editorial_logo_y, 0.08);
     }
 
     #[test]

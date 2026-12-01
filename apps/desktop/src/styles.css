@@ -501,6 +501,18 @@ textarea:focus {
   overflow: hidden;
 }
 
+.clip-fields {
+  display: contents;
+}
+
+.progress-pct,
+.progress-eta {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .exportbar .bar > div {
   height: 100%;
   width: 0%;

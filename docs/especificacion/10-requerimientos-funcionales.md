@@ -10,7 +10,7 @@
 |---|---|---|---|
 | RF-01 | Proyecto por pieza, con cuatro tipos: tema con letra, short, rockola y mix de DJ. | 1–3 | confirmado |
 | RF-02 | Presets 16:9 y 9:16 desde el mismo proyecto, sin rearmarlo. | 1 | confirmado |
-| RF-03 | Selección manual de fragmento: marcar entrada y salida y ver el 9:16 al instante, sin render. | 1 | confirmado |
+| RF-03 | Selección manual de fragmento para 9:16: marcar entrada y salida y ver el Short al instante, sin render. En 16:9 el video se exporta completo y los campos no se muestran. | 1 | confirmado |
 | RF-04 | Una rockola es **un proyecto** con **tres layouts de render** (R-A, R-B, R-C), para A/B con el mismo audio y orden. | 2 | confirmado |
 
 > RF-03 se implementó con los campos numéricos *Desde* / *Hasta*, no marcando sobre la onda. La previsualización responde al instante; el gesto sobre la onda sigue pendiente.

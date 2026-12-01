@@ -1,6 +1,6 @@
 # 35 · Mapa de familias, tipografía y panel
 
-> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-01. Estado del código: tras [D-T51](../historial/51-decisiones-tecnicas.md#d-t51).
+> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-01. Estado del código: tras [D-T54](../historial/51-decisiones-tecnicas.md#d-t54).
 > El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho **con el contexto real de uso de la app**.
 > La sección 0 explica qué es la app, para quién trabaja, qué salidas produce y qué garantías no se pueden romper; el resto describe el estado actual.
 > Este documento **no cambia** el comportamiento: describe lo que hay, lo que se hereda y lo que hoy se mezcla.
@@ -54,8 +54,8 @@ El flujo documentado tiene ocho pasos ([02 · Interfaz y flujo](../producto/02-i
 3. **Revisar la ficha** — artista, título, álbum, sello y año; lo que falta se omite.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
 5. **Ajustar parámetros** — diseño, ficha, tipografía, estilo, paleta, fondo, subrayado, fps; encuadre y zoom cuando la plantilla lo permite.
-6. **Elegir el fragmento** — *Desde* y *Hasta*; en vertical, **«Usar este segundo»**.
-7. **Exportar…** — diálogo de guardado, progreso real y cancelar.
+6. **Elegir el fragmento** — solo en vertical: *Desde* y *Hasta*, con **«Usar este segundo»** y **«Marcar final»**. En horizontal el video se exporta completo.
+7. **Exportar…** — diálogo de guardado, barra con porcentaje y tiempo restante, cancelar y campana al terminar.
 8. **Abrir video** — abre el MP4 con el reproductor del sistema.
 
 El **flujo mínimo no exige tocar nada más**: abrir, elegir plantilla y exportar. Los pasos 3 a 6 son ajustes opcionales. El objetivo de producto es que la identidad visual ya venga resuelta; el panel está para **corregir**, no para **diseñar desde cero**.
@@ -284,7 +284,7 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 - Dos bloques planos: panel de foto (color de apoyo) y bloque principal (color de fondo), con línea de acento.
 - Retícula de puntos y cuadrado de acento; sin textura ni collage.
 - Foto a sangre en su región; texto editable encima del panel (propio o el artista); metadatos en fila; letra central con posición vertical ajustable; título y artista sobre la barra editorial al pie.
-- Imagen editorial limpia, sin vinilo, máscara circular ni marco; conserva la proporción. En la vertical, logo del canal en la parte superior izquierda, reemplazable y con tamaño propio; la horizontal mantiene la fila de metadatos sin logo.
+- Imagen editorial limpia, sin vinilo, máscara circular ni marco; conserva la proporción. En la vertical, logo del canal en la parte superior izquierda, reemplazable, con tamaño y posición horizontal/vertical propios; la horizontal mantiene la fila de metadatos sin logo.
 - Montserrat con cinco caras; jerarquía por rol (artista Black, letra ExtraBold/Bold, título Bold, metadatos SemiBold/Medium, tiempos Medium).
 - Sin nota, sin sticker, sin logo de esquina en el sentido de la familia chicha.
 - Encuadre manual por formato.
@@ -597,7 +597,7 @@ Además: intensidad (0.15–1), dirección (`diagonal`, `vertical`, `horizontal`
 │                                  │    fondo, editorial) │
 │                                  │ nota de autoguardado │
 │                                  │ Ajustar logo…        │
-├ barra de exportación: Desde / Hasta / Exportar… ──────┤
+├ barra de exportación: Desde / Hasta (vertical) / Exportar… ┤
 ```
 
 El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni grupos plegables. (La Fase 1, descrita en 5.10, ya lo convirtió en acordeón.)
@@ -654,7 +654,7 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
    19. Nota de autoguardado (`.kumbia.json`)
    20. **Ajustar logo…** — `logo-adjust`
 4. **Barra de exportación** (fuera del inspector, al pie)
-   - Desde (`from`), Hasta (`to`), **Usar este segundo** (solo vertical), **Exportar…**, **Cancelar**, **Abrir video**, barra de progreso.
+   - Desde (`from`), Hasta (`to`) y **Usar este segundo** (solo vertical), **Exportar…**, **Cancelar**, **Abrir video**, barra de progreso con porcentaje y tiempo restante.
 
 ### 5.3 Catálogo de controles y su alcance
 
@@ -829,7 +829,7 @@ Quedan para fases posteriores: el campo `family` explícito y el contrato de cap
 
 ### 5.10 Cierre y fragmento
 
-- **Desde / Hasta** viven en la barra de exportación y se guardan en `clip_from`/`clip_to`. En vertical, **Usar este segundo** marca el inicio y **Marcar final** el final.
+- **Desde / Hasta** viven en la barra de exportación solo en vertical y se guardan en `clip_from`/`clip_to`. **Usar este segundo** marca el inicio y **Marcar final** el final. En horizontal el export usa siempre el tema completo.
 - **Cierre** es una sección plegable común. El bloque de YouTube mantiene duración, transición, audio, mensaje, llamada, logo, zonas y colores; suma la animación original de suscripción.
 - El bloque **TikTok** es independiente y solo aparece en vertical: interruptor, duración y aviso de que reemplaza al cierre de YouTube en ese video.
 - Horizontal: el cierre se superpone a los últimos segundos del clip. Vertical: el clip termina en *Hasta*, se añade 1 segundo y después empieza el cierre; su duración se suma al MP4.
@@ -1077,5 +1077,5 @@ Con esto la ventana podría:
 - [31 · Catálogo de plantillas](31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
 - [21 · Motor de render](../arquitectura/21-motor-de-render.md) — composición, fuentes, fondos y barras.
 - [23 · Integridad](../arquitectura/23-integridad-y-errores.md) — autoguardado, sidecar y audio.
-- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t51) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial), D-T49 (logo de la horizontal), D-T50 (controles de letra retirados) y D-T51 (perfiles por formato).
+- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t54) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial), D-T49 (logo de la horizontal), D-T50 (controles de letra retirados), D-T51 (perfiles por formato), D-T52 (alfa del cierre), D-T53 (posición del logo) y D-T54 (horizontal completo y exportación).
 - [52 · Cronología](../historial/52-cronologia.md) — el relato de ambas rondas.

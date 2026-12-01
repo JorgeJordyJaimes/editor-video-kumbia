@@ -319,6 +319,12 @@
 - Horizontal y vertical guardan su propia composición y salida: ficha, colores, fondo, posición de letra, tamaños, cierre, recorte y fps. Cambiar de formato ya no copia esos valores ([D-T51](51-decisiones-tecnicas.md#d-t51)).
 - Canción, letra, metadatos, tipografía e imágenes elegidas siguen siendo compartidos; cada formato conserva además su plantilla.
 
+## 2026-12-01 - Logo móvil, horizontal completo y exportación con aviso
+
+- El logo de Editorial V se puede mover en horizontal y vertical con dos controles; sus valores por defecto mantienen la posición actual ([D-T53](51-decisiones-tecnicas.md#d-t53)).
+- En 16:9 desaparecen **Desde** y **Hasta**: el video se exporta completo. En 9:16 se mantienen para elegir el extracto.
+- La barra de exportación muestra porcentaje, tiempo restante estimado y emite una campana al terminar; el aviso es común a todas las plantillas y formatos ([D-T54](51-decisiones-tecnicas.md#d-t54)).
+
 ## 2026-12-01 - Animación completa y transparencia en el cierre de YouTube
 
 - `pipeline.rs` decodifica el WebM de suscripción con `-c:v libvpx-vp9` para preservar su canal alfa, amplía el recorte a `1040x240` (`y=790..1030`) para no cortar el cursor inferior y reproduce los `3,34 s` completos con `eof_action=pass` ([D-T52](51-decisiones-tecnicas.md#d-t52)).

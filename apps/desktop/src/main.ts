@@ -53,6 +53,8 @@ type Params = {
   editorial_logo_path: string | null;
   editorial_show_logo: boolean;
   editorial_logo_scale: number;
+  editorial_logo_x: number;
+  editorial_logo_y: number;
   editorial_lyric_offset: number;
   editorial_palette: string;
   editorial_bg: string;
@@ -265,6 +267,7 @@ const el = {
   scrub: $<HTMLInputElement>("scrub"),
   time: $<HTMLSpanElement>("time"),
   total: $<HTMLSpanElement>("total"),
+  clipFields: $<HTMLElement>("clip-fields"),
   from: $<HTMLInputElement>("from"),
   fromNow: $<HTMLButtonElement>("from-now"),
   toNow: $<HTMLButtonElement>("to-now"),
@@ -273,6 +276,8 @@ const el = {
   cancel: $<HTMLButtonElement>("cancel"),
   open: $<HTMLButtonElement>("open"),
   progress: $<HTMLDivElement>("progress"),
+  progressPct: $<HTMLSpanElement>("progress-pct"),
+  progressEta: $<HTMLSpanElement>("progress-eta"),
   status: $<HTMLParagraphElement>("status"),
   mTitle: $<HTMLInputElement>("m-title"),
   mArtist: $<HTMLInputElement>("m-artist"),
@@ -317,6 +322,8 @@ const el = {
   editorialLyricLayout: $<HTMLElement>("editorial-lyric-layout"),
   pEditorialLogo: $<HTMLInputElement>("p-editorial-logo"),
   pEditorialLogoScale: $<HTMLInputElement>("p-editorial-logo-scale"),
+  pEditorialLogoX: $<HTMLInputElement>("p-editorial-logo-x"),
+  pEditorialLogoY: $<HTMLInputElement>("p-editorial-logo-y"),
   pEditorialLyricOffset: $<HTMLInputElement>("p-editorial-lyric-offset"),
   logoStatus: $<HTMLParagraphElement>("logo-status"),
   pickLogo: $<HTMLButtonElement>("pick-logo"),
@@ -403,6 +410,48 @@ let frameRequest = 0;
 let inFlight = false;
 let pendingFrame: number | null = null;
 let exporting = false;
+let exportStartedAt = 0;
+let exportAudioContext: AudioContext | null = null;
+
+function ensureExportAudio(): AudioContext | null {
+  try {
+    exportAudioContext ??= new AudioContext();
+    if (exportAudioContext.state === "suspended") void exportAudioContext.resume();
+    return exportAudioContext;
+  } catch {
+    return null;
+  }
+}
+
+/** Campana breve al terminar la exportación; vale para cualquier plantilla. */
+function playExportDoneSound() {
+  const ctx = ensureExportAudio();
+  if (!ctx) return;
+  const start = ctx.currentTime + 0.02;
+  for (const [offset, frequency, duration] of [
+    [0, 880, 0.16],
+    [0.14, 1318.5, 0.34],
+  ] as const) {
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+    const begin = start + offset;
+    const end = begin + duration;
+    gain.gain.setValueAtTime(0.0001, begin);
+    gain.gain.exponentialRampToValueAtTime(0.16, begin + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.start(begin);
+    oscillator.stop(end + 0.02);
+  }
+}
+
+function formatEta(seconds: number): string {
+  const total = Math.max(0, Math.ceil(seconds));
+  if (total < 60) return `${total} s`;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
 let playing = false;
 let lastFrameUrl: string | null = null;
 let ffmpegOk = true;
@@ -589,6 +638,9 @@ const RANGE_IDS = [
   "p-artwork-y",
   "p-artwork-zoom",
   "p-editorial-cover-scale",
+  "p-editorial-logo-scale",
+  "p-editorial-logo-x",
+  "p-editorial-logo-y",
   "p-editorial-title-scale",
   "p-editorial-artist-scale",
   "p-editorial-timeline-scale",
@@ -1043,6 +1095,7 @@ function syncFormatUi() {
 
   syncEditorialUi(false);
   const vertical = format === "vertical";
+  el.clipFields.classList.toggle("hidden", !vertical);
   el.fromNow.classList.toggle("hidden", !vertical);
   el.fromNow.disabled = !project;
   el.toNow.classList.toggle("hidden", !vertical);
@@ -1245,6 +1298,8 @@ function fillEditorial(params: Params) {
   el.pEditorialScale.value = String(params.editorial_cover_scale);
   el.pEditorialLogo.checked = params.editorial_show_logo;
   el.pEditorialLogoScale.value = String(params.editorial_logo_scale);
+  el.pEditorialLogoX.value = String(params.editorial_logo_x);
+  el.pEditorialLogoY.value = String(params.editorial_logo_y);
   el.pEditorialLyricOffset.value = String(params.editorial_lyric_offset);
   el.pEditorialTitleScale.value = String(params.editorial_title_scale);
   el.pEditorialArtistScale.value = String(params.editorial_artist_scale);
@@ -1395,6 +1450,8 @@ function syncEditorialUi(updateColors = false) {
   el.pEditorialPhoto.disabled = !editorial || !el.pEditorialArtist.checked;
   el.pEditorialLogo.disabled = !hasLogo;
   el.pEditorialLogoScale.disabled = !hasLogo || !el.pEditorialLogo.checked;
+  el.pEditorialLogoX.disabled = !hasLogo || !el.pEditorialLogo.checked;
+  el.pEditorialLogoY.disabled = !hasLogo || !el.pEditorialLogo.checked;
   el.pickLogo.disabled = !hasLogo;
   el.resetLogo.disabled = !hasLogo || !project?.params.editorial_logo_path;
   if (editorial && updateColors && project) {
@@ -1775,6 +1832,14 @@ el.pEditorialLogoScale.addEventListener("input", () => {
   syncRangeReadouts();
   scheduleSave(150);
 });
+el.pEditorialLogoX.addEventListener("input", () => {
+  syncRangeReadouts();
+  scheduleSave(150);
+});
+el.pEditorialLogoY.addEventListener("input", () => {
+  syncRangeReadouts();
+  scheduleSave(150);
+});
 el.pEditorialLyricOffset.addEventListener("input", () => scheduleSave(150));
 
 el.pEndEnabled.addEventListener("change", () => {
@@ -2079,13 +2144,17 @@ for (const input of [el.from, el.to]) {
 
 el.export.addEventListener("click", async () => {
   if (!project || exporting) return;
+  // El gesto de pulsar Exportar es la mejor ocasión para habilitar el audio
+  // del aviso; después de los diálogos el navegador puede considerarlo perdido.
+  ensureExportAudio();
 
   // Lo editado en los últimos 400 ms todavía no está guardado: sin este
   // flush, el MP4 salía con la configuración anterior sin que nadie avisara.
   await flushSave();
 
-  const fromS = Number(el.from.value);
-  const toS = Number(el.to.value);
+  const vertical = el.pFormat.value === "vertical";
+  const fromS = vertical ? Number(el.from.value) : 0;
+  const toS = vertical ? Number(el.to.value) : project.duration_ms / 1000;
   if (!Number.isFinite(fromS) || !Number.isFinite(toS) || fromS < 0) {
     setStatus("El tiempo inicial debe ser mayor o igual a 0.", "error");
     return;
@@ -2118,6 +2187,9 @@ el.export.addEventListener("click", async () => {
   el.cancel.classList.remove("hidden");
   el.open.classList.add("hidden");
   el.progress.style.width = "0%";
+  el.progressPct.textContent = "0 %";
+  el.progressEta.textContent = "Calculando…";
+  exportStartedAt = performance.now();
   setStatus("Renderizando…");
 
   try {
@@ -2129,6 +2201,9 @@ el.export.addEventListener("click", async () => {
     lastOut = clip.out;
     el.open.classList.remove("hidden");
     el.progress.style.width = "100%";
+    el.progressPct.textContent = "100 %";
+    el.progressEta.textContent = "Listo";
+    playExportDoneSound();
     // Si el audio termina antes que el rango pedido, FFmpeg corta ahí
     // (`-shortest`): el video es válido pero más corto, y hay que decirlo
     // en vez de reportar como éxito el total pedido.
@@ -2151,6 +2226,8 @@ el.export.addEventListener("click", async () => {
   } catch (e) {
     setStatus(`Error: ${e}`, "error");
     el.progress.style.width = "0%";
+    el.progressPct.textContent = "0 %";
+    el.progressEta.textContent = "";
   } finally {
     exporting = false;
     el.pick.disabled = false;
@@ -2184,6 +2261,19 @@ void listen<{ done: number; total: number }>("export-progress", (event) => {
   const { done, total } = event.payload;
   const pct = total > 0 ? (done / total) * 100 : 0;
   el.progress.style.width = `${pct.toFixed(1)}%`;
+  el.progressPct.textContent = `${pct.toFixed(0)} %`;
+  const elapsed = (performance.now() - exportStartedAt) / 1000;
+  if (done <= 0) {
+    el.progressEta.textContent = "Calculando…";
+  } else if (done < total) {
+    const remaining = ((total - done) * elapsed) / done;
+    el.progressEta.textContent =
+      elapsed > 0.2 && Number.isFinite(remaining)
+        ? `· quedan ~${formatEta(remaining)}`
+        : "";
+  } else {
+    el.progressEta.textContent = "· terminando";
+  }
   setStatus(`Renderizando… ${pct.toFixed(0)} %`);
 }).catch(() => {
   // Sin el canal de progreso el render igual avisa al terminar; no se
@@ -2585,6 +2675,8 @@ function currentParams(override?: { format?: string; template?: string | null })
     editorial_logo_path: stored?.editorial_logo_path ?? null,
     editorial_show_logo: el.pEditorialLogo.checked,
     editorial_logo_scale: Number(el.pEditorialLogoScale.value),
+    editorial_logo_x: Number(el.pEditorialLogoX.value),
+    editorial_logo_y: Number(el.pEditorialLogoY.value),
     editorial_lyric_offset: Number(el.pEditorialLyricOffset.value),
     editorial_palette: editorialChoice,
     editorial_bg: editorialChoice === "manual" ? el.pEditorialBg.value : "auto",
@@ -2645,8 +2737,8 @@ function currentParams(override?: { format?: string; template?: string | null })
     end_screen_video_label: el.pEndVideoLabel.value.trim(),
     end_screen_playlist_label: el.pEndPlaylistLabel.value.trim(),
     family_profiles: familyProfiles,
-    clip_from: Number(el.from.value),
-    clip_to: Number(el.to.value),
+    clip_from: vertical ? Number(el.from.value) : 0,
+    clip_to: vertical ? Number(el.to.value) : null,
   };
 }
 
