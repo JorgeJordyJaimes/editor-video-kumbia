@@ -760,6 +760,7 @@ function syncOverlayVideo(
   show: boolean,
   relative: number,
   holdAt?: number,
+  mediaStart = 0,
 ) {
   video.classList.toggle("hidden", !show);
   if (!show) {
@@ -768,17 +769,18 @@ function syncOverlayVideo(
   }
   if (video.readyState < 1) return;
   const end = holdAt ?? Math.max(0, (video.duration || 0) - 0.04);
-  if (relative >= end) {
+  const target = mediaStart + relative;
+  if (target >= end) {
     video.pause();
     if (Math.abs(video.currentTime - end) > 0.05) video.currentTime = end;
     return;
   }
   if (playing) {
-    if (Math.abs(video.currentTime - relative) > 0.3) video.currentTime = relative;
+    if (Math.abs(video.currentTime - target) > 0.3) video.currentTime = target;
     if (video.paused) void video.play().catch(() => {});
   } else {
     video.pause();
-    if (Math.abs(video.currentTime - relative) > 0.05) video.currentTime = relative;
+    if (Math.abs(video.currentTime - target) > 0.05) video.currentTime = target;
   }
 }
 
@@ -832,7 +834,7 @@ function syncEndScreenPreview(tMs: number) {
     const cardW = (vertical ? 0.80 : 0.44) * box.width;
     const cardH = (cardW * 170) / 1030;
     const x = vertical ? (box.width - cardW) / 2 : box.width * 0.07;
-    const y = vertical ? box.height * 0.86 : box.height * 0.80;
+    const y = vertical ? box.height * 0.78 : box.height * 0.80;
     el.endSubscribeWrap.style.left = `${x}px`;
     el.endSubscribeWrap.style.top = `${y}px`;
     el.endSubscribeWrap.style.width = `${cardW}px`;
@@ -846,7 +848,7 @@ function syncEndScreenPreview(tMs: number) {
     el.endSubscribeVideo.style.height = `${1080 * scale}px`;
     el.endSubscribeVideo.style.left = `${-440 * scale}px`;
     el.endSubscribeVideo.style.top = `${-790 * scale}px`;
-    syncOverlayVideo(el.endSubscribeVideo, true, relative, 2.6);
+    syncOverlayVideo(el.endSubscribeVideo, true, relative, 2.6, 0.6);
   } else {
     syncOverlayVideo(el.endSubscribeVideo, false, relative);
   }

@@ -471,10 +471,10 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
                         } else {
                             out_w * 0.07
                         };
-                        let card_y = if vertical { out_h * 0.86 } else { out_h * 0.80 };
+                        let card_y = if vertical { out_h * 0.78 } else { out_h * 0.80 };
                         end_video = Some(path);
                         end_filter = Some(format!(
-                            "[2:v]crop=1030:170:440:790,scale={card_w:.0}:{card_h:.0},trim=end=2.600,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={end_duration_s:.3},setpts=PTS+{end_start_s:.3}/TB[sub];\
+                            "[2:v]crop=1030:170:440:790,scale={card_w:.0}:{card_h:.0},trim=start=0.600:end=2.600,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={end_duration_s:.3},setpts=PTS+{end_start_s:.3}/TB[sub];\
                              [0:v][sub]overlay={card_x:.0}:{card_y:.0}:enable='between(t,{end_start_s:.3},{:.3})'[vout]",
                             end_start_s + end_duration_s
                         ));

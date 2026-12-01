@@ -2694,7 +2694,7 @@ impl Renderer {
             let bar_w = w * 0.22;
             out.fill_rect(
                 (w - bar_w) / 2.0,
-                cursor.max(h * 0.82),
+                cursor.max(h * 0.88),
                 bar_w,
                 (h * 0.0035).max(2.0),
                 [accent[0], accent[1], accent[2], 255],
