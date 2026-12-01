@@ -318,5 +318,18 @@ mod tests {
         assert!(!cartel.has_artwork);
         assert!(cartel.has_wordmark);
         assert!(!editorial.has_wordmark);
+
+        // La vertical reserva bloques separados para letra, pista y progreso.
+        let vertical: Template =
+            serde_json::from_str(include_str!("../../../templates/EDITORIAL_V/manifest.json"))
+                .expect("el manifiesto vertical debe ser válido");
+        let lyric = vertical.region("lyric").expect("falta lyric");
+        let track = vertical.region("track").expect("falta track");
+        let progress = vertical.region("progress").expect("falta progress");
+        assert!(lyric.y + lyric.h <= track.y, "la pista invade la letra");
+        assert!(
+            track.y + track.h <= progress.y,
+            "el progreso invade la pista"
+        );
     }
 }

@@ -281,7 +281,7 @@
 - Con «Activa y siguiente», los huecos muestran la próxima línea, no la anterior. La línea anterior solo aparece con tres bloques visibles.
 - Editorial añade tres tamaños independientes en **Pista**: título, artista y línea de tiempo.
 - El volumen muestra su porcentaje (solo previsualización; el export usa el audio original) y el reproductor incorpora **Stop**, que vuelve a 0:00.
-- Previews: `out/clean-lyrics.png`, `out/lines-3.9d.png`, `out/lines-4.1d.png`. 133 pruebas de workspace y 21 de app.
+- Previews: `out/clean-lyrics.png`, `out/lines-3.9d.png`, `out/lines-4.1d.png`. La vertical separa letra, pista y progreso (`out/editorial-v-fix.png`). 133 pruebas de workspace y 21 de app.
 
 ## Relacionado
 
