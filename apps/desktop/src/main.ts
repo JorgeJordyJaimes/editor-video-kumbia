@@ -337,6 +337,10 @@ const el = {
   pEndTiktok: $<HTMLInputElement>("p-end-tiktok"),
   pEndTiktokDuration: $<HTMLInputElement>("p-end-tiktok-duration"),
   pEndSubscribe: $<HTMLInputElement>("p-end-subscribe"),
+  endMessageField: $<HTMLElement>("end-message-field"),
+  endCtaField: $<HTMLElement>("end-cta-field"),
+  endShowMessageField: $<HTMLElement>("end-show-message-field"),
+  endShowCtaField: $<HTMLElement>("end-show-cta-field"),
   pEndTransition: $<HTMLSelectElement>("p-end-transition"),
   pEndFade: $<HTMLInputElement>("p-end-fade"),
   pEndMessage: $<HTMLTextAreaElement>("p-end-message"),
@@ -897,8 +901,8 @@ function syncEndScreenPreview(tMs: number) {
     const box = el.endOverlay.getBoundingClientRect();
     const cardW = (vertical ? 0.80 : 0.44) * box.width;
     const cardH = (cardW * 240) / 1040;
-    const x = vertical ? (box.width - cardW) / 2 : box.width * 0.07;
-    const y = vertical ? box.height * 0.76 : box.height * 0.78;
+    const x = (box.width - cardW) / 2;
+    const y = vertical ? box.height * 0.76 : box.height * 0.65;
     el.endSubscribeWrap.style.left = `${x}px`;
     el.endSubscribeWrap.style.top = `${y}px`;
     el.endSubscribeWrap.style.width = `${cardW}px`;
@@ -1374,8 +1378,14 @@ function syncEndScreenUi() {
   if (!el.endYoutubeFields) return;
   const enabled = el.pEndEnabled.checked;
   const vertical = el.pFormat.value === "vertical";
-  el.endYoutubeFields.classList.toggle("hidden", vertical);
+  // El cierre horizontal solo usa logo y animación; mensaje, llamada y zonas
+  // quedan para el cierre vertical.
+  el.endYoutubeFields.classList.add("hidden");
   el.endTiktokFields.classList.toggle("hidden", !vertical);
+  el.endMessageField.classList.toggle("hidden", !vertical);
+  el.endCtaField.classList.toggle("hidden", !vertical);
+  el.endShowMessageField.classList.toggle("hidden", !vertical);
+  el.endShowCtaField.classList.toggle("hidden", !vertical);
   const controls: (HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)[] = [
     el.pEndDuration,
     el.pEndSubscribe,

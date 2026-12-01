@@ -2704,8 +2704,8 @@ impl Renderer {
         let mut out = Raster::new(self.spec.width.max(1), self.spec.height.max(1));
         out.fill([bg[0], bg[1], bg[2], 255]);
 
-        let logo_w = if vertical { w * 0.56 } else { w * 0.16 };
-        let mut top = if vertical { h * 0.14 } else { h * 0.10 };
+        let logo_w = if vertical { w * 0.56 } else { w * 0.30 };
+        let mut top = h * 0.14;
         if self.end_screen.show_logo {
             if let Some(logo) = self.end_logo_base.as_deref() {
                 let scale = logo_w / logo.width() as f32;
@@ -2713,7 +2713,7 @@ impl Renderer {
                 let (cx, cy) = if vertical {
                     (w / 2.0, top + lh / 2.0)
                 } else {
-                    (w * 0.80, h * 0.16)
+                    (w / 2.0, h * 0.35)
                 };
                 out.draw_centered(logo, cx, cy, scale, 1.0);
                 if vertical {
@@ -2722,21 +2722,16 @@ impl Renderer {
             }
         }
 
-        let left = if vertical { w * 0.09 } else { w * 0.07 };
-        let max_w = if vertical { w * 0.82 } else { w * 0.50 };
-        let title_size = if vertical { h * 0.045 } else { h * 0.052 };
-        let mut cursor = if vertical {
-            (top + h * 0.04).max(h * 0.30)
-        } else {
-            h * 0.16
-        };
-        let centered = |art: &Raster| {
-            if vertical {
-                (w - art.width() as f32) / 2.0
-            } else {
-                left
-            }
-        };
+        // En horizontal solo quedan el logo y la animación de suscripción.
+        // El mensaje, la llamada y las zonas se reservan al cierre vertical.
+        if !vertical {
+            return out;
+        }
+
+        let max_w = w * 0.82;
+        let title_size = h * 0.045;
+        let mut cursor = (top + h * 0.04).max(h * 0.30);
+        let centered = |art: &Raster| (w - art.width() as f32) / 2.0;
 
         if self.end_screen.show_message {
             let max_chars = (max_w / (title_size * 0.54)).max(12.0) as usize;
@@ -2762,36 +2757,14 @@ impl Renderer {
             }
         }
 
-        if vertical {
-            let bar_w = w * 0.22;
-            out.fill_rect(
-                (w - bar_w) / 2.0,
-                cursor.max(h * 0.88),
-                bar_w,
-                (h * 0.0035).max(2.0),
-                [accent[0], accent[1], accent[2], 255],
-            );
-        } else if self.end_screen.show_zones {
-            let zone_w = w * 0.31;
-            let zone_h = h * 0.24;
-            let zone_x = w * 0.62;
-            for (index, label) in [
-                self.end_screen.video_label.as_str(),
-                self.end_screen.playlist_label.as_str(),
-            ]
-            .iter()
-            .enumerate()
-            {
-                let zone_y = h * (0.34 + index as f32 * 0.28);
-                self.draw_end_zone(
-                    &mut out,
-                    (zone_x, zone_y, zone_w, zone_h),
-                    label,
-                    accent,
-                    &text_hex,
-                );
-            }
-        }
+        let bar_w = w * 0.22;
+        out.fill_rect(
+            (w - bar_w) / 2.0,
+            cursor.max(h * 0.88),
+            bar_w,
+            (h * 0.0035).max(2.0),
+            [accent[0], accent[1], accent[2], 255],
+        );
 
         out
     }
@@ -2850,31 +2823,6 @@ impl Renderer {
             }
         }
         out
-    }
-
-    fn draw_end_zone(
-        &self,
-        out: &mut Raster,
-        rect: (f32, f32, f32, f32),
-        label: &str,
-        accent: [u8; 3],
-        text_hex: &str,
-    ) {
-        let (x, y, w, h) = rect;
-        let fill = [accent[0], accent[1], accent[2], 26];
-        out.fill_rect(x, y, w, h, fill);
-        let stroke = (h * 0.012).max(2.0);
-        let border = [accent[0], accent[1], accent[2], 210];
-        out.fill_rect(x, y, w, stroke, border);
-        out.fill_rect(x, y + h - stroke, w, stroke, border);
-        out.fill_rect(x, y, stroke, h, border);
-        out.fill_rect(x + w - stroke, y, stroke, h, border);
-        let size = (h * 0.12).clamp(14.0, 34.0);
-        if let Some(art) = self.editorial_text_art(label, size, 600, text_hex, w * 0.86) {
-            let ax = x + (w - art.width() as f32) / 2.0;
-            let ay = y + (h - art.height() as f32) / 2.0;
-            out.draw(&art, ax as i32, ay as i32, 1.0);
-        }
     }
 
     fn build_outro_wordmark(&self, base: &Raster) -> Option<Raster> {

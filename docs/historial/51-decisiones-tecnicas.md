@@ -448,6 +448,14 @@
 - **Cómo se integra:** `build_end_screen` usa una rama horizontal propia para la posición del logo, el inicio del texto y la altura de las zonas. La capa final sigue siendo común a todas las plantillas: no hay cambios por familia ni por manifiesto.
 - **Por qué:** el cierre horizontal es una pieza única para todos los videos largos. Alinear marca, mensaje y zonas con la guía de YouTube deja el espacio de las recomendaciones donde el espectador ya lo espera y evita una composición espejada.
 
+<a id="d-t57"></a>
+### D-T57 · Cierre horizontal solo con logo grande y animación de suscripción
+
+- **Antes:** el cierre horizontal repartía mensaje, llamada, logo y dos zonas de recomendación. La pantalla quedaba cargada y la animación de suscripción aparecía como una tarjeta pequeña abajo a la izquierda.
+- **Ahora:** el cierre horizontal muestra solo el logo del canal grande y centrado, y la animación de suscripción centrada debajo. No dibuja mensaje, llamada ni zonas. La misma composición sirve para todas las plantillas horizontales; el cierre vertical y el de TikTok no cambian.
+- **Cómo se integra:** `build_end_screen` devuelve la capa horizontal en cuanto dibuja el logo. El overlay del WebM se centra en `build_subscribe_filter` y en el preview (`card_x = (ancho - tarjeta) / 2`, `card_y = alto * 0.65`). El panel oculta mensaje, llamada y zonas cuando el formato es horizontal.
+- **Por qué:** el cierre largo debe ser una tarjeta de marca simple: logo y llamada animada. Las zonas de recomendación competían con la animación y obligaban a mantener una retícula que YouTube ya resuelve con sus propios elementos.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **139 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre y la selección del cierre TikTok.

@@ -653,12 +653,8 @@ fn build_subscribe_filter(
     let card_w = if vertical { out_w * 0.80 } else { out_w * 0.44 };
     // Incluye y=790..1030 del lienzo 1080p para capturar también el cursor manual inferior.
     let card_h = card_w * 240.0 / 1040.0;
-    let card_x = if vertical {
-        (out_w - card_w) / 2.0
-    } else {
-        out_w * 0.07
-    };
-    let card_y = if vertical { out_h * 0.76 } else { out_h * 0.78 };
+    let card_x = (out_w - card_w) / 2.0;
+    let card_y = if vertical { out_h * 0.76 } else { out_h * 0.65 };
     let sub_delay = if matches!(transition, EndTransition::Fade) && end_duration_s >= 3.8 {
         0.40
     } else {
@@ -777,6 +773,10 @@ mod tests {
         assert!(filter.contains("eof_action=pass:enable='between(t,30.400,33.740)'"));
         assert!(!filter.contains("trim="));
         assert!(!filter.contains("tpad="));
+
+        let horizontal =
+            build_subscribe_filter(1920.0, 1080.0, false, 10.0, 6.0, EndTransition::Fade);
+        assert!(horizontal.contains("overlay=538:702"));
 
         let mut args = vec![
             "-i".to_string(),

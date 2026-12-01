@@ -194,17 +194,17 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.tiktok_end_screen_enabled` | booleano | Activa el cierre exclusivo de TikTok; solo se usa en vertical. |
 | `params.tiktok_end_screen_duration` | número 2-20 | Segundos del cierre de TikTok. |
 | `params.end_screen_show_subscribe_video` | booleano | Incluye la animación original de suscripción en el cierre de YouTube. |
-| `params.end_screen_message` | texto | Invitación principal del cierre. |
-| `params.end_screen_cta` | texto | Llamada a la acción secundaria. |
-| `params.end_screen_show_logo` | booleano | Dibuja el logo del canal. |
-| `params.end_screen_show_message` | booleano | Dibuja el mensaje. |
-| `params.end_screen_show_cta` | booleano | Dibuja la llamada. |
-| `params.end_screen_show_zones` | booleano | Dibuja las dos zonas para YouTube (solo horizontal). |
+| `params.end_screen_message` | texto | Invitación principal del cierre; solo se dibuja en vertical. |
+| `params.end_screen_cta` | texto | Llamada a la acción secundaria; solo se dibuja en vertical. |
+| `params.end_screen_show_logo` | booleano | Dibuja el logo del canal. En horizontal es el elemento central. |
+| `params.end_screen_show_message` | booleano | Dibuja el mensaje; solo en vertical. |
+| `params.end_screen_show_cta` | booleano | Dibuja la llamada; solo en vertical. |
+| `params.end_screen_show_zones` | booleano | Campo heredado; el cierre horizontal ya no dibuja zonas. |
 | `params.end_screen_audio_fade` | booleano | Funde el audio durante el cierre. |
 | `params.end_screen_transition` | `fade` / `cut` | Entrada visual del cierre. |
 | `params.end_screen_bg` | color | Fondo del cierre. |
-| `params.end_screen_text` | color | Color del mensaje. |
-| `params.end_screen_accent` | color | Acento y llamada. |
+| `params.end_screen_text` | color | Color del mensaje; solo vertical. |
+| `params.end_screen_accent` | color | Acento y llamada; solo vertical. |
 | `params.end_screen_video_label` | texto | Rótulo de la zona de video. |
 | `params.end_screen_playlist_label` | texto | Rótulo de la zona de lista. |
 | `params.lyric_size` | número 0.6–1.6 | Multiplicador del tamaño de letra. |
