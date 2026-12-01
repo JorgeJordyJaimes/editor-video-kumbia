@@ -548,6 +548,23 @@ pub enum EndTransition {
     Cut,
 }
 
+/// Plataforma del cierre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EndScreenKind {
+    Youtube,
+    Tiktok,
+}
+
+impl EndScreenKind {
+    pub fn parse(value: &str) -> Self {
+        if value == "tiktok" {
+            Self::Tiktok
+        } else {
+            Self::Youtube
+        }
+    }
+}
+
 impl EndTransition {
     pub fn parse(value: &str) -> Self {
         if value == "cut" {
@@ -562,6 +579,7 @@ impl EndTransition {
 #[derive(Debug, Clone, PartialEq)]
 pub struct EndScreenStyle {
     pub enabled: bool,
+    pub kind: EndScreenKind,
     pub duration_ms: i64,
     pub audio_fade: bool,
     pub transition: EndTransition,
@@ -571,6 +589,7 @@ pub struct EndScreenStyle {
     pub show_message: bool,
     pub show_cta: bool,
     pub show_zones: bool,
+    pub show_subscribe_video: bool,
     pub background: String,
     pub text: String,
     pub accent: String,
@@ -582,6 +601,7 @@ impl Default for EndScreenStyle {
     fn default() -> Self {
         Self {
             enabled: false,
+            kind: EndScreenKind::Youtube,
             duration_ms: 6_000,
             audio_fade: true,
             transition: EndTransition::Fade,
@@ -591,6 +611,7 @@ impl Default for EndScreenStyle {
             show_message: true,
             show_cta: true,
             show_zones: true,
+            show_subscribe_video: true,
             background: "#101010".into(),
             text: "#F4EFE2".into(),
             accent: "#C6F24B".into(),
@@ -932,15 +953,20 @@ impl Renderer {
         renderer.outro_wordmark = brand
             .as_deref()
             .and_then(|base| renderer.build_outro_wordmark(base));
-        // La pantalla final debe tener logo en todas las familias. Editorial no
-        // trae wordmark, así que cae al logo canónico de T1.
-        let end_logo = brand.clone().or_else(|| {
-            Skin::embedded()
-                .wordmark_png
-                .as_deref()
-                .and_then(|bytes| Raster::from_png(bytes).ok())
-                .map(Arc::new)
-        });
+        // El cierre usa el logotipo oficial del canal, no el wordmark de la
+        // plantilla: Editorial no trae uno y el logo debe ser el mismo en todas.
+        let end_logo = Raster::from_png(crate::end_screen_assets::LOGO_PNG)
+            .ok()
+            .map(Arc::new)
+            .or_else(|| {
+                brand.clone().or_else(|| {
+                    Skin::embedded()
+                        .wordmark_png
+                        .as_deref()
+                        .and_then(|bytes| Raster::from_png(bytes).ok())
+                        .map(Arc::new)
+                })
+            });
         renderer.end_logo_base = end_logo;
         renderer.wordmark_base = brand;
         Ok(renderer)
@@ -961,6 +987,16 @@ impl Renderer {
     /// Cambia el final del clip sin reconstruir el arte del cierre.
     pub fn set_end_screen_end(&mut self, end_ms: i64) {
         self.end_screen_start_ms = (end_ms - self.end_screen.duration_ms).max(0);
+    }
+
+    /// Fija directamente el inicio del cierre (vertical: después del Short).
+    pub fn set_end_screen_start(&mut self, start_ms: i64) {
+        self.end_screen_start_ms = start_ms.max(0);
+    }
+
+    /// Duración configurada del cierre activo.
+    pub fn end_screen_duration_ms(&self) -> i64 {
+        self.end_screen.duration_ms
     }
 
     /// Fija el BPM del tema, que gobierna el latido de la nota.
@@ -2587,6 +2623,9 @@ impl Renderer {
     /// Logo grande que entra en el cierre.
     /// Compone una sola vez la pantalla final completa.
     fn build_end_screen(&self) -> Raster {
+        if self.end_screen.kind == EndScreenKind::Tiktok {
+            return self.build_tiktok_end_screen();
+        }
         let w = self.spec.width as f32;
         let h = self.spec.height as f32;
         let vertical = h > w;
@@ -2682,6 +2721,62 @@ impl Renderer {
             }
         }
 
+        out
+    }
+
+    fn build_tiktok_end_screen(&self) -> Raster {
+        let w = self.spec.width as f32;
+        let h = self.spec.height as f32;
+        let bg = parse_hex_color(&self.end_screen.background).unwrap_or([7, 7, 7]);
+        let text = parse_hex_color(&self.end_screen.text).unwrap_or([247, 242, 232]);
+        let accent = parse_hex_color(&self.end_screen.accent).unwrap_or([41, 215, 232]);
+        let text_hex = rgb_hex(text);
+        let accent_hex = rgb_hex(accent);
+        let mut out = Raster::new(self.spec.width.max(1), self.spec.height.max(1));
+        out.fill([bg[0], bg[1], bg[2], 255]);
+
+        if self.end_screen.show_logo {
+            if let Some(logo) = self.end_logo_base.as_deref() {
+                let logo_w = w * 0.40;
+                let scale = logo_w / logo.width() as f32;
+                out.draw_centered(logo, w / 2.0, h * 0.25, scale, 1.0);
+            }
+        }
+
+        if self.end_screen.show_message {
+            if let Some(art) = self.editorial_text_art(
+                self.end_screen.message.trim(),
+                h * 0.060,
+                900,
+                &text_hex,
+                w * 0.82,
+            ) {
+                let x = (w - art.width() as f32) / 2.0;
+                out.draw(&art, x as i32, (h * 0.43) as i32, 1.0);
+            }
+        }
+
+        if self.end_screen.show_cta {
+            let bar_w = w * 0.40;
+            let bar_h = (h * 0.006).max(4.0);
+            out.fill_rect(
+                (w - bar_w) / 2.0,
+                h * 0.535,
+                bar_w,
+                bar_h,
+                [accent[0], accent[1], accent[2], 255],
+            );
+            if let Some(art) = self.editorial_text_art(
+                self.end_screen.cta.trim(),
+                h * 0.032,
+                700,
+                &accent_hex,
+                w * 0.82,
+            ) {
+                let x = (w - art.width() as f32) / 2.0;
+                out.draw(&art, x as i32, (h * 0.59) as i32, 1.0);
+            }
+        }
         out
     }
 

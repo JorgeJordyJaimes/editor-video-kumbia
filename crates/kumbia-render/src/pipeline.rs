@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 
 use crate::renderer::{
-    editorial_palette, EditorialStyle, EndScreenStyle, EndTransition, FichaLevel,
+    editorial_palette, EditorialStyle, EndScreenKind, EndScreenStyle, EndTransition, FichaLevel,
     GradientDirection, GradientStyle, Look, LyricLayout, LyricWeight, Renderer,
 };
 use crate::{RenderError, Skin};
@@ -205,17 +205,40 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
     }
 
     let defaults = EndScreenStyle::default();
+    let vertical = template.format.height > template.format.width;
+    let tiktok_enabled = vertical && flag("tiktok_end_screen_enabled", false);
+    let kind = if tiktok_enabled {
+        EndScreenKind::Tiktok
+    } else {
+        EndScreenKind::Youtube
+    };
+    let youtube_enabled = flag("end_screen_enabled", false);
+    let duration_ms = if tiktok_enabled {
+        (number("tiktok_end_screen_duration", 6.0).clamp(2.0, 20.0) * 1000.0).round() as i64
+    } else {
+        (number("end_screen_duration", 6.0).clamp(2.0, 20.0) * 1000.0).round() as i64
+    };
     let end_screen = EndScreenStyle {
-        enabled: flag("end_screen_enabled", false),
-        duration_ms: (number("end_screen_duration", 6.0).clamp(2.0, 20.0) * 1000.0).round() as i64,
+        enabled: youtube_enabled || tiktok_enabled,
+        kind,
+        duration_ms,
         audio_fade: flag("end_screen_audio_fade", true),
         transition: EndTransition::parse(&text("end_screen_transition", "fade")),
-        message: text("end_screen_message", &defaults.message),
-        cta: text("end_screen_cta", &defaults.cta),
+        message: if tiktok_enabled {
+            "@Kumbia_Sound".into()
+        } else {
+            text("end_screen_message", &defaults.message)
+        },
+        cta: if tiktok_enabled {
+            "Sígueme en YouTube".into()
+        } else {
+            text("end_screen_cta", &defaults.cta)
+        },
         show_logo: flag("end_screen_show_logo", true),
         show_message: flag("end_screen_show_message", true),
         show_cta: flag("end_screen_show_cta", true),
         show_zones: flag("end_screen_show_zones", true),
+        show_subscribe_video: flag("end_screen_show_subscribe_video", true),
         background: color("end_screen_bg").unwrap_or(defaults.background),
         text: color("end_screen_text").unwrap_or(defaults.text),
         accent: color("end_screen_accent").unwrap_or(defaults.accent),
@@ -281,15 +304,27 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     }
 
     let fps = job.spec.fps.clamp(1, 240);
-    let frames = ((job.to_ms - job.from_ms) as i128 * fps as i128 / 1000) as u64;
+    let look = manifest_look(job.template);
+    let vertical = job.spec.height > job.spec.width;
+    let appended_end = vertical && look.end_screen.enabled;
+    let gap_ms = if appended_end { 1_000 } else { 0 };
+    let end_start_ms = if appended_end {
+        job.to_ms + gap_ms
+    } else {
+        job.to_ms - look.end_screen.duration_ms
+    };
+    let render_to_ms = if appended_end {
+        end_start_ms + look.end_screen.duration_ms
+    } else {
+        job.to_ms
+    };
+    let frames = ((render_to_ms - job.from_ms) as i128 * fps as i128 / 1000) as u64;
     if frames == 0 {
         return Err(RenderError::InvalidRange {
             from: job.from_ms,
             to: job.to_ms,
         });
     }
-
-    let look = manifest_look(job.template);
 
     let mut renderer = Renderer::new(
         job.skin.fonts_for_roles(&[
@@ -319,10 +354,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     .with_editorial(look.editorial.clone())
     .with_lyric_layout(look.lyric_layout.clone())
     .with_media(job.meta, job.artwork, job.badge)
-    .with_end_screen(
-        look.end_screen.clone(),
-        job.to_ms - look.end_screen.duration_ms,
-    );
+    .with_end_screen(look.end_screen.clone(), end_start_ms);
 
     // La onda se analiza una sola vez por render, no por fotograma. Si falla,
     // el video sale sin barra: se avisa en vez de tragárselo.
@@ -334,19 +366,26 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     }
 
     let from_s = job.from_ms as f64 / 1000.0;
-    let dur_s = (job.to_ms - job.from_ms) as f64 / 1000.0;
+    let clip_s = (job.to_ms - job.from_ms) as f64 / 1000.0;
+    let gap_s = gap_ms as f64 / 1000.0;
+    let audio_s = clip_s + gap_s;
+    let total_s = (render_to_ms - job.from_ms) as f64 / 1000.0;
     let fade_s = if look.end_screen.enabled && look.end_screen.audio_fade {
-        (look.end_screen.duration_ms as f64 / 1000.0).min(dur_s)
+        if appended_end {
+            gap_s
+        } else {
+            (look.end_screen.duration_ms as f64 / 1000.0).min(clip_s)
+        }
     } else {
         0.0
     };
-    let afade = (fade_s > 0.0).then(|| {
-        format!(
-            "afade=t=out:st={:.3}:d={:.3}",
-            (dur_s - fade_s).max(0.0),
-            fade_s
-        )
-    });
+    let fade_start = if appended_end {
+        clip_s
+    } else {
+        (clip_s - fade_s).max(0.0)
+    };
+    let afade = (fade_s > 0.0)
+        .then(|| format!("afade=t=out:st={:.3}:d={:.3}", fade_start.max(0.0), fade_s));
 
     let mut args: Vec<String> = vec![
         "-hide_banner".into(),
@@ -366,7 +405,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         "-ss".into(),
         format!("{from_s:.3}"),
         "-t".into(),
-        format!("{dur_s:.3}"),
+        format!("{audio_s:.3}"),
         "-i".into(),
         job.audio.display().to_string(),
         "-c:v".into(),
@@ -379,11 +418,94 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         "yuv420p".into(),
         "-movflags".into(),
         "+faststart".into(),
+        "-t".into(),
+        format!("{total_s:.3}"),
     ];
+    let mut audio_filters: Vec<String> = Vec::new();
     if let Some(filter) = &afade {
-        args.push("-af".into());
-        args.push(filter.clone());
+        audio_filters.push(filter.clone());
     }
+    if appended_end {
+        audio_filters.push(format!(
+            "apad=pad_dur={:.3}",
+            look.end_screen.duration_ms as f64 / 1000.0
+        ));
+    }
+    if !audio_filters.is_empty() {
+        args.push("-af".into());
+        args.push(audio_filters.join(","));
+    }
+
+    // Video del cierre: la animación original de suscripción (YouTube) o el
+    // cierre vertical renderizado con HyperFrames (TikTok). Se superpone sobre
+    // los fotogramas ya compuestos, así el preview y el MP4 comparten base.
+    let end_start_s = (end_start_ms - job.from_ms) as f64 / 1000.0;
+    let end_duration_s = look.end_screen.duration_ms as f64 / 1000.0;
+    let mut end_video: Option<std::path::PathBuf> = None;
+    let mut end_filter: Option<String> = None;
+    if look.end_screen.enabled {
+        let out_w = job.spec.width as f32;
+        let out_h = job.spec.height as f32;
+        match look.end_screen.kind {
+            EndScreenKind::Tiktok => {
+                if let Ok(path) = crate::end_screen_assets::tiktok_path() {
+                    end_video = Some(path);
+                    end_filter = Some(format!(
+                        "[2:v]scale={out_w:.0}:{out_h:.0},trim=duration={end_duration_s:.3},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={end_duration_s:.3},setpts=PTS+{end_start_s:.3}/TB[fin];\
+                         [0:v][fin]overlay=0:0:enable='between(t,{end_start_s:.3},{:.3})'[vout]",
+                        end_start_s + end_duration_s
+                    ));
+                } else {
+                    warnings.push(
+                        "no se pudo preparar el cierre de TikTok; queda el fondo estático".into(),
+                    );
+                }
+            }
+            EndScreenKind::Youtube => {
+                if look.end_screen.show_subscribe_video {
+                    if let Ok(path) = crate::end_screen_assets::subscribe_path() {
+                        let card_w = if vertical { out_w * 0.80 } else { out_w * 0.44 };
+                        let card_h = card_w * 170.0 / 1030.0;
+                        let card_x = if vertical {
+                            (out_w - card_w) / 2.0
+                        } else {
+                            out_w * 0.07
+                        };
+                        let card_y = if vertical { out_h * 0.86 } else { out_h * 0.80 };
+                        end_video = Some(path);
+                        end_filter = Some(format!(
+                            "[2:v]crop=1030:170:440:790,scale={card_w:.0}:{card_h:.0},trim=end=2.600,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration={end_duration_s:.3},setpts=PTS+{end_start_s:.3}/TB[sub];\
+                             [0:v][sub]overlay={card_x:.0}:{card_y:.0}:enable='between(t,{end_start_s:.3},{:.3})'[vout]",
+                            end_start_s + end_duration_s
+                        ));
+                    } else {
+                        warnings.push(
+                            "no se pudo preparar la animación de suscripción; el cierre sale sin ella"
+                                .into(),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    if let Some(path) = &end_video {
+        // El input debe quedar junto a los demás inputs, antes de -af y de
+        // -filter_complex: FFmpeg interpreta lo contrario como opción de salida.
+        let audio_path = job.audio.display().to_string();
+        if let Some(pos) = args.iter().position(|arg| arg == &audio_path) {
+            args.insert(pos + 1, path.display().to_string());
+            args.insert(pos + 1, "-i".into());
+        }
+    }
+    if let Some(filter) = &end_filter {
+        args.push("-filter_complex".into());
+        args.push(filter.clone());
+        args.push("-map".into());
+        args.push("[vout]".into());
+        args.push("-map".into());
+        args.push("1:a".into());
+    }
+
     args.extend(
         ["-c:a", "aac", "-b:a", "192k", "-shortest", "--"]
             .iter()
@@ -530,5 +652,33 @@ mod tests {
         assert_eq!(look.title_font.family, look.lyric_font.family);
         assert_eq!(look.meta_font.family, look.lyric_font.family);
         assert_eq!(look.ui_font.family, look.lyric_font.family);
+    }
+
+    fn set_param(template: &mut kumbia_core::Template, key: &str, value: serde_json::Value) {
+        template.params.insert(
+            key.to_string(),
+            kumbia_core::ParamSpec {
+                kind: kumbia_core::template::ParamKind::Bool,
+                default: value,
+                label: key.to_string(),
+            },
+        );
+    }
+
+    #[test]
+    fn tiktok_solo_activa_el_cierre_vertical() {
+        let mut vertical = crate::embedded_template("LYRICS_V").unwrap();
+        set_param(&mut vertical, "tiktok_end_screen_enabled", true.into());
+        set_param(&mut vertical, "tiktok_end_screen_duration", 7.0.into());
+        let look = manifest_look(&vertical);
+        assert!(look.end_screen.enabled);
+        assert_eq!(look.end_screen.kind, EndScreenKind::Tiktok);
+        assert_eq!(look.end_screen.duration_ms, 7_000);
+
+        let mut horizontal = crate::embedded_template("LYRICS_H_DER").unwrap();
+        set_param(&mut horizontal, "tiktok_end_screen_enabled", true.into());
+        set_param(&mut horizontal, "end_screen_enabled", true.into());
+        let look = manifest_look(&horizontal);
+        assert_eq!(look.end_screen.kind, EndScreenKind::Youtube);
     }
 }

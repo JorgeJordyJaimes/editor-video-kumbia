@@ -40,6 +40,12 @@
         <div id="frame" class="frame">
           <img id="preview" alt="Previsualización del fotograma" />
           <p id="empty" class="empty">Abre una canción para empezar</p>
+          <div id="end-overlay" class="end-overlay hidden">
+            <div id="end-subscribe-wrap" class="end-subscribe-wrap">
+              <video id="end-subscribe-video" muted playsinline></video>
+            </div>
+            <video id="end-tiktok-video" muted playsinline></video>
+          </div>
           <div id="logo-handle" class="logo-handle hidden" title="Arrastra para mover el logo"></div>
         </div>
 
@@ -356,6 +362,10 @@
               Logo del canal
             </label>
             <label class="inline">
+              <input id="p-end-subscribe" type="checkbox" checked />
+              Animación de suscripción
+            </label>
+            <label class="inline">
               <input id="p-end-show-message" type="checkbox" checked />
               Mensaje
             </label>
@@ -370,6 +380,18 @@
               </label>
               <label>Zona de video <input id="p-end-video-label" /></label>
               <label>Zona de lista <input id="p-end-playlist-label" /></label>
+            </div>
+            <div id="end-tiktok-fields" class="hidden">
+              <span class="field-label">TikTok</span>
+              <label class="inline">
+                <input id="p-end-tiktok" type="checkbox" />
+                Incluir cierre de TikTok
+              </label>
+              <label>Duración TikTok (s) <input id="p-end-tiktok-duration" type="number" min="2" max="20" step="0.5" value="6" /></label>
+              <p class="note">
+                Solo vertical. Si está activo, este cierre se usa en el video
+                de TikTok y no reemplaza la configuración de YouTube.
+              </p>
             </div>
             <span class="field-label">Colores</span>
             <div class="row">
@@ -481,6 +503,7 @@
       <label class="inline">Desde (s) <input id="from" type="number" value="0" min="0" step="0.5" /></label>
       <button id="from-now" class="secondary hidden" title="Usar el segundo actual del reproductor">Usar este segundo</button>
       <label class="inline">Hasta (s) <input id="to" type="number" value="0" min="0" step="0.5" /></label>
+      <button id="to-now" class="secondary hidden" title="Usar el segundo actual como final del Short">Marcar final</button>
       <button id="export" class="primary" disabled>Exportar…</button>
       <button id="cancel" class="secondary hidden">Cancelar</button>
       <button id="open" class="secondary hidden">Abrir video</button>

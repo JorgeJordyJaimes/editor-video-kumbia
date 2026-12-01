@@ -1,6 +1,6 @@
 # 35 · Mapa de familias, tipografía y panel
 
-> **Documento de revisión, no contrato canónico.** Fecha: 2026-11-30. Estado del código: tras [D-T38](../historial/51-decisiones-tecnicas.md#d-t38).
+> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-01. Estado del código: tras [D-T39](../historial/51-decisiones-tecnicas.md#d-t39).
 > El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho **con el contexto real de uso de la app**.
 > La sección 0 explica qué es la app, para quién trabaja, qué salidas produce y qué garantías no se pueden romper; el resto describe el estado actual.
 > Este documento **no cambia** el comportamiento: describe lo que hay, lo que se hereda y lo que hoy se mezcla.
@@ -833,6 +833,14 @@ La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar
 
 Quedan para fases posteriores: el campo `family` explícito, el contrato de capacidades y las dos configuraciones por canción.
 
+### 5.10 Cierre y fragmento
+
+- **Desde / Hasta** viven en la barra de exportación y se guardan en `clip_from`/`clip_to`. En vertical, **Usar este segundo** marca el inicio y **Marcar final** el final.
+- **Cierre** es una sección plegable común. El bloque de YouTube mantiene duración, transición, audio, mensaje, llamada, logo, zonas y colores; suma la animación original de suscripción.
+- El bloque **TikTok** es independiente y solo aparece en vertical: interruptor, duración y aviso de que reemplaza al cierre de YouTube en ese video.
+- Horizontal: el cierre se superpone a los últimos segundos del clip. Vertical: el clip termina en *Hasta*, se añade 1 segundo y después empieza el cierre; su duración se suma al MP4.
+- El cierre de YouTube y el de TikTok comparten el logo oficial de `recursos canal`; el de TikTok usa la composición HyperFrames con `@Kumbia_Sound`.
+
 ---
 
 ## 6. Criterios y propuestas para la revisión
@@ -1075,5 +1083,5 @@ Con esto la ventana podría:
 - [31 · Catálogo de plantillas](31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
 - [21 · Motor de render](../arquitectura/21-motor-de-render.md) — composición, fuentes, fondos y barras.
 - [23 · Integridad](../arquitectura/23-integridad-y-errores.md) — autoguardado, sidecar y audio.
-- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t38) — D-T37 (tipografía cinematográfica) y D-T38 (perfiles por familia).
+- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t39) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia) y D-T39 (cierres).
 - [52 · Cronología](../historial/52-cronologia.md) — el relato de ambas rondas.

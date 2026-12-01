@@ -10,7 +10,7 @@
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Se leen de los tags y se pueden corregir a mano. Lo que falta se omite; no hay rótulos vacíos.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
 5. **Ajustar parámetros** — diseño (plantilla), nivel de ficha, tipografía, estilo de letra, resaltado, paleta, fondo, subrayado y 30/60 fps; encuadre y zoom de la portada cuando la plantilla lo permite.
-6. **Elegir el fragmento** — *Desde* y *Hasta* (por defecto, el tema completo). En vertical, **«Usar este segundo»** toma el instante actual del reproductor como inicio.
+6. **Elegir el fragmento** - *Desde* y *Hasta* (por defecto, el tema completo). En vertical, **«Usar este segundo»** toma el instante actual como inicio y **«Marcar final»** como final.
 7. **Exportar…** — diálogo de guardado; barra de progreso real y botón de cancelar.
 8. **Abrir video** — abre el MP4 con el reproductor del sistema.
 
@@ -53,7 +53,7 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 | **Pista** (plegada) | Tamaño del título, del artista, de la línea de tiempo y de los metadatos (álbum, sello, año) | solo Editorial Music; cada control es independiente. Los tamaños de metadatos se guardan por formato: vertical y horizontal conservan los suyos. |
 | **Color y fondo** (plegada) | Chicha: Estilo (`gradient`/`solid`/`neon`/`shadow`), Paleta (7) y Subrayado (`brush`/`thin`/`none`). Lyrics: Estilo (`solid`/`gradient`), Paleta (`cine`/`violeta`/`oceano`), Subrayado (`none`/`thin`) y Fondo degradado (`auto`/presets/`manual`). Editorial: nueve muestras y Fondo/Apoyo/Acento | un solo sistema de color por familia; el botón automático dice «Usar la paleta» o «Usar el acento» |
 | **Salida** (plegada) | fps (30/60) | — |
-| **Cierre** (plegada) | Interruptor, duración (2–20 s), transición (fundido/corte), fundido de audio, mensaje, llamada, logo/mensaje/llamada, zonas YouTube (horizontal) y colores | pantalla final disponible en todas las plantillas y formatos. En vertical muestra logo y mensaje; en horizontal deja dos zonas para las recomendaciones de YouTube. El fundido de audio del cierre sí forma parte del MP4; el volumen del reproductor no. |
+| **Cierre** (plegada) | Interruptor YouTube, duración (2-20 s), transición (fundido/corte), fundido de audio, mensaje, llamada, logo/mensaje/llamada, animación de suscripción, zonas YouTube (horizontal) y colores. Bloque TikTok independiente: interruptor, duración y aviso de que solo aplica en vertical | pantalla final disponible en todas las plantillas y formatos. En horizontal el cierre se superpone al final del clip; en vertical se añade 1 s después de *Hasta* y luego el cierre. El cierre de TikTok usa `@Kumbia_Sound` y sustituye al de YouTube solo en vertical cuando está activo. El fundido de audio del cierre sí forma parte del MP4; el volumen del reproductor no. |
 | **Avanzado** (plegada) | **Ajustar logo…** (solo con región `wordmark`), **Restablecer esta familia** | el reset de familia cubre tipografía y color; «Restablecer valores…» del topbar sigue siendo el reset global |
 | Nota | explica dónde se guarda el proyecto y que el audio no se toca | — |
 
@@ -67,8 +67,9 @@ La letra se dibuja **recta y uniforme**: sin rotación por carácter ni tamaños
 
 | Control | Comportamiento |
 |---|---|
-| Desde / Hasta (s) | valores iniciales `0` y la duración real |
+| Desde / Hasta (s) | valores guardados en el proyecto; por defecto `0` y la duración real |
 | **Usar este segundo** | visible en vertical; copia el instante actual del reproductor a *Desde* |
+| **Marcar final** | visible en vertical; copia el instante actual a *Hasta* y lo persiste |
 | **Exportar…** | diálogo de guardado → render con progreso |
 | **Cancelar** | solo visible mientras renderiza; borra el archivo a medias |
 | **Abrir video** | solo tras exportar; abre el MP4 con el reproductor del sistema |

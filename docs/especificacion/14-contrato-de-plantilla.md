@@ -83,7 +83,7 @@ La ventana expone un conjunto curado -ficha, formato, tipografía, grosor, tama�
 
 La familia Lyrics declara además `font_title`, `font_meta` y `font_ui` para los roles de título/artista, metadatos y tiempos; si faltan, heredan `font`. La ventana filtra las fuentes empaquetadas con las opciones del parámetro `font` del manifiesto: Lyrics ofrece Sora, Manrope, Space Grotesk y DM Sans; Editorial, Montserrat, Archivo Black, Sora y League Spartan. El selector de grosor se filtra por las caras reales de la fuente elegida. Una fuente o un peso guardado fuera de la lista se conserva como **(heredado)** para no romper proyectos viejos.
 
-La pantalla final no se declara en cada manifiesto: es una capa común que la ventana inyecta como parámetros globales (`end_screen_*`) y el motor compone para cualquier plantilla. Los manifiestos solo aportan la identidad del video principal.
+La pantalla final no se declara en cada manifiesto: es una capa común que la ventana inyecta como parámetros globales (`end_screen_*` y `tiktok_end_screen_*`) y el motor compone para cualquier plantilla. Los manifiestos solo aportan la identidad del video principal. En vertical el cierre se añade después de un segundo extra; en horizontal se superpone al final del clip. El cierre de TikTok solo se considera en vertical y no reemplaza la configuración de YouTube.
 
 ## Validación
 

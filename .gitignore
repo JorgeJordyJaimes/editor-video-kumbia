@@ -7,6 +7,7 @@ target/
 node_modules/
 dist/
 .vite/
+.hyperframes/
 
 # Tauri
 apps/desktop/src-tauri/target/
@@ -17,7 +18,9 @@ apps/desktop/src-tauri/gen/
 /cache/
 /out/
 /fixtures/
+/recursos canal/fuentes/
 *.mp4
+!/assets/end-screen/tiktok-end.mp4
 *.mkv
 *.mov
 *.mp3

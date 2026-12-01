@@ -1,0 +1,263 @@
+<!doctype html>
+<html
+  lang="es"
+  data-resolution="portrait"
+  data-composition-variables='[
+    {"id":"handle","type":"string","label":"Usuario de YouTube","default":"@Kumbia_Sound"},
+    {"id":"cta","type":"string","label":"Llamada a la acción","default":"Sígueme en YouTube"},
+    {"id":"sub","type":"string","label":"Texto secundario","default":"Más cumbia, más seguido."}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #070707;
+        --ink: #f7f2e8;
+        --muted: #b9b3a7;
+        --cyan: #29d7e8;
+        --red: #e11d2e;
+        --yellow: #f2c230;
+        --display: "Montserrat", "Inter", sans-serif;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: var(--display);
+      }
+      .clip {
+        position: absolute;
+        inset: 0;
+      }
+      .bg {
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(circle at 50% 30%, rgba(41, 215, 232, 0.14), transparent 34%),
+          radial-gradient(circle at 48% 76%, rgba(225, 29, 46, 0.13), transparent 38%),
+          linear-gradient(180deg, #0c0c0c 0%, #070707 58%, #050505 100%);
+        opacity: 0;
+      }
+      .grain {
+        position: absolute;
+        inset: 0;
+        opacity: 0.07;
+        background-image: radial-gradient(rgba(255, 255, 255, 0.65) 0.7px, transparent 0.7px);
+        background-size: 7px 7px;
+        mix-blend-mode: soft-light;
+      }
+      .logo-wrap {
+        position: absolute;
+        left: 50%;
+        top: 332px;
+        width: 430px;
+        height: 430px;
+        margin-left: -215px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        filter: drop-shadow(0 22px 42px rgba(0, 0, 0, 0.5));
+        opacity: 0;
+      }
+      .logo-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .handle-wrap {
+        position: absolute;
+        left: 90px;
+        right: 90px;
+        top: 842px;
+        text-align: center;
+        opacity: 0;
+      }
+      .eyebrow {
+        color: var(--cyan);
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: 0.28em;
+        text-transform: uppercase;
+        margin-bottom: 22px;
+      }
+      .handle {
+        color: var(--ink);
+        font-size: 80px;
+        line-height: 0.98;
+        font-weight: 900;
+        letter-spacing: -0.055em;
+        white-space: nowrap;
+      }
+      .divider {
+        position: absolute;
+        left: 50%;
+        top: 1088px;
+        width: 420px;
+        height: 6px;
+        margin-left: -210px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, var(--cyan), var(--yellow), var(--red));
+        transform-origin: 50% 50%;
+        opacity: 0;
+      }
+      .cta-wrap {
+        position: absolute;
+        left: 90px;
+        right: 90px;
+        top: 1160px;
+        text-align: center;
+        opacity: 0;
+      }
+      .yt-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 22px;
+        padding: 26px 40px 28px;
+        border-radius: 999px;
+        background: var(--red);
+        color: #fff;
+        font-size: 40px;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        box-shadow: 0 18px 42px rgba(225, 29, 46, 0.28);
+      }
+      .play {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 40px;
+        border-radius: 10px;
+        background: #fff;
+        color: var(--red);
+        font-size: 22px;
+        line-height: 1;
+        padding-left: 3px;
+      }
+      .sub {
+        margin-top: 30px;
+        color: var(--muted);
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      .bottom-line {
+        position: absolute;
+        left: 120px;
+        right: 120px;
+        bottom: 258px;
+        height: 4px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, transparent, rgba(41, 215, 232, 0.65), transparent);
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="6"
+      data-width="1080"
+      data-height="1920"
+    >
+      <div id="bg-clip" class="clip" data-start="0" data-duration="6" data-track-index="0">
+        <div class="bg"></div>
+        <div class="grain"></div>
+      </div>
+
+      <div id="logo-clip" class="clip" data-start="0" data-duration="6" data-track-index="1">
+        <div id="logo" class="logo-wrap">
+          <img src="assets/kumbia-logo.png" alt="Kumbia Sound" />
+        </div>
+      </div>
+
+      <div id="handle-clip" class="clip" data-start="0" data-duration="6" data-track-index="2">
+        <div id="handle-wrap" class="handle-wrap">
+          <p class="eyebrow">Canal oficial</p>
+          <h1 class="handle" data-var-text="handle" data-layout-allow-safe-zone>@Kumbia_Sound</h1>
+        </div>
+      </div>
+
+      <div id="divider-clip" class="clip" data-start="0" data-duration="6" data-track-index="3">
+        <div id="divider" class="divider"></div>
+      </div>
+
+      <div id="cta-clip" class="clip" data-start="0" data-duration="6" data-track-index="4">
+        <div id="cta-wrap" class="cta-wrap">
+          <div class="yt-pill" data-layout-allow-safe-zone>
+            <span id="play" class="play">▶</span>
+            <span data-var-text="cta">Sígueme en YouTube</span>
+          </div>
+          <p class="sub" data-var-text="sub" data-layout-allow-safe-zone>Más cumbia, más seguido.</p>
+        </div>
+      </div>
+
+      <div id="line-clip" class="clip" data-start="0" data-duration="6" data-track-index="5">
+        <div id="bottom-line" class="bottom-line"></div>
+      </div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      tl.fromTo("#bg-clip .bg", { opacity: 0 }, { opacity: 1, duration: 0.7, ease: "power2.out" }, 0);
+      tl.fromTo(
+        "#logo",
+        { opacity: 1, scale: 0.82, filter: "blur(12px)" },
+        { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.8, ease: "power4.out" },
+        0.15,
+      );
+      tl.fromTo(
+        "#handle-wrap",
+        { opacity: 0, y: 42, filter: "blur(10px)" },
+        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.55, ease: "power4.out" },
+        0.58,
+      );
+      tl.fromTo(
+        "#divider",
+        { opacity: 0, scaleX: 0 },
+        { opacity: 1, scaleX: 1, duration: 0.55, ease: "power3.out" },
+        0.92,
+      );
+      tl.fromTo(
+        "#cta-wrap",
+        { opacity: 0, y: 34, scale: 0.96 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power4.out" },
+        1.12,
+      );
+      tl.fromTo(
+        "#play",
+        { scale: 0.88 },
+        { scale: 1.08, duration: 0.22, ease: "power2.out", yoyo: true, repeat: 1 },
+        1.75,
+      );
+      tl.fromTo(
+        "#bottom-line",
+        { opacity: 0, scaleX: 0.2 },
+        { opacity: 1, scaleX: 1, duration: 0.7, ease: "power3.out" },
+        1.55,
+      );
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

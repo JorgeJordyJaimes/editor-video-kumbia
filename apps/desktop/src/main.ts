@@ -72,6 +72,9 @@ type Params = {
   editorial_meta_v_year: number;
   end_screen_enabled: boolean;
   end_screen_duration: number;
+  tiktok_end_screen_enabled: boolean;
+  tiktok_end_screen_duration: number;
+  end_screen_show_subscribe_video: boolean;
   end_screen_message: string;
   end_screen_cta: string;
   end_screen_show_logo: boolean;
@@ -97,6 +100,8 @@ type Params = {
   artwork_h_focus_y: number | null;
   artwork_h_zoom: number | null;
   family_profiles: FamilyTypeProfiles;
+  clip_from: number | null;
+  clip_to: number | null;
 };
 
 type TemplateOption = {
@@ -251,6 +256,7 @@ const el = {
   total: $<HTMLSpanElement>("total"),
   from: $<HTMLInputElement>("from"),
   fromNow: $<HTMLButtonElement>("from-now"),
+  toNow: $<HTMLButtonElement>("to-now"),
   to: $<HTMLInputElement>("to"),
   export: $<HTMLButtonElement>("export"),
   cancel: $<HTMLButtonElement>("cancel"),
@@ -303,6 +309,9 @@ const el = {
   resetFamily: $<HTMLButtonElement>("reset-family"),
   pEndEnabled: $<HTMLInputElement>("p-end-enabled"),
   pEndDuration: $<HTMLInputElement>("p-end-duration"),
+  pEndTiktok: $<HTMLInputElement>("p-end-tiktok"),
+  pEndTiktokDuration: $<HTMLInputElement>("p-end-tiktok-duration"),
+  pEndSubscribe: $<HTMLInputElement>("p-end-subscribe"),
   pEndTransition: $<HTMLSelectElement>("p-end-transition"),
   pEndFade: $<HTMLInputElement>("p-end-fade"),
   pEndMessage: $<HTMLTextAreaElement>("p-end-message"),
@@ -317,6 +326,11 @@ const el = {
   pEndText: $<HTMLInputElement>("p-end-text"),
   pEndAccent: $<HTMLInputElement>("p-end-accent"),
   endYoutubeFields: $<HTMLElement>("end-youtube-fields"),
+  endTiktokFields: $<HTMLElement>("end-tiktok-fields"),
+  endOverlay: $<HTMLDivElement>("end-overlay"),
+  endSubscribeWrap: $<HTMLDivElement>("end-subscribe-wrap"),
+  endSubscribeVideo: $<HTMLVideoElement>("end-subscribe-video"),
+  endTiktokVideo: $<HTMLVideoElement>("end-tiktok-video"),
   logoAdjust: $<HTMLButtonElement>("logo-adjust"),
   pArtworkX: $<HTMLInputElement>("p-artwork-x"),
   pArtworkY: $<HTMLInputElement>("p-artwork-y"),
@@ -361,6 +375,8 @@ installFontPreviews();
 let project: ProjectView | null = null;
 let templates: TemplateOption[] = [];
 let fontCatalog: FontCatalog = { bundled: [], system: [] };
+let subscribeUrl: string | null = null;
+let tiktokUrl: string | null = null;
 let editorialPalettes: EditorialPalette[] = [];
 type FamilyKey = "chicha" | "lyrics" | "editorial";
 let familyProfiles: FamilyTypeProfiles = {};
@@ -725,8 +741,122 @@ function showPreviewBytes(bytes: ArrayBuffer | string) {
   el.empty.classList.add("hidden");
 }
 
+/** Ajusta el contenedor de videos al área real de la imagen de preview. */
+function positionEndOverlay() {
+  const img = el.preview.getBoundingClientRect();
+  const frame = el.frame.getBoundingClientRect();
+  if (img.width === 0 || img.height === 0) {
+    el.endOverlay.classList.add("hidden");
+    return;
+  }
+  el.endOverlay.style.left = `${img.left - frame.left}px`;
+  el.endOverlay.style.top = `${img.top - frame.top}px`;
+  el.endOverlay.style.width = `${img.width}px`;
+  el.endOverlay.style.height = `${img.height}px`;
+}
+
+function syncOverlayVideo(
+  video: HTMLVideoElement,
+  show: boolean,
+  relative: number,
+  holdAt?: number,
+) {
+  video.classList.toggle("hidden", !show);
+  if (!show) {
+    video.pause();
+    return;
+  }
+  if (video.readyState < 1) return;
+  const end = holdAt ?? Math.max(0, (video.duration || 0) - 0.04);
+  if (relative >= end) {
+    video.pause();
+    if (Math.abs(video.currentTime - end) > 0.05) video.currentTime = end;
+    return;
+  }
+  if (playing) {
+    if (Math.abs(video.currentTime - relative) > 0.3) video.currentTime = relative;
+    if (video.paused) void video.play().catch(() => {});
+  } else {
+    video.pause();
+    if (Math.abs(video.currentTime - relative) > 0.05) video.currentTime = relative;
+  }
+}
+
+/** Muestra el video del cierre cuando el cabezal entra en su ventana. */
+function syncEndScreenPreview(tMs: number) {
+  const params = project?.params;
+  if (!params || subscribeUrl === null && tiktokUrl === null) {
+    el.endOverlay.classList.add("hidden");
+    return;
+  }
+  positionEndOverlay();
+  const vertical = el.pFormat.value === "vertical";
+  const tiktok = vertical && params.tiktok_end_screen_enabled;
+  const youtube = params.end_screen_enabled && !tiktok;
+  const duration = Math.max(
+    0,
+    (tiktok ? params.tiktok_end_screen_duration : params.end_screen_duration) * 1000,
+  );
+  const toMs = project
+    ? Math.max(
+        0,
+        Math.min(
+          project.duration_ms,
+          Math.round(Number(el.to.value) * 1000) || project.duration_ms,
+        ),
+      )
+    : 0;
+  const start = vertical ? toMs + 1000 : toMs - duration;
+  const active = duration > 0 && tMs >= start && tMs < start + duration;
+  const relative = (tMs - start) / 1000;
+
+  const showTiktok = active && tiktok && tiktokUrl !== null;
+  const showSubscribe =
+    active && youtube && params.end_screen_show_subscribe_video && subscribeUrl !== null;
+  el.endOverlay.classList.toggle("hidden", !showTiktok && !showSubscribe);
+  el.endTiktokVideo.classList.toggle("hidden", !showTiktok);
+  el.endSubscribeWrap.classList.toggle("hidden", !showSubscribe);
+
+  if (showTiktok) {
+    if (el.endTiktokVideo.dataset.src !== tiktokUrl) {
+      el.endTiktokVideo.src = tiktokUrl!;
+      el.endTiktokVideo.dataset.src = tiktokUrl!;
+    }
+    syncOverlayVideo(el.endTiktokVideo, true, relative);
+  } else {
+    syncOverlayVideo(el.endTiktokVideo, false, relative);
+  }
+
+  if (showSubscribe) {
+    const box = el.endOverlay.getBoundingClientRect();
+    const cardW = (vertical ? 0.80 : 0.44) * box.width;
+    const cardH = (cardW * 170) / 1030;
+    const x = vertical ? (box.width - cardW) / 2 : box.width * 0.07;
+    const y = vertical ? box.height * 0.86 : box.height * 0.80;
+    el.endSubscribeWrap.style.left = `${x}px`;
+    el.endSubscribeWrap.style.top = `${y}px`;
+    el.endSubscribeWrap.style.width = `${cardW}px`;
+    el.endSubscribeWrap.style.height = `${cardH}px`;
+    const scale = cardW / 1030;
+    if (el.endSubscribeVideo.dataset.src !== subscribeUrl) {
+      el.endSubscribeVideo.src = subscribeUrl!;
+      el.endSubscribeVideo.dataset.src = subscribeUrl!;
+    }
+    el.endSubscribeVideo.style.width = `${1920 * scale}px`;
+    el.endSubscribeVideo.style.height = `${1080 * scale}px`;
+    el.endSubscribeVideo.style.left = `${-440 * scale}px`;
+    el.endSubscribeVideo.style.top = `${-790 * scale}px`;
+    syncOverlayVideo(el.endSubscribeVideo, true, relative, 2.6);
+  } else {
+    syncOverlayVideo(el.endSubscribeVideo, false, relative);
+  }
+}
+
+el.preview.addEventListener("load", positionEndOverlay);
+
 /** Pide el fotograma del cabezal. Si `force` es true y hay uno en vuelo, encola el último. */
 async function requestFrame(t: number, force = false) {
+  syncEndScreenPreview(t);
   if (inFlight) {
     if (force) pendingFrame = t;
     return;
@@ -913,6 +1043,10 @@ function syncFormatUi() {
   const vertical = format === "vertical";
   el.fromNow.classList.toggle("hidden", !vertical);
   el.fromNow.disabled = !project;
+  el.toNow.classList.toggle("hidden", !vertical);
+  el.toNow.disabled = !project;
+  syncEndScreenUi();
+  syncEndScreenPreview(currentTimeMs());
   syncArtworkUi(false);
 }
 
@@ -1075,6 +1209,9 @@ function fillParams(params: Params, fps: number) {
   el.pBackdropDirection.value = params.backdrop_direction;
   el.pUnderline.value = params.underline;
   el.pFps.value = String(fps);
+  const durationS = (project?.duration_ms ?? 0) / 1000;
+  el.from.value = (params.clip_from ?? 0).toFixed(1);
+  el.to.value = (params.clip_to ?? durationS).toFixed(1);
   fillEditorial(params);
   fillEndScreen(params);
   syncBadgeUi();
@@ -1145,6 +1282,9 @@ function fillMetaScales(params: Params) {
 function fillEndScreen(params: Params) {
   el.pEndEnabled.checked = params.end_screen_enabled;
   el.pEndDuration.value = String(params.end_screen_duration);
+  el.pEndTiktok.checked = params.tiktok_end_screen_enabled;
+  el.pEndTiktokDuration.value = String(params.tiktok_end_screen_duration);
+  el.pEndSubscribe.checked = params.end_screen_show_subscribe_video;
   el.pEndTransition.value = params.end_screen_transition;
   el.pEndFade.checked = params.end_screen_audio_fade;
   el.pEndMessage.value = params.end_screen_message;
@@ -1166,8 +1306,10 @@ function syncEndScreenUi() {
   const enabled = el.pEndEnabled.checked;
   const vertical = el.pFormat.value === "vertical";
   el.endYoutubeFields.classList.toggle("hidden", vertical);
+  el.endTiktokFields.classList.toggle("hidden", !vertical);
   const controls: (HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)[] = [
     el.pEndDuration,
+    el.pEndSubscribe,
     el.pEndTransition,
     el.pEndFade,
     el.pEndMessage,
@@ -1183,6 +1325,7 @@ function syncEndScreenUi() {
     el.pEndAccent,
   ];
   for (const control of controls) control.disabled = !enabled;
+  el.pEndTiktokDuration.disabled = !vertical || !el.pEndTiktok.checked;
 }
 
 /** Guarda los tamaños del formato saliente y carga los del entrante. */
@@ -1408,9 +1551,6 @@ async function openAudioFile(path: string) {
     el.scrub.disabled = false;
     el.total.textContent = mmss(view.duration_ms);
 
-    el.from.value = "0";
-    el.to.value = (view.duration_ms / 1000).toFixed(1);
-
     el.play.disabled = false;
     el.stop.disabled = false;
     el.reset.disabled = false;
@@ -1633,8 +1773,14 @@ el.pEndEnabled.addEventListener("change", () => {
   applyVolume(volumeLevel);
   scheduleSave(80);
 });
+el.pEndTiktok.addEventListener("change", () => {
+  syncEndScreenUi();
+  scheduleSave(80);
+});
 for (const control of [
   el.pEndDuration,
+  el.pEndTiktokDuration,
+  el.pEndSubscribe,
   el.pEndTransition,
   el.pEndFade,
   el.pEndLogo,
@@ -1829,8 +1975,33 @@ el.fromNow.addEventListener("click", () => {
   if (!Number.isFinite(to) || to <= rounded) {
     el.to.value = (project.duration_ms / 1000).toFixed(1);
   }
+  scheduleSave(120);
   setStatus(`Inicio del clip: ${mmss(rounded * 1000)}.`, "info");
 });
+
+el.toNow.addEventListener("click", () => {
+  if (!project) return;
+  const seconds = Math.max(
+    0,
+    Math.min(audio.currentTime, project.duration_ms / 1000),
+  );
+  const rounded = Math.round(seconds * 10) / 10;
+  const from = Number(el.from.value);
+  if (Number.isFinite(from) && rounded <= from) {
+    setStatus("El final debe estar después del inicio.", "error");
+    return;
+  }
+  el.to.value = rounded.toFixed(1);
+  scheduleSave(120);
+  setStatus(`Final del clip: ${mmss(rounded * 1000)}.`, "info");
+});
+
+for (const input of [el.from, el.to]) {
+  input.addEventListener("input", () => {
+    scheduleSave(250);
+    if (project) void requestFrame(Number(el.scrub.value), true);
+  });
+}
 
 el.export.addEventListener("click", async () => {
   if (!project || exporting) return;
@@ -2166,6 +2337,24 @@ function populateFonts(selected?: string | null) {
   }
 })();
 
+/** Carga los videos del cierre para el preview. */
+(async () => {
+  try {
+    const [subscribe, tiktok] = await Promise.all([
+      invoke<ArrayBuffer>("end_screen_video", { kind: "subscribe" }),
+      invoke<ArrayBuffer>("end_screen_video", { kind: "tiktok" }),
+    ]);
+    subscribeUrl = URL.createObjectURL(new Blob([subscribe], { type: "video/webm" }));
+    tiktokUrl = URL.createObjectURL(new Blob([tiktok], { type: "video/mp4" }));
+    el.endSubscribeVideo.src = subscribeUrl;
+    el.endSubscribeVideo.dataset.src = subscribeUrl;
+    el.endTiktokVideo.src = tiktokUrl;
+    el.endTiktokVideo.dataset.src = tiktokUrl;
+  } catch {
+    // Sin assets el cierre sigue funcionando con su fondo estático.
+  }
+})();
+
 /** Comprueba al arrancar que FFmpeg esté disponible. */
 (async () => {
   try {
@@ -2200,10 +2389,9 @@ let volumeLevel = 1;
 /** Factor de fade de la pantalla final; no altera el volumen elegido. */
 function endScreenFadeAt(tMs: number): number {
   const params = project?.params;
-  if (!project || !params?.end_screen_enabled || !params.end_screen_audio_fade) {
-    return 1;
-  }
-  const duration = Math.max(1, params.end_screen_duration * 1000);
+  if (!project || !params?.end_screen_audio_fade) return 1;
+  const active = params.end_screen_enabled || (el.pFormat.value === "vertical" && params.tiktok_end_screen_enabled);
+  if (!active) return 1;
   const end = Math.max(
     1,
     Math.min(
@@ -2211,6 +2399,11 @@ function endScreenFadeAt(tMs: number): number {
       Math.round(Number(el.to.value) * 1000) || project.duration_ms,
     ),
   );
+  if (el.pFormat.value === "vertical") {
+    if (tMs < end) return 1;
+    return Math.max(0, 1 - (tMs - end) / 1000);
+  }
+  const duration = Math.max(1, params.end_screen_duration * 1000);
   const start = Math.max(0, end - duration);
   if (tMs < start) return 1;
   return Math.max(0, 1 - (tMs - start) / duration);
@@ -2354,6 +2547,9 @@ function currentParams(): Params {
     artwork_h_zoom: vertical ? (stored?.artwork_h_zoom ?? null) : fz,
     end_screen_enabled: el.pEndEnabled.checked,
     end_screen_duration: Number(el.pEndDuration.value) || 6,
+    tiktok_end_screen_enabled: el.pEndTiktok.checked,
+    tiktok_end_screen_duration: Number(el.pEndTiktokDuration.value) || 6,
+    end_screen_show_subscribe_video: el.pEndSubscribe.checked,
     end_screen_message: el.pEndMessage.value.trim(),
     end_screen_cta: el.pEndCta.value.trim(),
     end_screen_show_logo: el.pEndLogo.checked,
@@ -2368,6 +2564,8 @@ function currentParams(): Params {
     end_screen_video_label: el.pEndVideoLabel.value.trim(),
     end_screen_playlist_label: el.pEndPlaylistLabel.value.trim(),
     family_profiles: familyProfiles,
+    clip_from: Number(el.from.value),
+    clip_to: Number(el.to.value),
   };
 }
 

@@ -63,6 +63,9 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "editorial_meta_v_year": 1.0,
     "end_screen_enabled": false,
     "end_screen_duration": 6.0,
+    "tiktok_end_screen_enabled": false,
+    "tiktok_end_screen_duration": 6.0,
+    "end_screen_show_subscribe_video": true,
     "end_screen_message": "Mira el video completo con letra en el canal",
     "end_screen_cta": "Suscríbete para más",
     "end_screen_show_logo": true,
@@ -115,7 +118,9 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
         "gap": 1.0,
         "tracking": -2.0
       }
-    }
+    },
+    "clip_from": 30.0,
+    "clip_to": 70.0
   },
   "fps": 30,
   "manual_lyrics": "[00:01.00] Los obreros\n[00:05.20] vuelven al solar\n",
@@ -172,6 +177,9 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.editorial_meta_v_year` | número 0.6-1.6 | Tamaño del año en la fila vertical. |
 | `params.end_screen_enabled` | booleano | Incluye la pantalla final en el video. |
 | `params.end_screen_duration` | número 2-20 | Segundos que permanece visible. |
+| `params.tiktok_end_screen_enabled` | booleano | Activa el cierre exclusivo de TikTok; solo se usa en vertical. |
+| `params.tiktok_end_screen_duration` | número 2-20 | Segundos del cierre de TikTok. |
+| `params.end_screen_show_subscribe_video` | booleano | Incluye la animación original de suscripción en el cierre de YouTube. |
 | `params.end_screen_message` | texto | Invitación principal del cierre. |
 | `params.end_screen_cta` | texto | Llamada a la acción secundaria. |
 | `params.end_screen_show_logo` | booleano | Dibuja el logo del canal. |
@@ -194,6 +202,8 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.lyric_gap` | número 0.5–2 | Aire entre los bloques de letra. |
 | `params.lyric_tracking` | número -6–6 | Espaciado entre caracteres, en píxeles del tamaño de salida. |
 | `params.family_profiles` | objeto | Perfiles tipográficos por familia: `lyrics`, `editorial` y `chicha`. Cada perfil guarda `font`, `weight`, `size`, `color`, `align`, `line_height`, `lines`, `gap` y `tracking`. Si falta, se deriva de los parámetros actuales al abrir. |
+| `params.clip_from` | número o `null` | Segundo de inicio del fragmento; `null` usa 0. |
+| `params.clip_to` | número o `null` | Segundo final del fragmento; `null` usa la duración del audio. |
 | `params.artwork_path` | ruta o `null` | Imagen elegida a mano; `null` usa la del audio. |
 | `params.artwork_none` | booleano | `true` oculta la portada aunque el audio traiga una. Se guarda con `false` por defecto; los sidecars viejos siguen abriendo. |
 | `params.artwork_focus_x` | número 0-1 | Punto focal horizontal del **vertical**. |
@@ -224,6 +234,16 @@ Cada canción guarda un perfil por familia (`lyrics`, `editorial`, `chicha`) en 
 - **Restaurar tipografía de esta familia** borra solo el perfil activo y vuelve a los defaults del manifiesto; los otros perfiles no se tocan.
 - Un sidecar sin `family_profiles` sigue abriendo: `serde` aplica el objeto vacío. No hay migración de esquema.
 - Los perfiles viven en el sidecar, no en `plantillas.json`: cada canción puede tener su propia configuración por familia. La posición del logo sigue siendo el único ajuste global por plantilla.
+
+### Fragmento y cierre
+
+`params.clip_from` y `params.clip_to` guardan las marcas del fragmento. La ventana las carga al abrir y las actualiza con **Usar este segundo** y **Marcar final**.
+
+- **Horizontal:** el cierre se superpone a los últimos `end_screen_duration` segundos del clip. La duración total no cambia.
+- **Vertical:** el clip termina en `clip_to`; se añade **1 segundo** de video y audio, y después el cierre. La duración total es `(clip_to - clip_from) + 1 + duración del cierre`.
+- El cierre vertical de YouTube usa el logo oficial y la animación original de suscripción. El cierre de TikTok usa la composición vertical renderizada con HyperFrames (`@Kumbia_Sound` + invitación a YouTube).
+- `tiktok_end_screen_enabled` solo se aplica en vertical. En horizontal se ignora y se usa el cierre de YouTube. Las dos configuraciones son independientes.
+- Un sidecar sin los campos nuevos sigue abriendo con `serde(default)`. No hay migración de esquema.
 
 La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o borró, la app avisa y usa la portada del audio; no rompe la sesión.
 

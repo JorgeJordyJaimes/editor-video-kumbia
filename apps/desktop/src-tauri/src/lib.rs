@@ -237,6 +237,14 @@ struct Params {
     end_screen_enabled: bool,
     #[serde(default = "default_end_duration")]
     end_screen_duration: f32,
+    /// Cierre exclusivo de TikTok, solo vertical.
+    #[serde(default)]
+    tiktok_end_screen_enabled: bool,
+    #[serde(default = "default_end_duration")]
+    tiktok_end_screen_duration: f32,
+    /// Animación de suscripción dentro del cierre de YouTube.
+    #[serde(default = "default_true")]
+    end_screen_show_subscribe_video: bool,
     #[serde(default = "default_end_message")]
     end_screen_message: String,
     #[serde(default = "default_end_cta")]
@@ -297,6 +305,11 @@ struct Params {
     /// Preferencias tipográficas por familia, persistidas con el proyecto.
     #[serde(default)]
     family_profiles: FamilyTypeProfiles,
+    /// Marcas del fragmento; `None` deja que la ventana use 0 / duración.
+    #[serde(default)]
+    clip_from: Option<f32>,
+    #[serde(default)]
+    clip_to: Option<f32>,
 }
 
 fn default_format() -> String {
@@ -442,6 +455,9 @@ impl Default for Params {
             editorial_meta_v_year: default_one(),
             end_screen_enabled: false,
             end_screen_duration: default_end_duration(),
+            tiktok_end_screen_enabled: false,
+            tiktok_end_screen_duration: default_end_duration(),
+            end_screen_show_subscribe_video: true,
             end_screen_message: default_end_message(),
             end_screen_cta: default_end_cta(),
             end_screen_show_logo: true,
@@ -467,6 +483,8 @@ impl Default for Params {
             artwork_h_focus_y: None,
             artwork_h_zoom: None,
             family_profiles: FamilyTypeProfiles::default(),
+            clip_from: None,
+            clip_to: None,
             template: Some("T1".into()),
             font: default_font(),
         }
@@ -1356,11 +1374,32 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             label: "Duración del cierre".into(),
         },
     );
+    template.params.insert(
+        "tiktok_end_screen_duration".into(),
+        kumbia_core::ParamSpec {
+            kind: kumbia_core::template::ParamKind::Number {
+                min: 2.0,
+                max: 20.0,
+            },
+            default: serde_json::json!(params.tiktok_end_screen_duration.clamp(2.0, 20.0)),
+            label: "Duración del cierre de TikTok".into(),
+        },
+    );
     for (key, value, label) in [
         (
             "end_screen_enabled",
             params.end_screen_enabled,
             "Incluir pantalla final",
+        ),
+        (
+            "tiktok_end_screen_enabled",
+            params.tiktok_end_screen_enabled,
+            "Incluir cierre de TikTok",
+        ),
+        (
+            "end_screen_show_subscribe_video",
+            params.end_screen_show_subscribe_video,
+            "Mostrar animación de suscripción",
         ),
         (
             "end_screen_show_logo",
@@ -1919,7 +1958,13 @@ async fn preview_frame(
             }
         }
         if let Some(end_ms) = end_ms {
-            session.preview.set_end_screen_end(end_ms.max(0));
+            let vertical = session.template.format.height > session.template.format.width;
+            let start = if vertical {
+                end_ms.max(0) + 1_000
+            } else {
+                end_ms.max(0) - session.preview.end_screen_duration_ms()
+            };
+            session.preview.set_end_screen_start(start.max(0));
         }
 
         let raster = session.preview.compose(t_ms);
@@ -2394,7 +2439,14 @@ async fn export_clip(
     let fps = fps.clamp(1, 240);
     let from_ms = (from_s * 1000.0) as i64;
     let to_ms = from_ms + (seconds * 1000.0) as i64;
-    let frames_expected = ((to_ms - from_ms) as u128 * fps as u128 / 1000) as u64;
+    let look = kumbia_render::manifest_look(&template);
+    let appended_end = params.format == "vertical" && look.end_screen.enabled;
+    let render_to_ms = if appended_end {
+        to_ms + 1_000 + look.end_screen.duration_ms
+    } else {
+        to_ms
+    };
+    let frames_expected = ((render_to_ms - from_ms) as u128 * fps as u128 / 1000) as u64;
 
     let cancel = Arc::clone(&state.cancel);
     cancel.store(false, Ordering::Relaxed);
@@ -2461,6 +2513,17 @@ fn list_templates() -> Vec<kumbia_render::TemplateOption> {
     kumbia_render::template_catalog()
 }
 
+/// Devuelve los videos del cierre para que la ventana los muestre en preview.
+#[tauri::command]
+fn end_screen_video(kind: String) -> Result<tauri::ipc::Response, String> {
+    let bytes = match kind.as_str() {
+        "subscribe" => kumbia_render::end_screen_assets::SUBSCRIBE_WEBM,
+        "tiktok" => kumbia_render::end_screen_assets::TIKTOK_MP4,
+        other => return Err(format!("video de cierre desconocido: {other}")),
+    };
+    Ok(tauri::ipc::Response::new(bytes.to_vec()))
+}
+
 #[tauri::command]
 fn list_editorial_palettes() -> &'static [kumbia_render::EditorialPalette] {
     kumbia_render::editorial_palettes()
@@ -2516,6 +2579,7 @@ pub fn run() {
             export_clip,
             cancel_export,
             list_templates,
+            end_screen_video,
             list_editorial_palettes,
             list_fonts,
             set_wordmark,

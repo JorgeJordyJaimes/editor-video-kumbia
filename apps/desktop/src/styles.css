@@ -131,6 +131,35 @@ body {
   display: block;
 }
 
+.end-overlay {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.end-overlay.hidden {
+  display: none;
+}
+
+.end-overlay video {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  display: block;
+}
+
+.end-subscribe-wrap {
+  position: absolute;
+  overflow: hidden;
+}
+
+#end-tiktok-video {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
 .empty {
   position: absolute;
   inset: 0;
