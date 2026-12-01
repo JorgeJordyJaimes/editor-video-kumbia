@@ -64,6 +64,12 @@ type Params = {
   editorial_title_scale: number;
   editorial_artist_scale: number;
   editorial_timeline_scale: number;
+  editorial_meta_h_album: number;
+  editorial_meta_h_label: number;
+  editorial_meta_h_year: number;
+  editorial_meta_v_album: number;
+  editorial_meta_v_label: number;
+  editorial_meta_v_year: number;
   lyric_size: number;
   lyric_weight: string;
   lyric_color: string;
@@ -88,6 +94,7 @@ type TemplateOption = {
   editorial: boolean;
   has_artwork: boolean;
   has_wordmark: boolean;
+  has_cover: boolean;
   framing: boolean;
   fonts: string[];
   default_font: string | null;
@@ -300,6 +307,9 @@ const el = {
   pEditorialTitleScale: $<HTMLInputElement>("p-editorial-title-scale"),
   pEditorialArtistScale: $<HTMLInputElement>("p-editorial-artist-scale"),
   pEditorialTimelineScale: $<HTMLInputElement>("p-editorial-timeline-scale"),
+  pMetaAlbum: $<HTMLInputElement>("p-meta-album"),
+  pMetaLabel: $<HTMLInputElement>("p-meta-label"),
+  pMetaYear: $<HTMLInputElement>("p-meta-year"),
   trackSection: $<HTMLElement>("track-section"),
   badgeStatus: $<HTMLParagraphElement>("badge-status"),
   pickBadge: $<HTMLButtonElement>("pick-badge"),
@@ -528,6 +538,9 @@ const RANGE_IDS = [
   "p-editorial-title-scale",
   "p-editorial-artist-scale",
   "p-editorial-timeline-scale",
+  "p-meta-album",
+  "p-meta-label",
+  "p-meta-year",
   "p-lyric-size",
   "p-lyric-line-height",
   "p-lyric-gap",
@@ -792,7 +805,7 @@ function syncFormatUi() {
 
   // Imagen: portada solo si la plantilla la usa; insignia y disco en Editorial.
   el.artworkGroup.classList.toggle("hidden", !hasArtwork);
-  el.editorialMedia.classList.toggle("hidden", !editorial);
+  el.editorialMedia.classList.toggle("hidden", !editorial || !active?.has_cover);
   el.imageNote.classList.toggle("hidden", hasArtwork || editorial);
   el.imageSection.classList.toggle("hidden", !hasArtwork && !editorial);
   el.logoAdjust.classList.toggle("hidden", !hasWordmark);
@@ -1050,7 +1063,69 @@ function fillEditorial(params: Params) {
   el.pEditorialTitleScale.value = String(params.editorial_title_scale);
   el.pEditorialArtistScale.value = String(params.editorial_artist_scale);
   el.pEditorialTimelineScale.value = String(params.editorial_timeline_scale);
+  fillMetaScales(params);
   renderEditorialPalettes();
+}
+
+function readMetaScales(): [number, number, number] {
+  return [
+    Number(el.pMetaAlbum.value),
+    Number(el.pMetaLabel.value),
+    Number(el.pMetaYear.value),
+  ];
+}
+
+function writeMetaScales(scales: [number, number, number]) {
+  el.pMetaAlbum.value = String(scales[0]);
+  el.pMetaLabel.value = String(scales[1]);
+  el.pMetaYear.value = String(scales[2]);
+  syncRangeReadouts();
+}
+
+function fillMetaScales(params: Params) {
+  writeMetaScales(
+    params.format === "vertical"
+      ? [
+          params.editorial_meta_v_album,
+          params.editorial_meta_v_label,
+          params.editorial_meta_v_year,
+        ]
+      : [
+          params.editorial_meta_h_album,
+          params.editorial_meta_h_label,
+          params.editorial_meta_h_year,
+        ],
+  );
+}
+
+/** Guarda los tamaños del formato saliente y carga los del entrante. */
+function switchMetaScalesForFormat(nextFormat: string) {
+  if (!project) return;
+  const previousFormat = project.params.format;
+  const current = readMetaScales();
+  if (previousFormat === "vertical") {
+    project.params.editorial_meta_v_album = current[0];
+    project.params.editorial_meta_v_label = current[1];
+    project.params.editorial_meta_v_year = current[2];
+  } else {
+    project.params.editorial_meta_h_album = current[0];
+    project.params.editorial_meta_h_label = current[1];
+    project.params.editorial_meta_h_year = current[2];
+  }
+  project.params.format = nextFormat;
+  writeMetaScales(
+    nextFormat === "vertical"
+      ? [
+          project.params.editorial_meta_v_album,
+          project.params.editorial_meta_v_label,
+          project.params.editorial_meta_v_year,
+        ]
+      : [
+          project.params.editorial_meta_h_album,
+          project.params.editorial_meta_h_label,
+          project.params.editorial_meta_h_year,
+        ],
+  );
 }
 
 function renderEditorialPalettes() {
@@ -1338,6 +1413,9 @@ el.pLyricWeight.addEventListener("change", () => scheduleSave(80));
   el.pEditorialTitleScale,
   el.pEditorialArtistScale,
   el.pEditorialTimelineScale,
+  el.pMetaAlbum,
+  el.pMetaLabel,
+  el.pMetaYear,
   el.pLyricSize,
   el.pLyricLineHeight,
   el.pLyricGap,
@@ -1493,6 +1571,7 @@ el.resetBadge.addEventListener("click", async () => {
 
 // Al cambiar de formato, los deslizadores muestran el encuadre de ese formato.
 el.pFormat.addEventListener("change", () => {
+  switchMetaScalesForFormat(el.pFormat.value);
   syncFormatUi();
   syncArtworkUi(true);
 });
@@ -2070,6 +2149,7 @@ function currentParams(): Params {
   const fz = Number(el.pArtworkZoom.value);
   const stored = project?.params;
   const lyricColorAuto = el.pLyricColor.dataset.auto !== "0";
+  const meta = readMetaScales();
   // El perfil de la familia activa se actualiza con lo que hay en pantalla
   // antes de persistir el proyecto.
   captureActiveTypeProfile();
@@ -2105,6 +2185,24 @@ function currentParams(): Params {
     editorial_title_scale: Number(el.pEditorialTitleScale.value),
     editorial_artist_scale: Number(el.pEditorialArtistScale.value),
     editorial_timeline_scale: Number(el.pEditorialTimelineScale.value),
+    editorial_meta_h_album: vertical
+      ? (stored?.editorial_meta_h_album ?? 1)
+      : meta[0],
+    editorial_meta_h_label: vertical
+      ? (stored?.editorial_meta_h_label ?? 1)
+      : meta[1],
+    editorial_meta_h_year: vertical
+      ? (stored?.editorial_meta_h_year ?? 1)
+      : meta[2],
+    editorial_meta_v_album: vertical
+      ? meta[0]
+      : (stored?.editorial_meta_v_album ?? 1),
+    editorial_meta_v_label: vertical
+      ? meta[1]
+      : (stored?.editorial_meta_v_label ?? 1),
+    editorial_meta_v_year: vertical
+      ? meta[2]
+      : (stored?.editorial_meta_v_year ?? 1),
     underline: el.pUnderline.value,
     highlight: el.pHighlight.value,
     artwork_path: stored?.artwork_path ?? null,

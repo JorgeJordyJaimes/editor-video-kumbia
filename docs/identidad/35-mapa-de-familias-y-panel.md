@@ -283,7 +283,7 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 
 - Dos bloques planos: panel de foto (color de apoyo) y bloque principal (color de fondo), con línea de acento.
 - Retícula de puntos, aro de vinilo, cuadrado de acento; sin textura ni collage.
-- Foto a sangre en su región; texto editable encima del panel (propio o el artista); disco/insignia arriba; metadatos en fila; letra central; título y artista sobre la barra editorial al pie.
+- Foto a sangre en su región; texto editable encima del panel (propio o el artista); sin disco en la vertical; metadatos en fila; letra central; título y artista sobre la barra editorial al pie.
 - Montserrat con cinco caras; jerarquía por rol (artista Black, letra ExtraBold/Bold, título Bold, metadatos SemiBold/Medium, tiempos Medium).
 - Sin nota, sin sticker, sin logo de esquina.
 - Disco reemplazable; si no hay imagen, no se dibuja.
@@ -821,9 +821,9 @@ La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar
 - Orden: Canción · Identidad · Imagen · Letra · Pista · Color y fondo · Salida · Avanzado.
 - **Canción** reúne metadatos, nivel de ficha y, en Editorial, el texto sobre la foto y su visibilidad.
 - **Identidad** muestra formato, una línea con la familia y su descripción, y el diseño con `optgroup` por familia.
-- **Imagen** reúne portada, encuadre y zoom, y en Editorial el disco y la insignia. Se oculta si la plantilla no tiene región `artwork`; **Quitar imagen** deja la canción sin portada.
+- **Imagen** reúne portada, encuadre y zoom, y en Editorial el disco y la insignia cuando la plantilla tiene región `cover`. Se oculta si la plantilla no tiene región `artwork`; **Quitar imagen** deja la canción sin portada.
 - **Letra** reúne tipografía, color de letra y resaltado; en chicha los controles de composición quedan visibles con una nota. La etiqueta de fuente enumera los roles de cada familia. El selector muestra cada nombre en su tipografía, una muestra «Aa Kumbia 123» y solo los pesos reales de la fuente activa.
-- **Pista** (solo Editorial) ajusta por separado el título, el artista y la línea de tiempo. Los tres se guardan con la canción.
+- **Pista** (solo Editorial) ajusta por separado el título, el artista, la línea de tiempo y los tres metadatos (álbum, sello, año). Los tamaños de metadatos se guardan por formato.
 - **Color y fondo** muestra un solo sistema: estilo, paleta y subrayado en chicha y Lyrics; fondo degradado solo en Lyrics; tres colores y variaciones solo en Editorial.
 - **Avanzado** contiene «Ajustar logo» (solo con región `wordmark`), «Restablecer esta familia» y la nota de autoguardado.
 - Los valores fuera de la lista se conservan como **(heredado)** con un aviso discreto; «Restablecer esta familia» los corrige.

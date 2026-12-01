@@ -352,6 +352,14 @@
 - **Cómo se integra:** los tamaños viajan en `Params` y llegan a `EditorialStyle`; el volumen sigue siendo solo de `Audio` en la webview y el export usa la ruta original, sin filtros de volumen. Stop reutiliza el reloj y el compositor. Los cambios de letra no tocan el LRC ni los tags. La vertical reserva 0.06 de alto para la pista y baja el progreso a 0.835 para que título, artista y barra no se pisen.
 - **Por qué:** la legibilidad manda sobre el adorno. La opción de líneas visibles debe ser un contrato estricto, no una sugerencia; separar los tamaños permite ajustar cada plantilla sin arrastrar los demás. Mantener el volumen fuera del render evita exportar un video con audio bajo por un ajuste de edición.
 
+<a id="d-t45"></a>
+### D-T45 — Vertical sin espacio de disco y metadatos ajustables por formato
+
+- **Antes:** Editorial Vertical reservaba una región `cover` y una retícula de puntos entre la foto y los metadatos, aunque el disco no siempre se dibujara. Los tres metadatos tenían un tamaño único y no había controles por elemento.
+- **Ahora:** la vertical elimina `cover` y la retícula; la foto crece, la fila de metadatos sube y la letra gana altura. El título/artista y la línea de tiempo se mantienen separados al pie. Los metadatos (álbum, sello, año) tienen escala independiente en horizontal y en vertical. `TemplateOption.has_cover` permite ocultar los controles de disco donde no hay región.
+- **Cómo se integra:** `EDITORIAL_V` reajusta `artwork`, `ficha` y `lyric` y ya no declara `cover`; `build_editorial_board` dibuja la retícula solo en horizontal. `Params` guarda seis escalas (`editorial_meta_h_*` y `editorial_meta_v_*`); `apply_ui_params` elige las del formato activo y las inyecta como `editorial_meta_album/label/year`; `EditorialStyle.meta_scales` las aplica por elemento. La ventana cambia los tres valores al cambiar de formato y conserva los del otro.
+- **Por qué:** el espacio reservado no aportaba información y comprimía la composición. Separar los tamaños por formato respeta que 16:9 y 9:16 tienen áreas y lecturas distintas, sin obligar a reajustar todo al alternar.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **124 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los cinco pesos reales de Montserrat y las caras de Sora, Space Grotesk, Manrope y DM Sans.

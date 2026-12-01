@@ -63,7 +63,7 @@ Coordenadas normalizadas: `(0,0)` arriba a la izquierda, `(1,1)` abajo a la dere
 | `wordmark` | Logo del canal. |
 | `index`, `runway` | Reservadas para la rockola (fase 2). |
 
-Si una región no está declarada, esa capa no se dibuja. T2 y T3_CARTEL, por ejemplo, no tienen `artwork` por diseño.
+Si una región no está declarada, esa capa no se dibuja. T2 y T3_CARTEL, por ejemplo, no tienen `artwork` por diseño. Si falta `cover`, la ventana oculta los controles del disco y no se dibuja la insignia; es el caso de `EDITORIAL_V`.
 
 ### Parámetros
 

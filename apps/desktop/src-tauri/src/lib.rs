@@ -219,6 +219,19 @@ struct Params {
     /// Multiplicador de la línea de tiempo editorial.
     #[serde(default = "default_one")]
     editorial_timeline_scale: f32,
+    /// Tamaños de los tres metadatos, independientes por formato.
+    #[serde(default = "default_one")]
+    editorial_meta_h_album: f32,
+    #[serde(default = "default_one")]
+    editorial_meta_h_label: f32,
+    #[serde(default = "default_one")]
+    editorial_meta_h_year: f32,
+    #[serde(default = "default_one")]
+    editorial_meta_v_album: f32,
+    #[serde(default = "default_one")]
+    editorial_meta_v_label: f32,
+    #[serde(default = "default_one")]
+    editorial_meta_v_year: f32,
     /// Multiplicador del tamaño de letra (0.6–1.6).
     #[serde(default = "default_one")]
     lyric_size: f32,
@@ -354,6 +367,12 @@ impl Default for Params {
             editorial_title_scale: default_one(),
             editorial_artist_scale: default_one(),
             editorial_timeline_scale: default_one(),
+            editorial_meta_h_album: default_one(),
+            editorial_meta_h_label: default_one(),
+            editorial_meta_h_year: default_one(),
+            editorial_meta_v_album: default_one(),
+            editorial_meta_v_label: default_one(),
+            editorial_meta_v_year: default_one(),
             lyric_size: default_one(),
             lyric_weight: default_lyric_weight(),
             lyric_color: default_auto(),
@@ -1140,6 +1159,42 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             0.6,
             1.6,
             "Tamaño de la línea de tiempo",
+        ),
+        (
+            "editorial_meta_album",
+            if params.format == "vertical" {
+                params.editorial_meta_v_album
+            } else {
+                params.editorial_meta_h_album
+            }
+            .clamp(0.6, 1.6),
+            0.6,
+            1.6,
+            "Tamaño del álbum",
+        ),
+        (
+            "editorial_meta_label",
+            if params.format == "vertical" {
+                params.editorial_meta_v_label
+            } else {
+                params.editorial_meta_h_label
+            }
+            .clamp(0.6, 1.6),
+            0.6,
+            1.6,
+            "Tamaño del sello",
+        ),
+        (
+            "editorial_meta_year",
+            if params.format == "vertical" {
+                params.editorial_meta_v_year
+            } else {
+                params.editorial_meta_h_year
+            }
+            .clamp(0.6, 1.6),
+            0.6,
+            1.6,
+            "Tamaño del año",
         ),
     ] {
         template.params.insert(
@@ -2742,6 +2797,9 @@ mod tests {
             editorial_title_scale: 1.3,
             editorial_artist_scale: 0.8,
             editorial_timeline_scale: 1.2,
+            editorial_meta_h_album: 1.1,
+            editorial_meta_h_label: 0.9,
+            editorial_meta_h_year: 1.2,
             lyric_weight: "black".into(),
             lyric_tracking: -2.5,
             ..Params::default()
@@ -2760,8 +2818,33 @@ mod tests {
         assert_eq!(look.editorial.title_scale, 1.3);
         assert_eq!(look.editorial.artist_scale, 0.8);
         assert_eq!(look.editorial.timeline_scale, 1.2);
+        assert_eq!(look.editorial.meta_scales, [1.1, 0.9, 1.2]);
         assert_eq!(look.lyric_layout.weight, kumbia_render::LyricWeight::Black);
         assert_eq!(look.lyric_layout.tracking, -2.5);
+
+        // Las escalas de metadatos son independientes por formato.
+        let mut vertical = Params {
+            format: "vertical".into(),
+            editorial_meta_h_album: 0.8,
+            editorial_meta_v_album: 1.4,
+            editorial_meta_v_label: 0.7,
+            editorial_meta_v_year: 1.1,
+            ..Params::default()
+        };
+        let mut vertical_template = kumbia_render::embedded_template("EDITORIAL_V").unwrap();
+        apply_ui_params(&mut vertical_template, &vertical);
+        let vertical_look = kumbia_render::manifest_look(&vertical_template);
+        assert_eq!(vertical_look.editorial.meta_scales, [1.4, 0.7, 1.1]);
+        // La otra orientación conserva su valor almacenado.
+        vertical.format = "landscape".into();
+        let mut horizontal_template = kumbia_render::embedded_template("EDITORIAL_H").unwrap();
+        apply_ui_params(&mut horizontal_template, &vertical);
+        assert_eq!(
+            kumbia_render::manifest_look(&horizontal_template)
+                .editorial
+                .meta_scales,
+            [0.8, 1.0, 1.0]
+        );
     }
 
     #[test]

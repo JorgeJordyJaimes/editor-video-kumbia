@@ -518,6 +518,8 @@ pub struct EditorialStyle {
     pub title_scale: f32,
     pub artist_scale: f32,
     pub timeline_scale: f32,
+    /// Escalas de álbum, sello y año en la fila de metadatos.
+    pub meta_scales: [f32; 3],
 }
 
 impl Default for EditorialStyle {
@@ -534,6 +536,7 @@ impl Default for EditorialStyle {
             title_scale: 1.0,
             artist_scale: 1.0,
             timeline_scale: 1.0,
+            meta_scales: [1.0; 3],
         }
     }
 }
@@ -552,6 +555,7 @@ impl EditorialStyle {
             title_scale: 1.0,
             artist_scale: 1.0,
             timeline_scale: 1.0,
+            meta_scales: [1.0; 3],
         }
     }
 
@@ -2090,23 +2094,24 @@ impl Renderer {
             ));
         }
 
-        let dot_r = (w.min(h) * 0.0035).clamp(1.5, 4.0);
-        let dot_gap = dot_r * 4.6;
-        let (dx, dy) = if horizontal {
-            (panel.w + w * 0.022, h * 0.16)
-        } else {
-            (w * 0.63, panel.h + h * 0.035)
-        };
-        let ink_hex = rgb_hex(ink);
-        for row in 0..3 {
-            for col in 0..3 {
-                shapes.push_str(&format!(
-                    r#"<circle cx="{cx}" cy="{cy}" r="{r}" fill="{ink}" opacity="0.5"/>"#,
-                    cx = dx + col as f32 * dot_gap,
-                    cy = dy + row as f32 * dot_gap,
-                    r = dot_r,
-                    ink = ink_hex,
-                ));
+        // La retícula es parte de la composición horizontal. En la vertical
+        // ocupaba el espacio reservado al disco/logo, que se elimina.
+        if horizontal {
+            let dot_r = (w.min(h) * 0.0035).clamp(1.5, 4.0);
+            let dot_gap = dot_r * 4.6;
+            let dx = panel.w + w * 0.022;
+            let dy = h * 0.16;
+            let ink_hex = rgb_hex(ink);
+            for row in 0..3 {
+                for col in 0..3 {
+                    shapes.push_str(&format!(
+                        r#"<circle cx="{cx}" cy="{cy}" r="{r}" fill="{ink}" opacity="0.5"/>"#,
+                        cx = dx + col as f32 * dot_gap,
+                        cy = dy + row as f32 * dot_gap,
+                        r = dot_r,
+                        ink = ink_hex,
+                    ));
+                }
             }
         }
 
@@ -2322,17 +2327,19 @@ impl Renderer {
         }
         let color = self.editorial.ink_on_background();
         let accent = self.editorial.accent_rgba();
-        let size = (region.h * 0.52).clamp(8.0, 24.0);
+        let base_size = (region.h * 0.52).clamp(8.0, 24.0);
         let mut arts: Vec<Raster> = items
             .iter()
-            .filter_map(|(item, weight)| {
+            .filter_map(|(item, weight, index)| {
+                let size = (base_size * self.editorial.meta_scales[*index].clamp(0.6, 1.6))
+                    .clamp(6.0, 40.0);
                 self.editorial_text_art(item, size, *weight, &color, region.w * 0.9)
             })
             .collect();
         if arts.is_empty() {
             return None;
         }
-        let gap = (size * 1.1).max(8.0);
+        let gap = (base_size * 1.1).max(8.0);
         let original: f32 =
             arts.iter().map(|a| a.width() as f32).sum::<f32>() + gap * (arts.len() as f32 - 1.0);
         let scale = (region.w / original).min(1.0);
@@ -2355,7 +2362,7 @@ impl Renderer {
             (region.w - sum) / 2.0
         };
         let mut out = Raster::new(region.w.max(1.0) as u32, region.h.max(1.0) as u32);
-        let dot = (size * 0.14).max(2.0);
+        let dot = (base_size * 0.14).max(2.0);
         let mut x = start;
         for (index, art) in arts.iter().enumerate() {
             let y = (region.h - art.height() as f32) / 2.0;
@@ -3327,25 +3334,25 @@ fn rgb_hex([r, g, b]: [u8; 3]) -> String {
 ///
 /// El artista va sobre la foto y el título junto al progreso; la fila superior
 /// conserva el resto para no repetir datos en el mismo cuadro.
-fn editorial_metadata(meta: &Meta, level: FichaLevel) -> Vec<(String, u16)> {
+fn editorial_metadata(meta: &Meta, level: FichaLevel) -> Vec<(String, u16, usize)> {
     if level == FichaLevel::Hidden {
         return Vec::new();
     }
     let mut items = Vec::new();
     if level == FichaLevel::Full {
         if let Some(album) = clean(&meta.album) {
-            items.push((album.to_uppercase(), 600));
+            items.push((album.to_uppercase(), 600, 0));
         }
         if let Some(label) = clean(&meta.label) {
-            items.push((label.to_uppercase(), 500));
+            items.push((label.to_uppercase(), 500, 1));
         }
     }
     if let Some(year) = meta.year {
-        items.push((year.to_string(), 500));
+        items.push((year.to_string(), 500, 2));
     }
     if let Some(artist) = clean(&meta.artist) {
         let artist = artist.to_uppercase();
-        items.retain(|(item, _)| !item.eq_ignore_ascii_case(&artist));
+        items.retain(|(item, _, _)| !item.eq_ignore_ascii_case(&artist));
     }
     items
 }
@@ -3545,13 +3552,13 @@ mod tests {
         assert_eq!(
             items,
             vec![
-                ("SENTIMIENTOS".to_string(), 600),
-                ("INFOPESA".to_string(), 500),
-                ("1982".to_string(), 500)
+                ("SENTIMIENTOS".to_string(), 600, 0),
+                ("INFOPESA".to_string(), 500, 1),
+                ("1982".to_string(), 500, 2)
             ]
         );
-        assert!(!items.iter().any(|(item, _)| item == "GRUPO CELESTE"));
-        assert!(!items.iter().any(|(item, _)| item == "LOS OBREROS"));
+        assert!(!items.iter().any(|(item, _, _)| item == "GRUPO CELESTE"));
+        assert!(!items.iter().any(|(item, _, _)| item == "LOS OBREROS"));
     }
 
     #[test]
@@ -3893,6 +3900,7 @@ mod tests {
             title_scale: 1.0,
             artist_scale: 1.0,
             timeline_scale: 1.0,
+            meta_scales: [1.0; 3],
         })
         .with_media(&meta_completa(), Some(&png), None);
 

@@ -55,6 +55,12 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "editorial_title_scale": 1.0,
     "editorial_artist_scale": 1.0,
     "editorial_timeline_scale": 1.0,
+    "editorial_meta_h_album": 1.0,
+    "editorial_meta_h_label": 1.0,
+    "editorial_meta_h_year": 1.0,
+    "editorial_meta_v_album": 1.0,
+    "editorial_meta_v_label": 1.0,
+    "editorial_meta_v_year": 1.0,
     "lyric_size": 1.0,
     "lyric_weight": "normal",
     "lyric_color": "auto",
@@ -143,6 +149,12 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 | `params.editorial_title_scale` | número 0.6-1.6 | Multiplicador del título junto al reproductor editorial. |
 | `params.editorial_artist_scale` | número 0.6-1.6 | Multiplicador del artista junto al reproductor editorial. |
 | `params.editorial_timeline_scale` | número 0.6-1.6 | Multiplicador del glifo, tiempos y grosor de la línea de tiempo editorial. |
+| `params.editorial_meta_h_album` | número 0.6-1.6 | Tamaño del álbum en la fila de metadatos horizontal. |
+| `params.editorial_meta_h_label` | número 0.6-1.6 | Tamaño del sello en la fila horizontal. |
+| `params.editorial_meta_h_year` | número 0.6-1.6 | Tamaño del año en la fila horizontal. |
+| `params.editorial_meta_v_album` | número 0.6-1.6 | Tamaño del álbum en la fila vertical. |
+| `params.editorial_meta_v_label` | número 0.6-1.6 | Tamaño del sello en la fila vertical. |
+| `params.editorial_meta_v_year` | número 0.6-1.6 | Tamaño del año en la fila vertical. |
 | `params.lyric_size` | número 0.6–1.6 | Multiplicador del tamaño de letra. |
 | `params.lyric_weight` | `normal` / `regular` / `medium` / `semibold` / `bold` / `extrabold` / `black` | Grosor. El selector ofrece solo los pesos reales de la fuente elegida; `normal` se conserva como valor heredado. En Lyrics el default es `bold`. |
 | `params.lyric_color` | color o `auto` | Color manual de la letra; `auto` usa la paleta del estilo o el acento editorial. |

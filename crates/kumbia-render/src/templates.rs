@@ -124,6 +124,8 @@ pub struct TemplateOption {
     pub has_artwork: bool,
     /// La plantilla tiene región de firma/logo.
     pub has_wordmark: bool,
+    /// La plantilla tiene región de disco/insignia.
+    pub has_cover: bool,
     /// Permite encuadre manual de la portada también en horizontal.
     pub framing: bool,
     /// Fuentes empaquetadas permitidas por esta familia. Vacío = catálogo completo.
@@ -162,6 +164,7 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 editorial: t.backdrop == kumbia_core::BackdropMode::Editorial,
                 has_artwork: t.region("artwork").is_some(),
                 has_wordmark: t.region("wordmark").is_some(),
+                has_cover: t.region("cover").is_some(),
                 framing: t.framing,
                 fonts: match t.params.get("font").map(|spec| &spec.kind) {
                     Some(kumbia_core::template::ParamKind::Choice { options }) => options.clone(),
@@ -318,6 +321,12 @@ mod tests {
         assert!(!cartel.has_artwork);
         assert!(cartel.has_wordmark);
         assert!(!editorial.has_wordmark);
+        assert!(editorial.has_cover);
+        let editorial_v = catalog
+            .iter()
+            .find(|t| t.id == "EDITORIAL_V")
+            .expect("EDITORIAL_V debe existir");
+        assert!(!editorial_v.has_cover);
 
         // La vertical reserva bloques separados para letra, pista y progreso.
         let vertical: Template =
@@ -326,6 +335,10 @@ mod tests {
         let lyric = vertical.region("lyric").expect("falta lyric");
         let track = vertical.region("track").expect("falta track");
         let progress = vertical.region("progress").expect("falta progress");
+        let ficha = vertical.region("ficha").expect("falta ficha");
+        let artwork = vertical.region("artwork").expect("falta artwork");
+        assert!(artwork.y + artwork.h <= ficha.y, "la ficha invade la foto");
+        assert!(ficha.y + ficha.h <= lyric.y, "la letra invade la ficha");
         assert!(lyric.y + lyric.h <= track.y, "la pista invade la letra");
         assert!(
             track.y + track.h <= progress.y,

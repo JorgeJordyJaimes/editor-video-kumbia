@@ -283,6 +283,13 @@
 - El volumen muestra su porcentaje (solo previsualización; el export usa el audio original) y el reproductor incorpora **Stop**, que vuelve a 0:00.
 - Previews: `out/clean-lyrics.png`, `out/lines-3.9d.png`, `out/lines-4.1d.png`. La vertical separa letra, pista y progreso (`out/editorial-v-fix.png`). 133 pruebas de workspace y 21 de app.
 
+## 2026-11-30 - Vertical sin disco y metadatos ajustables
+
+- Editorial Vertical elimina la región `cover` y la retícula de puntos: la foto gana alto, los metadatos suben y la letra dispone de más espacio; título/artista y línea de tiempo quedan separados al pie ([D-T45](51-decisiones-tecnicas.md#d-t45)).
+- Álbum, sello y año tienen tamaño independiente en horizontal y en vertical. Cada formato guarda sus tres valores y no pisa los del otro.
+- Los controles de disco/insignia se ocultan en la vertical porque no hay región `cover`; `TemplateOption.has_cover` expone esa capacidad.
+- Preview: `out/editorial-v-sin-logo.png`. 133 pruebas de workspace y 21 de app.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.
