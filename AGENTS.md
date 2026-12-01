@@ -16,6 +16,7 @@ Este archivo lo leen los agentes que trabajan en el repositorio. Si algo acá co
 3. **Cada dato aparece una sola vez por cuadro.**
 4. **Renderizar siempre con `--release`.** En debug, `resvg` y `tiny-skia` son cien veces más lentos y parece que el motor está roto.
 5. **`fixtures/` no se versiona.** Son medios del usuario.
+6. **Siempre hacer push al terminar.** Cada corrección o ronda de cambios se cierra con commit **y** `git push origin main`; no dejar commits locales sin publicar.
 
 ## Comandos
 
@@ -45,3 +46,4 @@ cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --s
 
 - `cargo fmt --all --check`, `clippy -D warnings` y `cargo test --workspace` en verde.
 - Si tocaste el render, mirá un fotograma real, no solo el resultado de las pruebas.
+- La rama queda limpia y sincronizada con `origin/main` (`git push origin main`).
