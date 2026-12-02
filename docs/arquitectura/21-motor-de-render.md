@@ -48,7 +48,7 @@ La portada se dibuja **quieta**. El zoom lento (`still`/`breathe`) se retiró co
 
 ### Fondo y foto cinematográficos
 
-Las plantillas **Lyrics** usan `backdrop: gradient`:
+Las plantillas **Gradiente** usan `backdrop: gradient`:
 
 - El fondo se genera con un degradado lineal oscuro y un resplandor radial. En `auto`, extrae **dos acentos** de la portada agrupando los píxeles por tono y ponderando por saturación; el acento primario tiñe el degradado y el secundario el resplandor. También hay presets manuales (`violeta`, `azul`, `rojo`, `naranja`, `verde`, `neutro`) y el modo `manual` con dos colores libres.
 - `backdrop_intensity` regula la presencia del degradado (0.15–1; 0.6 es el valor neutro) y `backdrop_direction` la dirección de la luz (`diagonal`, `vertical`, `horizontal`, `diagonal_inv`). Los colores manuales solo aplican en modo `manual`: elegir un preset después no deja el fondo pegado a los colores anteriores.
@@ -60,7 +60,7 @@ Las plantillas **Lyrics** usan `backdrop: gradient`:
 
 ### Fondo editorial
 
-La familia **Editorial Music** usa `backdrop: editorial`. El fondo no sale de un SVG de pizarra: lo compone el renderizador con tres colores planos (`editorial_bg`, `editorial_support`, `editorial_accent`).
+La familia **Editorial** usa `backdrop: editorial`. El fondo no sale de un SVG de pizarra: lo compone el renderizador con tres colores planos (`editorial_bg`, `editorial_support`, `editorial_accent`).
 
 - **Panel de foto:** el color de apoyo ocupa el lateral izquierdo (16:9) o la banda superior (9:16). La foto se dibuja a sangre dentro de su región, sin máscara; el panel queda como margen de color.
 - **Bloque principal:** el color de fondo ocupa el resto. Una línea fina de acento separa los dos bloques.

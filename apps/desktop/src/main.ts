@@ -515,14 +515,14 @@ const FAMILY_INFO: Record<
       "El título y la ficha usan la piel de la plantilla; la fuente elegida viste el rótulo de la letra.",
   },
   lyrics: {
-    label: "Lyrics",
+    label: "Gradiente",
     desc: "foto a sangre y letra cinematográfica",
     fontNote:
       "La letra usa la fuente elegida; el título va en Space Grotesk, los metadatos en Manrope y los tiempos en DM Sans.",
   },
   editorial: {
-    label: "Editorial Music",
-    desc: "superficies planas, disco y metadatos en fila",
+    label: "Editorial",
+    desc: "superficies planas, imagen limpia y metadatos en fila",
     fontNote:
       "La fuente elegida viste la letra, el artista y los metadatos; el peso de cada rol es fijo.",
   },
@@ -987,8 +987,8 @@ function populateTemplates(format: string, selectedId?: string | null) {
   el.pTemplate.replaceChildren();
   const groups: { key: FamilyKey; label: string }[] = [
     { key: "chicha", label: "Chicha" },
-    { key: "lyrics", label: "Lyrics" },
-    { key: "editorial", label: "Editorial Music" },
+    { key: "lyrics", label: "Gradiente" },
+    { key: "editorial", label: "Editorial" },
   ];
   for (const group of groups) {
     const items = list.filter((t) => familyOf(t) === group.key);
@@ -1024,6 +1024,7 @@ function syncFormatUi() {
   const lyricFamily = gradient || editorial;
   const hasArtwork = !!active?.has_artwork;
   const hasWordmark = !!active?.has_wordmark;
+  const hasLogo = !!active?.has_logo;
 
   // Identidad: la familia se entiende sin leer el nombre del diseño.
   el.familyBadge.textContent = info.label;
@@ -1039,15 +1040,18 @@ function syncFormatUi() {
   el.fichaField.classList.toggle("hidden", !active?.has_ficha);
   el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
   el.editorialArtistField.classList.toggle("hidden", !editorial);
-  el.trackSection.classList.toggle("hidden", !editorial);
+  el.trackSection.classList.remove("hidden");
   syncEndScreenUi();
 
   // Imagen: portada solo si la plantilla la usa; insignia y disco en Editorial.
   el.artworkGroup.classList.toggle("hidden", !hasArtwork);
   el.editorialMedia.classList.toggle("hidden", !editorial || !active?.has_cover);
-  el.imageNote.classList.toggle("hidden", hasArtwork || editorial);
-  el.imageSection.classList.toggle("hidden", !hasArtwork && !editorial);
-  el.logoAdjust.classList.toggle("hidden", !hasWordmark);
+  el.imageNote.classList.toggle("hidden", hasArtwork || editorial || hasLogo);
+  el.imageSection.classList.toggle("hidden", !hasArtwork && !editorial && !hasLogo);
+  el.logoAdjust.classList.toggle(
+    "hidden",
+    !hasWordmark || !!project?.params.editorial_logo_path,
+  );
 
   // Letra: etiquetas por familia y nota para la composición de chicha.
   el.fontLabel.textContent = gradient
@@ -1093,7 +1097,7 @@ function syncFormatUi() {
   }
   el.lyricColorAuto.textContent = editorial ? "Usar el acento" : "Usar la paleta";
 
-  // La tipografía a medida es de las familias Lyrics y Editorial: en las demás
+  // La tipografía a medida es de las familias Gradiente y Editorial: en las demás
   // plantillas el motor conserva su composición.
   el.pLyricSize.disabled = !lyricFamily;
   el.pLyricWeight.disabled = !lyricFamily;
@@ -1438,10 +1442,10 @@ function renderEditorialPalettes() {
 function syncEditorialUi(updateColors = false) {
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const editorial = !!template?.editorial;
-  const hasLogo = editorial && !!template?.has_logo;
+  const hasLogo = !!template?.has_logo;
   el.editorialControls.classList.toggle("hidden", !editorial);
   el.editorialLogo.classList.toggle("hidden", !hasLogo);
-  el.editorialLyricLayout.classList.toggle("hidden", !editorial);
+  el.editorialLyricLayout.classList.remove("hidden");
   el.editorialMedia.classList.toggle("hidden", !editorial || !template?.has_cover);
   const controls = [
     el.pEditorialBg,
@@ -1453,13 +1457,15 @@ function syncEditorialUi(updateColors = false) {
     el.pEditorialScale,
     el.pEditorialLogo,
     el.pEditorialLogoScale,
-    el.pEditorialLyricOffset,
+    el.pEditorialCoverX,
+    el.pEditorialCoverY,
     el.pickBadge,
     el.resetBadge,
     el.pickLogo,
     el.resetLogo,
   ];
   for (const control of controls) control.disabled = !editorial;
+  el.pEditorialLyricOffset.disabled = false;
   const hasCover = editorial && !!template?.has_cover;
   el.pEditorialCover.disabled = !hasCover;
   el.pEditorialScale.disabled = !hasCover;
@@ -1468,15 +1474,18 @@ function syncEditorialUi(updateColors = false) {
   el.pickBadge.disabled = !hasCover;
   el.resetBadge.disabled = !hasCover || !project?.params.badge_path;
   el.pEditorialPhoto.disabled = !editorial || !el.pEditorialArtist.checked;
+  const customLogo = !!project?.params.editorial_logo_path;
+  const canAdjustLogo = hasLogo && (!template?.has_wordmark || customLogo);
   el.pEditorialLogo.disabled = !hasLogo;
-  el.pEditorialLogoScale.disabled = !hasLogo || !el.pEditorialLogo.checked;
-  el.pEditorialLogoX.disabled = !hasLogo || !el.pEditorialLogo.checked;
-  el.pEditorialLogoY.disabled = !hasLogo || !el.pEditorialLogo.checked;
+  el.pEditorialLogoScale.disabled = !canAdjustLogo || !el.pEditorialLogo.checked;
+  el.pEditorialLogoX.disabled = !canAdjustLogo || !el.pEditorialLogo.checked;
+  el.pEditorialLogoY.disabled = !canAdjustLogo || !el.pEditorialLogo.checked;
   el.pickLogo.disabled = !hasLogo;
-  el.resetLogo.disabled = !hasLogo || !project?.params.editorial_logo_path;
+  el.resetLogo.disabled = !hasLogo || !customLogo;
   if (editorial && updateColors && project) {
     fillEditorial(project.params);
   }
+  syncLogoUi();
 }
 
 function syncBadgeUi() {
@@ -1493,11 +1502,18 @@ function syncBadgeUi() {
 function syncLogoUi() {
   if (!project) return;
   const template = templates.find((t) => t.id === el.pTemplate.value);
-  const hasLogo = !!template?.editorial && !!template.has_logo;
+  const hasLogo = !!template?.has_logo;
   const custom = !!project.params.editorial_logo_path;
-  el.logoStatus.textContent = custom
-    ? "Logo personalizado."
-    : "Logo del canal.";
+  if (custom) {
+    el.logoStatus.textContent = "Logo personalizado.";
+  } else if (template?.has_wordmark) {
+    el.logoStatus.textContent = "Logo de la plantilla.";
+  } else {
+    el.logoStatus.textContent = "Logo del canal.";
+  }
+  el.resetLogo.textContent = template?.has_wordmark
+    ? "Usar el de la plantilla"
+    : "Usar el del canal";
   el.resetLogo.disabled = !hasLogo || !custom;
 }
 
@@ -2010,7 +2026,7 @@ el.pTemplate.addEventListener("change", () => {
   const previousFamily = activeFamily;
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const family = familyOf(template);
-  // Las plantillas Lyrics y Editorial traen su propio look por defecto; las
+  // Las plantillas Gradiente y Editorial traen su propio look por defecto; las
   // demás conservan lo que el usuario ya tenía. La tipografía no se toca aquí:
   // se restaura desde el perfil de la familia.
   if (template?.gradient || template?.editorial) {
@@ -2470,7 +2486,7 @@ function populateFonts(selected?: string | null) {
   el.pFont.appendChild(recGroup);
 
   // Las fuentes del sistema siguen disponibles en chicha; en las familias
-  // cerradas (Lyrics/Editorial) romperían la identidad determinista.
+  // cerradas (Gradiente/Editorial) romperían la identidad determinista.
   if (!allowed && fontCatalog.system.length > 0) {
     const sysGroup = document.createElement("optgroup");
     sysGroup.label = "Fuentes de Windows";

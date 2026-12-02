@@ -20,7 +20,7 @@
 ## Interfaz y operación
 
 9. **La meta de «≤5 acciones» (NFR-12) no está verificada.** El flujo documentado tiene ocho pasos; algunos son opcionales, pero nadie cronometró el caso feliz.
-10. **En la mayoría de horizontales no hay control de encuadre de portada.** El recorte es *cover* centrado; las plantillas Lyrics horizontales sí permiten punto focal y zoom.
+10. **En la mayoría de horizontales no hay control de encuadre de portada.** El recorte es *cover* centrado; las plantillas Gradiente horizontales sí permiten punto focal y zoom.
 11. **No hay deshacer** para el ajuste manual del logo.
 12. **Sin gestión de plantillas en la UI.** Las 14 viajan compiladas; retocar un SVG exige recompilar.
 13. **La previsualización compone cada fotograma al vuelo.** En un equipo lento baja la tasa de refresco; no hay control de calidad más allá del ancho adaptativo.

@@ -153,20 +153,20 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.ficha` | `full` / `minimal` / `hidden` | Nivel de ficha. |
 | `params.format` | `landscape` / `vertical` | 16:9 o 9:16. |
 | `params.template` | id o `null` | Si falta, se resuelve por formato: `T3` si vertical, `T1` si horizontal. |
-| `params.font` | id | `lilita_one`, `sora`, `space_grotesk`, `manrope`, `dmsans`, `montserrat`, …, o `system:<Familia>`. En Lyrics la lista se filtra a las cuatro familias cinematográficas; en Editorial, a Montserrat. |
+| `params.font` | id | `lilita_one`, `sora`, `space_grotesk`, `manrope`, `dmsans`, `montserrat`, …, o `system:<Familia>`. En Gradiente la lista se filtra a las cuatro familias cinematográficas; en Editorial, a Montserrat. |
 | `params.lyric_style` | `gradient` / `solid` / `neon` / `shadow` | |
 | `params.palette` | `chicha` / `fuego` / `lima` / `oceano` / `violeta` / `dorado` / `cine` | |
 | `params.underline` | `brush` / `thin` / `none` | |
 | `params.highlight` | `wipe` / `full` | Barrido progresivo o resaltado completo. |
-| `params.backdrop_palette` | `auto` / `violeta` / `azul` / `rojo` / `naranja` / `verde` / `neutro` / `manual` | Fondo de las plantillas Lyrics. `manual` usa los colores escritos a mano. |
+| `params.backdrop_palette` | `auto` / `violeta` / `azul` / `rojo` / `naranja` / `verde` / `neutro` / `manual` | Fondo de las plantillas Gradiente. `manual` usa los colores escritos a mano. |
 | `params.backdrop_color` | color o `auto` | Color primario del degradado; solo aplica en `manual`. |
 | `params.backdrop_glow` | color o `auto` | Color del resplandor; solo aplica en `manual`. |
 | `params.backdrop_intensity` | número 0.15–1 | Presencia del degradado; 0.6 es el valor de siempre. |
 | `params.backdrop_direction` | `diagonal` / `vertical` / `horizontal` / `diagonal_inv` | Dirección del degradado. |
 | `params.badge_path` | ruta o `null` | Imagen editorial limpia; `null` usa la portada del audio. |
-| `params.editorial_logo_path` | ruta o `null` | Logo superior propio de la vertical; `null` usa el logo oficial del canal. |
-| `params.editorial_show_logo` | booleano | Dibuja el logo superior en las plantillas que declaran región `logo`. |
-| `params.editorial_logo_scale` | número 0.5-1.2 | Tamaño del logo superior. |
+| `params.editorial_logo_path` | ruta o `null` | Logo propio del canal; `null` usa el wordmark de la plantilla o el logo oficial. |
+| `params.editorial_show_logo` | booleano | Dibuja el logo en las plantillas con región `logo` o `wordmark`. |
+| `params.editorial_logo_scale` | número 0.5-1.2 | Tamaño del logo. |
 | `params.editorial_logo_x` | número 0-1 | Centro horizontal del logo, en fracción del ancho. |
 | `params.editorial_logo_y` | número 0-1 | Centro vertical del logo, en fracción del alto. |
 | `params.editorial_lyric_offset` | número -0.2-0.2 | Desplazamiento vertical de la letra, en fracción del alto. |
@@ -180,9 +180,9 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.editorial_cover_scale` | número 0.6-1.4 | Tamaño de la imagen editorial; no cambia su proporción. |
 | `params.editorial_cover_x` | número 0-1 | Centro horizontal de la imagen editorial, en fracción del ancho. |
 | `params.editorial_cover_y` | número 0-1 | Centro vertical de la imagen editorial, en fracción del alto. |
-| `params.editorial_title_scale` | número 0.6-1.6 | Multiplicador del título junto al reproductor editorial. |
-| `params.editorial_artist_scale` | número 0.6-1.6 | Multiplicador del artista junto al reproductor editorial. |
-| `params.editorial_timeline_scale` | número 0.6-1.6 | Multiplicador del glifo, tiempos y grosor de la línea de tiempo editorial. |
+| `params.editorial_title_scale` | número 0.6-1.6 | Multiplicador del título; en Editorial su capa propia, en las demás la fila de título de la ficha. |
+| `params.editorial_artist_scale` | número 0.6-1.6 | Multiplicador del artista; en Editorial su capa propia, en las demás la fila de artista de la ficha. |
+| `params.editorial_timeline_scale` | número 0.6-1.6 | Multiplicador de los tiempos y la línea de tiempo en todas las familias. |
 | `params.editorial_meta_h_album` | número 0.6-1.6 | Tamaño del álbum en la fila de metadatos horizontal. |
 | `params.editorial_meta_h_label` | número 0.6-1.6 | Tamaño del sello en la fila horizontal. |
 | `params.editorial_meta_h_year` | número 0.6-1.6 | Tamaño del año en la fila horizontal. |
@@ -208,8 +208,8 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.end_screen_video_label` | texto | Rótulo de la zona de video. |
 | `params.end_screen_playlist_label` | texto | Rótulo de la zona de lista. |
 | `params.lyric_size` | número 0.6–1.6 | Multiplicador del tamaño de letra. |
-| `params.lyric_weight` | `normal` / `regular` / `medium` / `semibold` / `bold` / `extrabold` / `black` | Grosor. El selector ofrece solo los pesos reales de la fuente elegida; `normal` se conserva como valor heredado. En Lyrics el default es `bold`. |
-| `params.lyric_color` | color o `auto` | Color manual de la letra; `auto` usa la paleta del estilo o el acento editorial. |
+| `params.lyric_weight` | `normal` / `regular` / `medium` / `semibold` / `bold` / `extrabold` / `black` | Grosor. El selector ofrece solo los pesos reales de la fuente elegida; `normal` se conserva como valor heredado. En Gradiente el default es `bold`. |
+| `params.lyric_color` | color o `auto` | Color manual de la línea activa; `auto` usa la paleta del estilo o el acento editorial. Las líneas anterior y siguiente se dibujan en gris. |
 | `params.lyric_align` | `left` / `center` / `right` | Alineación dentro de la región de letra. |
 | `params.lyric_line_height` | número 0.8–1.4 | Interlineado de una línea partida en dos renglones; sin control, usa el default del manifiesto. |
 | `params.lyric_lines` | entero 1–3 | Bloques visibles: activa; activa y siguiente; o anterior, activa y siguiente. |

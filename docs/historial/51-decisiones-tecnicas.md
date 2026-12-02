@@ -231,11 +231,11 @@
 ### D-T30 · Portada propia y encuadre vertical
 
 - **Antes:** la portada salía solo de los tags; sin imagen embebida no había nada. El encuadre era *cover* centrado y no se podía elegir qué parte se veía.
-- **Ahora:** `params.artwork_path` permite elegir una imagen; si falta o no se puede leer, se avisa y se usa la del audio. `resolve_artwork` es el único punto de lectura y el export usa la misma imagen que el preview. El encuadre por punto focal y zoom está disponible en vertical y en las plantillas con `framing: true` (las Lyrics horizontales); en el resto de horizontales se usa *cover* centrado.
+- **Ahora:** `params.artwork_path` permite elegir una imagen; si falta o no se puede leer, se avisa y se usa la del audio. `resolve_artwork` es el único punto de lectura y el export usa la misma imagen que el preview. El encuadre por punto focal y zoom está disponible en vertical y en las plantillas con `framing: true` (las Gradiente horizontales); en el resto de horizontales se usa *cover* centrado.
 - **Por qué:** los vinilos digitalizados no siempre traen portada, y una imagen cuadrada en una banda vertical se recorta. El control se expone donde el recorte es un problema real.
 
 <a id="d-t31"></a>
-### D-T31 · Familia Lyrics cinematográfica
+### D-T31 · Familia Gradiente cinematográfica
 
 - **Antes:** nueve plantillas, todas con la identidad chicha de pizarra y collage.
 - **Ahora:** tres composiciones nuevas —`LYRICS_H_DER`, `LYRICS_H_IZQ` y `LYRICS_V`— con fondo degradado, foto integrada, letra protagonista y metadatos debajo. Las dos horizontales comparten exactamente la misma piel y solo espejan la foto. El catálogo queda en 12.
@@ -253,7 +253,7 @@
 <a id="d-t33"></a>
 ### D-T33 · Fondo adaptativo, tipografía y encuadre por formato
 
-- **Antes:** el fondo de las Lyrics extraía **un** color promedio de la foto y solo ofrecía presets; la letra tenía tamaño, alineación y bloques fijos; el punto focal era uno solo para los dos formatos.
+- **Antes:** el fondo de las Gradiente extraía **un** color promedio de la foto y solo ofrecía presets; la letra tenía tamaño, alineación y bloques fijos; el punto focal era uno solo para los dos formatos.
 - **Ahora:** el fondo agrupa los píxeles por tono y usa dos acentos (degradado + resplandor), con `backdrop_intensity` y `backdrop_direction`; en modo `manual` se eligen los dos colores. La letra admite `lyric_size`, `lyric_weight`, `lyric_color`, `lyric_align`, `lyric_line_height`, `lyric_lines` y `lyric_gap`. El encuadre horizontal vive en `artwork_h_*` y el vertical en `artwork_focus_*`/`artwork_zoom`.
 - **Cómo se integra:** todos son parámetros del manifiesto, como los anteriores. `apply_ui_params` los inserta, `manifest_look` los acota y el `Renderer` los consume; preview, export y CLI pasan por el mismo camino. No hay un motor paralelo.
 - **Grosor:** las fuentes empaquetadas traen una sola cara (`font-weight` no cambia nada). Se simula con un filtro `feMorphology` sobre la línea, que engrosa relleno y contorno a la vez. `normal` conserva el peso real de la fuente para no alterar las plantillas viejas.
@@ -270,7 +270,7 @@
 - **Corrección:** el fin automático ausente se muestra «Fin —»; antes el backend omitía `effective_end_ms` y la lista imprimía `Fin NaN:NaN.NaN`.
 
 <a id="d-t35"></a>
-### D-T35 · Segunda familia Editorial Music
+### D-T35 · Segunda familia Editorial
 
 - **Antes:** una sola identidad de letra con foto grande y degradado; una sola imagen por proyecto y el fondo venía de la piel SVG.
 - **Ahora:** dos composiciones nuevas —`EDITORIAL_H` y `EDITORIAL_V`— con `BackdropMode::Editorial`, `FichaStyle::Editorial` y `ProgressStyle::Editorial`: panel de foto, bloque de color plano, fila de metadatos, disco con vinilo, artista opcional y letra central. El catálogo queda en 14.
@@ -288,13 +288,13 @@
 - **Por qué:** la referencia necesita una sans geométrica contundente con contraste interno. Simular todos los pesos con una sola fuente aplanaba la jerarquía; empaquetar las caras mantiene el render determinista entre máquinas.
 
 <a id="d-t37"></a>
-### D-T37 · Sistema tipográfico de Cinematic Lyrics
+### D-T37 · Sistema tipográfico de Gradiente cinematográfica
 
-- **Antes:** la familia Lyrics usaba Righteous para la letra y la misma familia para toda la ficha; la lista de fuentes era única para las tres familias y no había jerarquía por rol.
-- **Ahora:** la letra usa **Sora** (SemiBold 600/Bold 700), el artista y el título **Space Grotesk Bold**, los metadatos **Manrope Medium/SemiBold** y los tiempos **DM Sans Medium**. Las cuatro familias viajan con caras reales (Sora 500–800; Space Grotesk 500/700; Manrope 500/600; DM Sans 400/500). El selector de Lyrics se filtra a esas cuatro familias; Editorial se queda en Montserrat. Una fuente vieja fuera de la lista se conserva como **(heredada)**.
+- **Antes:** la familia Gradiente usaba Righteous para la letra y la misma familia para toda la ficha; la lista de fuentes era única para las tres familias y no había jerarquía por rol.
+- **Ahora:** la letra usa **Sora** (SemiBold 600/Bold 700), el artista y el título **Space Grotesk Bold**, los metadatos **Manrope Medium/SemiBold** y los tiempos **DM Sans Medium**. Las cuatro familias viajan con caras reales (Sora 500–800; Space Grotesk 500/700; Manrope 500/600; DM Sans 400/500). El selector de Gradiente se filtra a esas cuatro familias; Editorial se queda en Montserrat. Una fuente vieja fuera de la lista se conserva como **(heredada)**.
 - **Cómo se integra:** `FontPreset` acepta varias caras; `manifest_look` resuelve `font_title`, `font_meta` y `font_ui` y `Renderer` los usa en la ficha y la barra cinematográficas. `Skin::fonts_for_roles` carga las cuatro familias en preview y export. La composición y las regiones no cambian. El refuerzo faux queda solo para fuentes de una cara: si una familia tiene varias, se elige la cara más cercana al peso pedido.
 - **Verificación:** preview `out/lyrics-sora.png`, espejo `out/lyrics-sora-izq.png` y vertical `out/lyrics-sora-v.png`; fotograma exportado `out/lyrics-sora-export.png`; clip de 2 s en `out/lyrics-sora.mp4` (60 fotogramas, 76,9 fps).
-- **Por qué:** la referencia pide una identidad moderna, elegante y ligeramente futurista, con la letra como protagonista y una jerarquía clara frente a la foto. Una sola familia para todo aplanaba esa jerarquía; ofrecer las fuentes chicha a Lyrics rompía la identidad.
+- **Por qué:** la referencia pide una identidad moderna, elegante y ligeramente futurista, con la letra como protagonista y una jerarquía clara frente a la foto. Una sola familia para todo aplanaba esa jerarquía; ofrecer las fuentes chicha a Gradiente rompía la identidad.
 
 <a id="d-t38"></a>
 ### D-T38 · Perfiles tipográficos persistentes por familia
@@ -307,7 +307,7 @@
 <a id="d-t39"></a>
 ### D-T39 — Inspector en acordeón y filtrado por familia
 
-- **Antes:** el inspector era una columna larga con los grupos Ficha, Portada y Plantilla. Familias, tipografía, color, fondo y controles editoriales convivían en el mismo bloque; el selector de diseño era plano y aparecían controles sin efecto (logo en Editorial, portada en T2/T3_CARTEL, estilo chicha en Lyrics/Editorial).
+- **Antes:** el inspector era una columna larga con los grupos Ficha, Portada y Plantilla. Familias, tipografía, color, fondo y controles editoriales convivían en el mismo bloque; el selector de diseño era plano y aparecían controles sin efecto (logo en Editorial, portada en T2/T3_CARTEL, estilo chicha en Gradiente/Editorial).
 - **Ahora:** hay siete secciones plegables (Canción, Identidad, Imagen, Letra, Color y fondo, Salida, Avanzado); Canción e Identidad abren por defecto. El diseño se agrupa por familia con `optgroup`; la familia se anuncia con etiqueta y descripción. Estilo, paleta y subrayado se filtran por familia; la portada, el encuadre, el nivel de ficha y el logo se ocultan cuando la plantilla no tiene su región. Los valores fuera de lista se conservan como **(heredado)** con aviso y **Restablecer esta familia** reinicia tipografía y color. Al volver a chicha desde otra familia, estilo, paleta y subrayado vuelven a sus defaults (regla provisional).
 - **Cómo se integra:** solo cambian `index.html`, `main.ts`, `styles.css` y dos campos de capacidad en `TemplateOption` (`has_artwork`, `has_wordmark`) derivados de las regiones del manifiesto. La familia se sigue infiriendo con `gradient` y `editorial`; no se toca el motor, el sidecar, el preview ni la exportación.
 - **Por qué:** la familia cambia el alcance de cada control; mostrar lo que no aplica obliga al usuario a distinguir controles muertos. El acordeón reduce la carga visual sin agregar pestañas ni estados nuevos, y el filtrado conserva el WYSIWYG de los proyectos viejos. La Fase 2 declarará `family` y las capacidades en el manifiesto; la Fase 3 guardará dos configuraciones por canción.
@@ -339,9 +339,9 @@
 <a id="d-t43"></a>
 ### D-T43 — Catálogo tipográfico por familia y pesos reales
 
-- **Antes:** Editorial ofrecía solo Montserrat; Lyrics ofrecía Sora, Space Grotesk, Manrope y DM Sans, pero varias familias tenían solo una parte de sus caras. El selector de grosor era fijo (`normal`…`black`) y no mostraba ni la fuente ni el peso de forma visual.
-- **Ahora:** Editorial ofrece Montserrat, Archivo Black, Sora y League Spartan; Lyrics ofrece Sora, Manrope, Space Grotesk y DM Sans. Se incorporaron las caras que faltaban: Montserrat 400, Sora 400, Space Grotesk 400/600, Manrope 400/700/800, DM Sans 600–900 y League Spartan 400–900. Archivo Black conserva su única cara 400. El selector lista solo los pesos reales de la fuente activa, muestra cada nombre en su tipografía y una muestra «Aa Kumbia 123». Al cambiar de fuente, el peso se ajusta al más cercano disponible; al abrir un proyecto viejo, un valor fuera de lista se conserva como heredado.
-- **Cómo se integra:** las caras TTF viajan embebidas en el binario para preview y export; `FontPreset.faces` y `FontOption.weights/base_weight` exponen el catálogo real a la ventana. La muestra del selector carga solo la cara Regular de cada familia desde Vite; el fotograma y el MP4 usan todas las caras desde Rust. Los manifiestos Editorial declaran las cuatro fuentes y los Lyrics reordenan las suyas. La identidad por defecto no cambia: Montserrat y Sora siguen siendo las fuentes base.
+- **Antes:** Editorial ofrecía solo Montserrat; Gradiente ofrecía Sora, Space Grotesk, Manrope y DM Sans, pero varias familias tenían solo una parte de sus caras. El selector de grosor era fijo (`normal`…`black`) y no mostraba ni la fuente ni el peso de forma visual.
+- **Ahora:** Editorial ofrece Montserrat, Archivo Black, Sora y League Spartan; Gradiente ofrece Sora, Manrope, Space Grotesk y DM Sans. Se incorporaron las caras que faltaban: Montserrat 400, Sora 400, Space Grotesk 400/600, Manrope 400/700/800, DM Sans 600–900 y League Spartan 400–900. Archivo Black conserva su única cara 400. El selector lista solo los pesos reales de la fuente activa, muestra cada nombre en su tipografía y una muestra «Aa Kumbia 123». Al cambiar de fuente, el peso se ajusta al más cercano disponible; al abrir un proyecto viejo, un valor fuera de lista se conserva como heredado.
+- **Cómo se integra:** las caras TTF viajan embebidas en el binario para preview y export; `FontPreset.faces` y `FontOption.weights/base_weight` exponen el catálogo real a la ventana. La muestra del selector carga solo la cara Regular de cada familia desde Vite; el fotograma y el MP4 usan todas las caras desde Rust. Los manifiestos Editorial declaran las cuatro fuentes y los Gradiente reordenan las suyas. La identidad por defecto no cambia: Montserrat y Sora siguen siendo las fuentes base.
 - **Por qué:** el usuario debe poder elegir una familia y un peso que existan de verdad, sin que el motor invente un grosor. Mantener las caras embebidas evita depender de fuentes instaladas y garantiza que preview y export compongan lo mismo. El peso `normal` y las fuentes heredadas se conservan para no alterar proyectos anteriores.
 
 <a id="d-t44"></a>
@@ -456,14 +456,22 @@
 - **Cómo se integra:** `build_end_screen` devuelve la capa horizontal en cuanto dibuja el logo. El overlay del WebM se centra en `build_subscribe_filter` y en el preview (`card_x = (ancho - tarjeta) / 2`, `card_y = alto * 0.65`). El panel oculta mensaje, llamada y zonas cuando el formato es horizontal.
 - **Por qué:** el cierre largo debe ser una tarjeta de marca simple: logo y llamada animada. Las zonas de recomendación competían con la animación y obligaban a mantener una retícula que YouTube ya resuelve con sus propios elementos.
 
+<a id="d-t58"></a>
+### D-T58 · Familias con un solo nombre y personalización transversal
+
+- **Antes:** la familia degradada se llamaba Lyrics y la plana Editorial Music. La posición de letra, el logo propio y la Pista vivían solo en Editorial; en Chicha y Gradiente el logo era el wordmark fijo de la piel y la ficha no se podía escalar por rol. El color manual de la letra teñía también las líneas de contexto.
+- **Ahora:** las familias se llaman **Chicha**, **Gradiente** y **Editorial**. La posición vertical de la letra y el logo propio con tamaño y posición funcionan en las tres, en horizontal y vertical. **Pista** escala título, artista, tiempos y metadatos en todas: en Editorial usa sus capas y en Chicha/Gradiente las filas de la ficha y los tiempos. El color manual solo pinta la línea activa; anterior y siguiente quedan en gris.
+- **Cómo se integra:** los identificadores internos (`lyrics`, `editorial`, `LYRICS_*`) se conservan para no romper sidecars ni manifiestos. El logo propio reemplaza el wordmark de la piel cuando existe; si no, la plantilla conserva el suyo. Las escalas de Pista se aplican a las filas de la ficha y a `clock_size`; la UI muestra Pista y posición de letra en todas las familias.
+- **Por qué:** una familia es una identidad, pero las herramientas de composición deben ser las mismas. Tener que cambiar de familia para mover la letra o subir un logo obligaba a duplicar plantillas y rompía la regla de que cada formato se personaliza por igual.
+
 ## Verificación de la ronda
 
-- `cargo test --workspace`: **139 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre y la selección del cierre TikTok.
+- `cargo test --workspace`: **142 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre, la selección del cierre TikTok, el reemplazo del wordmark por un logo propio y el color manual solo en la línea activa.
 - `cargo test` de la app: **27 pruebas**, incluida la paridad de look/resaltado, la prioridad de la portada elegida, el encuadre por formato, el paso de tipografía/fondo al look, la resolución de las variaciones editoriales (preset y manual), la ida y vuelta de los perfiles tipográficos por familia, la caída del logo editorial al oficial, la independencia de la composición por formato y la posición del logo y de la imagen editorial.
 - **Perfiles por formato:** las pruebas comprueban que horizontal y vertical conservan su propia posición de letra y su plantilla, que la portada elegida se comparte y que el interlineado, el aire y el espaciado vuelven al default del manifiesto al abrir.
 - `cargo clippy -D warnings`, `cargo fmt --check`, `tsc` y `vite build` limpios.
 - **Editor de letra:** verificado con WebView2/CDP sobre una copia del audio: tres líneas escritas en el panel izquierdo aparecen solas en el derecho, «Marcar inicio» y «Marcar fin» avanzan, una cuarta línea escrita después también aparece, el textarea no se reescribe y el sidecar queda guardado.
-- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido, el modo completo y el encuadre de portada; **LYRICS_H_DER y LYRICS_V** exportados a 90/90 fotogramas y 3,000 s; **Lyrics personalizado** (bold, color, alineación izquierda, fondo manual horizontal) exportado a 60/60 fotogramas y 2,000 s; **EDITORIAL_H y EDITORIAL_V** exportados a 60/60 fotogramas y 2,000 s (94,7 y 98,9 fps). La app cambió a la variación 3, ocultó artista y disco, reemplazó la insignia y la restauró, con el preview y el sidecar actualizados. Previews de Montserrat: `out/editorial-h-montserrat.png` y `out/editorial-v-montserrat.png`.
+- **Renders reales:** rango normal (180/180 fotogramas, 6,000 s verificados con `ffprobe`); rango que pide más audio del disponible (93 escritos de 900, MP4 válido de 3,04 s en vez de «éxito falso»); previews de T3 en tres momentos del verso para comprobar el barrido, el modo completo y el encuadre de portada; **LYRICS_H_DER y LYRICS_V** exportados a 90/90 fotogramas y 3,000 s; **Gradiente personalizado** (bold, color, alineación izquierda, fondo manual horizontal) exportado a 60/60 fotogramas y 2,000 s; **EDITORIAL_H y EDITORIAL_V** exportados a 60/60 fotogramas y 2,000 s (94,7 y 98,9 fps). La app cambió a la variación 3, ocultó artista y disco, reemplazó la insignia y la restauró, con el preview y el sidecar actualizados. Previews de Montserrat: `out/editorial-h-montserrat.png` y `out/editorial-v-montserrat.png`.
 
 ## Relacionado
 

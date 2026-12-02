@@ -5,7 +5,7 @@
 
 ## Composición del catálogo
 
-**9 horizontales (1920×1080) y 5 verticales (1080×1920).** Todas usan el mismo motor; las chicha comparten la pizarra y las familias Lyrics y Editorial tienen su propia identidad.
+**9 horizontales (1920×1080) y 5 verticales (1080×1920).** Todas usan el mismo motor; las chicha comparten la pizarra y las familias Gradiente y Editorial tienen su propia identidad.
 
 ### Horizontales
 
@@ -20,7 +20,7 @@
 
 ### Verticales
 
-El vertical chicha mantiene **tres diseños**: el player base, la pizarra limpia y el cartel sin portada. La cuarta vertical es la de la familia Lyrics.
+El vertical chicha mantiene **tres diseños**: el player base, la pizarra limpia y el cartel sin portada. La cuarta vertical es la de la familia Gradiente.
 
 | ID | Nombre | Qué la distingue |
 |---|---|---|
@@ -28,15 +28,15 @@ El vertical chicha mantiene **tres diseños**: el player base, la pizarra limpia
 | `T3_PIZARRA` | Vertical Pizarra Limpia | Pizarra vertical sin collage y un solo acento. |
 | `T3_CARTEL` | Vertical Cartel (sin portada) | Sin `artwork` ni `title`: pizarra y letra grande; ficha centrada. |
 
-### Familia Lyrics cinematográfica
+### Familia Gradiente
 
 Tres composiciones con la misma identidad: fondo degradado derivado de la foto, foto integrada con bordes fundidos, letra protagonista y metadatos debajo.
 
 | ID | Nombre | Composición |
 |---|---|---|
-| `LYRICS_H_DER` | Lyrics Horizontal — Foto derecha | Foto a la derecha, letra y metadatos a la izquierda. |
-| `LYRICS_H_IZQ` | Lyrics Horizontal — Foto izquierda | Espejo de la anterior: foto a la izquierda, texto a la derecha. |
-| `LYRICS_V` | Lyrics Vertical — Foto superior | Foto arriba, letra al centro y metadatos al pie, con zona segura de Shorts. |
+| `LYRICS_H_DER` | Gradiente Horizontal — Foto derecha | Foto a la derecha, letra y metadatos a la izquierda. |
+| `LYRICS_H_IZQ` | Gradiente Horizontal — Foto izquierda | Espejo de la anterior: foto a la izquierda, texto a la derecha. |
+| `LYRICS_V` | Gradiente Vertical — Foto superior | Foto arriba, letra al centro y metadatos al pie, con zona segura de Shorts. |
 
 Las tres comparten fuente display **Space Grotesk**, letra **Sora** por defecto, paleta `cine`, resaltado con barrido y encuadre manual de la foto. El fondo extrae **dos acentos** de la fotografía y admite colores, dirección e intensidad manuales. La letra se puede ajustar en tamaño, grosor, color, alineación y número de bloques; el encuadre se guarda **por formato**.
 
@@ -54,18 +54,18 @@ El selector **Tipografía de la letra** ofrece Sora, Space Grotesk, Manrope y DM
 
 Cada familia guarda su propio perfil tipográfico en el sidecar: fuente, peso, tamaño, color, alineación y líneas visibles. Cambiar de diseño no reinicia esos valores; **Restaurar tipografía de esta familia** vuelve a los defaults del manifiesto sin tocar las otras familias.
 
-### Familia Editorial Music
+### Familia Editorial
 
 Dos composiciones nuevas con una identidad distinta: superficies planas de color, panel de fotografía, tipografía gruesa, imagen editorial limpia y una fila de metadatos. **No** es una variante de la familia cinematográfica.
 
 | ID | Nombre | Composición |
 |---|---|---|
-| `EDITORIAL_H` | Editorial Music - Horizontal | Foto en el panel izquierdo, texto sobre la foto, bloque de color a la derecha con metadatos, imagen editorial limpia, letra central, título y artista sobre el reproductor al pie. |
-| `EDITORIAL_V` | Editorial Music - Vertical | Foto en la banda superior, logo sobre la foto, texto sobre la foto, metadatos compactos, letra central, título/artista y reproductor sobre la zona segura de Shorts. |
+| `EDITORIAL_H` | Editorial - Horizontal | Foto en el panel izquierdo, texto sobre la foto, bloque de color a la derecha con metadatos, imagen editorial limpia, letra central, título y artista sobre el reproductor al pie. |
+| `EDITORIAL_V` | Editorial - Vertical | Foto en la banda superior, logo sobre la foto, texto sobre la foto, metadatos compactos, letra central, título/artista y reproductor sobre la zona segura de Shorts. |
 
 Las dos usan `backdrop: editorial`, `ficha_style: editorial`, `progress_style: editorial`, `artwork_style: bleed`, `framing: true` y `note: false`. La vertical no declara región `cover`: no reserva imagen editorial y usa ese alto para la foto, los metadatos y la letra. La letra por defecto es **Montserrat ExtraBold**, sólida y alineada a la izquierda; el acento pinta la letra y la barra. Para la letra se puede elegir además Archivo Black, Sora o League Spartan.
 
-La imagen editorial es un **contenedor limpio**: se carga cualquier imagen, se ajusta a su región conservando la proporción y no lleva aro, máscara circular, vinilo ni fondo impuesto. Su tamaño y su posición horizontal/vertical se ajustan desde el panel. En la vertical, el logo superior también es una imagen limpia, propia o el logo oficial del canal, con tamaño y posición horizontal/vertical ajustables; la horizontal mantiene la fila de metadatos sin logo. La posición vertical de la letra tiene un control propio para subirla o bajarla.
+La imagen editorial es un **contenedor limpio**: se carga cualquier imagen, se ajusta a su región conservando la proporción y no lleva aro, máscara circular, vinilo ni fondo impuesto. Su tamaño y su posición horizontal/vertical se ajustan desde el panel. En la vertical, el logo superior también es una imagen limpia, propia o el logo de la plantilla, con tamaño y posición horizontal/vertical ajustables; la horizontal mantiene la fila de metadatos sin logo. En Chicha y Gradiente, el logo propio reemplaza el wordmark de la piel. La posición vertical de la letra tiene un control propio para subirla o bajarla.
 
 #### Sistema de tres colores
 
@@ -112,16 +112,16 @@ La letra se presenta **recta y uniforme**: sin rotación por carácter ni tamañ
 | Parámetro | Quién lo declara |
 |---|---|
 | `ficha` | T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3_CARTEL, LYRICS_*, EDITORIAL_* |
-| `lyric_style`, `palette`, `underline` | T1 y las Lyrics los declaran; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 14 ([14](../especificacion/14-contrato-de-plantilla.md)) |
-| `font` | Las Lyrics ofrecen Sora, Manrope, Space Grotesk y DM Sans; las Editorial, Montserrat, Archivo Black, Sora y League Spartan; el resto usa el fallback Lilita One |
-| `font_title`, `font_meta`, `font_ui` | Roles tipográficos de la familia Lyrics: Space Grotesk, Manrope y DM Sans; si faltan, heredan `font` |
+| `lyric_style`, `palette`, `underline` | T1 y la familia Gradiente los declaran; la ventana los ofrece para todas y los inyecta al exportar, así que se aplican en las 14 ([14](../especificacion/14-contrato-de-plantilla.md)) |
+| `font` | La familia Gradiente ofrece Sora, Manrope, Space Grotesk y DM Sans; las Editorial, Montserrat, Archivo Black, Sora y League Spartan; el resto usa el fallback Lilita One |
+| `font_title`, `font_meta`, `font_ui` | Roles tipográficos de la familia Gradiente: Space Grotesk, Manrope y DM Sans; si faltan, heredan `font` |
 | `highlight` | Parámetro de aplicación: `wipe` (barrido) o `full` (completo) |
-| `backdrop_palette` | Parámetro de aplicación: `auto`, un preset o `manual`; solo lo usan las Lyrics |
-| `backdrop_color`, `backdrop_glow`, `backdrop_intensity`, `backdrop_direction` | Colores libres, presencia y dirección del degradado; solo en las Lyrics |
+| `backdrop_palette` | Parámetro de aplicación: `auto`, un preset o `manual`; solo lo usan las Gradiente |
+| `backdrop_color`, `backdrop_glow`, `backdrop_intensity`, `backdrop_direction` | Colores libres, presencia y dirección del degradado; solo en las Gradiente |
 | `editorial_palette`, `editorial_bg`, `editorial_support`, `editorial_accent` | Variación o tres colores manuales; solo en las Editorial |
-| `editorial_show_artist`, `editorial_photo_text`, `editorial_show_cover`, `editorial_cover_scale`, `editorial_show_logo`, `editorial_logo_scale`, `editorial_lyric_offset`, `editorial_title_scale`, `editorial_artist_scale`, `editorial_timeline_scale`, `editorial_meta_h_*`, `editorial_meta_v_*` | Texto sobre la foto, imagen editorial limpia, logo superior de la vertical, posición de la letra, tamaños del título/artista/línea de tiempo y tamaño de álbum/sello/año por formato; solo en las Editorial |
+| `editorial_show_artist`, `editorial_photo_text`, `editorial_show_cover`, `editorial_cover_scale`, `editorial_show_logo`, `editorial_logo_scale`, `editorial_logo_x`, `editorial_logo_y`, `editorial_lyric_offset`, `editorial_title_scale`, `editorial_artist_scale`, `editorial_timeline_scale`, `editorial_meta_h_*`, `editorial_meta_v_*` | Texto sobre la foto, imagen editorial limpia, logo propio con tamaño/posición, posición de la letra, tamaños del título/artista/línea de tiempo y tamaño de álbum/sello/año por formato; los ajustes de logo, posición de letra y Pista se aplican en todas las familias |
 | `lyric_size`, `lyric_weight`, `lyric_color`, `lyric_align`, `lyric_line_height`, `lyric_lines`, `lyric_gap`, `lyric_tracking` | Composición tipográfica de la letra; la ventana los inyecta en las 14 |
-| `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Encuadre de portada vertical (y legado de las Lyrics horizontales) |
+| `artwork_focus_x`, `artwork_focus_y`, `artwork_zoom` | Encuadre de portada vertical (y legado de las Gradiente horizontales) |
 | `artwork_h_focus_x`, `artwork_h_focus_y`, `artwork_h_zoom` | Encuadre de portada horizontal, independiente del vertical |
 | `fps` | Global: 30/60, limitado por `format.fps` |
 
@@ -151,7 +151,7 @@ Todas se renderizaron y se revisaron en contacto (2026-11-28). Correcciones apli
 - Las tres verticales usan `x 0.10 · w 0.80` para no tocar el borde de la pizarra.
 - T2 estrechó la ficha para dejar libre la columna del logo; T5_SPLIT terminó su ficha antes de esa columna.
 - El validador rechaza solapes del logo con ficha, letra, título o barra, y lo exige dentro de la zona segura.
-- La familia Lyrics se revisó en preview con la portada embebida y con el fondo violeta manual; el fondo automático depende de la foto.
+- La familia Gradiente se revisó en preview con la portada embebida y con el fondo violeta manual; el fondo automático depende de la foto.
 
 **Pendiente de criterio, no de código:**
 

@@ -89,8 +89,8 @@ struct Session {
     artwork: Option<Vec<u8>>,
     /// Imagen del disco editorial: la elegida a mano o la embebida.
     badge: Option<Vec<u8>>,
-    /// Logotipo superior editorial: propio u oficial.
-    logo: Vec<u8>,
+    /// Logotipo personalizado del canal; `None` usa el de la plantilla o el oficial.
+    logo: Option<Vec<u8>>,
     /// Composición y salida de cada formato.
     format_profiles: FormatProfiles,
     /// Letra original del tag, si existe.
@@ -384,7 +384,7 @@ fn default_one() -> f32 {
 }
 
 fn default_lyric_offset() -> f32 {
-    -0.06
+    0.0
 }
 
 fn default_logo_x() -> f32 {
@@ -1073,23 +1073,22 @@ fn resolve_song_artwork(
 }
 
 /// Resuelve el logotipo editorial: propio si existe, oficial en caso contrario.
-fn resolve_editorial_logo(path: Option<&str>) -> (Vec<u8>, Option<String>) {
-    let official = || kumbia_render::end_screen_assets::LOGO_PNG.to_vec();
+fn resolve_editorial_logo(path: Option<&str>) -> (Option<Vec<u8>>, Option<String>) {
     let Some(path) = path.map(str::trim).filter(|p| !p.is_empty()) else {
-        return (official(), None);
+        return (None, None);
     };
     match std::fs::read(path) {
-        Ok(bytes) if !bytes.is_empty() => (bytes, None),
+        Ok(bytes) if !bytes.is_empty() => (Some(bytes), None),
         Ok(_) => (
-            official(),
+            None,
             Some(format!(
-                "El logo «{path}» está vacío; se usa el logo del canal."
+                "El logo «{path}» está vacío; se usa el logo de la plantilla o del canal."
             )),
         ),
         Err(e) => (
-            official(),
+            None,
             Some(format!(
-                "No se pudo leer el logo «{path}»: {e}. Se usa el logo del canal."
+                "No se pudo leer el logo «{path}»: {e}. Se usa el logo de la plantilla o del canal."
             )),
         ),
     }
@@ -1977,7 +1976,7 @@ fn build_preview(
     info: &AudioInfo,
     artwork: Option<&[u8]>,
     badge: Option<&[u8]>,
-    logo: &[u8],
+    logo: Option<&[u8]>,
     peaks: &[f32],
     params: &Params,
     meta: &Meta,
@@ -2018,7 +2017,7 @@ fn build_preview(
     )
     .with_gradient(look.gradient.clone())
     .with_editorial(look.editorial.clone())
-    .with_editorial_logo(Some(logo))
+    .with_editorial_logo(logo)
     .with_lyric_layout(look.lyric_layout.clone())
     .with_media(meta, artwork, badge)
     .with_end_screen(
@@ -2040,7 +2039,7 @@ fn refresh_preview(session: &mut Session) -> Result<(), String> {
         &session.info,
         session.artwork.as_deref(),
         session.badge.as_deref(),
-        session.logo.as_slice(),
+        session.logo.as_deref(),
         &session.peaks,
         &session.params,
         &session.meta,
@@ -2134,7 +2133,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             &info,
             artwork.as_deref(),
             badge.as_deref(),
-            &logo,
+            logo.as_deref(),
             &peaks,
             &saved.params,
             &saved.meta,
@@ -2249,7 +2248,7 @@ async fn preview_frame(
                     &session.info,
                     session.artwork.as_deref(),
                     session.badge.as_deref(),
-                    session.logo.as_slice(),
+                    session.logo.as_deref(),
                     &session.peaks,
                     &session.params,
                     &session.meta,
@@ -2578,7 +2577,7 @@ async fn apply_params(
             &session.info,
             session.artwork.as_deref(),
             session.badge.as_deref(),
-            session.logo.as_slice(),
+            session.logo.as_deref(),
             &session.peaks,
             &params,
             &meta,
@@ -2685,7 +2684,7 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
             &session.info,
             session.artwork.as_deref(),
             session.badge.as_deref(),
-            session.logo.as_slice(),
+            session.logo.as_deref(),
             &session.peaks,
             &params,
             &meta,
@@ -2799,7 +2798,7 @@ async fn export_clip(
             meta: &meta,
             artwork: artwork.as_deref(),
             badge: badge.as_deref(),
-            logo: logo.as_slice(),
+            logo: logo.as_deref(),
             skin: &skin,
             cancel: Some(&cancel),
             progress: Some(&|done, total| {
@@ -3047,10 +3046,7 @@ mod tests {
         assert_eq!(horizontal.params.template.as_deref(), Some("EDITORIAL_H"));
         assert_eq!(vertical.params.template.as_deref(), Some("EDITORIAL_V"));
         assert_eq!(horizontal.params.editorial_lyric_offset, 0.12);
-        assert_eq!(
-            vertical.params.editorial_lyric_offset,
-            default_lyric_offset()
-        );
+        assert_eq!(vertical.params.editorial_lyric_offset, -0.06);
         assert_eq!(vertical.params.artwork_path.as_deref(), Some("portada.png"));
         assert_eq!(horizontal.params.lyric_tracking, -2.0);
         assert_eq!(vertical.params.lyric_tracking, -2.0);
@@ -3129,7 +3125,7 @@ mod tests {
             back.format_profiles["vertical"]
                 .params
                 .editorial_lyric_offset,
-            default_lyric_offset()
+            -0.06
         );
         assert_eq!(back.format_profiles["landscape"].fps, 60);
         assert_eq!(back.format_profiles["vertical"].fps, 30);
@@ -3603,9 +3599,9 @@ mod tests {
     }
 
     #[test]
-    fn el_logo_editorial_cae_al_oficial_si_no_hay_imagen() {
+    fn el_logo_sin_imagen_deja_que_la_plantilla_use_el_suyo() {
         let (logo, warning) = resolve_editorial_logo(None);
-        assert_eq!(logo, kumbia_render::end_screen_assets::LOGO_PNG);
+        assert!(logo.is_none());
         assert!(warning.is_none());
     }
 

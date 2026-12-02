@@ -155,9 +155,9 @@
 - Portada propia desde archivo, con vuelta a la del audio; en vertical, encuadre y zoom manuales ([D-T30](51-decisiones-tecnicas.md#d-t30)).
 - 105 pruebas de workspace y 6 de app.
 
-## 2026-11-29 — Familia Lyrics cinematográfica
+## 2026-11-29 — Familia Gradiente cinematográfica
 
-- Tres plantillas nuevas: **Lyrics Horizontal — Foto derecha**, **Foto izquierda** y **Lyrics Vertical — Foto superior**; el catálogo queda en 12.
+- Tres plantillas nuevas: **Gradiente Horizontal — Foto derecha**, **Foto izquierda** y **Gradiente Vertical — Foto superior**; el catálogo queda en 12.
 - Fondo degradado generado desde el color dominante de la foto, con presets manuales.
 - Foto a sangre con bordes fundidos, ficha y barra cinematográficas, y encuadre manual también en las horizontales.
 - Se reutilizan regiones, sincronización, ficha y export; la piel compartida vive en `templates/LYRICS_BASE`.
@@ -171,7 +171,7 @@
 
 ## 2026-11-29 — Fondo, letra y encuadre a medida
 
-- El fondo de las Lyrics extrae **dos acentos** de la foto y admite colores, dirección e intensidad manuales.
+- El fondo de las Gradiente extrae **dos acentos** de la foto y admite colores, dirección e intensidad manuales.
 - La letra gana tamaño, grosor, color, alineación, interlineado, cantidad de bloques y aire; el tamaño se acota a la región ([D-T33](51-decisiones-tecnicas.md#d-t33)).
 - El encuadre de la portada se guarda **por formato**: `artwork_h_*` para 16:9 y `artwork_focus_*`/`artwork_zoom` para 9:16.
 - El grosor se simula con `feMorphology` porque las fuentes empaquetadas tienen una sola cara.
@@ -208,9 +208,9 @@
 - Se corrige el «Fin NaN:NaN.NaN» de las líneas sin fin calculado.
 - Verificado con WebView2/CDP sobre una copia del audio: tres líneas escritas, dos marcas con avance, cuarta línea añadida y sidecar guardado.
 
-## 2026-11-30 — Familia Editorial Music
+## 2026-11-30 — Familia Editorial
 
-- Dos plantillas nuevas: **Editorial Music — Horizontal** y **Editorial Music — Vertical**; el catálogo queda en 14 (9 + 5).
+- Dos plantillas nuevas: **Editorial — Horizontal** y **Editorial — Vertical**; el catálogo queda en 14 (9 + 5).
 - Tres colores planos (fondo, apoyo, acento) con **nueve variaciones**, incluida la naranja de la referencia; modo manual que no altera el preset ([D-T35](51-decisiones-tecnicas.md#d-t35)).
 - Panel de foto, fila de metadatos sin repetir el artista, disco con vinilo reemplazable, artista opcional y reproductor al pie. La franja `NEXT` de la referencia no existe.
 - Encuadre independiente por formato y respeto de la zona segura de Shorts en la vertical.
@@ -223,16 +223,16 @@
 - El control de grosor llega hasta Black y se añade **espaciado entre caracteres**; la letra por defecto usa tracking negativo editorial.
 - Previews: `out/editorial-h-montserrat.png` y `out/editorial-v-montserrat.png`. 119 pruebas de workspace y 19 de app.
 
-## 2026-11-30 - Sistema tipográfico de Cinematic Lyrics
+## 2026-11-30 - Sistema tipográfico de Gradiente cinematográfica
 
-- La familia Lyrics pasa a **Sora** para la letra, **Space Grotesk** para artista/título, **Manrope** para metadatos y **DM Sans** para tiempos y controles ([D-T37](51-decisiones-tecnicas.md#d-t37)).
+- La familia Gradiente pasa a **Sora** para la letra, **Space Grotesk** para artista/título, **Manrope** para metadatos y **DM Sans** para tiempos y controles ([D-T37](51-decisiones-tecnicas.md#d-t37)).
 - Las cuatro familias viajan con caras reales (Sora 500–800; Space Grotesk 500/700; Manrope 500/600; DM Sans 400/500) en preview y export.
-- El selector de fuentes se filtra por familia: Lyrics ofrece las cuatro; Editorial se queda en Montserrat; una fuente vieja se conserva como **heredada**.
+- El selector de fuentes se filtra por familia: Gradiente ofrece las cuatro; Editorial se queda en Montserrat; una fuente vieja se conserva como **heredada**.
 - La composición, las regiones y el resto de la identidad no cambian. Previews: `out/lyrics-sora.png`, `out/lyrics-sora-izq.png`, `out/lyrics-sora-v.png` y `out/lyrics-sora-export.png`; 124 pruebas de workspace y 19 de app.
 
 ## 2026-11-30 - Perfiles tipográficos por familia
 
-- Cada familia guarda su propio perfil tipográfico en `params.family_profiles` del sidecar: Lyrics, Editorial y Chicha dejan de compartir fuente, peso, tamaño, color, alineación, interlineado, líneas, aire y espaciado ([D-T38](51-decisiones-tecnicas.md#d-t38)).
+- Cada familia guarda su propio perfil tipográfico en `params.family_profiles` del sidecar: Gradiente, Editorial y Chicha dejan de compartir fuente, peso, tamaño, color, alineación, interlineado, líneas, aire y espaciado ([D-T38](51-decisiones-tecnicas.md#d-t38)).
 - Cambiar de plantilla guarda el perfil de la familia anterior y restaura el de la nueva; cambiar entre variantes de una misma familia conserva el perfil.
 - **Restaurar tipografía de esta familia** devuelve solo el perfil activo a los defaults del manifiesto. Un sidecar viejo sin el campo sigue abriendo; no hay archivo nuevo de preferencias.
 - Pruebas nuevas de ida y vuelta del perfil y de compatibilidad con sidecars viejos.
@@ -241,7 +241,7 @@
 
 - El panel derecho pasa a **siete secciones plegables**; Canción e Identidad abren por defecto ([D-T39](51-decisiones-tecnicas.md#d-t39)).
 - Canción reúne metadatos y nivel de ficha; Identidad muestra formato, familia y diseño agrupado con `optgroup`; Imagen reúne portada, encuadre, disco e insignia; Letra, Color y fondo, Salida y Avanzado completan el orden.
-- Se ocultan los controles sin efecto: logo sin región `wordmark`, portada y encuadre sin región `artwork`, controles chicha en Lyrics/Editorial. `TemplateOption` expone `has_artwork` y `has_wordmark`.
+- Se ocultan los controles sin efecto: logo sin región `wordmark`, portada y encuadre sin región `artwork`, controles chicha en Gradiente/Editorial. `TemplateOption` expone `has_artwork` y `has_wordmark`.
 - Estilo, paleta y subrayado se filtran por familia; un valor viejo se conserva como **(heredado)** con aviso. **Restablecer esta familia** reinicia tipografía y color.
 - Al volver a chicha desde otra familia, estilo, paleta y subrayado se restablecen a `gradient`, `chicha` y `brush`.
 - 124 pruebas de workspace y 21 de app; `fmt`, `clippy`, `tsc` y `vite build` limpios. Panel verificado en WebView2 con un catálogo simulado: grupos, filtros, avisos y regreso a chicha.
@@ -269,7 +269,7 @@
 
 ## 2026-11-30 - Catálogo tipográfico por familia
 
-- Editorial amplía su selector a **Montserrat, Archivo Black, Sora y League Spartan**; Lyrics mantiene **Sora, Manrope, Space Grotesk y DM Sans** y ahora ofrece todas sus caras reales ([D-T43](51-decisiones-tecnicas.md#d-t43)).
+- Editorial amplía su selector a **Montserrat, Archivo Black, Sora y League Spartan**; Gradiente mantiene **Sora, Manrope, Space Grotesk y DM Sans** y ahora ofrece todas sus caras reales ([D-T43](51-decisiones-tecnicas.md#d-t43)).
 - Se incorporan Montserrat 400, Sora 400, Space Grotesk 400/600, Manrope 400/700/800, DM Sans 600–900 y League Spartan 400–900. Archivo Black conserva su única cara 400.
 - El selector de grosor se filtra por los pesos reales de la fuente; al cambiar de fuente se elige el peso más cercano disponible. Los valores viejos quedan como **(heredado)**.
 - La interfaz muestra cada nombre en su tipografía y una muestra «Aa Kumbia 123». El render y la exportación siguen usando las caras embebidas en Rust.
@@ -336,6 +336,12 @@
 - El cierre horizontal deja solo el logo del canal grande y centrado, con la animación de suscripción centrada debajo ([D-T57](51-decisiones-tecnicas.md#d-t57)).
 - Mensaje, llamada y zonas dejan de dibujarse en horizontal; el cierre vertical y el de TikTok conservan su composición.
 - La misma pantalla se aplica a todas las plantillas horizontales.
+
+## 2026-12-02 - Familias renombradas y personalización transversal
+
+- La segunda familia pasa a llamarse **Gradiente** y la tercera **Editorial**; Chicha conserva su nombre. Los identificadores internos no cambian ([D-T58](51-decisiones-tecnicas.md#d-t58)).
+- Posición de letra, logo propio con tamaño/posición y **Pista** funcionan en las tres familias, en horizontal y vertical. En Chicha y Gradiente, Pista escala las filas de la ficha y los tiempos.
+- El color manual de letra solo pinta la línea activa; la anterior y la siguiente quedan en gris en todas las familias.
 
 ## Relacionado
 

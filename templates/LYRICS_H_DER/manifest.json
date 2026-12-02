@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "LYRICS_H_DER",
-  "name": "Lyrics Horizontal — Foto derecha",
+  "name": "Gradiente Horizontal — Foto derecha",
   "version": "0.1.0",
   "checksum": "",
   "format": { "width": 1920, "height": 1080, "fps": [30, 60] },
@@ -20,6 +20,8 @@
     "wordmark": { "x": 0.06, "y": 0.04, "w": 0.09, "h": 0.06 }
   },
   "params": {
+    "editorial_logo_x": { "kind": { "type": "number", "min": 0, "max": 1 }, "default": 0.105, "label": "Posición horizontal del logo" },
+    "editorial_logo_y": { "kind": { "type": "number", "min": 0, "max": 1 }, "default": 0.07, "label": "Posición vertical del logo" },
     "ficha": {
       "kind": { "type": "choice", "options": ["full", "minimal", "hidden"] },
       "default": "full",

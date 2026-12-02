@@ -53,9 +53,9 @@ E2 ya valida la regla: las líneas de arriba y abajo están en gris liso, sin ef
 
 ### Fuentes empaquetadas
 
-- **Display:** Bungee en la familia chicha; **Space Grotesk** en las plantillas Lyrics; Montserrat en la familia Editorial.
-- **Letra:** familia redonda de peso alto. Si el proyecto no elige otra, **app y CLI usan Lilita One**; Sniglet sigue empaquetada como fuente de la piel de T1. Las plantillas Lyrics proponen **Sora** y las Editorial **Montserrat ExtraBold**.
-- El selector ofrece **19 presets empaquetados** y las familias instaladas de Windows con el prefijo `system:`. Las familias Lyrics y Editorial filtran la lista: Lyrics ofrece Sora, Space Grotesk, Manrope y DM Sans; Editorial solo Montserrat. La chicha conserva el catálogo completo.
+- **Display:** Bungee en la familia chicha; **Space Grotesk** en las plantillas Gradiente; Montserrat en la familia Editorial.
+- **Letra:** familia redonda de peso alto. Si el proyecto no elige otra, **app y CLI usan Lilita One**; Sniglet sigue empaquetada como fuente de la piel de T1. Las plantillas Gradiente proponen **Sora** y las Editorial **Montserrat ExtraBold**.
+- El selector ofrece **19 presets empaquetados** y las familias instaladas de Windows con el prefijo `system:`. Las familias Gradiente y Editorial filtran la lista: Gradiente ofrece Sora, Space Grotesk, Manrope y DM Sans; Editorial solo Montserrat. La chicha conserva el catálogo completo.
 - **Montserrat viaja con cinco caras reales** (Medium 500, SemiBold 600, Bold 700, ExtraBold 800 y Black 900), no con una sola cara estirada. El motor elige la cara por `font-weight`; si la familia tiene varias caras usa la más cercana y solo las fuentes de una sola cara aplican el refuerzo `feMorphology`.
 - **La familia Cinematic viaja con caras reales**: Sora 500–800, Space Grotesk 500/700, Manrope 500/600 y DM Sans 400/500. Los cuatro archivos se cargan en preview y export.
 
@@ -71,7 +71,7 @@ E2 ya valida la regla: las líneas de arriba y abajo están en gris liso, sin ef
 
 El control **Grosor** permite Medium, SemiBold, Bold, ExtraBold y Black. La jerarquía no se aplana: los metadatos siguen por debajo de la letra.
 
-### Jerarquía de la familia Cinematic Lyrics
+### Jerarquía de la familia Gradiente
 
 | Rol | Familia | Peso |
 |---|---|---|
@@ -127,7 +127,7 @@ El eje de layout no cambia el estilo; el de fondo y foto no cambian la estructur
 ## Lo que el usuario puede mover sin romper la identidad
 
 - **Letra:** tipografía, tamaño (0.6–1.6), grosor, color, alineación y bloques visibles (1–3). La región manda: el motor acota el tamaño y omite el bloque que no cabe.
-- **Fondo cinematográfico:** en las plantillas Lyrics, dos acentos extraídos de la foto; en modo manual, dos colores, dirección e intensidad. La identidad es el degradado oscuro, no un color concreto.
+- **Fondo cinematográfico:** en las plantillas Gradiente, dos acentos extraídos de la foto; en modo manual, dos colores, dirección e intensidad. La identidad es el degradado oscuro, no un color concreto.
 - **Encuadre:** punto focal y zoom de la foto, guardados por formato (16:9 y 9:16 no se pisan).
 
 ## Dónde vive hoy
@@ -143,9 +143,9 @@ El eje de layout no cambia el estilo; el de fondo y foto no cambian la estructur
 
 Cada plantilla declara su `skin` en el manifiesto; el renderizador no conoce nombres de archivo ([14](../especificacion/14-contrato-de-plantilla.md)).
 
-## Segunda identidad: Editorial Music
+## Segunda identidad: Editorial
 
-La familia **Editorial Music** no es una variante de la pizarra chicha. Usa superficies planas, panel de fotografía, tipografía **Montserrat**, disco de vinilo y una fila de metadatos; sus tres colores (fondo, apoyo y acento) y sus nueve variaciones viven en [31 · Catálogo](31-catalogo-de-plantillas.md#familia-editorial-music). La familia chicha no se toca.
+La familia **Editorial** no es una variante de la pizarra chicha. Usa superficies planas, panel de fotografía, tipografía **Montserrat**, imagen editorial limpia y una fila de metadatos; sus tres colores (fondo, apoyo y acento) y sus nueve variaciones viven en [31 · Catálogo](31-catalogo-de-plantillas.md#familia-editorial). La familia chicha no se toca.
 
 ## Relacionado
 

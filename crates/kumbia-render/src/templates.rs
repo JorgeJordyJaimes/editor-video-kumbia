@@ -74,7 +74,7 @@ const CATALOG: &[TemplateEntry] = &[
         counterpart: "T2",
         manifest: include_str!("../../../templates/T3_CARTEL/manifest.json"),
     },
-    // --- Lyrics cinematográfico ---------------------------------------------
+    // --- Gradiente cinematográfico ------------------------------------------
     TemplateEntry {
         id: "LYRICS_H_DER",
         format: "landscape",
@@ -93,7 +93,7 @@ const CATALOG: &[TemplateEntry] = &[
         counterpart: "LYRICS_H_DER",
         manifest: include_str!("../../../templates/LYRICS_V/manifest.json"),
     },
-    // --- Editorial Music -----------------------------------------------------
+    // --- Editorial -----------------------------------------------------------
     TemplateEntry {
         id: "EDITORIAL_H",
         format: "landscape",
@@ -167,7 +167,7 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 has_artwork: t.region("artwork").is_some(),
                 has_wordmark: t.region("wordmark").is_some(),
                 has_cover: t.region("cover").is_some(),
-                has_logo: t.region("logo").is_some(),
+                has_logo: t.region("logo").is_some() || t.region("wordmark").is_some(),
                 framing: t.framing,
                 fonts: match t.params.get("font").map(|spec| &spec.kind) {
                     Some(kumbia_core::template::ParamKind::Choice { options }) => options.clone(),
@@ -285,7 +285,7 @@ mod tests {
         let lyrics = catalog
             .iter()
             .find(|t| t.id == "LYRICS_H_DER")
-            .expect("la familia Lyrics debe existir");
+            .expect("la familia Gradiente debe existir");
         assert!(lyrics.gradient);
         assert!(lyrics.framing);
         assert_eq!(lyrics.default_font.as_deref(), Some("sora"));
@@ -317,6 +317,7 @@ mod tests {
             .expect("T1 debe existir");
         assert!(t1.has_artwork);
         assert!(t1.has_wordmark);
+        assert!(t1.has_logo);
         let cartel = catalog
             .iter()
             .find(|t| t.id == "T3_CARTEL")

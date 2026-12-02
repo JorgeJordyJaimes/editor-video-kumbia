@@ -232,7 +232,7 @@
             <p id="type-legacy" class="note warn hidden"></p>
             <button id="reset-family-type" class="secondary">Restaurar tipografía de esta familia</button>
             <div id="editorial-lyric-layout" class="hidden">
-              <label>Posición vertical de la letra <input id="p-editorial-lyric-offset" type="range" min="-0.2" max="0.2" step="0.01" value="-0.06" /></label>
+              <label>Posición vertical de la letra <input id="p-editorial-lyric-offset" type="range" min="-0.2" max="0.2" step="0.01" value="0" /></label>
             </div>
           </div>
         </details>
@@ -242,8 +242,9 @@
           <div class="panel-body">
             <p class="note">
               Tamaño del título, del artista, de la línea de tiempo y de cada
-              metadato. Solo se aplica a Editorial Music; los metadatos guardan
-              un ajuste propio para horizontal y otro para vertical.
+              metadato. En Editorial mueve sus capas propias; en las demás
+              familias escala las filas de la ficha y los tiempos, y guarda un
+              ajuste propio para horizontal y otro para vertical.
             </p>
             <label>Título de la canción <input id="p-editorial-title-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
             <label>Nombre del artista <input id="p-editorial-artist-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>

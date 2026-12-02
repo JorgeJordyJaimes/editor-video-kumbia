@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "LYRICS_V",
-  "name": "Lyrics Vertical — Foto superior",
+  "name": "Gradiente Vertical — Foto superior",
   "version": "0.1.0",
   "checksum": "",
   "format": { "width": 1080, "height": 1920, "fps": [30, 60] },
@@ -20,6 +20,8 @@
     "wordmark": { "x": 0.06, "y": 0.03, "w": 0.09, "h": 0.045 }
   },
   "params": {
+    "editorial_logo_x": { "kind": { "type": "number", "min": 0, "max": 1 }, "default": 0.105, "label": "Posición horizontal del logo" },
+    "editorial_logo_y": { "kind": { "type": "number", "min": 0, "max": 1 }, "default": 0.0525, "label": "Posición vertical del logo" },
     "ficha": {
       "kind": { "type": "choice", "options": ["full", "minimal", "hidden"] },
       "default": "full",

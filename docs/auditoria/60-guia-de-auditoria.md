@@ -90,7 +90,7 @@ Compare-Object (Get-Content out/a.md5) (Get-Content out/b.md5)
 - ¿Artista y disco se ocultan sin dejar marcos vacíos? ¿La insignia se reemplaza y vuelve a la portada del audio?
 - ¿La vertical editorial deja la barra por encima del 15 % inferior y el 10 % derecho?
 - ¿La portada elegida reemplaza a la del audio y el encuadre vertical desplaza la imagen?
-- ¿Las tres plantillas Lyrics comparten foto, letra y metadatos y solo cambia la composición?
+- ¿Las tres plantillas Gradiente comparten foto, letra y metadatos y solo cambia la composición?
 - ¿El fondo automático cambia con una foto de otro color y el preset manual lo corrige?
 
 **Cómo comprobarlo**

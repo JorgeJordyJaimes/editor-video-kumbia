@@ -1,6 +1,6 @@
 # 35 · Mapa de familias, tipografía y panel
 
-> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-01. Estado del código: tras [D-T57](../historial/51-decisiones-tecnicas.md#d-t57).
+> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-02. Estado del código: tras [D-T58](../historial/51-decisiones-tecnicas.md#d-t58).
 > El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho **con el contexto real de uso de la app**.
 > La sección 0 explica qué es la app, para quién trabaja, qué salidas produce y qué garantías no se pueden romper; el resto describe el estado actual.
 > Este documento **no cambia** el comportamiento: describe lo que hay, lo que se hereda y lo que hoy se mezcla.
@@ -83,7 +83,7 @@ Estos principios vienen de [01 · Qué es](../producto/01-que-es.md) y explican 
 5. **Plantilla = valores fijos + pocos parámetros.** Si un parámetro no cambia la identidad, no se expone.
 6. **La presentación no contamina el archivo.** El LRC dice qué se canta y cuándo; el render decide qué se dibuja en los silencios.
 
-**El principio 1 ya no describe el catálogo.** Nació con la identidad chicha; hoy conviven tres familias con identidades incompatibles. Eso no es un detalle: el panel sigue ofreciendo los parámetros de la primera familia a las otras dos, como si la identidad siguiera siendo una sola. La revisión tiene que decidir si el principio se **reemplaza** por «tres identidades, cada una con sus reglas» o si las familias Lyrics/Editorial son **variantes de presentación** de una misma marca. Hoy el código no declara esa respuesta.
+**El principio 1 ya no describe el catálogo.** Nació con la identidad chicha; hoy conviven tres familias con identidades incompatibles. Eso no es un detalle: el panel sigue ofreciendo los parámetros de la primera familia a las otras dos, como si la identidad siguiera siendo una sola. La revisión tiene que decidir si el principio se **reemplaza** por «tres identidades, cada una con sus reglas» o si las familias Gradiente/Editorial son **variantes de presentación** de una misma marca. Hoy el código no declara esa respuesta.
 
 Los principios 2, 3, 4 y 6 siguen vigentes y acotan el orden:
 
@@ -97,8 +97,8 @@ Los principios 2, 3, 4 y 6 siguen vigentes y acotan el orden:
 | Familia | Origen | Qué problema resolvía |
 |---|---|---|
 | **Chicha** | Identidad original del canal. | Pizarra, collage y tipografía rotulada para el material de vinilo. |
-| **Lyrics cinematográfica** | Referencia externa que pedía una identidad editorial, no una interfaz web ([D-T31](../historial/51-decisiones-tecnicas.md#d-t31)). | Foto integrada, fondo degradado y letra protagonista, reutilizando el mismo motor. |
-| **Editorial Music** | Referencia que pedía superficies planas, tres colores, disco reemplazable y fila de metadatos ([D-T35](../historial/51-decisiones-tecnicas.md#d-t35)). | Una identidad geométrica distinta, sin tocar la familia cinematográfica. |
+| **Gradiente** | Referencia externa que pedía una identidad editorial, no una interfaz web ([D-T31](../historial/51-decisiones-tecnicas.md#d-t31)). | Foto integrada, fondo degradado y letra protagonista, reutilizando el mismo motor. |
+| **Editorial** | Referencia que pedía superficies planas, tres colores, disco reemplazable y fila de metadatos ([D-T35](../historial/51-decisiones-tecnicas.md#d-t35)). | Una identidad geométrica distinta, sin tocar la familia cinematográfica. |
 
 Las tres se integraron **sin un motor nuevo**: mismas regiones, `apply_ui_params`, `manifest_look`, `LyricLayout`, sidecar y export. Esa decisión es la causa directa del problema que documenta este archivo: **el motor es compartido, pero la pertenencia de las opciones no se declaró en ninguna parte**. La familia se infiere en la ventana con dos booleanos (`gradient`, `editorial`), no con un contrato.
 
@@ -124,8 +124,8 @@ El sistema tiene **14 plantillas** repartidas en **tres familias**:
 | Familia | Plantillas | Identidad |
 |---|---|---|
 | **Chicha** | 9 (6 horizontales, 3 verticales) | Pizarra, collage, tipografía rotulada, stickers, nota y logo. |
-| **Lyrics cinematográfica** | 3 (2 horizontales, 1 vertical) | Foto grande, degradado derivado de la foto, letra protagonista, ficha compacta. |
-| **Editorial Music** | 2 (1 horizontal, 1 vertical) | Superficies planas de tres colores, panel de foto, Montserrat/Archivo Black/Sora/League Spartan, disco, metadatos en fila, letra central. |
+| **Gradiente** | 3 (2 horizontales, 1 vertical) | Foto grande, degradado derivado de la foto, letra protagonista, ficha compacta. |
+| **Editorial** | 2 (1 horizontal, 1 vertical) | Superficies planas de tres colores, panel de foto, Montserrat/Archivo Black/Sora/League Spartan, disco, metadatos en fila, letra central. |
 
 El panel derecho es **una sola columna larga** con grupos `Ficha`, `Portada` y `Plantilla`; dentro de `Plantilla` conviven estructura, contenido, tipografía, color y opciones de las tres familias.
 
@@ -140,7 +140,7 @@ El panel derecho es **una sola columna larga** con grupos `Ficha`, `Portada` y `
 - El botón **Ajustar logo** aparece en Editorial, que no tiene región de logo.
 - La **ficha de nivel** está dentro de `Plantilla`, no junto a los metadatos.
 - La **insignia del disco** está dentro del bloque Editorial, separada de `Portada`.
-- Hay **tres sistemas de color** con nombres que se pisan: `Paleta`, `Fondo` y `Editorial Music`.
+- Hay **tres sistemas de color** con nombres que se pisan: `Paleta`, `Fondo` y `Editorial`.
 
 ### 0.9 Lo que la revisión debería decidir
 
@@ -161,7 +161,7 @@ La propuesta debería resolverse con estos tres recorridos, sin híbridos ni con
 |---|---|---|
 | **Tema del canal** | Abrir un tema, revisar ficha, elegir 16:9, quedarse con chicha, exportar completo. | La familia, el diseño y la ficha están a la vista; no hay que tocar tipografía ni color. |
 | **Short del mismo tema** | Cambiar a 9:16, elegir una vertical, marcar el fragmento con «Usar este segundo», exportar. | El cambio de formato no arrastra valores de la otra orientación; la familia vertical es explícita. |
-| **Prueba de identidad** | Probar Lyrics o Editorial en la misma canción y volver a chicha. | Cada familia recupera su perfil tipográfico; el estilo, la paleta y el subrayado siguen las reglas del manifiesto y no se mezclan silenciosamente. |
+| **Prueba de identidad** | Probar Gradiente o Editorial en la misma canción y volver a chicha. | Cada familia recupera su perfil tipográfico; el estilo, la paleta y el subrayado siguen las reglas del manifiesto y no se mezclan silenciosamente. |
 
 Y estas comprobaciones de panel:
 
@@ -185,7 +185,7 @@ Y estas comprobaciones de panel:
 | **Look** | Resuelve estilo, paleta, subrayado, resaltado, fuente y layout de letra desde el manifiesto. | `crates/kumbia-render/src/pipeline.rs` |
 | **Renderer** | Compone fondo, medios, letra, ficha, barra y logo. | `crates/kumbia-render/src/renderer.rs` |
 | **Ventana** | Panel derecho, controles, valores por defecto, guardado y preview. | `apps/desktop/index.html`, `apps/desktop/src/main.ts` |
-| **Perfiles por familia** | Guarda y restaura la tipografía de Lyrics, Editorial y Chicha. | `apps/desktop/src/main.ts`, `apps/desktop/src-tauri/src/lib.rs` |
+| **Perfiles por familia** | Guarda y restaura la tipografía de Gradiente, Editorial y Chicha. | `apps/desktop/src/main.ts`, `apps/desktop/src-tauri/src/lib.rs` |
 | **Backend de la app** | `Params`, sidecar, preview/export, reset, imágenes. | `apps/desktop/src-tauri/src/lib.rs` |
 | **CLI** | Preview y render sin ventana, con la misma resolución de look. | `crates/kumbia-cli/src/main.rs` |
 
@@ -200,17 +200,17 @@ Preview, export y CLI usan el mismo `Renderer` y el mismo `manifest_look`; por e
 | Concepto | Dónde vive | Se aplica a |
 |---|---|---|
 | Fondo sólido chicha | Piel SVG (`board.svg`) | Chicha |
-| Fondo degradado | Generado por el renderer desde la foto o presets | Lyrics |
+| Fondo degradado | Generado por el renderer desde la foto o presets | Gradiente |
 | Fondo editorial | Generado por el renderer con tres colores | Editorial |
 | Ficha chicha | Renderer, filas apiladas | Chicha |
-| Ficha cinematográfica | Renderer, filas compactas | Lyrics |
+| Ficha cinematográfica | Renderer, filas compactas | Gradiente |
 | Ficha editorial | Renderer, fila horizontal | Editorial |
 | Barra chicha | Onda | Chicha |
-| Barra cinematográfica | Línea fina | Lyrics |
+| Barra cinematográfica | Línea fina | Gradiente |
 | Barra editorial | Glifo de pausa + tiempos + línea de acento | Editorial |
 | Foto / portada | `artwork_path` | Todas las que tienen región `artwork` |
 | Disco / insignia | `badge_path` | Editorial |
-| Perfil tipográfico | `Params.family_profiles` en el sidecar | Lyrics, Editorial y Chicha, por separado |
+| Perfil tipográfico | `Params.family_profiles` en el sidecar | Gradiente, Editorial y Chicha, por separado |
 
 ---
 
@@ -229,11 +229,11 @@ Preview, export y CLI usan el mismo `Renderer` y el mismo `manifest_look`; por e
 | `T3` | Vertical 9:16 | 1080×1920 | Chicha | Player vertical | `T1` |
 | `T3_PIZARRA` | Vertical Pizarra Limpia | 1080×1920 | Chicha | Pizarra limpia | `T1_PIZARRA` |
 | `T3_CARTEL` | Vertical Cartel (sin portada) | 1080×1920 | Chicha | Cartel sin foto | `T2` |
-| `LYRICS_H_DER` | Lyrics Horizontal — Foto derecha | 1920×1080 | Lyrics | Foto + texto izquierdo | `LYRICS_V` |
-| `LYRICS_H_IZQ` | Lyrics Horizontal — Foto izquierda | 1920×1080 | Lyrics | Espejo | `LYRICS_V` |
-| `LYRICS_V` | Lyrics Vertical — Foto superior | 1080×1920 | Lyrics | Foto superior | `LYRICS_H_DER` |
-| `EDITORIAL_H` | Editorial Music — Horizontal | 1920×1080 | Editorial | Panel izquierdo | `EDITORIAL_V` |
-| `EDITORIAL_V` | Editorial Music — Vertical | 1080×1920 | Editorial | Banda superior | `EDITORIAL_H` |
+| `LYRICS_H_DER` | Gradiente Horizontal — Foto derecha | 1920×1080 | Gradiente | Foto + texto izquierdo | `LYRICS_V` |
+| `LYRICS_H_IZQ` | Gradiente Horizontal — Foto izquierda | 1920×1080 | Gradiente | Espejo | `LYRICS_V` |
+| `LYRICS_V` | Gradiente Vertical — Foto superior | 1080×1920 | Gradiente | Foto superior | `LYRICS_H_DER` |
+| `EDITORIAL_H` | Editorial — Horizontal | 1920×1080 | Editorial | Panel izquierdo | `EDITORIAL_V` |
+| `EDITORIAL_V` | Editorial — Vertical | 1080×1920 | Editorial | Banda superior | `EDITORIAL_H` |
 
 **Orden del catálogo:** `T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, T3, T3_PIZARRA, T3_CARTEL, LYRICS_H_DER, LYRICS_H_IZQ, LYRICS_V, EDITORIAL_H, EDITORIAL_V`.
 
@@ -266,7 +266,7 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 | Cartel sin foto | T2, T3_CARTEL | Sin `artwork`; tipografía y ficha mandan. |
 | Player vertical | T3 | Foto arriba, título, barra y letra. |
 
-### 2.3 Lyrics cinematográfica: lenguaje visual
+### 2.3 Gradiente: lenguaje visual
 
 - Fondo degradado generado desde la foto (dos acentos) o presets; intensidad y dirección.
 - Foto a sangre en su región, con máscara que funde el borde que da al texto y el pie.
@@ -279,12 +279,12 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 
 **Cuándo se elige:** cuando la foto y la letra deben ser la pieza principal, sin collage ni pizarra; cuando se busca un tono más cinematográfico y la portada se integra al fondo. Es una alternativa de identidad para el canal, no la opción por defecto.
 
-### 2.4 Editorial Music: lenguaje visual
+### 2.4 Editorial: lenguaje visual
 
 - Dos bloques planos: panel de foto (color de apoyo) y bloque principal (color de fondo), con línea de acento.
 - Retícula de puntos y cuadrado de acento; sin textura ni collage.
 - Foto a sangre en su región; texto editable encima del panel (propio o el artista); metadatos en fila; letra central con posición vertical ajustable; título y artista sobre la barra editorial al pie.
-- Imagen editorial limpia, sin vinilo, máscara circular ni marco; conserva la proporción y se puede mover en horizontal/vertical. En la vertical, logo del canal en la parte superior izquierda, reemplazable, con tamaño y posición horizontal/vertical propios; la horizontal mantiene la fila de metadatos sin logo.
+- Imagen editorial limpia, sin vinilo, máscara circular ni marco; conserva la proporción y se puede mover en horizontal/vertical. En la vertical, logo del canal en la parte superior izquierda, reemplazable, con tamaño y posición horizontal/vertical propios; la horizontal mantiene la fila de metadatos sin logo. En Chicha y Gradiente, el logo propio reemplaza el wordmark de la piel.
 - Montserrat con cinco caras; jerarquía por rol (artista Black, letra ExtraBold/Bold, título Bold, metadatos SemiBold/Medium, tiempos Medium).
 - Sin nota, sin sticker, sin logo de esquina en el sentido de la familia chicha.
 - Encuadre manual por formato.
@@ -293,7 +293,7 @@ El selector es un `<select>` plano: **no hay optgroups ni una elección previa d
 
 ### 2.5 Matriz comparativa
 
-| Rasgo | Chicha | Lyrics | Editorial |
+| Rasgo | Chicha | Gradiente | Editorial |
 |---|---|---|---|
 | Fondo | Pizarra SVG sólida | Degradado desde foto o preset | Tres colores planos |
 | Foto | Enmarcada / polaroid / bleed | Cinemática a sangre | Panel a sangre |
@@ -334,7 +334,7 @@ Coordenadas normalizadas `(x, y, w, h)`. La región `lyric` es obligatoria; si u
 | T3_PIZARRA | 0.08, 0.07, 0.84, 0.27 | — | 0.10, 0.49, 0.80, 0.29 | 0.08, 0.445, 0.84, 0.024 | 0.66, 0.78, 0.22, 0.058 | 0.08, 0.36, 0.84, 0.07 |
 | T3_CARTEL | — | 0.08, 0.125, 0.84, 0.13 | 0.10, 0.33, 0.80, 0.43 | 0.08, 0.275, 0.84, 0.026 | 0.66, 0.78, 0.22, 0.058 | — |
 
-#### Lyrics
+#### Gradiente
 
 | Plantilla | artwork | lyric | ficha | progress | wordmark |
 |---|---|---|---|---|---|
@@ -353,9 +353,9 @@ Coordenadas normalizadas `(x, y, w, h)`. La región `lyric` es obligatoria; si u
 
 | Familia / plantilla | top | right | bottom | left |
 |---|---|---|---|---|
-| Chicha horizontal, Lyrics horizontal, Editorial horizontal | 0–0.03 | 0 | 0.06 | 0–0.03 |
+| Chicha horizontal, Gradiente horizontal, Editorial horizontal | 0–0.03 | 0 | 0.06 | 0–0.03 |
 | Chicha vertical | 0 | 0.10 | 0.15 | 0 |
-| Lyrics vertical | 0 | 0.10 | 0.15 | 0 |
+| Gradiente vertical | 0 | 0.10 | 0.15 | 0 |
 | Editorial vertical | 0.04 | 0.10 | 0.15 | 0.06 |
 
 La zona segura del manifiesto se usa para validar el logo; las demás regiones se colocan por diseño. En la práctica las verticales respetan el 15 % inferior y el 10 % derecho.
@@ -379,19 +379,19 @@ Esta tabla es clave para entender la falta de uniformidad: **solo los parámetro
 | EDITORIAL_H | `ficha=full`, `font=montserrat`, `lyric_style=solid`, `palette=cine`, `underline=none`, `highlight=wipe`, `lyric_size=1.15`, `lyric_weight=extrabold`, `lyric_color=auto`, `lyric_align=left`, `lyric_line_height=1`, `lyric_lines=1`, `lyric_gap=1`, `lyric_tracking=−2`, `editorial_palette=referencia`, `editorial_show_artist=true`, `editorial_show_cover=true`, `editorial_cover_scale=1` |
 | EDITORIAL_V | Igual que H, con `lyric_size=1`, `lyric_lines=2` |
 
-**Lectura:** solo T1 y las familias Lyrics/Editorial declaran tipografía propia en el manifiesto; las demás chicha no. La ventana ya no reutiliza lo último que hubiera de otra familia: al seleccionar una plantilla restaura el perfil de su familia (`family_profiles`) o, si no existe, los defaults del manifiesto. Por eso T1_PIZARRA no hereda Montserrat de una Editorial.
+**Lectura:** solo T1 y las familias Gradiente/Editorial declaran tipografía propia en el manifiesto; las demás chicha no. La ventana ya no reutiliza lo último que hubiera de otra familia: al seleccionar una plantilla restaura el perfil de su familia (`family_profiles`) o, si no existe, los defaults del manifiesto. Por eso T1_PIZARRA no hereda Montserrat de una Editorial.
 
 ### 2.8 Cómo se aplican los valores por defecto
 
-| Momento | Chicha | Lyrics | Editorial |
+| Momento | Chicha | Gradiente | Editorial |
 |---|---|---|---|
-| **Abrir un proyecto guardado** | Carga el sidecar; si no hay, `Params` + manifiesto. Aplica el perfil de Chicha o lo deriva de los parámetros. | Igual, con su perfil de Lyrics. | Igual, con su perfil de Editorial. |
-| **Elegir plantilla manualmente** | Restaura el perfil de Chicha o sus defaults. | Restaura el perfil de Lyrics o sus defaults. Aplica estilo, paleta, subrayado, ficha, resaltado y backdrop del manifiesto. | Restaura el perfil de Editorial o sus defaults. Aplica el bloque común + colores, mostrar artista/disco y tamaño del disco. |
+| **Abrir un proyecto guardado** | Carga el sidecar; si no hay, `Params` + manifiesto. Aplica el perfil de Chicha o lo deriva de los parámetros. | Igual, con su perfil de Gradiente. | Igual, con su perfil de Editorial. |
+| **Elegir plantilla manualmente** | Restaura el perfil de Chicha o sus defaults. | Restaura el perfil de Gradiente o sus defaults. Aplica estilo, paleta, subrayado, ficha, resaltado y backdrop del manifiesto. | Restaura el perfil de Editorial o sus defaults. Aplica el bloque común + colores, mostrar artista/disco y tamaño del disco. |
 | **Cambiar de formato** | Se elige la contraparte; el perfil de la familia se conserva. | Se elige la contraparte; el perfil de la familia se conserva. | Se elige la contraparte; el perfil de la familia se conserva. |
-| **Restablecer valores** | `default_params_for` usa el manifiesto y, para lo no declarado, `Params::default` (Lilita, degradado, chicha, pincel). Deja los perfiles vacíos. | Manifiesto Lyrics; deja los perfiles vacíos. | Manifiesto Editorial + `Params` para lo no declarado; deja los perfiles vacíos. |
-| **Restaurar tipografía de esta familia** | No se ofrece. | Vuelve al perfil por defecto de Lyrics sin tocar los otros. | Vuelve al perfil por defecto de Editorial sin tocar los otros. |
+| **Restablecer valores** | `default_params_for` usa el manifiesto y, para lo no declarado, `Params::default` (Lilita, degradado, chicha, pincel). Deja los perfiles vacíos. | Manifiesto Gradiente; deja los perfiles vacíos. | Manifiesto Editorial + `Params` para lo no declarado; deja los perfiles vacíos. |
+| **Restaurar tipografía de esta familia** | No se ofrece. | Vuelve al perfil por defecto de Gradiente sin tocar los otros. | Vuelve al perfil por defecto de Editorial sin tocar los otros. |
 
-**Consecuencia:** la tipografía ya no se reinicia al cambiar de plantilla ni de variante. Lo que sigue siendo asimétrico es el resto del look: elegir una Lyrics o una Editorial aplica estilo, paleta, subrayado y fondo; elegir una chicha conserva el panel. Los perfiles familiares solo cubren tipografía, no estilo ni color.
+**Consecuencia:** la tipografía ya no se reinicia al cambiar de plantilla ni de variante. Lo que sigue siendo asimétrico es el resto del look: elegir una Gradiente o una Editorial aplica estilo, paleta, subrayado y fondo; elegir una chicha conserva el panel. Los perfiles familiares solo cubren tipografía, no estilo ni color.
 
 ---
 
@@ -399,7 +399,7 @@ Esta tabla es clave para entender la falta de uniformidad: **solo los parámetro
 
 ### 3.1 Roles actuales
 
-| Rol | Chicha | Lyrics | Editorial |
+| Rol | Chicha | Gradiente | Editorial |
 |---|---|---|---|
 | Display / títulos | Bungee (piel) | Space Grotesk (rol) | Sniglet (piel; solo recursos) |
 | Letra | Sniglet (piel) / Lilita One (app y CLI) | Sora (rol; Bold por defecto) | Montserrat |
@@ -407,16 +407,16 @@ Esta tabla es clave para entender la falta de uniformidad: **solo los parámetro
 | Tiempos | Sniglet | DM Sans Medium | Montserrat Medium |
 | Firma / wordmark | PNG | PNG | — |
 
-Matiz importante: el **selector de tipografía** cambia la familia de la letra, no la fuente display de la piel. En chicha, la ficha y el título de T3 siguen en Sniglet/Bungee; en Lyrics, el título y el artista usan Space Grotesk, los metadatos Manrope y los tiempos DM Sans, aunque la letra cambie a otra familia; en Editorial, el artista, la fila de metadatos y los tiempos usan la fuente elegida con pesos por rol. La misma elección no tiene el mismo alcance en las tres familias.
+Matiz importante: el **selector de tipografía** cambia la familia de la letra, no la fuente display de la piel. En chicha, la ficha y el título de T3 siguen en Sniglet/Bungee; en Gradiente, el título y el artista usan Space Grotesk, los metadatos Manrope y los tiempos DM Sans, aunque la letra cambie a otra familia; en Editorial, el artista, la fila de metadatos y los tiempos usan la fuente elegida con pesos por rol. La misma elección no tiene el mismo alcance en las tres familias.
 
 ### 3.2 Fuentes empaquetadas
 
 | id | Etiqueta | Familia | Caras / pesos | Uso actual |
 |---|---|---|---|---|
-| `sora` | Sora — geométrica cinematográfica | Sora | 400, 500, 600, 700, 800 | Default Lyrics; letra y opción Editorial. |
-| `space_grotesk` | Space Grotesk — display moderna | Space Grotesk | 400, 500, 600, 700 | Título y artista de Lyrics; opción de letra. |
-| `manrope` | Manrope — metadatos legibles | Manrope | 400, 500, 600, 700, 800 | Metadatos de Lyrics; opción de letra. |
-| `dmsans` | DM Sans — interfaz y detalle | DM Sans | 400, 500, 600, 700, 800, 900 | Tiempos y controles de Lyrics; opción de letra. |
+| `sora` | Sora — geométrica cinematográfica | Sora | 400, 500, 600, 700, 800 | Default Gradiente; letra y opción Editorial. |
+| `space_grotesk` | Space Grotesk — display moderna | Space Grotesk | 400, 500, 600, 700 | Título y artista de Gradiente; opción de letra. |
+| `manrope` | Manrope — metadatos legibles | Manrope | 400, 500, 600, 700, 800 | Metadatos de Gradiente; opción de letra. |
+| `dmsans` | DM Sans — interfaz y detalle | DM Sans | 400, 500, 600, 700, 800, 900 | Tiempos y controles de Gradiente; opción de letra. |
 | `montserrat` | Montserrat — geométrica editorial | Montserrat | 400, 500, 600, 700, 800, 900 | Default Editorial; letra y roles. |
 | `league_spartan` | League Spartan — geométrica compacta | League Spartan | 400, 500, 600, 700, 800, 900 | Opción de letra Editorial. |
 | `lilita_one` | Lilita One — cartel con fuerza | Lilita One | 400 | Default app/CLI para letra. |
@@ -428,15 +428,15 @@ Matiz importante: el **selector de tipografía** cambia la familia de la letra, 
 | `knewave` | Knewave — pincel rotulado | Knewave | 400 | Chicha. |
 | `permanent_marker` | Permanent Marker — marcador | Permanent Marker | 400 | Chicha. |
 | `paytone_one` | Paytone One — redonda firme | Paytone One | 400 | Chicha. |
-| `righteous` | Righteous — geométrica retro | Righteous | 400 | Heredada; ya no es default Lyrics. |
+| `righteous` | Righteous — geométrica retro | Righteous | 400 | Heredada; ya no es default Gradiente. |
 | `archivo_black` | Archivo Black — display sólida | Archivo Black | 400 | Opción de letra Editorial; una sola cara. |
 | `anton` | Anton — condensada alta | Anton | 400 | Elección. |
 | `bungee` | Bungee — display cuadrada | Bungee | 400 | Display chicha; elección. |
 | `sniglet` | Sniglet — redonda original | Sniglet | 800 | Piel chicha; elección. |
 
-Además, la ventana lista las **familias instaladas de Windows** con el prefijo `system:` solo en la familia chicha; en Lyrics y Editorial la lista está cerrada para conservar la identidad.
+Además, la ventana lista las **familias instaladas de Windows** con el prefijo `system:` solo en la familia chicha; en Gradiente y Editorial la lista está cerrada para conservar la identidad.
 
-**Estado actual:** Lyrics filtra a Sora, Manrope, Space Grotesk y DM Sans; Editorial filtra a Montserrat, Archivo Black, Sora y League Spartan; la chicha conserva el catálogo completo. El selector de grosor ofrece solo los pesos reales de la fuente elegida. Una fuente o un peso guardado fuera de la lista se muestra como **(heredado)** para no romper proyectos viejos.
+**Estado actual:** Gradiente filtra a Sora, Manrope, Space Grotesk y DM Sans; Editorial filtra a Montserrat, Archivo Black, Sora y League Spartan; la chicha conserva el catálogo completo. El selector de grosor ofrece solo los pesos reales de la fuente elegida. Una fuente o un peso guardado fuera de la lista se muestra como **(heredado)** para no romper proyectos viejos.
 
 ### 3.3 Cómo se resuelve el peso
 
@@ -462,7 +462,7 @@ Además, la ventana lista las **familias instaladas de Windows** con el prefijo 
 
 La jerarquía es **fija por rol**; el usuario solo cambia el peso de la letra. El tamaño de la letra se ajusta; el artista, el título y los metadatos conservan su peso.
 
-### 3.5 Jerarquía Cinematic Lyrics
+### 3.5 Jerarquía Gradiente
 
 | Rol | Familia | Peso | Dónde |
 |---|---|---|---|
@@ -477,14 +477,14 @@ La letra es la protagonista; el título no compite con ella porque usa una famil
 
 ### 3.6 Preguntas tipográficas para la revisión
 
-1. ¿La fuente elegida debe afectar a **toda** la familia o solo a la letra? En Lyrics afecta a la letra; en Editorial afecta a todos los roles.
+1. ¿La fuente elegida debe afectar a **toda** la familia o solo a la letra? En Gradiente afecta a la letra; en Editorial afecta a todos los roles.
 2. Si afecta a toda, ¿qué pasa con las fuentes de una sola cara y la jerarquía Editorial?
 3. ¿El filtro por familia debe mantenerse cerrado o permitir fuentes heredadas? Hoy las heredadas se conservan para no romper proyectos viejos.
 4. ¿Montserrat debe seguir siendo la única permitida en Editorial o una recomendación?
 5. ¿El usuario debe poder cambiar los pesos de artista/título/metadatos, o solo el de la letra?
 6. ¿La ficha chicha debe seguir en Sniglet fijo o seguir la fuente elegida?
 7. ¿El título de T3 debe seguir en Bungee o seguir la fuente elegida?
-8. El selector cambia de nombre según la familia (**de la letra** en Lyrics, **de la familia** en Editorial); ¿debe haber un control aparte para la display de cada familia?
+8. El selector cambia de nombre según la familia (**de la letra** en Gradiente, **de la familia** en Editorial); ¿debe haber un control aparte para la display de cada familia?
 
 ---
 
@@ -515,7 +515,7 @@ Uso por estilo:
 - `underline=thin`: `c`.
 - Título de T3: `a/b/c` + `ink`.
 
-### 4.2 Fondo degradado (solo Lyrics)
+### 4.2 Fondo degradado (solo Gradiente)
 
 | id | Nombre | Color superior | Resplandor |
 |---|---|---|---|
@@ -553,7 +553,7 @@ Además: intensidad (0.15–1), dirección (`diagonal`, `vertical`, `horizontal`
 
 `lyric_color` puede ser `auto` o un color. La ventana muestra un `<input type=color>` y el botón **“Usar el color de la paleta”**.
 
-- En Lyrics, `auto` usa la paleta del estilo (por defecto `cine`).
+- En Gradiente, `auto` usa la paleta del estilo (por defecto `cine`).
 - En Editorial, `auto` usa el acento.
 - En chicha, el control está deshabilitado; el color lo decide la paleta del `Look`.
 - El botón dice “paleta” incluso en Editorial, donde el color automático es el **acento**. Es una etiqueta engañosa.
@@ -566,7 +566,7 @@ Además: intensidad (0.15–1), dirección (`diagonal`, `vertical`, `horizontal`
 | Editorial + `paleta=chicha` | El relleno sigue el acento; el subrayado fino usa `chicha`; el neón usa el acento | La paleta no es la del sistema Editorial. |
 | Editorial + `subrayado=pincelada` | Trazo fijo magenta/naranja de la piel chicha, no la paleta ni el acento | Elemento ajeno a la identidad. |
 | Editorial + `font=bangers` | Solo si el proyecto viejo la guardó como heredada; artista/metadatos/tiempos en Bangers, pesos simulados o colapsados | Rompe la jerarquía Montserrat; ya no se ofrece en la lista. |
-| Lyrics + `font=montserrat` | Solo si el proyecto viejo la guardó como heredada; la letra sale en Montserrat y los roles siguen en Space Grotesk/Manrope/DM Sans | Se conserva por compatibilidad, pero ya no se ofrece. |
+| Gradiente + `font=montserrat` | Solo si el proyecto viejo la guardó como heredada; la letra sale en Montserrat y los roles siguen en Space Grotesk/Manrope/DM Sans | Se conserva por compatibilidad, pero ya no se ofrece. |
 | Chicha + `font=montserrat` | Letra en Montserrat; ficha/título siguen Bungee/Sniglet | Híbrido; el selector no explica el alcance. |
 | Chicha después de Editorial | Conserva Montserrat, sólido, `cine`, sin subrayado | La chicha no aplica sus defaults. |
 | Editorial después de Chicha | Se aplican Montserrat, sólido, `cine`, sin subrayado y defaults de letra | La Editorial sí resetea. |
@@ -575,11 +575,11 @@ Además: intensidad (0.15–1), dirección (`diagonal`, `vertical`, `horizontal`
 
 1. ¿La familia Editorial debe ocultar `Paleta`, `Estilo` y `Subrayado`?
 2. ¿El botón de color automático debe decir “Usar el acento” en Editorial y “Usar la paleta” en las otras?
-3. ¿La paleta de letra y el fondo degradado son dos sistemas distintos y deben seguir visibles juntos en Lyrics?
+3. ¿La paleta de letra y el fondo degradado son dos sistemas distintos y deben seguir visibles juntos en Gradiente?
 4. ¿El acento Editorial debe ser el único color de la letra, o el color manual puede romperlo?
 5. ¿La ficha chicha debe seguir con colores fijos o tomar la paleta?
-6. ¿Los estilos `neón`/`sombra`/`degradado` son solo chicha? ¿Lyrics/Editorial deben permitir solo `solid`?
-7. ¿El subrayado es solo chicha? ¿Debe ocultarse en Lyrics/Editorial?
+6. ¿Los estilos `neón`/`sombra`/`degradado` son solo chicha? ¿Gradiente/Editorial deben permitir solo `solid`?
+7. ¿El subrayado es solo chicha? ¿Debe ocultarse en Gradiente/Editorial?
 
 ---
 
@@ -629,17 +629,17 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
    8. **Usar el color de la paleta** — `lyric-color-auto`
    9. Alineación (`left`/`center`/`right`) — `p-lyric-align`
    10. Líneas visibles (`1`/`2`/`3`) — `p-lyric-lines`
-   11. **Restaurar tipografía de esta familia** — `reset-family-type` (solo Lyrics/Editorial)
+   11. **Restaurar tipografía de esta familia** — `reset-family-type` (solo Gradiente/Editorial)
    12. Estilo de letra (`gradient`/`solid`/`neon`/`shadow`) — `p-style`
    13. Resaltado (`wipe`/`full`) — `p-highlight`
    14. Paleta (7) — `p-palette`
-   15. Bloque `backdrop-controls` (oculto si no es Lyrics)
+   15. Bloque `backdrop-controls` (oculto si no es Gradiente)
        1. Fondo (`auto`/7 presets/`manual`) — `p-backdrop`
        2. Dirección del fondo — `p-backdrop-direction`
        3. Intensidad del fondo — `p-backdrop-intensity`
        4. Color 1 / Color 2 — `p-backdrop-color` / `p-backdrop-glow`
    16. Bloque `editorial-controls` (oculto si no es Editorial)
-       1. Encabezado **Editorial Music**
+       1. Encabezado **Editorial**
        2. Nueve muestras — `editorial-palettes`
        3. Fondo / Apoyo / Acento — `p-editorial-bg` / `p-editorial-support` / `p-editorial-accent`
        4. Mostrar nombre del artista — `p-editorial-artist`
@@ -660,36 +660,36 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 
 | Control | Tipo | Opciones / rango | Default de `Params` | Familias donde tiene efecto | Notas |
 |---|---|---|---|---|---|
-| `p-ficha` | select | full/minimal/hidden | full | Chicha, Lyrics, Editorial | Deshabilitado si la plantilla no tiene región `ficha` (T3, T3_PIZARRA). |
+| `p-ficha` | select | full/minimal/hidden | full | Chicha, Gradiente, Editorial | Deshabilitado si la plantilla no tiene región `ficha` (T3, T3_PIZARRA). |
 | `p-format` | select | landscape/vertical | landscape | Todas | Filtra el diseño y carga la instantánea de composición y salida de ese formato. |
 | `p-template` | select | 14 plantillas filtradas | T1/T3 | Todas | Plano, sin familia. |
-| `p-font` | select | 19 empaquetadas filtradas por familia + `system:` solo en chicha | lilita_one | Todas | Afecta la letra; en Lyrics el título, metadatos y tiempos tienen roles propios. |
-| `p-lyric-weight` | select | normal/medium/semibold/bold/extrabold/black | normal | Lyrics, Editorial | En chicha está deshabilitado; el valor vive en el perfil de su familia. |
-| `p-lyric-size` | range | 0.6–1.6 | 1.0 | Lyrics, Editorial | En chicha deshabilitado. |
-| `p-lyric-color` | color | `#rrggbb` + auto | auto | Lyrics, Editorial | En chicha deshabilitado. |
-| `lyric-color-auto` | button | — | — | Lyrics, Editorial | “Usar el color de la paleta”; en Editorial el auto es el acento. |
-| `p-lyric-align` | select | left/center/right | center | Lyrics, Editorial | En chicha deshabilitado. |
-| `p-lyric-lines` | select | 1/2/3 | 3 | Lyrics, Editorial | 1 activa; 2 + siguiente; 3 + anterior. |
-| `reset-family-type` | button | — | — | Lyrics, Editorial | Restaura solo el perfil tipográfico de la familia activa; no toca las otras. |
+| `p-font` | select | 19 empaquetadas filtradas por familia + `system:` solo en chicha | lilita_one | Todas | Afecta la letra; en Gradiente el título, metadatos y tiempos tienen roles propios. |
+| `p-lyric-weight` | select | normal/medium/semibold/bold/extrabold/black | normal | Gradiente, Editorial | En chicha está deshabilitado; el valor vive en el perfil de su familia. |
+| `p-lyric-size` | range | 0.6–1.6 | 1.0 | Gradiente, Editorial | En chicha deshabilitado. |
+| `p-lyric-color` | color | `#rrggbb` + auto | auto | Gradiente, Editorial | En chicha deshabilitado. |
+| `lyric-color-auto` | button | — | — | Gradiente, Editorial | “Usar el color de la paleta”; en Editorial el auto es el acento. |
+| `p-lyric-align` | select | left/center/right | center | Gradiente, Editorial | En chicha deshabilitado. |
+| `p-lyric-lines` | select | 1/2/3 | 3 | Gradiente, Editorial | 1 activa; 2 + siguiente; 3 + anterior. |
+| `reset-family-type` | button | — | — | Gradiente, Editorial | Restaura solo el perfil tipográfico de la familia activa; no toca las otras. |
 | `p-style` | select | gradient/solid/neon/shadow | gradient | Todas | Estilos de la familia chicha. |
 | `p-highlight` | select | wipe/full | wipe | Todas | Genérico. |
 | `p-palette` | select | 7 paletas | chicha | Todas | Paleta de letra chicha; en Editorial el acento manda en el relleno. |
-| `p-backdrop` | select | auto/7 presets/manual | auto | Lyrics | Bloque oculto fuera de Lyrics. |
-| `p-backdrop-direction` | select | 4 direcciones | diagonal | Lyrics | — |
-| `p-backdrop-intensity` | range | 0.15–1 | 0.6 | Lyrics | — |
-| `p-backdrop-color` / `p-backdrop-glow` | color | `#rrggbb` | `auto` (inputs `#1b0b33` / `#7c3aed`) | Lyrics (manual) | Solo se usan si `p-backdrop=manual`. |
+| `p-backdrop` | select | auto/7 presets/manual | auto | Gradiente | Bloque oculto fuera de Gradiente. |
+| `p-backdrop-direction` | select | 4 direcciones | diagonal | Gradiente | — |
+| `p-backdrop-intensity` | range | 0.15–1 | 0.6 | Gradiente | — |
+| `p-backdrop-color` / `p-backdrop-glow` | color | `#rrggbb` | `auto` (inputs `#1b0b33` / `#7c3aed`) | Gradiente (manual) | Solo se usan si `p-backdrop=manual`. |
 | `p-editorial-*` | color / bool / range | 9 presets + 3 colores; flags; 0.6–1.4 | referencia; colores auto; true/true/1 | Editorial | Bloque oculto fuera de Editorial. |
 | `pick-badge` / `reset-badge` | button | — | null | Editorial | Segunda imagen; fallback a la portada embebida. |
 | `p-underline` | select | brush/thin/none | brush | Todas | Subrayado chicha; en Editorial el fino usa la paleta, no el acento. |
 | `p-fps` | select | 30/60 | 30 | Todas | Salida. |
-| `logo-adjust` | button | — | — | Chicha, Lyrics | **También visible en Editorial**, que no tiene región `wordmark`. |
-| `pick-artwork` / `reset-artwork` | button | — | null | Chicha con artwork, Lyrics, Editorial | Visible en T2/T3_CARTEL, que no tienen región `artwork`. |
+| `logo-adjust` | button | — | — | Chicha, Gradiente | **También visible en Editorial**, que no tiene región `wordmark`. |
+| `pick-artwork` / `reset-artwork` | button | — | null | Chicha con artwork, Gradiente, Editorial | Visible en T2/T3_CARTEL, que no tienen región `artwork`. |
 | `p-artwork-x/y/zoom` | range | 0–1 / 0–3 | 0.5/0.5/1 | Vertical y plantillas con `framing` | En horizontal chicha no se muestra. |
 | `from` / `to` / export | inputs/buttons | — | 0 / duración | Todas | Fuera del inspector. |
 
 ### 5.4 Matriz de visibilidad y habilitación
 
-| Control | Chicha | Lyrics | Editorial | Observación |
+| Control | Chicha | Gradiente | Editorial | Observación |
 |---|---|---|---|---|
 | Ficha metadatos | Sí | Sí | Sí | Contenido. |
 | Portada (foto) | Sí | Sí | Sí | T2/T3_CARTEL no tienen región: no tiene efecto. |
@@ -697,7 +697,7 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 | Nivel de ficha | Si hay región | Sí | Sí | T3/T3_PIZARRA deshabilitado. |
 | Formato | Sí | Sí | Sí | — |
 | Diseño | Sí | Sí | Sí | Plano. |
-| Tipografía de la letra | Sí | Sí | Sí | Chicha: catálogo completo; Lyrics: cuatro familias; Editorial: Montserrat. |
+| Tipografía de la letra | Sí | Sí | Sí | Chicha: catálogo completo; Gradiente: cuatro familias; Editorial: Montserrat. |
 | Grosor | No | Sí | Sí | Cada familia conserva el suyo en su perfil. |
 | Tamaño / color / alineación / líneas | No | Sí | Sí | Cada familia conserva los suyos; cambiar de plantilla no los reinicia. |
 | Restaurar tipografía | No | Sí | Sí | Solo el perfil de la familia activa. |
@@ -720,11 +720,11 @@ Ejemplo real con perfiles por familia:
 2. Cambiar a **T1**.
    - Se guarda el perfil de Editorial y se restaura el de Chicha (Lilita One y sus valores), no Montserrat.
 3. Cambiar a **LYRICS_H_DER**.
-   - Se restaura el perfil de Lyrics: Sora Bold, 3 líneas, tracking −1; el título pasa a Space Grotesk y los metadatos a Manrope.
+   - Se restaura el perfil de Gradiente: Sora Bold, 3 líneas, tracking −1; el título pasa a Space Grotesk y los metadatos a Manrope.
 4. Cambiar de **16:9** a **9:16**.
    - Se elige la contraparte y se conserva el perfil de la misma familia. Cambiar de variante no reinicia la tipografía.
 5. Volver a **EDITORIAL_H**.
-   - Se recupera el perfil de Editorial tal como estaba, sin arrastrar los cambios de Lyrics.
+   - Se recupera el perfil de Editorial tal como estaba, sin arrastrar los cambios de Gradiente.
 
 ### 5.6 Flujos actuales
 
@@ -743,14 +743,14 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 
 | ID | Sev. | Problema | Efecto |
 |---|---|---|---|
-| P-01 | B | El selector de fuentes ya se filtra en Lyrics (Sora, Space Grotesk, Manrope, DM Sans) y Editorial (Montserrat), pero la chicha conserva el catálogo completo y las fuentes heredadas siguen visibles. | La identidad nueva está protegida; la chicha y los proyectos viejos mantienen su libertad. |
-| P-02 | A | Los 4 estilos chicha están disponibles en Lyrics y Editorial. | Editorial puede quedar en neón/sombra; Lyrics puede perder su estilo sólido. |
+| P-01 | B | El selector de fuentes ya se filtra en Gradiente (Sora, Space Grotesk, Manrope, DM Sans) y Editorial (Montserrat), pero la chicha conserva el catálogo completo y las fuentes heredadas siguen visibles. | La identidad nueva está protegida; la chicha y los proyectos viejos mantienen su libertad. |
+| P-02 | A | Los 4 estilos chicha están disponibles en Gradiente y Editorial. | Editorial puede quedar en neón/sombra; Gradiente puede perder su estilo sólido. |
 | P-03 | A | Las 7 paletas chicha están disponibles en todas. | En Editorial la paleta no es su sistema de color; el subrayado fino usa `cine` y no el acento. |
 | P-04 | A | Los 3 subrayados chicha están disponibles en todas. | Editorial puede mostrar pincelada con paleta chicha. |
 | P-05 | — | Resuelto: cada familia tiene perfil propio en el sidecar; seleccionar Chicha restaura su perfil o sus defaults. | La chicha ya no hereda Montserrat de una Editorial. |
 | P-06 | B | Cambiar de formato no aplica defaults **no tipográficos** de la contraparte. | Ficha, estilo o fondo pueden heredar valores de la otra orientación; la tipografía sí se conserva por familia. |
-| P-07 | B | El selector de diseño es plano y no muestra familia. | No se percibe Chicha/Lyrics/Editorial; los nombres no bastan. |
-| P-08 | B | “Paleta”, “Fondo” y “Editorial Music” son tres sistemas de color con nombres ambiguos. | El usuario no sabe qué controla la letra, el fondo o el acento. |
+| P-07 | B | El selector de diseño es plano y no muestra familia. | No se percibe Chicha/Gradiente/Editorial; los nombres no bastan. |
+| P-08 | B | “Paleta”, “Fondo” y “Editorial” son tres sistemas de color con nombres ambiguos. | El usuario no sabe qué controla la letra, el fondo o el acento. |
 | P-09 | B | `lyric-color-auto` dice “paleta” también en Editorial, donde el auto es el acento. | Etiqueta incorrecta. |
 | P-10 | B | `Ajustar logo` visible en Editorial (sin `wordmark`). | Botón sin efecto; recuadro cero. |
 | P-11 | B | `Portada` visible en T2/T3_CARTEL (sin `artwork`). | Elegir imagen no cambia nada. |
@@ -758,16 +758,16 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 | P-13 | B | `Ficha` (nivel) está dentro de `Plantilla`, lejos de los metadatos. | Se busca en el lugar equivocado. |
 | P-14 | B | La `Insignia` está dentro del bloque Editorial, lejos de `Portada`. | Dos flujos de imagen separados. |
 | P-15 | C | El bloque Editorial queda **después** de Estilo/Paleta y **antes** de Subrayado. | El color de la familia aparece después de controles que no le pertenecen. |
-| P-16 | C | El selector se llama **Tipografía de la letra** en Lyrics y **Tipografía de la familia** en Editorial, pero no enumera qué roles usa cada familia. | El usuario puede no saber que el título y los metadatos tienen familias propias en Lyrics. |
+| P-16 | C | El selector se llama **Tipografía de la letra** en Gradiente y **Tipografía de la familia** en Editorial, pero no enumera qué roles usa cada familia. | El usuario puede no saber que el título y los metadatos tienen familias propias en Gradiente. |
 | P-17 | — | Resuelto: hay perfiles por familia en el sidecar y **Restaurar tipografía de esta familia**; el panel aún no muestra un resumen de qué rol usa cada familia. | El usuario puede restaurar solo la familia activa sin tocar las demás. |
 | P-18 | C | El `layout` de letra se ignora en chicha, pero el perfil de chicha conserva esos valores. | Al volver a una familia con layout, se recupera su perfil; no hay estados compartidos. |
 | P-19 | C | El `logo` se guarda por plantilla, pero el botón no cambia con la familia. | En Editorial no hay logo; en otras sí. |
-| P-20 | C | La ficha chicha usa Sniglet fijo; la ficha Lyrics usa Space Grotesk/Manrope/DM Sans y la Editorial la fuente elegida. | La misma opción “Tipografía de la letra” no tiene el mismo alcance. |
+| P-20 | C | La ficha chicha usa Sniglet fijo; la ficha Gradiente usa Space Grotesk/Manrope/DM Sans y la Editorial la fuente elegida. | La misma opción “Tipografía de la letra” no tiene el mismo alcance. |
 
 ### 5.8 Lo que hoy **no** existe
 
 - No hay un campo `family` en el manifiesto ni en `TemplateOption`; la ventana infiere:
-  - `gradient === true` → Lyrics.
+  - `gradient === true` → Gradiente.
   - `editorial === true` → Editorial.
   - ninguno → Chicha.
 - Hay listas de **fuentes permitidas** por familia desde el manifiesto (`fonts` en `TemplateOption`), pero no de estilos/paletas/subrayados.
@@ -787,7 +787,7 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
    - Composición (familia, diseño, formato).
    - Medios (foto, encuadre, insignia, visibilidad).
    - Tipografía (fuente, tamaño, peso, color, alineación, líneas).
-   - Color/estilo (por familia: chicha / Lyrics / Editorial).
+   - Color/estilo (por familia: chicha / Gradiente / Editorial).
    - Movimiento (resaltado).
    - Salida (fps, clip, exportar).
    - Avanzado (logo, reset).
@@ -817,9 +817,9 @@ La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar
 - **Identidad** muestra formato, una línea con la familia y su descripción, y el diseño con `optgroup` por familia.
 - **Imagen** reúne portada, encuadre y zoom, y en Editorial el disco y la insignia cuando la plantilla tiene región `cover`. Se oculta si la plantilla no tiene región `artwork`; **Quitar imagen** deja la canción sin portada.
 - **Letra** reúne tipografía, color de letra y resaltado; en chicha los controles de composición quedan visibles con una nota. La etiqueta de fuente enumera los roles de cada familia. El selector muestra cada nombre en su tipografía, una muestra «Aa Kumbia 123» y solo los pesos reales de la fuente activa.
-- **Pista** (solo Editorial) ajusta por separado el título, el artista, la línea de tiempo y los tres metadatos (álbum, sello, año). Los tamaños de metadatos se guardan por formato.
+- **Pista** ajusta por separado el título, el artista, la línea de tiempo y los tres metadatos (álbum, sello, año) en todas las familias. En Editorial usa sus capas propias; en Chicha y Gradiente escala las filas de la ficha y los tiempos. Los tamaños se guardan por formato.
 - **Cierre** es una pantalla final común a todas las plantillas: duración, transición, fundido de audio, logo y, en horizontal, solo el logo grande centrado con la animación de suscripción debajo; el mensaje, la llamada y las zonas quedan para el cierre vertical.
-- **Color y fondo** muestra un solo sistema: estilo, paleta y subrayado en chicha y Lyrics; fondo degradado solo en Lyrics; tres colores y variaciones solo en Editorial.
+- **Color y fondo** muestra un solo sistema: estilo, paleta y subrayado en chicha y Gradiente; fondo degradado solo en Gradiente; tres colores y variaciones solo en Editorial.
 - **Avanzado** contiene «Ajustar logo» (solo con región `wordmark`), «Restablecer esta familia» y la nota de autoguardado.
 - Los valores fuera de la lista se conservan como **(heredado)** con un aviso discreto; «Restablecer esta familia» los corrige.
 - Al volver a chicha desde otra familia, estilo, paleta y subrayado se restablecen a los defaults de chicha (regla provisional de la Fase 1).
@@ -847,7 +847,7 @@ Esta sección **no es una decisión tomada**; es material para que la otra IA pr
 2. **Capacidades, no booleanos.** El manifiesto/ventana debe saber qué permite cada familia: fuentes, estilos, paletas, subrayados, pesos, fondo, foto, insignia, logo, nota, sticker.
 3. **Divulgación progresiva.** Mostrar solo lo que aplica; deshabilitar no es lo mismo que ocultar, pero ocultar es más claro. Un control sin efecto es peor que un control ausente.
 4. **Contenido ≠ aspecto ≠ salida.** Los metadatos y la letra son contenido; la tipografía/color/medios son aspecto; fps/clip/exportar son salida.
-5. **Un solo sistema de color por familia.** Chicha: paleta de letra + pizarra. Lyrics: paleta de letra + fondo degradado. Editorial: tres colores. No mezclar.
+5. **Un solo sistema de color por familia.** Chicha: paleta de letra + pizarra. Gradiente: paleta de letra + fondo degradado. Editorial: tres colores. No mezclar.
 6. **Defaults simétricos.** La tipografía ya es simétrica: cada familia restaura su perfil o sus defaults. Queda aplicar la misma regla al estilo, la paleta y el fondo.
 7. **Persistencia por familia.** Implementado para tipografía en `params.family_profiles`; si el usuario cambia de familia y vuelve, recupera su configuración.
 8. **WYSIWYG.** Cualquier reordenamiento debe conservar preview/export y el autoguardado.
@@ -919,7 +919,7 @@ Con esto la ventana podría:
 
 ### 6.4 Matriz de pertenencia sugerida (para revisar)
 
-| Capacidad | Chicha | Lyrics | Editorial |
+| Capacidad | Chicha | Gradiente | Editorial |
 |---|---|---|---|
 | Fuentes | Catálogo completo + sistema | Sora, Space Grotesk, Manrope y DM Sans (+ heredadas) | Montserrat (+ heredadas) |
 | Estilos | 4 | `solid` (¿y `gradient`?) | `solid` |
@@ -961,25 +961,25 @@ Con esto la ventana podría:
 | `artwork_focus_x/y` | 0–1 | 0.5 | Vertical y framing |
 | `artwork_zoom` | 1–3 | 1.0 | Vertical y framing |
 | `artwork_h_focus_x/y`, `artwork_h_zoom` | 0–1 / 1–3 / null | null | Horizontal con framing |
-| `backdrop_palette` | auto/7/manual | auto | Lyrics |
-| `backdrop_color`, `backdrop_glow` | color/auto | auto | Lyrics manual |
-| `backdrop_intensity` | 0.15–1 | 0.6 | Lyrics |
-| `backdrop_direction` | 4 direcciones | diagonal | Lyrics |
+| `backdrop_palette` | auto/7/manual | auto | Gradiente |
+| `backdrop_color`, `backdrop_glow` | color/auto | auto | Gradiente manual |
+| `backdrop_intensity` | 0.15–1 | 0.6 | Gradiente |
+| `backdrop_direction` | 4 direcciones | diagonal | Gradiente |
 | `badge_path` | ruta/null | null | Editorial |
 | `editorial_palette` | 9 ids/manual | referencia | Editorial |
 | `editorial_bg/support/accent` | color/auto | auto | Editorial manual |
 | `editorial_show_artist` | bool | true | Editorial |
 | `editorial_show_cover` | bool | true | Editorial |
 | `editorial_cover_scale` | 0.6–1.4 | 1.0 | Editorial |
-| `lyric_size` | 0.6–1.6 | 1.0 | Lyrics/Editorial |
-| `lyric_weight` | 6 valores | normal | Lyrics/Editorial |
-| `lyric_color` | color/auto | auto | Lyrics/Editorial |
-| `lyric_align` | left/center/right | center | Lyrics/Editorial |
-| `lyric_line_height` | 0.8–1.4 | 1.0 | Lyrics/Editorial |
-| `lyric_lines` | 1–3 | 3 | Lyrics/Editorial |
-| `lyric_gap` | 0.5–2.0 | 1.0 | Lyrics/Editorial |
-| `lyric_tracking` | −6..6 | −1.0 | Lyrics/Editorial |
-| `family_profiles` | objeto por familia | vacío | Persistencia de la tipografía de Lyrics, Editorial y Chicha |
+| `lyric_size` | 0.6–1.6 | 1.0 | Gradiente/Editorial |
+| `lyric_weight` | 6 valores | normal | Gradiente/Editorial |
+| `lyric_color` | color/auto | auto | Gradiente/Editorial |
+| `lyric_align` | left/center/right | center | Gradiente/Editorial |
+| `lyric_line_height` | 0.8–1.4 | 1.0 | Gradiente/Editorial |
+| `lyric_lines` | 1–3 | 3 | Gradiente/Editorial |
+| `lyric_gap` | 0.5–2.0 | 1.0 | Gradiente/Editorial |
+| `lyric_tracking` | −6..6 | −1.0 | Gradiente/Editorial |
+| `family_profiles` | objeto por familia | vacío | Persistencia de la tipografía de Gradiente, Editorial y Chicha |
 
 `font_title`, `font_meta` y `font_ui` no son campos de `Params`: se resuelven del manifiesto y alimentan `ManifestLook`. La ventana actual no los edita por separado; los roles de título, metadatos e interfaz se mantienen dentro de cada familia.
 
@@ -1031,7 +1031,7 @@ Con esto la ventana podría:
 
 ### 8.2 Glosario
 
-- **Familia:** lenguaje visual compartido (Chicha, Lyrics, Editorial).
+- **Familia:** lenguaje visual compartido (Chicha, Gradiente, Editorial).
 - **Plantilla / diseño:** manifiesto concreto con regiones, piel y defaults.
 - **Piel / skin:** board, wordmark, sticker, nota y fuentes de una plantilla.
 - **Región:** rectángulo normalizado donde se dibuja una capa.
@@ -1077,5 +1077,5 @@ Con esto la ventana podría:
 - [31 · Catálogo de plantillas](31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
 - [21 · Motor de render](../arquitectura/21-motor-de-render.md) — composición, fuentes, fondos y barras.
 - [23 · Integridad](../arquitectura/23-integridad-y-errores.md) — autoguardado, sidecar y audio.
-- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t57) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial), D-T49 (logo de la horizontal), D-T50 (controles de letra retirados), D-T51 (perfiles por formato), D-T52 (alfa del cierre), D-T53 (posición del logo), D-T54 (horizontal completo y exportación), D-T55 (posición de la imagen), D-T56 (cierre horizontal) y D-T57 (cierre horizontal minimal).
+- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t58) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial), D-T49 (logo de la horizontal), D-T50 (controles de letra retirados), D-T51 (perfiles por formato), D-T52 (alfa del cierre), D-T53 (posición del logo), D-T54 (horizontal completo y exportación), D-T55 (posición de la imagen), D-T56 (cierre horizontal), D-T57 (cierre horizontal minimal) y D-T58 (familias y personalización transversal).
 - [52 · Cronología](../historial/52-cronologia.md) — el relato de ambas rondas.

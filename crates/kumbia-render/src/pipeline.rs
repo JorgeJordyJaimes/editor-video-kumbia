@@ -34,8 +34,8 @@ pub struct RenderJob<'a> {
     pub artwork: Option<&'a [u8]>,
     /// Imagen del disco editorial; si falta, la familia no dibuja el disco.
     pub badge: Option<&'a [u8]>,
-    /// Logotipo superior de Editorial; siempre hay uno (propio u oficial).
-    pub logo: &'a [u8],
+    /// Logotipo superior de Editorial; si falta, se usa el oficial.
+    pub logo: Option<&'a [u8]>,
     /// Capas y fuentes de la plantilla.
     pub skin: &'a Skin,
     /// Si se activa durante el render, el archivo a medias se borra y se aborta.
@@ -202,7 +202,7 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
                 .unwrap_or(0.08),
         )
         .clamp(0.0, 1.0),
-        lyric_offset: number("editorial_lyric_offset", -0.06).clamp(-0.2, 0.2),
+        lyric_offset: number("editorial_lyric_offset", 0.0).clamp(-0.2, 0.2),
         title_scale: number("editorial_title_scale", 1.0).clamp(0.6, 1.6),
         artist_scale: number("editorial_artist_scale", 1.0).clamp(0.6, 1.6),
         timeline_scale: number("editorial_timeline_scale", 1.0).clamp(0.6, 1.6),
@@ -231,7 +231,7 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
             tracking: number("lyric_tracking", -1.0).clamp(-6.0, 6.0),
         }
     } else {
-        // La tipografía a medida es de las familias Lyrics y Editorial: las
+        // La tipografía a medida es de las familias Gradiente y Editorial: las
         // plantillas chicha conservan su composición de siempre.
         LyricLayout::default()
     };
@@ -389,7 +389,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     )
     .with_gradient(look.gradient.clone())
     .with_editorial(look.editorial.clone())
-    .with_editorial_logo(Some(job.logo))
+    .with_editorial_logo(job.logo)
     .with_lyric_layout(look.lyric_layout.clone())
     .with_media(job.meta, job.artwork, job.badge)
     .with_end_screen(look.end_screen.clone(), end_start_ms);

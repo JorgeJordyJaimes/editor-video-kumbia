@@ -465,7 +465,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
         )
         .with_gradient(look.gradient.clone())
         .with_editorial(look.editorial.clone())
-        .with_editorial_logo(Some(kumbia_render::end_screen_assets::LOGO_PNG))
+        .with_editorial_logo(None)
         .with_lyric_layout(look.lyric_layout.clone())
         .with_media(&meta, info.artwork.as_deref(), info.artwork.as_deref())
         .with_end_screen(
@@ -687,7 +687,7 @@ fn cmd_render(args: &[String]) -> ExitCode {
         meta: &meta,
         artwork: info.artwork.as_deref(),
         badge: info.artwork.as_deref(),
-        logo: kumbia_render::end_screen_assets::LOGO_PNG,
+        logo: None,
         skin: &skin,
         cancel: None,
         progress: None,

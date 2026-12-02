@@ -553,7 +553,7 @@ impl Default for EditorialStyle {
             logo_scale: 1.0,
             logo_x: 0.11,
             logo_y: 0.08,
-            lyric_offset: -0.06,
+            lyric_offset: 0.0,
             title_scale: 1.0,
             artist_scale: 1.0,
             timeline_scale: 1.0,
@@ -659,7 +659,7 @@ impl EditorialStyle {
             logo_scale: 1.0,
             logo_x: 0.11,
             logo_y: 0.08,
-            lyric_offset: -0.06,
+            lyric_offset: 0.0,
             title_scale: 1.0,
             artist_scale: 1.0,
             timeline_scale: 1.0,
@@ -742,6 +742,8 @@ pub struct Renderer {
     note: Option<Arc<Raster>>,
     /// Wordmark de esquina, al tamaño de su región.
     wordmark: Option<(Raster, Pixels)>,
+    /// Región del wordmark en la plantilla.
+    wordmark_region: Option<Pixels>,
     /// Logo original sin escalar, para poder moverlo en vivo durante el ajuste.
     wordmark_base: Option<Arc<Raster>>,
     /// Etiqueta LETRA, derivada de la región de letra.
@@ -846,6 +848,26 @@ pub enum FichaLevel {
     Hidden,
 }
 
+#[derive(Clone, Copy)]
+enum FichaRowKind {
+    Artist,
+    Title,
+    Album,
+    Details,
+}
+
+impl FichaRowKind {
+    fn scale(self, style: &EditorialStyle) -> f32 {
+        match self {
+            Self::Artist => style.artist_scale,
+            Self::Title => style.title_scale,
+            Self::Album => style.meta_scales[0],
+            Self::Details => (style.meta_scales[1] + style.meta_scales[2]) * 0.5,
+        }
+        .clamp(0.6, 1.6)
+    }
+}
+
 impl FichaLevel {
     /// Interpreta el valor del parámetro de plantilla.
     pub fn parse(value: Option<&str>) -> Self {
@@ -915,6 +937,7 @@ impl Renderer {
             cache: HashMap::new(),
             note: None,
             wordmark: None,
+            wordmark_region: wordmark,
             wordmark_base: None,
             sticker: None,
             outro_wordmark: None,
@@ -1088,9 +1111,11 @@ impl Renderer {
             }
         }
         if self.backdrop == BackdropMode::Editorial && self.editorial.show_logo {
-            if let (Some(region), Some(base)) =
-                (self.logo_region, self.editorial_logo_base.as_deref())
-            {
+            let logo_base = self
+                .editorial_logo_base
+                .as_deref()
+                .or(self.end_logo_base.as_deref());
+            if let (Some(region), Some(base)) = (self.logo_region, logo_base) {
                 self.editorial_logo = self
                     .build_editorial_logo(base, region)
                     .map(|(art, rect)| (Arc::new(art), rect));
@@ -1155,20 +1180,35 @@ impl Renderer {
 
     /// Elige los tres colores y las opciones de la familia Editorial.
     pub fn with_editorial(mut self, editorial: EditorialStyle) -> Self {
-        if self.backdrop == BackdropMode::Editorial {
-            let dy = editorial.lyric_offset.clamp(-0.2, 0.2) * self.spec.height as f32;
-            self.lyric.y =
-                (self.lyric.y + dy).clamp(0.0, (self.spec.height as f32 - self.lyric.h).max(0.0));
-        }
+        let dy = editorial.lyric_offset.clamp(-0.2, 0.2) * self.spec.height as f32;
+        self.lyric.y =
+            (self.lyric.y + dy).clamp(0.0, (self.spec.height as f32 - self.lyric.h).max(0.0));
         self.editorial = editorial;
+        if !self.editorial.show_logo {
+            self.wordmark = None;
+            self.outro_wordmark = None;
+        }
         self
     }
 
-    /// Carga el logotipo superior de Editorial.
+    /// Carga el logotipo propio del canal. Sustituye al wordmark de la piel en
+    /// las familias que lo tienen y al logo superior de Editorial.
     pub fn with_editorial_logo(mut self, bytes: Option<&[u8]>) -> Self {
         self.editorial_logo_base = bytes
             .and_then(|data| Raster::from_image_bytes(data).ok())
             .map(Arc::new);
+        if self.editorial.show_logo {
+            if let Some(base) = self.editorial_logo_base.as_deref() {
+                self.outro_wordmark = self.build_outro_wordmark(base);
+                if let Some(region) = self.logo_region {
+                    self.editorial_logo = self
+                        .build_editorial_logo(base, region)
+                        .map(|(art, rect)| (Arc::new(art), rect));
+                } else if let Some(region) = self.wordmark_region {
+                    self.wordmark = self.build_editorial_logo(base, region);
+                }
+            }
+        }
         self
     }
 
@@ -1351,9 +1391,17 @@ impl Renderer {
     fn build_title(&self, meta: &Meta, region: Pixels) -> Option<Raster> {
         let title = clean(&meta.title)?.to_uppercase();
         let artist = clean(&meta.artist).unwrap_or_default();
-        let size = (region.h * 0.62).clamp(10.0, 190.0);
+        let base = (region.h * 0.62).clamp(10.0, 190.0);
+        let mut size = base * self.editorial.title_scale.clamp(0.6, 1.6);
+        let mut small = base * 0.38 * self.editorial.artist_scale.clamp(0.6, 1.6);
+        let needed = size * 1.05 + small * 1.2;
+        if needed > region.h {
+            let fit = region.h / needed;
+            size *= fit;
+            small *= fit;
+        }
         let width = 4000.0;
-        let height = size * 2.4;
+        let height = size * 1.05 + small * 1.2 + size * 0.35;
 
         let svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
@@ -1375,9 +1423,9 @@ impl Renderer {
             b = self.look.palette.b,
             c = self.look.palette.c,
             y1 = size * 1.05,
-            y2 = size * 1.55,
+            y2 = size * 1.05 + small * 1.2,
             size = size,
-            small = size * 0.38,
+            small = small,
             stroke = size * 0.09,
             title = escape_xml(&title),
             artist = escape_xml(artist),
@@ -1432,22 +1480,33 @@ impl Renderer {
             return None;
         }
 
-        let n = rows.len() as f32;
-        let size = (region.h / (n * 1.55 + 0.3)).clamp(8.0, 34.0);
-        let step = size * 1.55;
+        let base = (region.h / (rows.len() as f32 * 1.55 + 0.3)).clamp(8.0, 34.0);
+        let mut sizes: Vec<f32> = rows
+            .iter()
+            .map(|(_, _, kind)| base * kind.scale(&self.editorial))
+            .collect();
+        let total: f32 = sizes.iter().map(|size| size * 1.55).sum::<f32>() + base * 0.3;
+        if total > region.h {
+            let fit = region.h / total;
+            for size in &mut sizes {
+                *size *= fit;
+            }
+        }
         let (x, anchor) = match self.ficha_align {
             TextAlign::Left => (0.0, "start"),
             TextAlign::Center => (region.w / 2.0, "middle"),
             TextAlign::Right => (region.w, "end"),
         };
         let mut body = String::new();
-        for (i, (line, color)) in rows.iter().enumerate() {
-            let y = size * 1.15 + step * i as f32;
+        let mut cursor = 0.0;
+        for ((line, color, _), size) in rows.iter().zip(sizes.iter()) {
+            let y = cursor + size * 1.15;
             body.push_str(&format!(
                 "<text x=\"{x}\" y=\"{y}\" text-anchor=\"{anchor}\" font-family=\"Sniglet\" font-weight=\"800\" \
                  font-size=\"{size}\" letter-spacing=\"0.5\" fill=\"{color}\">{}</text>\n",
                 escape_xml(line)
             ));
+            cursor += size * 1.55;
         }
 
         let svg = format!(
@@ -1463,16 +1522,34 @@ impl Renderer {
         // familia display; álbum y sello/año, la de metadatos.
         let title_font = self.title_font.as_ref().unwrap_or(&self.lyric_font);
         let meta_font = self.meta_font.as_ref().unwrap_or(&self.lyric_font);
-        let mut rows: Vec<(String, &str, &crate::LyricFont, u16)> = Vec::new();
+        let mut rows: Vec<(String, &str, &crate::LyricFont, u16, FichaRowKind)> = Vec::new();
         if let Some(artist) = clean(&meta.artist) {
-            rows.push((artist.to_uppercase(), "#E9E4F5", title_font, 700));
+            rows.push((
+                artist.to_uppercase(),
+                "#E9E4F5",
+                title_font,
+                700,
+                FichaRowKind::Artist,
+            ));
         }
         if let Some(title) = clean(&meta.title) {
-            rows.push((title.to_uppercase(), "#FFFFFF", title_font, 700));
+            rows.push((
+                title.to_uppercase(),
+                "#FFFFFF",
+                title_font,
+                700,
+                FichaRowKind::Title,
+            ));
         }
         if self.ficha_level == FichaLevel::Full {
             if let Some(album) = clean(&meta.album) {
-                rows.push((album.to_uppercase(), "#BDB6CC", meta_font, 600));
+                rows.push((
+                    album.to_uppercase(),
+                    "#BDB6CC",
+                    meta_font,
+                    600,
+                    FichaRowKind::Album,
+                ));
             }
             let mut bottom = Vec::new();
             if let Some(label) = clean(&meta.label) {
@@ -1482,24 +1559,42 @@ impl Renderer {
                 bottom.push(year.to_string());
             }
             if !bottom.is_empty() {
-                rows.push((bottom.join(" · "), "#8B849C", meta_font, 500));
+                rows.push((
+                    bottom.join(" · "),
+                    "#8B849C",
+                    meta_font,
+                    500,
+                    FichaRowKind::Details,
+                ));
             }
         }
         if rows.is_empty() {
             return None;
         }
 
-        let size = (region.h / (rows.len() as f32 * 1.5 + 0.35)).clamp(10.0, 28.0);
-        let step = size * 1.5;
+        let base = (region.h / (rows.len() as f32 * 1.5 + 0.35)).clamp(10.0, 28.0);
+        let mut sizes: Vec<f32> = rows
+            .iter()
+            .map(|(_, _, _, _, kind)| base * kind.scale(&self.editorial))
+            .collect();
+        let total: f32 = sizes.iter().map(|size| size * 1.5).sum::<f32>() + base * 0.35;
+        if total > region.h {
+            let fit = region.h / total;
+            for size in &mut sizes {
+                *size *= fit;
+            }
+        }
         let mut body = String::new();
-        for (i, (line, color, font, weight)) in rows.iter().enumerate() {
-            let y = size * 1.15 + step * i as f32;
+        let mut cursor = 0.0;
+        for ((line, color, font, weight, _), size) in rows.iter().zip(sizes.iter()) {
+            let y = cursor + size * 1.15;
             body.push_str(&format!(
                 "<text x=\"0\" y=\"{y}\" font-family=\"{}\" font-weight=\"{weight}\" font-size=\"{size}\" \
                  letter-spacing=\"1.6\" fill=\"{color}\">{}</text>\n",
                 escape_xml(&font.family),
                 escape_xml(line),
             ));
+            cursor += size * 1.5;
         }
         let svg = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\">\n{body}</svg>",
@@ -1714,7 +1809,8 @@ impl Renderer {
     }
 
     fn clock_size(&self) -> f32 {
-        (self.spec.width.min(self.spec.height) as f32 * 0.026).clamp(12.0, 32.0)
+        let base = (self.spec.width.min(self.spec.height) as f32 * 0.026).clamp(12.0, 32.0);
+        base * self.editorial.timeline_scale.clamp(0.6, 1.6)
     }
 
     fn draw_progress(&mut self, t_ms: i64) {
@@ -2919,7 +3015,6 @@ impl Renderer {
             color = Some(self.editorial.accent_hex());
         }
         let ink = editorial.then(|| self.editorial.ink_on_background());
-        let next_color = editorial.then(|| self.editorial.ink_on_background());
         let requested_weight = self.lyric_layout.weight.numeric(self.lyric_font.weight);
         let has_face = self.lyric_font.weights.contains(&requested_weight);
         // En una familia con varias caras, un peso que no existe se resuelve
@@ -2949,7 +3044,6 @@ impl Renderer {
             line_height: self.lyric_layout.line_height.clamp(0.8, 1.4),
             tracking: self.lyric_layout.tracking.clamp(-6.0, 6.0),
             ink,
-            next_color,
             stroke_scale: if matches!(self.look.style, LyricStyle::Solid) {
                 0.0
             } else if editorial {
@@ -3026,8 +3120,6 @@ struct LineStyle<'a> {
     tracking: f32,
     /// Contorno propio de la familia Editorial.
     ink: Option<String>,
-    /// Color de las líneas de contexto; en Editorial es la tinta.
-    next_color: Option<String>,
     /// Multiplicador del contorno (1.0 = el de siempre).
     stroke_scale: f32,
     /// Grados de inclinación; la familia Editorial va recta.
@@ -3259,11 +3351,7 @@ fn line_svg_wrapped(
             filter = filter,
         ),
         Variant::Next => {
-            let fill = style
-                .next_color
-                .as_deref()
-                .or(style.color)
-                .unwrap_or("#D6D6D6");
+            let fill = "#D6D6D6";
             format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
 {filter}  <text x="{x}" y="{y1}" text-anchor="{anchor}" font-family="{family}" font-weight="{weight_num}"
@@ -3340,11 +3428,7 @@ fn line_svg(text: &str, size: f32, variant: Variant, style: &LineStyle<'_>) -> S
         }
         // Rol B: misma familia, plana y atenuada, sin rotación ni degradado.
         Variant::Next => {
-            let fill = style
-                .next_color
-                .as_deref()
-                .or(style.color)
-                .unwrap_or("#D6D6D6");
+            let fill = "#D6D6D6";
             format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
 {filter}  <text x="{x}" y="{y}" text-anchor="middle" font-family="{family}" font-weight="{weight_num}"
@@ -3732,24 +3816,24 @@ fn editorial_metadata(meta: &Meta, level: FichaLevel) -> Vec<(String, u16, usize
     items
 }
 
-fn ficha_rows(meta: &Meta, level: FichaLevel) -> Vec<(String, &'static str)> {
+fn ficha_rows(meta: &Meta, level: FichaLevel) -> Vec<(String, &'static str, FichaRowKind)> {
     if level == FichaLevel::Hidden {
         return Vec::new();
     }
 
-    let mut rows: Vec<(String, &'static str)> = Vec::new();
+    let mut rows: Vec<(String, &'static str, FichaRowKind)> = Vec::new();
 
     // Jerarquía: artista y título mandan; el resto acompaña.
     if let Some(artist) = clean(&meta.artist) {
-        rows.push((artist.to_uppercase(), "#C6F24B"));
+        rows.push((artist.to_uppercase(), "#C6F24B", FichaRowKind::Artist));
     }
     if let Some(title) = clean(&meta.title) {
-        rows.push((title.to_uppercase(), "#F4EFE2"));
+        rows.push((title.to_uppercase(), "#F4EFE2", FichaRowKind::Title));
     }
 
     if level == FichaLevel::Full {
         if let Some(album) = clean(&meta.album) {
-            rows.push((album.to_uppercase(), "#B8B2A4"));
+            rows.push((album.to_uppercase(), "#B8B2A4", FichaRowKind::Album));
         }
 
         let mut bottom = Vec::new();
@@ -3760,7 +3844,7 @@ fn ficha_rows(meta: &Meta, level: FichaLevel) -> Vec<(String, &'static str)> {
             bottom.push(year.to_string());
         }
         if !bottom.is_empty() {
-            rows.push((bottom.join(" · "), "#7E7A72"));
+            rows.push((bottom.join(" · "), "#7E7A72", FichaRowKind::Details));
         }
     }
 
@@ -3833,6 +3917,52 @@ mod tests {
             &skin,
         )
         .expect("el compositor debe construirse")
+    }
+
+    #[test]
+    fn el_color_manual_solo_pinta_la_linea_activa() {
+        let look = Look::default();
+        let style = LineStyle {
+            look: &look,
+            family: "Sora",
+            weight: 700,
+            faux: 0.0,
+            color: Some("#00FF00"),
+            align: TextAlign::Center,
+            line_height: 1.0,
+            tracking: 0.0,
+            ink: None,
+            stroke_scale: 0.0,
+            rotation: 0.0,
+        };
+        let next = line_svg("Hola", 100.0, Variant::Next, &style);
+        assert!(next.contains("#D6D6D6"));
+        assert!(!next.contains("#00FF00"));
+    }
+
+    #[test]
+    fn el_logo_personalizado_reemplaza_el_wordmark_de_la_plantilla() {
+        let doc = doc();
+        let renderer = build(&doc, 10_000)
+            .with_editorial(EditorialStyle {
+                logo_x: 0.5,
+                logo_y: 0.5,
+                ..EditorialStyle::default()
+            })
+            .with_editorial_logo(Some(crate::end_screen_assets::LOGO_PNG));
+        let (_, rect) = renderer.wordmark.expect("debe existir el logo propio");
+        assert!((rect.x + rect.w / 2.0 - 960.0).abs() < 2.0);
+        assert!((rect.y + rect.h / 2.0 - 540.0).abs() < 2.0);
+    }
+
+    #[test]
+    fn ocultar_el_logo_quita_el_wordmark_de_la_plantilla() {
+        let doc = doc();
+        let renderer = build(&doc, 10_000).with_editorial(EditorialStyle {
+            show_logo: false,
+            ..EditorialStyle::default()
+        });
+        assert!(renderer.wordmark.is_none());
     }
 
     #[test]
