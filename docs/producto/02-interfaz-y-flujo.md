@@ -97,7 +97,7 @@ Se abre con **Letra…** y no bloquea el audio: la canción puede seguir sonando
 | Lista | **÷** / **∪** | dividir la línea en dos o unirla con la siguiente |
 | Lista | clic en una fila | selecciona la línea para marcarla o ajustarla |
 | Lista | **＋ Añadir línea** | inserta una línea después de la seleccionada |
-| Lista | **♪ Nota** | en una fila separadora, la convierte en un marcador instrumental y conserva la frontera de estrofa |
+| Lista | **♪ Nota** | en una fila separadora, convierte esa misma fila en un marcador instrumental que sigue actuando como frontera de estrofa; no agrega líneas |
 | Pie | **Guardar en el audio…** | escribe LRC y los fines en los tags, con confirmación y respaldo `.kumbia-bak`; se bloquea si hay finales sin inicio |
 | Pie | **Guardar** | autoguarda además con cada marca; escribe el sidecar y se bloquea si hay finales sin inicio |
 

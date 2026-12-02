@@ -623,7 +623,11 @@ const GAP_MS: i64 = 20;
 const MAX_GAP_MS: i64 = 1_000;
 
 fn line_is_content(line: &EditorLine) -> bool {
-    !line.blank && !line.text.trim().is_empty()
+    !line.text.trim().is_empty() && (!line.blank || is_note_line(line))
+}
+
+fn is_note_line(line: &EditorLine) -> bool {
+    line.blank && line.text.trim() == "♪"
 }
 
 fn has_start(line: &EditorLine) -> bool {
@@ -653,11 +657,14 @@ fn orphan_end_message(count: usize) -> String {
 fn close_gaps(mut lines: Vec<EditorLine>) -> GapPlan {
     for line in &mut lines {
         line.effective_end_ms = None;
-        if line.blank {
+        if line.blank && !is_note_line(line) {
             continue;
         }
         if line.start_ms.is_some_and(|start| start < 0) {
             line.start_ms = None;
+        }
+        if line.end_ms.is_some_and(|end| end < 0) {
+            line.end_ms = None;
         }
         if let (Some(start), Some(end)) = (line.start_ms, line.end_ms) {
             if end <= start {
@@ -985,7 +992,23 @@ fn lines_from_lrc(text: &str) -> Vec<EditorLine> {
             });
         }
     }
-    lines
+    // Un `♪` al final de una estrofa es, a la vez, nota y frontera. Se
+    // representa como una sola fila `blank` con texto `♪`.
+    let mut merged = Vec::with_capacity(lines.len());
+    let mut index = 0;
+    while index < lines.len() {
+        let is_note = !lines[index].blank && lines[index].text.trim() == "♪";
+        if is_note && lines.get(index + 1).is_some_and(|next| next.blank) {
+            let mut note = lines[index].clone();
+            note.blank = true;
+            merged.push(note);
+            index += 2;
+        } else {
+            merged.push(lines[index].clone());
+            index += 1;
+        }
+    }
+    merged
 }
 
 fn timestamp(ms: i64) -> String {
@@ -1007,6 +1030,13 @@ fn lrc_from_lines(lines: &[EditorLine]) -> String {
     let mut rows: Vec<String> = Vec::new();
     for line in lines {
         if line.blank || line.text.trim().is_empty() {
+            if is_note_line(line) {
+                let row = match line.start_ms {
+                    Some(ms) => format!("[{}] ♪", timestamp(ms)),
+                    None => "♪".to_string(),
+                };
+                rows.push(row);
+            }
             if rows.last().is_some_and(|row| !row.is_empty()) {
                 rows.push(String::new());
             }
@@ -1035,21 +1065,29 @@ fn doc_from_lines(lines: &[EditorLine]) -> LyricDoc {
     let mut current: Vec<kumbia_core::Cue> = Vec::new();
 
     for line in lines {
-        if line.blank || line.text.trim().is_empty() {
+        let text = line.text.trim();
+        let end_ms = match (line.start_ms, line.end_ms) {
+            (Some(start), Some(end)) if end > start => Some(end),
+            _ => None,
+        };
+        if line.blank || text.is_empty() {
+            if is_note_line(line) {
+                current.push(kumbia_core::Cue {
+                    text: "♪".to_string(),
+                    start_ms: line.start_ms,
+                    end_ms,
+                    kind: kumbia_core::CueKind::Instrumental,
+                });
+            }
             if !current.is_empty() {
                 stanzas.push(std::mem::take(&mut current));
             }
             continue;
         }
-        let text = line.text.trim();
         let kind = if text == "♪" {
             kumbia_core::CueKind::Instrumental
         } else {
             kumbia_core::CueKind::Lyric
-        };
-        let end_ms = match (line.start_ms, line.end_ms) {
-            (Some(start), Some(end)) if end > start => Some(end),
-            _ => None,
         };
         current.push(kumbia_core::Cue {
             text: text.to_string(),
@@ -1091,9 +1129,7 @@ fn doc_from_lines(lines: &[EditorLine]) -> LyricDoc {
 }
 
 fn has_lines(lines: &[EditorLine]) -> bool {
-    lines
-        .iter()
-        .any(|line| !line.blank && !line.text.trim().is_empty())
+    lines.iter().any(line_is_content)
 }
 
 fn parse_sync_lines(json: &str) -> Option<Vec<EditorLine>> {
@@ -1123,7 +1159,7 @@ fn with_effective_ends(mut lines: Vec<EditorLine>, doc: &LyricDoc) -> Vec<Editor
     let cues: Vec<&kumbia_core::Cue> = doc.stanzas.iter().flatten().collect();
     let mut cue_index = 0usize;
     for line in &mut lines {
-        if line.blank || line.text.trim().is_empty() {
+        if !line_is_content(line) {
             continue;
         }
         let Some(cue) = cues.get(cue_index) else {
@@ -3117,6 +3153,16 @@ mod tests {
         }
     }
 
+    fn note_separator(start: Option<i64>, end: Option<i64>) -> EditorLine {
+        EditorLine {
+            text: "♪".into(),
+            start_ms: start,
+            end_ms: end,
+            effective_end_ms: None,
+            blank: true,
+        }
+    }
+
     #[test]
     fn cierra_huecos_deriva_inicios_en_cadena() {
         let plan = close_gaps(vec![
@@ -3248,6 +3294,49 @@ mod tests {
         let lines = vec![text_line("♪", Some(1_000), None)];
         let doc = doc_from_lines(&lines);
         assert_eq!(doc.stanzas[0][0].kind, kumbia_core::CueKind::Instrumental);
+    }
+
+    #[test]
+    fn la_nota_separadora_es_nota_y_frontera_de_estrofa() {
+        let lines = vec![
+            text_line("A", Some(1_000), Some(1_500)),
+            note_separator(Some(2_000), None),
+            text_line("B", Some(3_000), None),
+        ];
+        let doc = doc_from_lines(&lines);
+        assert_eq!(doc.stanzas.len(), 2);
+        assert_eq!(doc.stanzas[0].len(), 2);
+        assert_eq!(doc.stanzas[0][1].kind, kumbia_core::CueKind::Instrumental);
+        assert_eq!(doc.stanzas[1][0].text, "B");
+    }
+
+    #[test]
+    fn el_lrc_de_una_nota_separadora_hace_ida_y_vuelta() {
+        let lines = vec![
+            text_line("A", Some(1_000), Some(1_500)),
+            note_separator(Some(2_000), None),
+            text_line("B", Some(3_000), None),
+        ];
+        let lrc = lrc_from_lines(&lines);
+        assert!(lrc.contains("[00:02.00] ♪"));
+        let roundtrip = lines_from_lrc(&lrc);
+        assert_eq!(roundtrip.len(), 3);
+        assert!(roundtrip[1].blank);
+        assert_eq!(roundtrip[1].text, "♪");
+        assert_eq!(roundtrip[1].start_ms, Some(2_000));
+        assert_eq!(roundtrip[2].text, "B");
+    }
+
+    #[test]
+    fn la_nota_separadora_participa_del_cierre_de_huecos() {
+        let plan = close_gaps(vec![
+            text_line("A", None, Some(1_000)),
+            note_separator(None, Some(2_000)),
+            text_line("B", None, Some(3_000)),
+        ]);
+        assert_eq!(plan.lines[1].start_ms, Some(1_020));
+        assert_eq!(plan.lines[2].start_ms, Some(2_020));
+        assert!(plan.unresolved.is_empty());
     }
 
     #[test]

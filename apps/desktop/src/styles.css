@@ -853,6 +853,15 @@ button.icon:hover {
   text-transform: uppercase;
 }
 
+.lyric-row.blank.note {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.lyric-row.blank.note em {
+  color: var(--lime);
+}
+
 .lyric-time {
   display: flex;
   flex-direction: column;
