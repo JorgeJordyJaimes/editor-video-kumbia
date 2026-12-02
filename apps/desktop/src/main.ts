@@ -3202,6 +3202,38 @@ async function splitLineAt(index: number) {
   }
 }
 
+function insertNoteAt(index: number) {
+  const line = editorLines[index];
+  if (!line || !line.blank) return;
+  markHistory.push({
+    kind: "snapshot",
+    lines: editorLines.map((item) => ({ ...item })),
+  });
+  editorLines.splice(index, 1, {
+    text: "♪",
+    start_ms: null,
+    end_ms: null,
+    effective_end_ms: null,
+    blank: false,
+  });
+  // Mantiene la frontera de estrofa después de la nota, salvo al final.
+  if (!editorLines[index + 1]?.blank) {
+    editorLines.splice(index + 1, 0, {
+      text: "",
+      start_ms: null,
+      end_ms: null,
+      effective_end_ms: null,
+      blank: true,
+    });
+  }
+  editorCurrent = index;
+  el.lyricsTextarea.value = plainTextFromLines(editorLines);
+  renderEditorLines();
+  updateLyricsAvailability();
+  void saveLyricsNow();
+  setLyricsStatus("Nota instrumental creada. Marca su inicio o final.", "ok");
+}
+
 function mergeWithNext(index: number) {
   const next = nextTextIndex(index, 1);
   if (next < 0) {
@@ -3323,6 +3355,12 @@ function renderEditorLines() {
       label.textContent = "separador / línea vacía";
       const actions = document.createElement("div");
       actions.className = "lyric-actions";
+      const note = document.createElement("button");
+      note.type = "button";
+      note.textContent = "♪ Nota";
+      note.title = "Convertir este espacio en una nota instrumental";
+      note.setAttribute("aria-label", "Insertar nota instrumental en este espacio");
+      note.addEventListener("click", () => insertNoteAt(index));
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "✕";
@@ -3335,7 +3373,7 @@ function renderEditorLines() {
         renderEditorLines();
         void saveLyricsNow();
       });
-      actions.appendChild(remove);
+      actions.append(note, remove);
       row.append(time, label, actions);
       el.lyricsLines.appendChild(row);
       return;

@@ -3244,6 +3244,13 @@ mod tests {
     }
 
     #[test]
+    fn la_nota_instrumental_se_convierte_en_cue_instrumental() {
+        let lines = vec![text_line("♪", Some(1_000), None)];
+        let doc = doc_from_lines(&lines);
+        assert_eq!(doc.stanzas[0][0].kind, kumbia_core::CueKind::Instrumental);
+    }
+
+    #[test]
     fn plantillas_embebidas_son_validas_y_tienen_su_piel() {
         for item in kumbia_render::template_catalog() {
             let params = Params {
