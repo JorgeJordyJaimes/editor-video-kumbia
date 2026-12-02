@@ -556,7 +556,7 @@ impl Default for Params {
             family_profiles: FamilyTypeProfiles::default(),
             clip_from: None,
             clip_to: None,
-            template: Some("T1".into()),
+            template: Some("T1_POLAROID".into()),
             font: default_font(),
         }
     }
@@ -1025,7 +1025,7 @@ fn resolve_template_id(params: &Params) -> &str {
     match params.template.as_deref().map(str::trim) {
         Some(id) if !id.is_empty() => id,
         _ if params.format == "vertical" => "T3",
-        _ => "T1",
+        _ => "T1_POLAROID",
     }
 }
 
@@ -1106,7 +1106,7 @@ fn parse_template(params: &Params) -> Result<Template, String> {
             let fallback = if params.format == "vertical" {
                 "T3"
             } else {
-                "T1"
+                "T1_POLAROID"
             };
             kumbia_render::embedded_template(fallback)
         })
@@ -1885,7 +1885,7 @@ fn counterpart_template_id(params: &Params) -> String {
         .map(|template| template.counterpart.clone())
         .unwrap_or_else(|| {
             if params.format == "vertical" {
-                "T1".to_string()
+                "T1_POLAROID".to_string()
             } else {
                 "T3".to_string()
             }

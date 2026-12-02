@@ -342,6 +342,7 @@
 - La segunda familia pasa a llamarse **Gradiente** y la tercera **Editorial**; Chicha conserva su nombre. Los identificadores internos no cambian ([D-T58](51-decisiones-tecnicas.md#d-t58)).
 - Posición de letra, logo propio con tamaño/posición y **Pista** funcionan en las tres familias, en horizontal y vertical. En Chicha y Gradiente, Pista escala las filas de la ficha y los tiempos.
 - El color manual de letra solo pinta la línea activa; la anterior y la siguiente quedan en gris en todas las familias.
+- El catálogo Chicha se recorta a las mejores: T1, T5_SPLIT y T6_ASIMETRICA se ocultan del selector pero siguen embebidas para proyectos viejos; T1_POLAROID queda como base horizontal ([D-T59](51-decisiones-tecnicas.md#d-t59)).
 
 ## Relacionado
 

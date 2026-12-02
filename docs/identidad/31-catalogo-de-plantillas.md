@@ -1,26 +1,23 @@
 # 31 · Catálogo de plantillas
 
-> Documento del catálogo. Lista las **14 plantillas** que viajan en el binario, qué las distingue y cómo se eligen.
+> Documento del catálogo. Lista las **11 plantillas visibles** que se ofrecen en la ventana, qué las distingue y cómo se eligen. Otras **3 horizontales chicha** viajan en el binario solo para abrir proyectos viejos.
 > El contrato técnico está en [14](../especificacion/14-contrato-de-plantilla.md); el estilo compartido, en [30](30-estilo-chicha.md).
 
 ## Composición del catálogo
 
-**9 horizontales (1920×1080) y 5 verticales (1080×1920).** Todas usan el mismo motor; las chicha comparten la pizarra y las familias Gradiente y Editorial tienen su propia identidad.
+**11 plantillas visibles: 6 horizontales (1920×1080) y 5 verticales (1080×1920).** Todas usan el mismo motor; las chicha comparten la pizarra y las familias Gradiente y Editorial tienen su propia identidad. Tres horizontales chicha —`T1`, `T5_SPLIT` y `T6_ASIMETRICA`— quedan embebidas para abrir proyectos viejos, pero **no se ofrecen en el selector**.
 
-### Horizontales
+### Horizontales visibles
 
 | ID | Nombre | Qué la distingue |
 |---|---|---|
-| `T1` | Reproductor 16:9 | Portada a la izquierda, ficha debajo, letra a la derecha, barra al pie. Declara el juego completo de parámetros de estilo. |
 | `T1_PIZARRA` | Chicha Pizarra Limpia | La misma composición sin collage: pizarra limpia y un solo acento. |
-| `T1_POLAROID` | Chicha Polaroid | La portada va en una tarjeta polaroid con cinta. |
+| `T1_POLAROID` | Chicha Polaroid | La portada va en una tarjeta polaroid con cinta. Es la base horizontal por defecto. |
 | `T2` | Cartel Tipográfico (sin portada) | Sin `artwork`: la tipografía es el video; ficha centrada como stickers. |
-| `T5_SPLIT` | Pantalla Dividida (Clementine) | Arte a sangre a la izquierda; panel derecho con ficha, letra y barra centradas. |
-| `T6_ASIMETRICA` | Panel + Portada Grande (Obscura) | Panel claro lateral con tipografía grande y portada que ocupa el resto. |
 
 ### Verticales
 
-El vertical chicha mantiene **tres diseños**: el player base, la pizarra limpia y el cartel sin portada. La cuarta vertical es la de la familia Gradiente.
+El vertical chicha mantiene **tres diseños**: el player base, la pizarra limpia y el cartel sin portada. Después vienen la vertical de Gradiente y la de Editorial.
 
 | ID | Nombre | Qué la distingue |
 |---|---|---|

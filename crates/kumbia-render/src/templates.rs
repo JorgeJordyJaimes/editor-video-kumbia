@@ -15,6 +15,10 @@ struct TemplateEntry {
     manifest: &'static str,
 }
 
+/// Plantillas que siguen embebidas para abrir proyectos viejos, pero ya no se
+/// ofrecen en el selector.
+const HIDDEN: &[&str] = &["T1", "T5_SPLIT", "T6_ASIMETRICA"];
+
 const CATALOG: &[TemplateEntry] = &[
     // --- 16:9 (horizontal) ---------------------------------------------------
     TemplateEntry {
@@ -128,6 +132,8 @@ pub struct TemplateOption {
     pub has_cover: bool,
     /// La plantilla tiene región de logotipo propio.
     pub has_logo: bool,
+    /// Sigue embebida para proyectos viejos, pero no se ofrece en el selector.
+    pub hidden: bool,
     /// Permite encuadre manual de la portada también en horizontal.
     pub framing: bool,
     /// Fuentes empaquetadas permitidas por esta familia. Vacío = catálogo completo.
@@ -168,6 +174,7 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 has_wordmark: t.region("wordmark").is_some(),
                 has_cover: t.region("cover").is_some(),
                 has_logo: t.region("logo").is_some() || t.region("wordmark").is_some(),
+                hidden: HIDDEN.contains(&entry.id),
                 framing: t.framing,
                 fonts: match t.params.get("font").map(|spec| &spec.kind) {
                     Some(kumbia_core::template::ParamKind::Choice { options }) => options.clone(),
@@ -263,6 +270,12 @@ mod tests {
     fn todas_las_plantillas_del_catalogo_son_validas_y_tienen_piel() {
         let catalog = template_catalog();
         assert_eq!(catalog.len(), 14);
+        let hidden: Vec<&str> = catalog
+            .iter()
+            .filter(|item| item.hidden)
+            .map(|item| item.id.as_str())
+            .collect();
+        assert_eq!(hidden, vec!["T1", "T5_SPLIT", "T6_ASIMETRICA"]);
 
         let mut ids = HashSet::new();
         for item in &catalog {

@@ -1,6 +1,6 @@
 # 35 · Mapa de familias, tipografía y panel
 
-> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-02. Estado del código: tras [D-T58](../historial/51-decisiones-tecnicas.md#d-t58).
+> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-02. Estado del código: tras [D-T59](../historial/51-decisiones-tecnicas.md#d-t59).
 > El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho **con el contexto real de uso de la app**.
 > La sección 0 explica qué es la app, para quién trabaja, qué salidas produce y qué garantías no se pueden romper; el resto describe el estado actual.
 > Este documento **no cambia** el comportamiento: describe lo que hay, lo que se hereda y lo que hoy se mezcla.
@@ -39,7 +39,7 @@ Una aplicación de escritorio para **Windows 11 x64** que convierte **una canci�
 | **Salida 3** | **Rockola**, 16:9, 30–45 min, 10–15 temas. Fase 2, no implementada. |
 | **Salida 4** | **Mix de DJ**, 16:9, multicámara, sin letra. Fase 3, no implementada. |
 
-La fase 1 construyó **tema 16:9 y short 9:16**; lo demás espera ([04 · Fases](../producto/04-fases-y-estado.md), [D-P13](../historial/50-decisiones-de-producto.md#d-p13)). Por eso el catálogo tiene **9 horizontales y 5 verticales**.
+La fase 1 construyó **tema 16:9 y short 9:16**; lo demás espera ([04 · Fases](../producto/04-fases-y-estado.md), [D-P13](../historial/50-decisiones-de-producto.md#d-p13)). Por eso el catálogo tiene **6 horizontales visibles y 5 verticales**; otras tres horizontales chicha quedan embebidas para proyectos viejos.
 
 [31 · Catálogo](31-catalogo-de-plantillas.md) dice que «la misma canción puede tener una plantilla horizontal y otra vertical». El modelo ya lo permite: `Params` describe el formato activo y `format_profiles` guarda una instantánea de composición y salida por formato, incluida su plantilla. Volver a 16:9 recupera la plantilla horizontal anterior y sus ajustes.
 
@@ -119,7 +119,7 @@ Cualquier reordenamiento o filtrado debe conservar estas garantías, porque son 
 
 ### 0.8 Resumen del estado actual
 
-El sistema tiene **14 plantillas** repartidas en **tres familias**:
+El sistema tiene **11 plantillas visibles** repartidas en **tres familias** y tres horizontales chicha ocultas que solo se conservan por compatibilidad:
 
 | Familia | Plantillas | Identidad |
 |---|---|---|
@@ -179,7 +179,7 @@ Y estas comprobaciones de panel:
 | Capa | Qué hace | Archivos |
 |---|---|---|
 | **Contrato de plantilla** | Manifiesto: formato, regiones, parámetros, piel, estilos de fondo/ficha/barra. | `templates/*/manifest.json`, `crates/kumbia-core/src/template.rs` |
-| **Catálogo** | Lista las 14 plantillas, su formato y su contraparte. | `crates/kumbia-render/src/templates.rs` |
+| **Catálogo** | Lista las 11 plantillas visibles, su formato y su contraparte; conserva tres ocultas para proyectos viejos. | `crates/kumbia-render/src/templates.rs` |
 | **Piel** | Carga board, wordmark, sticker, nota y fuentes de cada familia. | `crates/kumbia-render/src/skin.rs` |
 | **Tipografía** | Catálogo de fuentes empaquetadas, caras y pesos; resolución del peso real. | `crates/kumbia-render/src/fonts.rs` |
 | **Look** | Resuelve estilo, paleta, subrayado, resaltado, fuente y layout de letra desde el manifiesto. | `crates/kumbia-render/src/pipeline.rs` |
@@ -220,12 +220,12 @@ Preview, export y CLI usan el mismo `Renderer` y el mismo `manifest_look`; por e
 
 | ID | Nombre del manifiesto | Formato | Familia | Subfamilia | Contraparte |
 |---|---|---|---|---|---|
-| `T1` | Reproductor 16:9 | 1920×1080 | Chicha | Player collage | `T3` |
+| `T1` | Reproductor 16:9 *(oculta)* | 1920×1080 | Chicha | Player collage | `T3` |
 | `T1_PIZARRA` | Chicha Pizarra Limpia | 1920×1080 | Chicha | Pizarra limpia | `T3_PIZARRA` |
 | `T1_POLAROID` | Chicha Polaroid | 1920×1080 | Chicha | Polaroid | `T3` |
 | `T2` | Cartel Tipográfico (sin portada) | 1920×1080 | Chicha | Cartel sin foto | `T3_CARTEL` |
-| `T5_SPLIT` | Pantalla Dividida (Clementine) | 1920×1080 | Chicha | Split | `T3` |
-| `T6_ASIMETRICA` | Panel + Portada Grande (Obscura) | 1920×1080 | Chicha | Asimétrica | `T3` |
+| `T5_SPLIT` | Pantalla Dividida (Clementine) *(oculta)* | 1920×1080 | Chicha | Split | `T3` |
+| `T6_ASIMETRICA` | Panel + Portada Grande (Obscura) *(oculta)* | 1920×1080 | Chicha | Asimétrica | `T3` |
 | `T3` | Vertical 9:16 | 1080×1920 | Chicha | Player vertical | `T1` |
 | `T3_PIZARRA` | Vertical Pizarra Limpia | 1080×1920 | Chicha | Pizarra limpia | `T1_PIZARRA` |
 | `T3_CARTEL` | Vertical Cartel (sin portada) | 1080×1920 | Chicha | Cartel sin foto | `T2` |
@@ -239,7 +239,8 @@ Preview, export y CLI usan el mismo `Renderer` y el mismo `manifest_look`; por e
 
 En el selector de la ventana se filtran por formato:
 
-- **Horizontal (9):** T1, T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT, T6_ASIMETRICA, LYRICS_H_DER, LYRICS_H_IZQ, EDITORIAL_H.
+- **Horizontal visible (6):** T1_PIZARRA, T1_POLAROID, T2, LYRICS_H_DER, LYRICS_H_IZQ, EDITORIAL_H.
+- **Horizontal oculto (3, solo compatibilidad):** T1, T5_SPLIT, T6_ASIMETRICA.
 - **Vertical (5):** T3, T3_PIZARRA, T3_CARTEL, LYRICS_V, EDITORIAL_V.
 
 El selector es un `<select>` plano: **no hay optgroups ni una elección previa de familia**. El nombre visible es el `name` del manifiesto; la familia no aparece como dato.
@@ -662,7 +663,7 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 |---|---|---|---|---|---|
 | `p-ficha` | select | full/minimal/hidden | full | Chicha, Gradiente, Editorial | Deshabilitado si la plantilla no tiene región `ficha` (T3, T3_PIZARRA). |
 | `p-format` | select | landscape/vertical | landscape | Todas | Filtra el diseño y carga la instantánea de composición y salida de ese formato. |
-| `p-template` | select | 14 plantillas filtradas | T1/T3 | Todas | Plano, sin familia. |
+| `p-template` | select | 11 plantillas visibles filtradas | T1_POLAROID/T3 | Todas | Plano, sin familia. |
 | `p-font` | select | 19 empaquetadas filtradas por familia + `system:` solo en chicha | lilita_one | Todas | Afecta la letra; en Gradiente el título, metadatos y tiempos tienen roles propios. |
 | `p-lyric-weight` | select | normal/medium/semibold/bold/extrabold/black | normal | Gradiente, Editorial | En chicha está deshabilitado; el valor vive en el perfil de su familia. |
 | `p-lyric-size` | range | 0.6–1.6 | 1.0 | Gradiente, Editorial | En chicha deshabilitado. |
@@ -1077,5 +1078,5 @@ Con esto la ventana podría:
 - [31 · Catálogo de plantillas](31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
 - [21 · Motor de render](../arquitectura/21-motor-de-render.md) — composición, fuentes, fondos y barras.
 - [23 · Integridad](../arquitectura/23-integridad-y-errores.md) — autoguardado, sidecar y audio.
-- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t58) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial), D-T49 (logo de la horizontal), D-T50 (controles de letra retirados), D-T51 (perfiles por formato), D-T52 (alfa del cierre), D-T53 (posición del logo), D-T54 (horizontal completo y exportación), D-T55 (posición de la imagen), D-T56 (cierre horizontal), D-T57 (cierre horizontal minimal) y D-T58 (familias y personalización transversal).
+- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t59) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial), D-T49 (logo de la horizontal), D-T50 (controles de letra retirados), D-T51 (perfiles por formato), D-T52 (alfa del cierre), D-T53 (posición del logo), D-T54 (horizontal completo y exportación), D-T55 (posición de la imagen), D-T56 (cierre horizontal), D-T57 (cierre horizontal minimal), D-T58 (familias y personalización transversal) y D-T59 (catálogo Chicha).
 - [52 · Cronología](../historial/52-cronologia.md) — el relato de ambas rondas.

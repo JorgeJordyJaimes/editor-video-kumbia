@@ -16,7 +16,7 @@ crates/
   kumbia-cli/      consola: info, lyrics, lint, preview, check, render
 apps/
   desktop/         Tauri (Rust + TS): orquesta, no implementa reglas
-templates/         14 plantillas, cada una con manifiesto, capas y fuentes
+templates/         14 plantillas (11 visibles y 3 ocultas), cada una con manifiesto, capas y fuentes
 assets/            fuentes de diseño
 docs/              esta documentación
 ```

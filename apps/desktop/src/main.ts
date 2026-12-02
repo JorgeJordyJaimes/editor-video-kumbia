@@ -128,6 +128,7 @@ type TemplateOption = {
   has_wordmark: boolean;
   has_cover: boolean;
   has_logo: boolean;
+  hidden: boolean;
   framing: boolean;
   fonts: string[];
   default_font: string | null;
@@ -981,7 +982,9 @@ async function requestWordmarkFrame(x: number, y: number) {
 }
 
 function populateTemplates(format: string, selectedId?: string | null) {
-  const list = templates.filter((t) => t.format === format);
+  const list = templates.filter(
+    (t) => t.format === format && (!t.hidden || t.id === selectedId),
+  );
   if (list.length === 0) return;
 
   el.pTemplate.replaceChildren();
@@ -999,6 +1002,7 @@ function populateTemplates(format: string, selectedId?: string | null) {
       const opt = document.createElement("option");
       opt.value = t.id;
       opt.textContent = t.name;
+      opt.disabled = t.hidden;
       optgroup.appendChild(opt);
     }
     el.pTemplate.appendChild(optgroup);
@@ -1252,7 +1256,7 @@ function fillMeta(meta: Meta) {
 function fillParams(params: Params, fps: number) {
   el.pFicha.value = params.ficha;
   el.pFormat.value = params.format;
-  const defaultId = params.format === "vertical" ? "T3" : "T1";
+  const defaultId = params.format === "vertical" ? "T3" : "T1_POLAROID";
   populateTemplates(params.format, params.template ?? defaultId);
   familyProfiles = { ...(params.family_profiles ?? {}) };
   const active = templates.find((t) => t.id === el.pTemplate.value);
@@ -2523,7 +2527,7 @@ function populateFonts(selected?: string | null) {
     renderEditorialPalettes();
     const active = project as ProjectView | null;
     const format = active?.params.format ?? el.pFormat.value;
-    const selected = active?.params.template ?? (format === "vertical" ? "T3" : "T1");
+    const selected = active?.params.template ?? (format === "vertical" ? "T3" : "T1_POLAROID");
     populateTemplates(format, selected);
     populateFonts(el.pFont.value || active?.params.font);
     syncFormatUi();

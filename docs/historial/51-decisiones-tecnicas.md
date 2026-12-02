@@ -464,6 +464,14 @@
 - **Cómo se integra:** los identificadores internos (`lyrics`, `editorial`, `LYRICS_*`) se conservan para no romper sidecars ni manifiestos. El logo propio reemplaza el wordmark de la piel cuando existe; si no, la plantilla conserva el suyo. Las escalas de Pista se aplican a las filas de la ficha y a `clock_size`; la UI muestra Pista y posición de letra en todas las familias.
 - **Por qué:** una familia es una identidad, pero las herramientas de composición deben ser las mismas. Tener que cambiar de familia para mover la letra o subir un logo obligaba a duplicar plantillas y rompía la regla de que cada formato se personaliza por igual.
 
+<a id="d-t59"></a>
+### D-T59 · Catálogo Chicha recortado a las plantillas visibles
+
+- **Antes:** el selector ofrecía las seis horizontales chicha: T1 (Reproductor 16:9), T1_PIZARRA, T1_POLAROID, T2, T5_SPLIT (Clementine) y T6_ASIMETRICA (Obscura). La base horizontal era T1.
+- **Ahora:** se ofrecen **seis horizontales visibles** en total: T1_PIZARRA, T1_POLAROID, T2, LYRICS_H_DER, LYRICS_H_IZQ y EDITORIAL_H. T1, T5_SPLIT y T6_ASIMETRICA dejan de aparecer en el selector, pero siguen embebidas para abrir proyectos viejos. La base horizontal por defecto pasa a ser **T1_POLAROID**. Las tres verticales chicha se mantienen.
+- **Cómo se integra:** `TemplateOption.hidden` marca las tres; el selector las filtra salvo que el proyecto abierto ya use una, para poder mostrarla y conservar el sidecar. `embedded_template` sigue resolviendo las 14. `Params::default`, los fallbacks y la CLI usan T1_POLAROID como horizontal base.
+- **Por qué:** el catálogo debe mostrar solo las composiciones que se quieren mantener, sin romper canciones ya guardadas ni obligar a migrar sus sidecars.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **142 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre, la selección del cierre TikTok, el reemplazo del wordmark por un logo propio y el color manual solo en la línea activa.
