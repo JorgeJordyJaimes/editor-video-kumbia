@@ -701,6 +701,62 @@ button.icon:hover {
   min-height: 0;
 }
 
+.note.danger {
+  color: var(--magenta);
+}
+
+.close-gaps-modal {
+  z-index: 60;
+}
+
+.close-gaps-card {
+  width: min(760px, 100%);
+}
+
+.close-gaps-list {
+  display: grid;
+  gap: 6px;
+  max-height: 46vh;
+  overflow: auto;
+}
+
+.close-gaps-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 64px 170px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #1b1b1b;
+  font-size: 12px;
+}
+
+.close-gaps-num {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.close-gaps-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close-gaps-kind {
+  color: var(--lime);
+  font-weight: 600;
+}
+
+.close-gaps-values {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lyrics-list-head {
+  margin-top: 10px;
+}
+
 .lyrics-grid {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);

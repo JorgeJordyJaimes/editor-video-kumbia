@@ -496,15 +496,16 @@
               </div>
             </div>
             <div class="sync-actions">
-              <button id="lyrics-mark" class="primary" disabled>Marcar inicio</button>
-              <button id="lyrics-mark-end" class="secondary" disabled>Marcar fin</button>
+              <button id="lyrics-mark" class="secondary" disabled>Marcar inicio</button>
+              <button id="lyrics-mark-end" class="primary" disabled>Marcar final</button>
               <button id="lyrics-undo" class="secondary" disabled>Deshacer</button>
             </div>
             <p id="lyrics-hint" class="note">Prepara las líneas para empezar.</p>
-            <div id="lyrics-lines" class="lyrics-lines"></div>
-            <div class="row">
+            <div class="row lyrics-list-head">
+              <button id="lyrics-close-gaps" class="secondary" disabled>Cerrar huecos</button>
               <button id="lyrics-add" class="secondary" disabled>＋ Añadir línea</button>
             </div>
+            <div id="lyrics-lines" class="lyrics-lines"></div>
           </section>
         </div>
 
@@ -512,6 +513,28 @@
           <span id="lyrics-status" class="status"></span>
           <button id="lyrics-to-audio" class="secondary" disabled>Guardar en el audio…</button>
           <button id="lyrics-save" class="primary" disabled>Guardar</button>
+        </footer>
+      </div>
+    </div>
+
+    <div
+      id="close-gaps-modal"
+      class="modal close-gaps-modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="close-gaps-title"
+    >
+      <div class="modal-card close-gaps-card">
+        <header class="modal-head">
+          <h2 id="close-gaps-title">Cerrar huecos</h2>
+        </header>
+        <p id="close-gaps-summary" class="note"></p>
+        <div id="close-gaps-list" class="close-gaps-list"></div>
+        <p id="close-gaps-large" class="note warn hidden"></p>
+        <p id="close-gaps-unresolved" class="note danger hidden"></p>
+        <footer class="modal-foot">
+          <button id="close-gaps-cancel" class="secondary">Cancelar</button>
+          <button id="close-gaps-apply" class="primary">Aplicar cierre</button>
         </footer>
       </div>
     </div>

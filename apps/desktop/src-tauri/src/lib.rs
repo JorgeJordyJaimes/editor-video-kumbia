@@ -586,7 +586,7 @@ struct ProjectFile {
 }
 
 /// Una línea del editor de letra.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 struct EditorLine {
     text: String,
     start_ms: Option<i64>,
@@ -598,6 +598,160 @@ struct EditorLine {
     effective_end_ms: Option<i64>,
     /// Separador de estrofa; no se puede marcar.
     blank: bool,
+}
+
+/// Un cambio del plan de cierre de huecos.
+#[derive(Debug, Clone, Serialize)]
+struct GapChange {
+    index: usize,
+    /// `start` o `end`.
+    target: &'static str,
+    from: Option<i64>,
+    to: i64,
+}
+
+/// Plan completo que la ventana muestra antes de aplicar.
+#[derive(Debug, Clone, Serialize)]
+struct GapPlan {
+    lines: Vec<EditorLine>,
+    changes: Vec<GapChange>,
+    large_gaps: Vec<usize>,
+    unresolved: Vec<usize>,
+}
+
+const GAP_MS: i64 = 20;
+const MAX_GAP_MS: i64 = 1_000;
+
+fn line_is_content(line: &EditorLine) -> bool {
+    !line.blank && !line.text.trim().is_empty()
+}
+
+fn has_start(line: &EditorLine) -> bool {
+    line.start_ms.is_some_and(|start| start >= 0)
+}
+
+fn orphan_end_count(lines: &[EditorLine]) -> usize {
+    lines
+        .iter()
+        .filter(|line| line_is_content(line) && line.end_ms.is_some() && !has_start(line))
+        .count()
+}
+
+fn orphan_end_message(count: usize) -> String {
+    if count == 1 {
+        "Hay 1 línea con final pero sin inicio. Usa «Cerrar huecos» o marca su inicio antes de guardar.".into()
+    } else {
+        format!(
+            "Hay {count} líneas con final pero sin inicio. Usa «Cerrar huecos» o marca su inicio antes de guardar."
+        )
+    }
+}
+
+/// Deriva inicios desde los finales y cierra huecos cortos sin tocar los inicios
+/// que el usuario ya marcó. Es una función pura: recibe una copia y devuelve un
+/// plan; no modifica el vector que le pasó el llamador.
+fn close_gaps(mut lines: Vec<EditorLine>) -> GapPlan {
+    for line in &mut lines {
+        line.effective_end_ms = None;
+        if line.blank {
+            continue;
+        }
+        if line.start_ms.is_some_and(|start| start < 0) {
+            line.start_ms = None;
+        }
+        if let (Some(start), Some(end)) = (line.start_ms, line.end_ms) {
+            if end <= start {
+                line.end_ms = None;
+            }
+        }
+    }
+
+    let content: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| line_is_content(line))
+        .map(|(index, _)| index)
+        .collect();
+    let mut changes = Vec::new();
+    let mut large_gaps = Vec::new();
+
+    if let Some(&first) = content.first() {
+        let line = &mut lines[first];
+        if line.start_ms.is_none() && line.end_ms.is_some_and(|end| end > 0) {
+            line.start_ms = Some(0);
+            changes.push(GapChange {
+                index: first,
+                target: "start",
+                from: None,
+                to: 0,
+            });
+        }
+    }
+
+    for pair in content.windows(2) {
+        let (a_index, b_index) = (pair[0], pair[1]);
+        let Some(a_end) = lines[a_index].end_ms else {
+            continue;
+        };
+
+        if lines[b_index].start_ms.is_none() {
+            if lines[b_index].end_ms.is_some_and(|end| end <= a_end) {
+                continue;
+            }
+            let candidate = a_end + GAP_MS;
+            if lines[b_index].end_ms.is_some_and(|end| candidate >= end) {
+                continue;
+            }
+            lines[b_index].start_ms = Some(candidate);
+            changes.push(GapChange {
+                index: b_index,
+                target: "start",
+                from: None,
+                to: candidate,
+            });
+            continue;
+        }
+
+        let b_start = lines[b_index].start_ms.unwrap_or(0);
+        let gap = b_start - a_end;
+        if gap <= GAP_MS {
+            continue;
+        }
+        if gap > MAX_GAP_MS {
+            large_gaps.push(b_index);
+            continue;
+        }
+        let Some(a_start) = lines[a_index].start_ms else {
+            continue;
+        };
+        let candidate = b_start - GAP_MS;
+        if candidate <= a_start {
+            continue;
+        }
+        lines[a_index].end_ms = Some(candidate);
+        changes.push(GapChange {
+            index: a_index,
+            target: "end",
+            from: Some(a_end),
+            to: candidate,
+        });
+    }
+
+    let unresolved = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| {
+            line_is_content(line) && line.end_ms.is_some() && line.start_ms.is_none()
+        })
+        .map(|(index, _)| index)
+        .collect();
+
+    GapPlan {
+        lines,
+        changes,
+        large_gaps,
+        unresolved,
+    }
 }
 
 /// Estado completo del editor de letra para la ventana.
@@ -2339,6 +2493,12 @@ fn split_line_text(text: String) -> Option<(String, String)> {
     kumbia_core::lyrics::split_line(&text)
 }
 
+/// Calcula el plan de «Cerrar huecos» sin tocar el proyecto.
+#[tauri::command]
+fn plan_close_gaps(lines: Vec<EditorLine>) -> GapPlan {
+    close_gaps(lines)
+}
+
 /// Guarda la letra manual, reconstruye la previsualización y persiste el sidecar.
 #[tauri::command]
 async fn apply_manual_lyrics(
@@ -2352,15 +2512,19 @@ async fn apply_manual_lyrics(
 
         for line in &mut lines {
             if let Some(start) = line.start_ms {
-                line.start_ms = Some(start.clamp(0, session.info.duration_ms));
+                line.start_ms = (start >= 0).then(|| start.clamp(0, session.info.duration_ms));
             }
             if let Some(end) = line.end_ms {
-                line.end_ms = Some(end.clamp(0, session.info.duration_ms));
+                line.end_ms = (end >= 0).then(|| end.clamp(0, session.info.duration_ms));
             }
             if matches!((line.start_ms, line.end_ms), (Some(start), Some(end)) if end <= start) {
                 line.end_ms = None;
             }
             line.effective_end_ms = None;
+        }
+        let orphans = orphan_end_count(&lines);
+        if orphans > 0 {
+            return Err(orphan_end_message(orphans));
         }
         let lrc = lrc_from_lines(&lines);
         session.manual_lrc = if lrc.trim().is_empty() {
@@ -2458,6 +2622,10 @@ async fn export_lrc(path: String, state: State<'_, AppState>) -> Result<(), Stri
         if session.lyrics_text.trim().is_empty() {
             return Err("no hay letra para exportar".into());
         }
+        let orphans = orphan_end_count(&session.lyrics_lines);
+        if orphans > 0 {
+            return Err(orphan_end_message(orphans));
+        }
         std::fs::write(&path, &session.lyrics_text)
             .map_err(|e| format!("no se pudo escribir «{path}»: {e}"))
     })
@@ -2478,6 +2646,10 @@ async fn write_audio_tags(state: State<'_, AppState>) -> Result<TagSaveResult, S
 
         if !has_lines(&session.lyrics_lines) {
             return Err("no hay letra para escribir".into());
+        }
+        let orphans = orphan_end_count(&session.lyrics_lines);
+        if orphans > 0 {
+            return Err(orphan_end_message(orphans));
         }
         let synced = session
             .lyrics_lines
@@ -2900,6 +3072,7 @@ pub fn run() {
             lyrics_state,
             parse_lyrics_text,
             split_line_text,
+            plan_close_gaps,
             apply_manual_lyrics,
             set_lyrics_source,
             read_lrc_file,
@@ -2923,6 +3096,152 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn text_line(text: &str, start: Option<i64>, end: Option<i64>) -> EditorLine {
+        EditorLine {
+            text: text.into(),
+            start_ms: start,
+            end_ms: end,
+            effective_end_ms: None,
+            blank: false,
+        }
+    }
+
+    fn separator() -> EditorLine {
+        EditorLine {
+            text: String::new(),
+            start_ms: None,
+            end_ms: None,
+            effective_end_ms: None,
+            blank: true,
+        }
+    }
+
+    #[test]
+    fn cierra_huecos_deriva_inicios_en_cadena() {
+        let plan = close_gaps(vec![
+            text_line("A", None, Some(1_000)),
+            text_line("B", None, Some(2_000)),
+            text_line("C", None, Some(3_000)),
+        ]);
+        assert_eq!(plan.lines[0].start_ms, Some(0));
+        assert_eq!(plan.lines[1].start_ms, Some(1_020));
+        assert_eq!(plan.lines[2].start_ms, Some(2_020));
+        assert!(plan.unresolved.is_empty());
+    }
+
+    #[test]
+    fn la_primera_linea_con_final_recibe_inicio_cero() {
+        let plan = close_gaps(vec![text_line("A", None, Some(500))]);
+        assert_eq!(plan.lines[0].start_ms, Some(0));
+        assert_eq!(plan.changes[0].target, "start");
+        assert_eq!(plan.changes[0].from, None);
+        assert_eq!(plan.changes[0].to, 0);
+    }
+
+    #[test]
+    fn conserva_un_inicio_existente() {
+        let plan = close_gaps(vec![
+            text_line("A", Some(100), Some(500)),
+            text_line("B", Some(700), None),
+        ]);
+        assert_eq!(plan.lines[1].start_ms, Some(700));
+        assert_eq!(plan.lines[0].end_ms, Some(680));
+    }
+
+    #[test]
+    fn estira_el_final_para_cerrar_un_hueco_pequeno() {
+        let plan = close_gaps(vec![
+            text_line("A", Some(100), Some(1_000)),
+            text_line("B", Some(1_500), None),
+        ]);
+        assert_eq!(plan.lines[0].end_ms, Some(1_480));
+        assert!(plan
+            .changes
+            .iter()
+            .any(|change| change.target == "end" && change.to == 1_480));
+    }
+
+    #[test]
+    fn no_toca_un_hueco_grande() {
+        let plan = close_gaps(vec![
+            text_line("A", Some(100), Some(1_000)),
+            text_line("B", Some(3_000), None),
+        ]);
+        assert_eq!(plan.lines[0].end_ms, Some(1_000));
+        assert_eq!(plan.large_gaps, vec![1]);
+    }
+
+    #[test]
+    fn no_deriva_un_inicio_posterior_al_final_de_su_linea() {
+        let plan = close_gaps(vec![
+            text_line("A", Some(100), Some(1_000)),
+            text_line("B", None, Some(1_010)),
+        ]);
+        assert_eq!(plan.lines[1].start_ms, None);
+        assert_eq!(plan.unresolved, vec![1]);
+    }
+
+    #[test]
+    fn informa_lineas_con_final_sin_inicio() {
+        let plan = close_gaps(vec![text_line("A", None, Some(0))]);
+        assert_eq!(plan.lines[0].start_ms, None);
+        assert_eq!(plan.unresolved, vec![0]);
+    }
+
+    #[test]
+    fn el_plan_no_muta_la_entrada() {
+        let original = vec![
+            text_line("A", None, Some(1_000)),
+            text_line("B", None, Some(2_000)),
+        ];
+        let copy = original.clone();
+        let _ = close_gaps(original.clone());
+        assert_eq!(original, copy);
+    }
+
+    #[test]
+    fn ignora_separadores_y_lineas_vacias() {
+        let plan = close_gaps(vec![
+            text_line("A", None, Some(1_000)),
+            separator(),
+            text_line("B", None, Some(2_000)),
+        ]);
+        assert_eq!(plan.lines[2].start_ms, Some(1_020));
+        assert_eq!(plan.lines[1].start_ms, None);
+    }
+
+    #[test]
+    fn redondea_con_la_precision_real_en_milisegundos() {
+        let plan = close_gaps(vec![
+            text_line("A", None, Some(1_234)),
+            text_line("B", None, Some(2_000)),
+        ]);
+        assert_eq!(plan.lines[1].start_ms, Some(1_254));
+    }
+
+    #[test]
+    fn el_marcador_instrumental_no_rompe_la_cadena() {
+        let plan = close_gaps(vec![
+            text_line("A", None, Some(1_000)),
+            text_line("♪", None, Some(2_000)),
+            text_line("B", None, Some(3_000)),
+        ]);
+        assert_eq!(plan.lines[1].start_ms, Some(1_020));
+        assert_eq!(plan.lines[2].start_ms, Some(2_020));
+    }
+
+    #[test]
+    fn el_guardado_detecta_finales_huerfanos() {
+        let lines = vec![
+            text_line("A", None, Some(1_000)),
+            text_line("B", Some(1_100), Some(2_000)),
+            separator(),
+        ];
+        assert_eq!(orphan_end_count(&lines), 1);
+        assert!(orphan_end_message(1).contains("1 línea"));
+        assert!(orphan_end_message(2).contains("2 líneas"));
+    }
 
     #[test]
     fn plantillas_embebidas_son_validas_y_tienen_su_piel() {

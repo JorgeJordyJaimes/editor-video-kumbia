@@ -233,6 +233,8 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `lyrics_source` | `tag` / `manual` | Cuál de las dos letras se usa. Si la elegida no existe, cae a la otra. |
 
 `effective_end_ms` no se guarda: se calcula al mostrar. Los fines manuales sí (`end_ms`).
+
+El editor admite un `end_ms` sin `start_ms` mientras se calibra, pero el guardado se bloquea mientras quede alguno: el LRC no puede representar un final sin inicio. La ventana ofrece **Cerrar huecos** para derivar los inicios antes de guardar. El sidecar `manual_lines` conserva el fin; el LRC solo escribe la marca de inicio.
 El JSON completo de líneas también se escribe, si el formato lo permite, en el
 comentario `KUMBIA_EDITOR:` del audio; el LRC estándar guarda solo los inicios.
 

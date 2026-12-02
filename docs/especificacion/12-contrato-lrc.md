@@ -65,10 +65,12 @@ archivo de música: guarda el resultado en el sidecar del proyecto.
 | Regla | Comportamiento |
 |---|---|
 | Origen | Texto pegado, LRC cargado o líneas escritas en la app. |
-| Marcas | Se toman del reloj de reproducción con **«Marcar inicio»**; son por línea, no por palabra. |
-| Serialización | LRC canónico `[MM:SS.cc]` para los inicios; las líneas en blanco separan estrofas. |
-| Fin por línea | Fin manual opcional con **«Marcar fin»**; si falta, se usa el inicio siguiente menos `AUTO_END_GAP_MS` (40 ms). El barrido termina ahí. |
-| Edición de tiempos | ±50 ms sobre el inicio, deshacer, borrar/insertar, dividir y unir líneas. |
+| Marcas | Se toman del reloj de reproducción con **«Marcar inicio»** o **«Marcar final»**; son por línea, no por palabra. Un final puede marcarse antes que su inicio. |
+| Serialización | LRC canónico `[MM:SS.cc]` para los inicios; las líneas en blanco separan estrofas. El LRC no puede representar un final sin inicio. |
+| Fin por línea | Fin manual opcional con **«Marcar final»**; vive en el sidecar y en el comentario `KUMBIA_EDITOR:`, no en el LRC. Si falta, se usa el inicio siguiente menos `AUTO_END_GAP_MS` (40 ms). El barrido termina ahí. |
+| Cerrar huecos | Con finales ya marcados, deriva inicios en cadena desde los finales, estira huecos de hasta 1 s y respeta los mayores. Se aplica desde una vista previa y es un solo paso de deshacer. |
+| Guardado protegido | Si queda una línea con final pero sin inicio, no se guarda la letra, no se escribe el audio y no se exporta el LRC: se avisa para cerrar huecos o marcar el inicio. |
+| Edición de tiempos | ±50 ms sobre el inicio, deshacer (incluido el cierre de huecos), borrar/insertar, dividir y unir líneas. |
 | Ida y vuelta | La letra manual **no** promete conservar el formato original: es una letra nueva. El LRC del tag original solo cambia si el usuario ordena escribir en el audio. |
 | Exportación | Se puede guardar el LRC manual en un archivo `.lrc` para llevarlo a KumbiaTag. |
 | Audio | **Guardar en el audio…** escribe el LRC estándar y un comentario `KUMBIA_EDITOR:` con el JSON de líneas/fines; pide confirmación y respalda antes. |

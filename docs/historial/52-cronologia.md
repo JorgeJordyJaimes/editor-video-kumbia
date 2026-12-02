@@ -344,6 +344,12 @@
 - El color manual de letra solo pinta la línea activa; la anterior y la siguiente quedan en gris en todas las familias.
 - El catálogo Chicha se recorta a las mejores: T1, T5_SPLIT y T6_ASIMETRICA se ocultan del selector pero siguen embebidas para proyectos viejos; T1_POLAROID queda como base horizontal ([D-T59](51-decisiones-tecnicas.md#d-t59)).
 
+## 2026-12-02 - Calibración por finales y «Cerrar huecos»
+
+- El editor permite marcar el final sin inicio con el botón grande **Marcar final**, que avanza a la siguiente línea; los botones pequeños **Inicio** y **Final** de cada fila marcan sin avanzar ([D-T60](51-decisiones-tecnicas.md#d-t60)).
+- **Cerrar huecos** deriva inicios desde los finales, estira huecos de hasta 1 s y respeta los mayores, con vista previa y un solo paso de deshacer.
+- El guardado, «Guardar en el audio» y la exportación LRC se bloquean si queda un final sin inicio.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

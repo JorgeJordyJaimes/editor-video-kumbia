@@ -8,7 +8,7 @@
 1. **La ficha recorta texto largo a mitad de palabra.** Es el único bloque de texto sin ajuste automático ni elipsis. Un álbum o sello largo se corta seco. *Dónde:* composición de la ficha en `kumbia-render`.
 2. **El sidecar acepta `schema: 1`, `2` y `3`, pero no hay migraciones más allá de la lectura.** Un archivo de una versión futura se rechaza con aviso y copia `.bak`; v1/v2 se escriben como v3 al guardar.
 3. **La escritura de tags es best-effort por formato.** MP3, FLAC y M4A están verificados con ida y vuelta de letra y fines; WAV depende de que `lofty` acepte el campo y el comentario. Si falla, el sidecar sigue siendo la fuente y se avisa.
-4. **Los fines manuales no son LRC estándar.** Viajan en un comentario `KUMBIA_EDITOR:`; otras apps solo verán los inicios. Si el tag cambia por fuera, la copia manual no se actualiza: es deliberado.
+4. **Los fines manuales no son LRC estándar.** Viajan en un comentario `KUMBIA_EDITOR:`; otras apps solo verán los inicios. Si el tag cambia por fuera, la copia manual no se actualiza: es deliberado. Un final sin inicio no se puede representar en LRC, así que el editor bloquea el guardado y ofrece **Cerrar huecos**.
 
 ## Interfaz y determinismo
 

@@ -168,6 +168,24 @@ type EditorLine = {
   effective_end_ms?: number | null;
   blank: boolean;
 };
+
+type GapChange = {
+  index: number;
+  target: "start" | "end";
+  from: number | null;
+  to: number;
+};
+
+type GapPlan = {
+  lines: EditorLine[];
+  changes: GapChange[];
+  large_gaps: number[];
+  unresolved: number[];
+};
+
+type MarkAction =
+  | { kind: "mark"; index: number; field: "start" | "end" }
+  | { kind: "snapshot"; lines: EditorLine[] };
 type LyricsState = {
   lines: EditorLine[];
   lyrics: string;
@@ -250,10 +268,18 @@ const el = {
   lyricsVolume: $<HTMLInputElement>("lyrics-volume"),
   lyricsMark: $<HTMLButtonElement>("lyrics-mark"),
   lyricsMarkEnd: $<HTMLButtonElement>("lyrics-mark-end"),
+  lyricsCloseGaps: $<HTMLButtonElement>("lyrics-close-gaps"),
   lyricsUndo: $<HTMLButtonElement>("lyrics-undo"),
   lyricsHint: $<HTMLParagraphElement>("lyrics-hint"),
   lyricsLines: $<HTMLDivElement>("lyrics-lines"),
   lyricsAdd: $<HTMLButtonElement>("lyrics-add"),
+  closeGapsModal: $<HTMLDivElement>("close-gaps-modal"),
+  closeGapsSummary: $<HTMLParagraphElement>("close-gaps-summary"),
+  closeGapsList: $<HTMLDivElement>("close-gaps-list"),
+  closeGapsLarge: $<HTMLParagraphElement>("close-gaps-large"),
+  closeGapsUnresolved: $<HTMLParagraphElement>("close-gaps-unresolved"),
+  closeGapsCancel: $<HTMLButtonElement>("close-gaps-cancel"),
+  closeGapsApply: $<HTMLButtonElement>("close-gaps-apply"),
   lyricsToAudio: $<HTMLButtonElement>("lyrics-to-audio"),
   lyricsSave: $<HTMLButtonElement>("lyrics-save"),
   lyricsStatus: $<HTMLParagraphElement>("lyrics-status"),
@@ -470,7 +496,9 @@ let editorSource: "tag" | "manual" = "tag";
 let editorHasTag = false;
 let editorHasManual = false;
 let editorCurrent = -1;
-let markHistory: { index: number; field: "start" | "end" }[] = [];
+let markHistory: MarkAction[] = [];
+let pendingGapPlan: GapPlan | null = null;
+let gapReturnFocus: HTMLElement | null = null;
 let lyricsDirty = false;
 let lyricsTimer: number | null = null;
 let lyricsSaveChain: Promise<void> = Promise.resolve();
@@ -2943,6 +2971,32 @@ function plainTextFromLines(lines: EditorLine[]): string {
   return lines.map((line) => (line.blank ? "" : line.text)).join("\n");
 }
 
+function isContentLine(line: EditorLine): boolean {
+  return !line.blank && line.text.trim() !== "";
+}
+
+function orphanEndCount(): number {
+  return editorLines.filter(
+    (line) => isContentLine(line) && line.end_ms !== null && line.start_ms === null,
+  ).length;
+}
+
+function orphanEndMessage(count: number): string {
+  return count === 1
+    ? "Hay 1 línea con final pero sin inicio. Usa «Cerrar huecos» o marca su inicio antes de guardar."
+    : `Hay ${count} líneas con final pero sin inicio. Usa «Cerrar huecos» o marca su inicio antes de guardar.`;
+}
+
+function blockOrphanSave(): boolean {
+  const count = orphanEndCount();
+  if (count === 0) return false;
+  const message = orphanEndMessage(count);
+  setLyricsStatus(message, "error");
+  el.lyricsEditStatus.textContent = "Sin guardar.";
+  lyricsDirty = true;
+  return true;
+}
+
 function firstPendingIndex(): number {
   const pending = editorLines.findIndex(
     (line) => !line.blank && line.text.trim() !== "" && line.start_ms === null,
@@ -2962,54 +3016,150 @@ function nextTextIndex(from: number, step: 1 | -1): number {
   return -1;
 }
 
-function activeLineIndexAt(t: number): number {
-  let best = -1;
-  let bestStart = Number.NEGATIVE_INFINITY;
-  editorLines.forEach((line, index) => {
-    if (line.blank || line.start_ms === null || line.start_ms > t) return;
-    if (line.start_ms > bestStart) {
-      best = index;
-      bestStart = line.start_ms;
-    }
-  });
-  return best;
-}
-
-function markStartAt(index: number) {
+function markStartAt(index: number, advance = true) {
   const line = editorLines[index];
   if (!line || line.blank) return;
   const at = Math.round(editorTimeMs());
   line.start_ms = at;
   if (line.end_ms !== null && line.end_ms <= at) line.end_ms = null;
-  markHistory.push({ index, field: "start" });
-  editorCurrent = nextTextIndex(index, 1);
+  markHistory.push({ kind: "mark", index, field: "start" });
+  editorCurrent = advance ? nextTextIndex(index, 1) : index;
+  if (editorCurrent < 0) editorCurrent = index;
   renderEditorLines();
   updateLyricsAvailability();
-  void saveLyricsNow();
   setLyricsStatus(`Inicio marcado en ${mmssPrecise(at)}.`, "ok");
+  void saveLyricsNow();
 }
 
-function markEndAt(index: number) {
+function markEndAt(index: number, advance = true) {
   const line = editorLines[index];
   if (!line || line.blank) return;
-  if (line.start_ms === null) {
-    setLyricsStatus("Primero marca el inicio de esta línea.", "error");
-    return;
-  }
   const at = Math.round(editorTimeMs());
-  if (at <= line.start_ms) {
+  if (line.start_ms !== null && at <= line.start_ms) {
     setLyricsStatus("El fin debe ser posterior al inicio.", "error");
     return;
   }
   line.end_ms = at;
-  markHistory.push({ index, field: "end" });
-  // El foco pasa a la línea siguiente para seguir marcando sin tocar el ratón.
-  const next = nextTextIndex(index, 1);
-  editorCurrent = next >= 0 ? next : index;
+  markHistory.push({ kind: "mark", index, field: "end" });
+  if (advance) {
+    // El foco pasa a la línea siguiente para seguir marcando sin tocar el ratón.
+    const next = nextTextIndex(index, 1);
+    editorCurrent = next >= 0 ? next : index;
+  } else {
+    editorCurrent = index;
+  }
   renderEditorLines();
-  void saveLyricsNow();
   setLyricsStatus(`Fin marcado en ${mmssPrecise(at)}.`, "ok");
+  void saveLyricsNow();
 }
+
+function truncateLine(text: string, max = 56): string {
+  const clean = text.trim().replace(/\s+/g, " ");
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+}
+
+function renderCloseGapsPreview(plan: GapPlan) {
+  const starts = plan.changes.filter((change) => change.target === "start").length;
+  const ends = plan.changes.length - starts;
+  el.closeGapsSummary.textContent =
+    starts === 0 && ends === 0
+      ? "No hay cambios automáticos que aplicar."
+      : `Se aplicarán ${starts} ${starts === 1 ? "inicio" : "inicios"} y ${ends} ${ends === 1 ? "final estirado" : "finales estirados"}.`;
+  el.closeGapsList.replaceChildren();
+  for (const change of plan.changes) {
+    const line = plan.lines[change.index];
+    const row = document.createElement("div");
+    row.className = "close-gaps-row";
+    const number = document.createElement("span");
+    number.className = "close-gaps-num";
+    number.textContent = `#${change.index + 1}`;
+    const text = document.createElement("span");
+    text.className = "close-gaps-text";
+    text.textContent = truncateLine(line?.text ?? "");
+    const kind = document.createElement("span");
+    kind.className = "close-gaps-kind";
+    kind.textContent = change.target === "start" ? "Inicio" : "Final";
+    const values = document.createElement("span");
+    values.className = "close-gaps-values mono";
+    const from = change.from === null ? "—" : mmssPrecise(change.from);
+    values.textContent = `${from} → ${mmssPrecise(change.to)}`;
+    row.append(number, text, kind, values);
+    el.closeGapsList.appendChild(row);
+  }
+  const large = plan.large_gaps
+    .map((index) => `#${index + 1} «${truncateLine(plan.lines[index]?.text ?? "", 32)}»`)
+    .join(" · ");
+  el.closeGapsLarge.textContent = large
+    ? `Huecos grandes sin tocar: ${large}.`
+    : "";
+  el.closeGapsLarge.classList.toggle("hidden", large === "");
+  const unresolved = plan.unresolved
+    .map((index) => `#${index + 1} «${truncateLine(plan.lines[index]?.text ?? "", 32)}»`)
+    .join(" · ");
+  el.closeGapsUnresolved.textContent = unresolved
+    ? `Seguirán con final pero sin inicio: ${unresolved}.`
+    : "";
+  el.closeGapsUnresolved.classList.toggle("hidden", unresolved === "");
+  el.closeGapsApply.disabled = plan.changes.length === 0;
+}
+
+async function openCloseGapsPreview() {
+  if (!project) return;
+  if (linesSyncPending) await flushLinesSync();
+  if (!editorLines.some((line) => isContentLine(line) && line.end_ms !== null)) {
+    setLyricsStatus("Marca al menos un final antes de cerrar huecos.", "info");
+    return;
+  }
+  try {
+    const plan = await invoke<GapPlan>("plan_close_gaps", {
+      lines: editorLines.map((line) => ({ ...line })),
+    });
+    if (plan.changes.length === 0 && plan.unresolved.length === 0) {
+      setLyricsStatus("No hay huecos que cerrar.", "info");
+      return;
+    }
+    pendingGapPlan = plan;
+    renderCloseGapsPreview(plan);
+    gapReturnFocus = document.activeElement as HTMLElement | null;
+    el.closeGapsModal.classList.remove("hidden");
+    el.closeGapsCancel.focus();
+  } catch (e) {
+    setLyricsStatus(`No se pudo calcular el cierre: ${e}`, "error");
+  }
+}
+
+function closeCloseGapsPreview() {
+  el.closeGapsModal.classList.add("hidden");
+  pendingGapPlan = null;
+  gapReturnFocus?.focus();
+  gapReturnFocus = null;
+}
+
+function applyCloseGaps() {
+  const plan = pendingGapPlan;
+  if (!plan) return;
+  markHistory.push({
+    kind: "snapshot",
+    lines: editorLines.map((line) => ({ ...line })),
+  });
+  editorLines = plan.lines.map((line) => ({ ...line }));
+  editorCurrent = firstPendingIndex();
+  el.lyricsTextarea.value = plainTextFromLines(editorLines);
+  closeCloseGapsPreview();
+  renderEditorLines();
+  updateLyricsAvailability();
+  const starts = plan.changes.filter((change) => change.target === "start").length;
+  const ends = plan.changes.length - starts;
+  setLyricsStatus(
+    `Cierre aplicado: ${starts} ${starts === 1 ? "inicio" : "inicios"} y ${ends} ${ends === 1 ? "final" : "finales"}.`,
+    "ok",
+  );
+  void saveLyricsNow();
+}
+
+el.lyricsCloseGaps.addEventListener("click", () => void openCloseGapsPreview());
+el.closeGapsCancel.addEventListener("click", () => closeCloseGapsPreview());
+el.closeGapsApply.addEventListener("click", () => applyCloseGaps());
 
 async function splitLineAt(index: number) {
   const line = editorLines[index];
@@ -3082,9 +3232,12 @@ function updateLyricsAvailability() {
   el.lyricsUseTag.disabled = !editorHasTag || editorSource === "tag";
   el.lyricsUseManual.disabled = !editorHasManual || editorSource === "manual";
   el.lyricsMark.disabled = !project || editorCurrent < 0;
-  el.lyricsMarkEnd.disabled =
+  el.lyricsMarkEnd.disabled = !project || editorCurrent < 0;
+  el.lyricsCloseGaps.disabled =
     !project ||
-    !editorLines.some((line) => !line.blank && line.start_ms !== null);
+    !editorLines.some(
+      (line) => !line.blank && line.text.trim() !== "" && line.end_ms !== null,
+    );
   el.lyricsUndo.disabled = markHistory.length === 0;
   const hasText = editorLines.some(
     (line) => !line.blank && line.text.trim() !== "",
@@ -3240,12 +3393,17 @@ function renderEditorLines() {
       void saveLyricsNow();
     });
 
+    const start = document.createElement("button");
+    start.type = "button";
+    start.textContent = "Inicio";
+    start.title = "Marcar el inicio de esta línea en el segundo actual";
+    start.addEventListener("click", () => markStartAt(index, false));
+
     const end = document.createElement("button");
     end.type = "button";
-    end.textContent = "Fin";
-    end.title = "Marcar el fin en el segundo actual";
-    end.disabled = line.start_ms === null;
-    end.addEventListener("click", () => markEndAt(index));
+    end.textContent = "Final";
+    end.title = "Marcar el final de esta línea en el segundo actual";
+    end.addEventListener("click", () => markEndAt(index, false));
 
     const auto = document.createElement("button");
     auto.type = "button";
@@ -3284,7 +3442,7 @@ function renderEditorLines() {
       void saveLyricsNow();
     });
 
-    actions.append(seek, earlier, later, end, auto, split, merge, remove);
+    actions.append(seek, earlier, later, start, end, auto, split, merge, remove);
     row.append(time, input, actions);
     row.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
@@ -3323,7 +3481,11 @@ function applyLyricsState(state: LyricsState, resetText = true) {
   }
   linesSyncPending = false;
   linesSyncToken += 1;
-  editorLines = state.lines.map((line) => ({ ...line }));
+  editorLines = state.lines.map((line) => ({
+    ...line,
+    start_ms: line.start_ms !== null && line.start_ms >= 0 ? line.start_ms : null,
+    end_ms: line.end_ms !== null && line.end_ms >= 0 ? line.end_ms : null,
+  }));
   editorSource = state.source;
   editorHasTag = state.has_tag;
   editorHasManual = state.has_manual;
@@ -3365,6 +3527,7 @@ async function saveLyricsNow(): Promise<void> {
   if (!current) return;
   // Si el texto aún no se pudo convertir, no se guardan líneas viejas.
   if (linesSyncPending) return;
+  if (blockOrphanSave()) return;
   if (lyricsTimer !== null) {
     window.clearTimeout(lyricsTimer);
     lyricsTimer = null;
@@ -3391,7 +3554,11 @@ async function saveLyricsNow(): Promise<void> {
         !snapshot.some((line) => !line.blank && line.text.trim() !== "") &&
         state.lines.length > 0
       ) {
-        editorLines = state.lines.map((line) => ({ ...line }));
+        editorLines = state.lines.map((line) => ({
+    ...line,
+    start_ms: line.start_ms !== null && line.start_ms >= 0 ? line.start_ms : null,
+    end_ms: line.end_ms !== null && line.end_ms >= 0 ? line.end_ms : null,
+  }));
         editorCurrent = firstPendingIndex();
         el.lyricsTextarea.value = plainTextFromLines(editorLines);
         renderEditorLines();
@@ -3630,6 +3797,7 @@ el.lyricsLoad.addEventListener("click", async () => {
 
 el.lyricsExport.addEventListener("click", async () => {
   if (!project) return;
+  if (blockOrphanSave()) return;
   if (needsLyricsSave()) await saveLyricsNow();
   if (needsLyricsSave()) return;
   const base = (project.meta.title ?? project.title ?? "letra").replace(
@@ -3657,6 +3825,7 @@ el.lyricsExport.addEventListener("click", async () => {
 
 el.lyricsToAudio.addEventListener("click", async () => {
   if (!project) return;
+  if (blockOrphanSave()) return;
   if (needsLyricsSave()) await saveLyricsNow();
   if (needsLyricsSave()) return;
 
@@ -3734,20 +3903,28 @@ el.lyricsMark.addEventListener("click", () => {
 
 el.lyricsMarkEnd.addEventListener("click", () => {
   if (!project) return;
-  // El fin corresponde a la línea que se está cantando/terminó de cantar,
-  // no a la siguiente que quedó seleccionada para marcar su inicio.
-  const active = activeLineIndexAt(Math.round(editorTimeMs()));
-  const index = active >= 0 ? active : editorCurrent;
+  if (editorCurrent < 0) editorCurrent = firstPendingIndex();
+  const index = editorCurrent;
   if (!editorLines[index]) {
-    setLyricsStatus("Elige una línea para marcar su fin.", "info");
+    setLyricsStatus("Elige una línea para marcar su final.", "info");
     return;
   }
-  markEndAt(index);
+  markEndAt(index, true);
 });
 
 el.lyricsUndo.addEventListener("click", () => {
   const action = markHistory.pop();
   if (!action) return;
+  if (action.kind === "snapshot") {
+    editorLines = action.lines.map((line) => ({ ...line }));
+    editorCurrent = firstPendingIndex();
+    el.lyricsTextarea.value = plainTextFromLines(editorLines);
+    renderEditorLines();
+    updateLyricsAvailability();
+    void saveLyricsNow();
+    setLyricsStatus("Cierre de huecos deshecho.", "info");
+    return;
+  }
   const line = editorLines[action.index];
   if (!line) return;
   if (action.field === "start") {
@@ -3783,6 +3960,33 @@ el.lyricsAdd.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (event) => {
+  if (!el.closeGapsModal.classList.contains("hidden")) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeCloseGapsPreview();
+      return;
+    }
+    if (event.key === "Tab") {
+      const focusable = Array.from(
+        el.closeGapsModal.querySelectorAll<HTMLElement>(
+          "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+        ),
+      ).filter((item) => !item.classList.contains("hidden"));
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      const inside = active !== null && el.closeGapsModal.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
   if (event.key !== "Escape") return;
   if (el.lyricsModal.classList.contains("hidden")) return;
   event.preventDefault();

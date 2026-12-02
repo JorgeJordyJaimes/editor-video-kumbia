@@ -89,15 +89,16 @@ Se abre con **Letra…** y no bloquea el audio: la canción puede seguir sonando
 | Texto | **Usar letra del audio** / **Usar letra manual** | cambia la fuente sin borrar la otra |
 | Tiempos | **▶ / ❚❚**, tiempo, línea de tiempo y volumen | reproduce, pausa, salta a cualquier segundo y ajusta el volumen sin salir del editor |
 | Tiempos | **Marcar inicio** | asigna el segundo actual al inicio de la línea seleccionada y avanza |
-| Tiempos | **Marcar fin** | asigna el fin de la línea que se está cantando y avanza a la siguiente; si no se marca, se calcula solo |
-| Tiempos | **Deshacer** | quita la última marca de inicio o fin |
+| Tiempos | **Marcar final** | asigna el final de la línea seleccionada, tenga o no inicio, y avanza a la siguiente; no exige inicio previo |
+| Tiempos | **Deshacer** | quita la última marca o deshace el último cierre de huecos |
 | Lista | `Inicio` / `Fin` | muestra ambos tiempos; el fin automático va en cursiva y el manual en teal |
-| Lista | ▶ / −50 / +50 / **Fin** / **Auto** | ir al inicio, ajustar 50 ms, marcar fin o volver al fin automático |
+| Lista | ▶ / −50 / +50 / **Inicio** / **Final** / **Auto** | ir al inicio, ajustar 50 ms, marcar el inicio o el final de esa fila sin avanzar, o volver al fin automático |
+| Lista | **Cerrar huecos** | abre la vista previa que deriva inicios desde los finales y estira huecos cortos; aplicar es un solo paso de deshacer |
 | Lista | **÷** / **∪** | dividir la línea en dos o unirla con la siguiente |
 | Lista | clic en una fila | selecciona la línea para marcarla o ajustarla |
 | Lista | **＋ Añadir línea** | inserta una línea después de la seleccionada |
-| Pie | **Guardar en el audio…** | escribe LRC y los fines en los tags, con confirmación y respaldo `.kumbia-bak` |
-| Pie | **Guardar** | autoguarda además con cada marca; escribe el sidecar |
+| Pie | **Guardar en el audio…** | escribe LRC y los fines en los tags, con confirmación y respaldo `.kumbia-bak`; se bloquea si hay finales sin inicio |
+| Pie | **Guardar** | autoguarda además con cada marca; escribe el sidecar y se bloquea si hay finales sin inicio |
 
 La letra manual va al `.kumbia.json`; el audio solo se escribe si se pulsa **Guardar en el audio…** y se confirma. Si hay letra en el tag y manual, la app recuerda cuál está activa. El fin manual es opcional; sin él, el barrido termina en el inicio siguiente menos 40 ms.
 

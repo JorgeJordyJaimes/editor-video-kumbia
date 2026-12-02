@@ -67,9 +67,10 @@ Detalles que no están en el flujo principal:
 2. Pulsar **Letra…** en la barra superior.
 3. Pegar la letra (una línea por verso, línea en blanco entre estrofas) o cargar un `.lrc`. Las filas del panel derecho se crean **solas** mientras escribes o pegas, leyendo renglón por renglón.
 4. **Preparar líneas** ya no hace falta para empezar: vuelve a leer el texto y conserva los tiempos de las líneas con el mismo texto.
-5. Pulsar **▶** y, cuando empiece cada verso, **Marcar inicio**. La marca usa el segundo actual y **avanza a la línea siguiente**. Si el verso termina antes de una pausa instrumental, pulsa **Marcar fin** en ese momento; el foco también pasa a la línea siguiente. Si no marcas el fin, se calcula con el inicio siguiente.
-6. Corregir lo que haga falta: **Deshacer**, **−50 / +50 ms**, clic en una fila para volver a marcarla, **÷** para dividir, **∪** para unir, borrar o añadir líneas. La línea de tiempo y el volumen están dentro del editor.
-7. **Guardar** (también se autoguarda con cada marca). **Guardar en el audio…** escribe LRC y fines en los tags, con confirmación y respaldo. Exportar se habilita cuando hay al menos una línea con tiempo.
+5. Pulsar **▶** y, cuando empiece cada verso, **Marcar inicio**. La marca usa el segundo actual y **avanza a la línea siguiente**. También puedes trabajar solo con finales: pulsa **Marcar final** al terminar cada línea, tenga o no inicio, y la selección avanza. El botón pequeño **Inicio** de una fila marca su inicio sin avanzar; el botón **Final** de una fila marca su final sin avanzar.
+6. Si marcaste finales sin inicio, pulsa **Cerrar huecos**: se abre una vista previa con los inicios que se derivarán, los finales que se estirarán, los huecos grandes que se respetan y las líneas que seguirán sin inicio. **Cancelar** no cambia nada; **Aplicar cierre** entra como un solo paso de deshacer.
+7. Corregir lo que haga falta: **Deshacer**, **−50 / +50 ms**, clic en una fila para volver a marcarla, **÷** para dividir, **∪** para unir, borrar o añadir líneas. La línea de tiempo y el volumen están dentro del editor.
+8. **Guardar** (también se autoguarda con cada marca). Si queda alguna línea con final pero sin inicio, el guardado se bloquea y avisa; usa **Cerrar huecos** o marca su inicio. **Guardar en el audio…** escribe LRC y fines en los tags, con confirmación y respaldo. Exportar se habilita cuando hay al menos una línea con tiempo.
 
 Si el audio ya trae letra, **Letra…** abre esa letra para revisarla. Al guardar se crea una copia manual; el tag original no se toca hasta pulsar **Guardar en el audio…**. **Usar letra del audio** vuelve a la original y **Usar letra manual** regresa a la copia.
 
