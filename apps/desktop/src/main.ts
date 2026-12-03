@@ -208,7 +208,7 @@ type ResetResult = {
   wordmark: RegionBox;
   warnings: string[];
 };
-type TagSaveResult = { state: LyricsState; backup: string };
+type TagSaveResult = { state: LyricsState; backup: string; audio_cleared: boolean };
 
 type ProjectView = {
   path: string;
@@ -3309,7 +3309,10 @@ function updateLyricsAvailability() {
     !editorLines.some((line) => isContentLine(line) && line.start_ms !== null);
   el.lyricsAdd.disabled = !project;
   el.lyricsSave.disabled = !project;
-  el.lyricsClearTimes.disabled = !project || !editorHasTag;
+  const hasTimedLyrics = editorLines.some(
+    (line) => line.start_ms !== null || line.end_ms !== null,
+  );
+  el.lyricsClearTimes.disabled = !project || (!hasTimedLyrics && !editorHasTag);
   el.lyricsScrub.disabled = !project;
   el.lyricsVolume.disabled = !project;
   el.lyricsStop.disabled = !project;
@@ -3976,17 +3979,15 @@ el.lyricsToAudio.addEventListener("click", async () => {
 });
 
 el.lyricsClearTimes.addEventListener("click", async () => {
-  if (!project || !editorHasTag) return;
-  const usingManual = editorSource === "manual";
+  if (!project) return;
   const confirmed = await confirmDialog(
-    "Se quitarán las marcas de tiempo de la letra guardada en el archivo de audio. " +
-      "El texto y el resto de los metadatos no se modifican. " +
-      (usingManual
-        ? "La letra manual del proyecto no se toca. "
-        : "La letra del audio quedará sin tiempos. ") +
-      "Antes se guardará una copia de respaldo junto al archivo.",
+    "Se quitarán todos los tiempos de la letra activa. " +
+      "Si el audio tiene marcas de tiempo en sus tags, también se borrarán. " +
+      "El texto, los separadores y el resto de los metadatos no se modifican. " +
+      "La copia de letra que no esté activa no se toca. " +
+      "Si se modifica el audio, antes se guardará una copia de respaldo junto al archivo.",
     {
-      title: "Borrar tiempos del audio",
+      title: "Borrar tiempos de la letra",
       kind: "warning",
       okLabel: "Borrar tiempos",
       cancelLabel: "Cancelar",
@@ -4000,24 +4001,24 @@ el.lyricsClearTimes.addEventListener("click", async () => {
   // Liberar el archivo para que Windows permita reescribir los tags.
   audio.removeAttribute("src");
   audio.load();
-  setLyricsStatus("Borrando los tiempos del audio…");
+  setLyricsStatus("Borrando los tiempos de la letra…");
 
   try {
-    const result = await invoke<TagSaveResult>("clear_audio_timestamps");
+    const result = await invoke<TagSaveResult>("clear_lyrics_timestamps");
     applyLyricsState(result.state);
     audio.src = source;
     audio.currentTime = position / 1000;
     await requestFrame(position, true);
     setLyricsStatus(
-      usingManual
-        ? `Tiempos del audio borrados. La letra manual del proyecto no cambió. Respaldo: ${result.backup}`
-        : `Tiempos del audio borrados. Respaldo: ${result.backup}`,
+      result.audio_cleared
+        ? `Tiempos borrados de la letra y del audio. Respaldo: ${result.backup}`
+        : "Tiempos de la letra borrados. El audio no tenía tiempos.",
       "ok",
     );
   } catch (e) {
     audio.src = source;
     audio.currentTime = position / 1000;
-    setLyricsStatus(`No se pudieron borrar los tiempos del audio: ${e}`, "error");
+    setLyricsStatus(`No se pudieron borrar los tiempos: ${e}`, "error");
   }
 });
 

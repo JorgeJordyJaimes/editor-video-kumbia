@@ -74,7 +74,7 @@ archivo de música: guarda el resultado en el sidecar del proyecto.
 | Ida y vuelta | La letra manual **no** promete conservar el formato original: es una letra nueva. El LRC del tag original solo cambia si el usuario ordena escribir en el audio. |
 | Exportación | Se puede guardar el LRC manual en un archivo `.lrc` para llevarlo a KumbiaTag. |
 | Audio | **Guardar en el audio…** escribe el LRC estándar y un comentario `KUMBIA_EDITOR:` con el JSON de líneas/fines; pide confirmación y respalda antes. |
-| Borrar tiempos | **Borrar tiempos del audio…** quita los corchetes de tiempo del LRC estándar y el comentario `KUMBIA_EDITOR:`, conserva texto, encabezados y líneas en blanco, pide confirmación y respalda antes. No toca la letra manual del sidecar. |
+| Borrar tiempos | **Borrar tiempos…** quita todas las marcas de tiempo de la letra activa (manual o del tag) y, si el audio las tiene, también del LRC estándar y el comentario `KUMBIA_EDITOR:`. Conserva texto, encabezados y líneas en blanco, pide confirmación y respalda antes de escribir el audio. |
 | Fuente activa | Si hay tag y letra manual, la app recuerda cuál se usa; ninguna se borra al cambiar de fuente. |
 
 El motor consume el LRC resultante igual que el del tag: misma regla de

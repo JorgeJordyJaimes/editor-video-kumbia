@@ -351,7 +351,7 @@
 - **Cerrar huecos** solo se activa si la primera línea de la letra tiene inicio y final manuales; sin ese ancla no se calcula el plan.
 - El guardado, «Guardar en el audio» y la exportación LRC se bloquean si queda un final sin inicio.
 - Cada fila separadora tiene un botón **♪ Nota** que convierte esa misma fila en marcador instrumental; sigue siendo frontera de estrofa y no agrega líneas ([D-T61](51-decisiones-tecnicas.md#d-t61)).
-- **Borrar tiempos del audio…** quita las marcas de tiempo y el JSON del editor del archivo, conserva el texto y respalda antes ([D-T62](51-decisiones-tecnicas.md#d-t62)).
+- **Borrar tiempos…** quita los tiempos de la letra activa y, si existen, del audio; conserva el texto y respalda antes ([D-T62](51-decisiones-tecnicas.md#d-t62)).
 
 ## Relacionado
 

@@ -852,6 +852,8 @@ struct ApplyResult {
 struct TagSaveResult {
     state: LyricsState,
     backup: String,
+    /// El archivo de audio tenía tiempos y se limpiaron.
+    audio_cleared: bool,
 }
 
 /// Resultado de volver una canción a sus valores por defecto.
@@ -1023,6 +1025,21 @@ fn timestamp(ms: i64) -> String {
         total % 60,
         (ms % 1000) / 10
     )
+}
+
+/// Devuelve una copia de las líneas sin ningún tiempo, conservando texto y
+/// separadores. Es la base de «Borrar tiempos».
+fn without_times(lines: &[EditorLine]) -> Vec<EditorLine> {
+    lines
+        .iter()
+        .map(|line| EditorLine {
+            text: line.text.clone(),
+            start_ms: None,
+            end_ms: None,
+            effective_end_ms: None,
+            blank: line.blank,
+        })
+        .collect()
 }
 
 /// Serializa las líneas del editor a un LRC canónico.
@@ -2729,18 +2746,20 @@ async fn write_audio_tags(state: State<'_, AppState>) -> Result<TagSaveResult, S
         Ok(TagSaveResult {
             state: lyrics_view(session),
             backup: backup.display().to_string(),
+            audio_cleared: true,
         })
     })
     .await
     .map_err(|e| format!("no se pudo escribir la letra en el audio: {e}"))?
 }
 
-/// Borra las marcas de tiempo de la letra guardada en los tags del audio.
+/// Borra todos los tiempos de la letra activa y, si los tiene, del audio.
 ///
-/// Conserva el texto y el resto de los metadatos y deja un respaldo previo. No
-/// toca la letra manual del sidecar.
+/// Conserva el texto, los separadores y el resto de los metadatos. La copia que
+/// no está activa (tag o sidecar) no se toca salvo que sea el propio audio, que
+/// se limpia cuando tiene marcas de tiempo.
 #[tauri::command]
-async fn clear_audio_timestamps(state: State<'_, AppState>) -> Result<TagSaveResult, String> {
+async fn clear_lyrics_timestamps(state: State<'_, AppState>) -> Result<TagSaveResult, String> {
     if state.exporting.load(Ordering::Acquire) {
         return Err("no se puede escribir el audio mientras se exporta".into());
     }
@@ -2749,27 +2768,45 @@ async fn clear_audio_timestamps(state: State<'_, AppState>) -> Result<TagSaveRes
         let mut slot = lock_session(&session_lock)?;
         let session = slot.as_mut().ok_or("no hay canción abierta")?;
 
-        let backup = kumbia_tags::FileStore
+        let (backup, audio_cleared) = match kumbia_tags::FileStore
             .clear_editor_timestamps(std::path::Path::new(&session.audio))
-            .map_err(|e| e.to_string())?;
-        let info = kumbia_tags::FileStore
-            .read(std::path::Path::new(&session.audio))
-            .map_err(|e| e.to_string())?;
+        {
+            Ok(backup) => (Some(backup), true),
+            Err(kumbia_tags::TagsError::NoLyrics | kumbia_tags::TagsError::NoTimestamps) => {
+                (None, false)
+            }
+            Err(e) => return Err(e.to_string()),
+        };
 
-        session.info.lrc = info.lrc.clone();
-        session.info.sync_json = None;
-        session.tag_lrc = info.lrc.clone().filter(|text| !text.trim().is_empty());
-        session.tag_lines = session
-            .tag_lrc
-            .as_deref()
-            .map(lines_from_lrc)
-            .filter(|lines| has_lines(lines));
-
-        if session.lyrics_source == LyricsSource::Tag {
-            let lines = session.tag_lines.clone().unwrap_or_default();
-            set_selected_lyrics(session, LyricsSource::Tag, lines);
-            refresh_preview(session)?;
+        if audio_cleared {
+            let info = kumbia_tags::FileStore
+                .read(std::path::Path::new(&session.audio))
+                .map_err(|e| e.to_string())?;
+            session.info.lrc = info.lrc.clone();
+            session.info.sync_json = None;
+            session.tag_lrc = info.lrc.clone().filter(|text| !text.trim().is_empty());
+            session.tag_lines = session
+                .tag_lrc
+                .as_deref()
+                .map(lines_from_lrc)
+                .filter(|lines| has_lines(lines));
         }
+
+        let plain = without_times(&session.lyrics_lines);
+        let plain_lrc = lrc_from_lines(&plain);
+        match session.lyrics_source {
+            LyricsSource::Manual => {
+                session.manual_lrc = (!plain_lrc.trim().is_empty()).then_some(plain_lrc);
+                session.manual_lines = has_lines(&plain).then(|| plain.clone());
+                set_selected_lyrics(session, LyricsSource::Manual, plain);
+            }
+            LyricsSource::Tag => {
+                session.tag_lrc = (!plain_lrc.trim().is_empty()).then_some(plain_lrc);
+                session.tag_lines = has_lines(&plain).then(|| plain.clone());
+                set_selected_lyrics(session, LyricsSource::Tag, plain);
+            }
+        }
+        refresh_preview(session)?;
         write_project(
             &session.audio,
             &session.meta,
@@ -2783,7 +2820,10 @@ async fn clear_audio_timestamps(state: State<'_, AppState>) -> Result<TagSaveRes
 
         Ok(TagSaveResult {
             state: lyrics_view(session),
-            backup: backup.display().to_string(),
+            backup: backup
+                .map(|path| path.display().to_string())
+                .unwrap_or_default(),
+            audio_cleared,
         })
     })
     .await
@@ -3176,7 +3216,7 @@ pub fn run() {
             read_lrc_file,
             export_lrc,
             write_audio_tags,
-            clear_audio_timestamps,
+            clear_lyrics_timestamps,
             apply_params,
             reset_project,
             export_clip,
@@ -3379,6 +3419,35 @@ mod tests {
         let lines = vec![text_line("♪", Some(1_000), None)];
         let doc = doc_from_lines(&lines);
         assert_eq!(doc.stanzas[0][0].kind, kumbia_core::CueKind::Instrumental);
+    }
+
+    #[test]
+    fn borrar_tiempos_conserva_texto_y_separadores() {
+        let lines = vec![
+            text_line("A", Some(1_000), Some(2_000)),
+            note_separator(Some(3_000), Some(4_000)),
+            separator(),
+            text_line("B", Some(5_000), None),
+        ];
+        let plain = without_times(&lines);
+        assert!(plain.iter().all(|line| line.start_ms.is_none()));
+        assert!(plain.iter().all(|line| line.end_ms.is_none()));
+        assert!(plain.iter().all(|line| line.effective_end_ms.is_none()));
+        assert_eq!(plain[0].text, "A");
+        assert!(plain[1].blank);
+        assert_eq!(plain[1].text, "♪");
+        assert!(plain[2].blank);
+        assert_eq!(plain[3].text, "B");
+        let lrc = lrc_from_lines(&plain);
+        assert!(!lrc.contains('['), "el LRC no debe conservar tiempos");
+    }
+
+    #[test]
+    fn borrar_tiempos_no_muta_la_entrada() {
+        let lines = vec![text_line("A", Some(1_000), Some(2_000))];
+        let copy = lines.clone();
+        let _ = without_times(&lines);
+        assert_eq!(lines, copy);
     }
 
     #[test]
