@@ -1574,9 +1574,9 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
         ),
         (
             "editorial_logo_scale",
-            params.editorial_logo_scale.clamp(0.5, 1.2),
+            params.editorial_logo_scale.clamp(0.5, 1.4),
             0.5,
-            1.2,
+            1.4,
             "Tamaño del logo",
         ),
         (

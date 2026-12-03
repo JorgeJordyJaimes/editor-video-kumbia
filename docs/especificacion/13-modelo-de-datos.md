@@ -166,7 +166,7 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.badge_path` | ruta o `null` | Imagen editorial limpia; `null` usa la portada del audio. |
 | `params.editorial_logo_path` | ruta o `null` | Logo propio del canal; `null` usa el wordmark de la plantilla o el logo oficial. |
 | `params.editorial_show_logo` | booleano | Dibuja el logo en las plantillas con región `logo` o `wordmark`. |
-| `params.editorial_logo_scale` | número 0.5-1.2 | Tamaño del logo. |
+| `params.editorial_logo_scale` | número 0.5-1.4 | Tamaño del logo. |
 | `params.editorial_logo_x` | número 0-1 | Centro horizontal del logo, en fracción del ancho. |
 | `params.editorial_logo_y` | número 0-1 | Centro vertical del logo, en fracción del alto. |
 | `params.editorial_lyric_offset` | número -0.4-0.4 | Desplazamiento vertical de la letra, en fracción del alto. |

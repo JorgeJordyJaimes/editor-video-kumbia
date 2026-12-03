@@ -2537,7 +2537,7 @@ impl Renderer {
 
     /// Logotipo superior limpio, sin máscaras ni marcos.
     fn build_editorial_logo(&self, image: &Raster, region: Pixels) -> Option<(Raster, Pixels)> {
-        let factor = self.editorial.logo_scale.clamp(0.5, 1.2);
+        let factor = self.editorial.logo_scale.clamp(0.5, 1.4);
         let scale =
             (region.w / image.width() as f32).min(region.h / image.height() as f32) * factor;
         if scale <= 0.0 {

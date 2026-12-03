@@ -355,6 +355,7 @@
 - La barra del editor de letra avanza con el audio y el tiempo, y se puede arrastrar sin que el reloj la pise ([D-T63](51-decisiones-tecnicas.md#d-t63)).
 - La letra del editor queda provisional hasta pulsar **Guardar**; al cerrar con cambios se puede guardar, descartar o cancelar, y el bloqueo por finales huérfanos ya no impide cerrar ([D-T64](51-decisiones-tecnicas.md#d-t64)).
 - **Posición vertical de la letra** amplía su rango a ±0.4 en la interfaz y en el motor ([D-T65](51-decisiones-tecnicas.md#d-t65)).
+- **Tamaño del logo** amplía su máximo de `+0.2` a `+0.4` en la interfaz y en el motor ([D-T66](51-decisiones-tecnicas.md#d-t66)).
 
 ## Relacionado
 

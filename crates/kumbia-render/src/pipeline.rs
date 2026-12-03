@@ -185,7 +185,7 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         )
         .clamp(0.0, 1.0),
         show_logo: flag("editorial_show_logo", true),
-        logo_scale: number("editorial_logo_scale", 1.0).clamp(0.5, 1.2),
+        logo_scale: number("editorial_logo_scale", 1.0).clamp(0.5, 1.4),
         logo_x: number(
             "editorial_logo_x",
             template

@@ -521,6 +521,14 @@
 - **Cómo se integra:** el valor sigue siendo una fracción del alto del lienzo; el render lo suma a la posición de la plantilla y recorta el resultado dentro del cuadro para que la letra no salga de pantalla.
 - **Por qué:** en la horizontal editorial, ±0.2 no alcanzaba para apartar la letra de la foto y de la ficha.
 
+<a id="d-t66"></a>
+### D-T66 · Tamaño del logo hasta +0.4
+
+- **Antes:** **Tamaño del logo** iba de `0.5` a `1.2`, así que el indicador de diferencia llegaba como máximo a `+0.2`. Los clamps del backend, el pipeline y el renderer repetían ese tope.
+- **Ahora:** el rango es `0.5..1.4`: el indicador llega a **`+0.4`** y el logo puede crecer el doble respecto al límite anterior. El mínimo visible sigue en `−0.5`.
+- **Cómo se integra:** el valor se guarda como factor de escala; la interfaz, `apply_ui_params`, `editorial_from_params` y el render comparten el mismo tope de `1.4`.
+- **Por qué:** el máximo anterior se quedaba corto para logos con mucho aire interno o para composiciones donde el logo debe ganar presencia.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **146 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre, la selección del cierre TikTok, el reemplazo del wordmark por un logo propio, el color manual solo en la línea activa y el borrado de marcas de tiempo con ida y vuelta por tags.
