@@ -477,8 +477,16 @@ for (const tab of TAB_NAMES) {
   tabButtons[tab].addEventListener("click", () => showTab(tab));
 }
 
-/** Flechas ←/→: recorren las pestañas cíclicamente y las activan (roving tabindex). */
+/** Flechas ←/→: recorren las pestañas cíclicamente y las activan (roving tabindex).
+ *
+ * La barra espaciadora activa la pestaña enfocada (botón nativo) y no debe
+ * llegar al handler global de reproducción: se corta aquí.
+ */
 document.querySelector<HTMLElement>(".tabs")?.addEventListener("keydown", (event) => {
+  if (event.key === " ") {
+    event.stopPropagation();
+    return;
+  }
   if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
   event.preventDefault();
   const step = event.key === "ArrowRight" ? 1 : -1;
@@ -887,7 +895,16 @@ function controlDefault(c: PanelControl): string | null {
     const field = SELECT_DEFAULT_FIELDS[c.id];
     if (!field) return null;
     const value = activeTemplate()?.[field];
-    return value === null || value === undefined ? null : String(value);
+    if (value !== null && value !== undefined) return String(value);
+    // Sin default en el manifiesto: la fábrica es el mismo fallback por
+    // familia que usa «Restablecer esta familia» (p. ej. T2 o T3 sin
+    // estilo/paleta/subrayado declarados). p-ficha sin región queda
+    // deshabilitada y oculta en syncFormatUi, así que no necesita fallback.
+    const family = familyOf(activeTemplate());
+    if (c.id === "p-style") return family === "chicha" ? "gradient" : "solid";
+    if (c.id === "p-palette") return family === "chicha" ? "chicha" : "cine";
+    if (c.id === "p-underline") return family === "chicha" ? "brush" : "none";
+    return null;
   }
   if (c instanceof HTMLInputElement) {
     if (c.type === "range") return String(rangeDefault(c));
@@ -1860,9 +1877,12 @@ async function openAudioFile(path: string) {
       audio.currentTime = 0;
       updateTime(0);
       el.empty.textContent =
-        "Este audio no tiene letra. Usa «Letra…» para escribirla y sincronizarla.";
+        "Este audio no tiene letra. Usa «Editar y sincronizar…», en la pestaña Letra, para escribirla y sincronizarla.";
       el.empty.classList.remove("hidden");
-      setStatus("El archivo no tiene letra: puedes escribirla en «Letra…».", "info");
+      setStatus(
+        "El archivo no tiene letra: puedes escribirla en «Editar y sincronizar…», en la pestaña Letra.",
+        "info",
+      );
       return;
     }
 

@@ -586,7 +586,7 @@ Además: intensidad (0.15–1), dirección (`diagonal`, `vertical`, `horizontal`
 
 ## 5. Panel derecho actual
 
-### 5.1 Mapa de la ventana
+### 5.1 Mapa de la ventana (estado previo a la Fase 1)
 
 ```
 ┌ topbar: Letra…  Restablecer valores…  Elegir canción… ┐
