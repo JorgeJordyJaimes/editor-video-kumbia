@@ -22,6 +22,15 @@ type TypeProfile = {
   color: string;
   align: string;
   lines: number;
+  /** Aspecto por familia (contrato de familias); ausente en sidecas previos. */
+  lyric_style?: string;
+  palette?: string;
+  underline?: string;
+  backdrop_palette?: string;
+  backdrop_color?: string;
+  backdrop_glow?: string;
+  backdrop_intensity?: number;
+  backdrop_direction?: string;
 };
 
 type FamilyTypeProfiles = Partial<Record<string, TypeProfile>>;
@@ -704,8 +713,12 @@ function setLegacyNote(node: HTMLElement, value: string, labels: Record<string, 
   node.classList.toggle("hidden", !visible);
 }
 
-/** Perfil inicial de una familia, derivado de los defaults de su manifiesto. */
+/** Perfil inicial de una familia, derivado de los defaults de su manifiesto.
+ * La fábrica de estilo/paleta/subrayado cuando el manifiesto no declara valor
+ * es el primer ítem del menú de la familia (regla del contrato).
+ */
 function defaultTypeProfile(template: TemplateOption | undefined): TypeProfile {
+  const menus = familyMenus(template ? familyOf(template) : "chicha");
   return {
     font: template?.default_font ?? "lilita_one",
     weight: template?.default_lyric_weight ?? "normal",
@@ -713,6 +726,14 @@ function defaultTypeProfile(template: TemplateOption | undefined): TypeProfile {
     color: template?.default_lyric_color ?? "auto",
     align: template?.default_lyric_align ?? "center",
     lines: template?.default_lyric_lines ?? 3,
+    lyric_style: template?.default_lyric_style ?? menus.styles[0],
+    palette: template?.default_palette ?? menus.palettes[0],
+    underline: template?.default_underline ?? menus.underlines[0],
+    backdrop_palette: template?.default_backdrop_palette ?? "auto",
+    backdrop_color: "#1b0b33",
+    backdrop_glow: "#7c3aed",
+    backdrop_intensity: 0.6,
+    backdrop_direction: "diagonal",
   };
 }
 
@@ -724,10 +745,23 @@ function readTypeProfile(): TypeProfile {
     color: el.pLyricColor.dataset.auto === "0" ? el.pLyricColor.value : "auto",
     align: el.pLyricAlign.value,
     lines: Number(el.pLyricLines.value),
+    lyric_style: el.pStyle.value,
+    palette: el.pPalette.value,
+    underline: el.pUnderline.value,
+    backdrop_palette: el.pBackdrop.value,
+    backdrop_color: el.pBackdropColor.value,
+    backdrop_glow: el.pBackdropGlow.value,
+    backdrop_intensity: Number(el.pBackdropIntensity.value),
+    backdrop_direction: el.pBackdropDirection.value,
   };
 }
 
-function applyTypeProfile(profile: TypeProfile) {
+/** Aplica un perfil de familia a los controles.
+ *
+ * El bloque de fondo solo se aplica si la plantilla destino lo usa: el perfil
+ * de Chicha o Editorial lo lleva guardado, pero restaurarlo no tendría efecto.
+ */
+function applyTypeProfile(profile: TypeProfile, template: TemplateOption | undefined) {
   populateFonts(profile.font);
   el.pFont.value = profile.font;
   populateWeights(profile.weight);
@@ -736,6 +770,18 @@ function applyTypeProfile(profile: TypeProfile) {
   setLyricColor(profile.color);
   el.pLyricAlign.value = profile.align;
   el.pLyricLines.value = String(profile.lines);
+  if (profile.lyric_style) el.pStyle.value = profile.lyric_style;
+  if (profile.palette) el.pPalette.value = profile.palette;
+  if (profile.underline) el.pUnderline.value = profile.underline;
+  if (template?.gradient) {
+    if (profile.backdrop_palette) el.pBackdrop.value = profile.backdrop_palette;
+    if (profile.backdrop_color) el.pBackdropColor.value = profile.backdrop_color;
+    if (profile.backdrop_glow) el.pBackdropGlow.value = profile.backdrop_glow;
+    if (profile.backdrop_intensity !== undefined) {
+      el.pBackdropIntensity.value = String(profile.backdrop_intensity);
+    }
+    if (profile.backdrop_direction) el.pBackdropDirection.value = profile.backdrop_direction;
+  }
 }
 
 /** Guarda en memoria el perfil de la familia activa antes de cambiar de plantilla. */
@@ -902,14 +948,14 @@ function controlDefault(c: PanelControl): string | null {
     if (!field) return null;
     const value = activeTemplate()?.[field];
     if (value !== null && value !== undefined) return String(value);
-    // Sin default en el manifiesto: la fábrica es el mismo fallback por
-    // familia que usa «Restablecer esta familia» (p. ej. T2 o T3 sin
-    // estilo/paleta/subrayado declarados). p-ficha sin región queda
-    // deshabilitada y oculta en syncFormatUi, así que no necesita fallback.
+    // Sin default en el manifiesto: la fábrica es el primer ítem del menú de
+    // la familia (p. ej. T2 o T3 sin estilo/paleta/subrayado declarados).
+    // Coincide con los tres fallbacks que antes vivían aquí a mano. p-ficha
+    // sin región queda deshabilitada y oculta en syncFormatUi.
     const family = familyOf(activeTemplate());
-    if (c.id === "p-style") return family === "chicha" ? "gradient" : "solid";
-    if (c.id === "p-palette") return family === "chicha" ? "chicha" : "cine";
-    if (c.id === "p-underline") return family === "chicha" ? "brush" : "none";
+    if (c.id === "p-style") return familyMenus(family).styles[0] ?? null;
+    if (c.id === "p-palette") return familyMenus(family).palettes[0] ?? null;
+    if (c.id === "p-underline") return familyMenus(family).underlines[0] ?? null;
     return null;
   }
   if (c instanceof HTMLInputElement) {
@@ -1509,8 +1555,18 @@ function fillParams(params: Params, fps: number) {
       align: params.lyric_align,
       lines: params.lyric_lines,
     };
+  // Campos de aspecto del perfil: si el sidecar no los trae, se siembran desde
+  // params — el snapshot por formato manda al abrir y al cambiar de formato.
+  profile.lyric_style ??= params.lyric_style;
+  profile.palette ??= params.palette;
+  profile.underline ??= params.underline;
+  profile.backdrop_palette ??= params.backdrop_palette;
+  profile.backdrop_color ??= params.backdrop_color;
+  profile.backdrop_glow ??= params.backdrop_glow;
+  profile.backdrop_intensity ??= params.backdrop_intensity;
+  profile.backdrop_direction ??= params.backdrop_direction;
   familyProfiles[activeFamily] = profile;
-  applyTypeProfile(profile);
+  applyTypeProfile(profile, active);
   el.pStyle.value = params.lyric_style;
   el.pHighlight.value = params.highlight;
   el.pPalette.value = params.palette;
@@ -2034,7 +2090,7 @@ el.resetFamilyType.addEventListener("click", () => {
   const profile = defaultTypeProfile(template);
   familyProfiles[family] = profile;
   activeFamily = family;
-  applyTypeProfile(profile);
+  applyTypeProfile(profile, template);
   syncFormatUi();
   scheduleSave();
   setStatus("Tipografía de la familia restaurada.", "ok");
@@ -2067,7 +2123,7 @@ el.resetFamily.addEventListener("click", async () => {
   const profile = defaultTypeProfile(template);
   familyProfiles[family] = profile;
   activeFamily = family;
-  applyTypeProfile(profile);
+  applyTypeProfile(profile, template);
 
   if (family === "editorial") {
     editorialChoice = template?.default_editorial_palette ?? "referencia";
@@ -2082,9 +2138,12 @@ el.resetFamily.addEventListener("click", async () => {
     el.pEditorialScale.value = "1";
     renderEditorialPalettes();
   } else {
-    el.pStyle.value = template?.default_lyric_style ?? (family === "chicha" ? "gradient" : "solid");
-    el.pPalette.value = template?.default_palette ?? (family === "chicha" ? "chicha" : "cine");
-    el.pUnderline.value = template?.default_underline ?? (family === "chicha" ? "brush" : "none");
+    // Sin default de manifiesto, la fábrica es el primer ítem del menú.
+    const menus = familyMenus(family);
+    el.pStyle.value = template?.default_lyric_style ?? menus.styles[0] ?? el.pStyle.value;
+    el.pPalette.value = template?.default_palette ?? menus.palettes[0] ?? el.pPalette.value;
+    el.pUnderline.value =
+      template?.default_underline ?? menus.underlines[0] ?? el.pUnderline.value;
     if (template?.default_highlight) el.pHighlight.value = template.default_highlight;
   }
   if (family === "lyrics") {
@@ -2284,38 +2343,21 @@ el.pFormat.addEventListener("change", () => {
 
 el.pTemplate.addEventListener("change", () => {
   // El perfil de la familia anterior ya está en los controles: se guarda antes
-  // de que el selector cambie de identidad.
+  // de que el selector cambie de identidad. El perfil lleva tipografía y
+  // aspecto: cruzar de familia restaura lo de la destino, cambiar de variante
+  // dentro de la misma familia conserva lo que el usuario tenía.
   captureActiveTypeProfile();
-  const previousFamily = activeFamily;
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const family = familyOf(template);
   const stored = project?.params;
   el.pEditorialArtist.checked = template?.editorial
     ? (stored?.editorial_show_artist ?? true)
     : (stored?.photo_text_enabled ?? false);
-  // Las plantillas Gradiente y Editorial traen su propio look por defecto; las
-  // demás conservan lo que el usuario ya tenía. La tipografía no se toca aquí:
-  // se restaura desde el perfil de la familia.
+  // La ficha y el resaltado son de la plantilla, no del perfil de familia:
+  // se aplican desde el manifiesto al saltar a Gradiente o Editorial, como hoy.
   if (template?.gradient || template?.editorial) {
-    if (template.default_lyric_style) el.pStyle.value = template.default_lyric_style;
-    if (template.default_palette) el.pPalette.value = template.default_palette;
-    if (template.default_underline) el.pUnderline.value = template.default_underline;
     if (template.default_ficha) el.pFicha.value = template.default_ficha;
     if (template.default_highlight) el.pHighlight.value = template.default_highlight;
-    el.pBackdrop.value = template.default_backdrop_palette ?? "auto";
-    el.pBackdropColor.value = "#1b0b33";
-    el.pBackdropGlow.value = "#7c3aed";
-    el.pBackdropIntensity.value = "0.6";
-    el.pBackdropDirection.value = "diagonal";
-  }
-  // Regla provisional hasta la Fase 3: al volver a chicha desde otra familia,
-  // su estilo, paleta y subrayado vuelven a los defaults para no heredar un
-  // aspecto ajeno. El costo es que esos tres valores no se recuperan al volver.
-  if (family === "chicha" && previousFamily !== "chicha") {
-    el.pStyle.value = template?.default_lyric_style ?? "gradient";
-    el.pPalette.value = template?.default_palette ?? "chicha";
-    el.pUnderline.value = template?.default_underline ?? "brush";
-    if (template?.default_highlight) el.pHighlight.value = template.default_highlight;
   }
   if (template?.editorial) {
     editorialChoice = template.default_editorial_palette ?? "referencia";
@@ -2333,7 +2375,7 @@ el.pTemplate.addEventListener("change", () => {
   const profile = familyProfiles[family] ?? defaultTypeProfile(template);
   familyProfiles[family] = profile;
   activeFamily = family;
-  applyTypeProfile(profile);
+  applyTypeProfile(profile, template);
   // La visibilidad de los controles depende de la plantilla, no de que haya
   // una canción abierta: se refresca también en frío.
   syncFormatUi();
