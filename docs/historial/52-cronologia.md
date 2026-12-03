@@ -368,6 +368,14 @@
 - Flechas ←/→ recorren las pestañas (roving tabindex) y la activa se recuerda durante la sesión. El inspector pasa de 330 a 360 px y el scroll queda dentro del panel activo.
 - Sin cambios de motor, sidecar, preview ni exportación. Diseño y decisiones: [spec del inspector con pestañas](../superpowers/specs/2026-12-03-inspector-pestanas-diseno.md). `tsc` y `vite build` limpios; pestañas, teclado y punto verificados por DOM en navegador.
 
+## 2026-12-03 - Pulo de las pestañas: guía, teclado y punto de medios
+
+- Los mensajes del flujo sin letra dejan de apuntar al botón viejo «Letra…» y nombran **Editar y sincronizar…** en la pestaña Letra; lo mismo en los documentos de uso y de errores.
+- La barra espaciadora **activa la pestaña enfocada** con una canción cargada (antes disparaba reproducción); Enter ya funcionaba.
+- El punto ● gana fábrica en estilo, paleta y subrayado para plantillas sin default (T2, T3…), con el mismo fallback que «Restablecer esta familia», y en dirección del fondo (`diagonal`) y transición del cierre (`fade`). Elegir imagen, insignia o logo propios o **Quitar imagen** enciende el punto de Diseño cuando su grupo está visible.
+- Accesibilidad: `aria-controls` en las pestañas y `tabindex` en los paneles; `.tabpanel` endurecido con `:not(.hidden)` para no depender del `!important` de `.hidden`. §5.11 del doc 35 pasa a su lugar tras las dos §5.10.
+- Sin cambios de motor ni de sidecar. `tsc`/`vite build`, `fmt`, `clippy -D warnings` y las 149 pruebas del workspace en verde; teclado y punto con canción confirmados a mano.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

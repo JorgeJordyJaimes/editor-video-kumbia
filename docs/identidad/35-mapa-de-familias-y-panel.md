@@ -828,17 +828,6 @@ La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar
 
 Quedan para fases posteriores: el campo `family` explícito y el contrato de capacidades.
 
-### 5.11 Pestañas por fase (2026-12-03)
-
-Reorganización de la Fase 1 sobre la misma base técnica: sin cambios de motor, sidecar, preview ni exportación. El inspector pasa de un acordeón de nueve secciones a **cuatro pestañas** alineadas con el flujo de [02 · Interfaz y flujo](../producto/02-interfaz-y-flujo.md).
-
-- **Barra fija arriba**: `Canción · Diseño · Letra · Salida`, con roles ARIA y flechas ←/→ (roving tabindex). La pestaña activa se recuerda durante la sesión; no se persiste.
-- **Mapeo**: Canción queda como estaba; **Diseño** reúne Identidad, Imagen, Pista y Color y fondo; **Letra** reúne el botón **Editar y sincronizar…** y el grupo de tipografía; **Salida** reúne fps, Cierre y Avanzado. Los grupos siguen siendo `<details>` abiertos por defecto.
-- **Letra…** se muda del topbar a la pestaña Letra como **Editar y sincronizar…**; el modal, su flujo y sus garantías no cambian.
-- **Punto ● por pestaña**: enciende cuando algún control aplicable difiere del valor de fábrica. Barras contra `rangeDefault`, selects contra los `default_*` de la plantilla activa, casillas contra su HTML y colores Editorial contra la variación activa. Los controles deshabilitados u ocultos para la plantilla activa no cuentan; la pestaña inactiva no cuenta como oculta.
-- **Ancho** del inspector: 330 → 360 px; el scroll pasa del `<aside>` al panel activo.
-- Diseño y decisiones: [spec 2026-12-03](../superpowers/specs/2026-12-03-inspector-pestanas-diseno.md). El «Fase 2» de [D-T39](../historial/51-decisiones-tecnicas.md#d-t39) —`family` y capacidades en el manifiesto— sigue pendiente y no forma parte de este cambio.
-
 ### 5.10 Cierre y fragmento
 
 - **Desde / Hasta** viven en la barra de exportación solo en vertical y se guardan en `clip_from`/`clip_to`. **Usar este segundo** marca el inicio y **Marcar final** el final. En horizontal el export usa siempre el tema completo.
@@ -846,6 +835,18 @@ Reorganización de la Fase 1 sobre la misma base técnica: sin cambios de motor,
 - El bloque **TikTok** es independiente y solo aparece en vertical: interruptor, duración y aviso de que reemplaza al cierre de YouTube en ese video.
 - Horizontal: el cierre se superpone a los últimos segundos del clip. Vertical: el clip termina en *Hasta*, se añade 1 segundo y después empieza el cierre; su duración se suma al MP4.
 - El cierre de YouTube y el de TikTok comparten el logo oficial de `recursos canal`; el de TikTok usa la composición HyperFrames con `@Kumbia_Sound`.
+
+### 5.11 Pestañas por fase (2026-12-03)
+
+Reorganización de la Fase 1 sobre la misma base técnica: sin cambios de motor, sidecar, preview ni exportación. El inspector pasa de un acordeón de nueve secciones a **cuatro pestañas** alineadas con el flujo de [02 · Interfaz y flujo](../producto/02-interfaz-y-flujo.md).
+
+- **Barra fija arriba**: `Canción · Diseño · Letra · Salida`, con roles ARIA (`aria-controls` en las pestañas, `tabindex` en los paneles) y flechas ←/→ (roving tabindex). La barra espaciadora activa la pestaña enfocada y no dispara la reproducción. La pestaña activa se recuerda durante la sesión; no se persiste.
+- **Mapeo**: Canción queda como estaba; **Diseño** reúne Identidad, Imagen, Pista y Color y fondo; **Letra** reúne el botón **Editar y sincronizar…** y el grupo de tipografía; **Salida** reúne fps, Cierre y Avanzado. Los grupos siguen siendo `<details>` abiertos por defecto.
+- **Letra…** se muda del topbar a la pestaña Letra como **Editar y sincronizar…**; el modal, su flujo y sus garantías no cambian. Los mensajes del flujo sin letra (estado y aviso de apertura) nombran el botón nuevo.
+- **Punto ● por pestaña**: enciende cuando algo aplicable difiere del valor de fábrica. Barras contra `rangeDefault`, selects contra los `default_*` de la plantilla activa (con el fallback por familia de «Restablecer esta familia» cuando el manifiesto no declara valor), casillas contra su HTML y colores Editorial contra la variación activa. La dirección del fondo y la transición del cierre tienen fábrica fija (`diagonal`, `fade`). Elegir imagen, insignia o logo propios —o quitar la portada— enciende el punto de Diseño. Los controles deshabilitados u ocultos para la plantilla activa no cuentan; la pestaña inactiva no cuenta como oculta.
+- **Colores editoriales en variación «manual»**: al tocar un color, la fábrica de los tres revierte a la variación «referencia»; los dos colores no tocados quedan marcados como cambio mientras la variación sea manual. Aspereza conocida y aceptada.
+- **Ancho** del inspector: 330 → 360 px; el scroll pasa del `<aside>` al panel activo (`.tabpanel` endurecido con `:not(.hidden)` para no depender del `!important`).
+- Diseño y decisiones: [spec 2026-12-03](../superpowers/specs/2026-12-03-inspector-pestanas-diseno.md). El «Fase 2» de [D-T39](../historial/51-decisiones-tecnicas.md#d-t39) —`family` y capacidades en el manifiesto— sigue pendiente y no forma parte de este cambio.
 
 ---
 

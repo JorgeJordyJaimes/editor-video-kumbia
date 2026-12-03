@@ -891,7 +891,10 @@ function editorialPaletteById(): EditorialPalette | null {
 /** Valor de fábrica de un control; null = no rastreado. */
 function controlDefault(c: PanelControl): string | null {
   if (c instanceof HTMLSelectElement) {
+    // Fábricas fijas: no dependen de la plantilla ni del proyecto.
     if (c.id === "p-fps") return "30";
+    if (c.id === "p-backdrop-direction") return "diagonal";
+    if (c.id === "p-end-transition") return "fade";
     const field = SELECT_DEFAULT_FIELDS[c.id];
     if (!field) return null;
     const value = activeTemplate()?.[field];
@@ -936,6 +939,21 @@ function controlEquals(c: PanelControl, def: string): boolean {
   return c.value.trim() === def;
 }
 
+/** Cambios de medios: la fábrica es la portada del audio. Una imagen propia
+ * (o quitarla), una insignia o un logo propio encienden el punto de Diseño
+ * solo si su grupo está visible en la plantilla activa.
+ */
+function panelMediaDirty(tab: TabName): boolean {
+  if (tab !== "diseno" || !project) return false;
+  const params = project.params;
+  const visible = (e: HTMLElement) => !e.classList.contains("hidden");
+  if (visible(el.artworkGroup) && (!!params.artwork_path || params.artwork_none)) {
+    return true;
+  }
+  if (visible(el.editorialMedia) && !!params.badge_path) return true;
+  return visible(el.editorialLogo) && !!params.editorial_logo_path;
+}
+
 /** Pinta el punto ● de cada pestaña cuando algún control aplicable difiere de fábrica.
  *
  * Un control deshabilitado o dentro de un subgrupo oculto no tiene efecto en la
@@ -953,6 +971,7 @@ function syncTabDots() {
       dirty = true;
       break;
     }
+    if (!dirty) dirty = panelMediaDirty(tab);
     tabButtons[tab].dataset.dirty = dirty ? "true" : "false";
   }
 }

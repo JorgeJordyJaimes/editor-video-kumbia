@@ -52,7 +52,7 @@ El inspector se organiza en **cuatro pestañas** alineadas con el flujo: **Canci
 | **Letra** | Botón **Editar y sincronizar…** (abre el editor de letra) + grupo Letra (tipografía, color, resaltado) |
 | **Salida** | Salida (fps) · Cierre · Avanzado |
 
-Cada pestaña muestra un **punto ●** cuando algún control aplicable de su fase difiere del valor por defecto; los controles deshabilitados u ocultos para la plantilla activa no encienden el punto.
+Cada pestaña muestra un **punto ●** cuando algo aplicable de su fase difiere del valor por defecto —un control, o un medio elegido (imagen, insignia o logo propios)—; los controles deshabilitados u ocultos para la plantilla activa no encienden el punto.
 
 | Sección | Controles | Notas |
 |---|---|---|

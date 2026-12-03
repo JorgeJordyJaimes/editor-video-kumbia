@@ -57,13 +57,13 @@
 
       <aside class="inspector">
         <div class="tabs" role="tablist" aria-label="Fases del editor">
-          <button type="button" role="tab" class="tab" id="tab-cancion" aria-selected="true" tabindex="0">Canción</button>
-          <button type="button" role="tab" class="tab" id="tab-diseno" aria-selected="false" tabindex="-1">Diseño</button>
-          <button type="button" role="tab" class="tab" id="tab-letra" aria-selected="false" tabindex="-1">Letra</button>
-          <button type="button" role="tab" class="tab" id="tab-salida" aria-selected="false" tabindex="-1">Salida</button>
+          <button type="button" role="tab" class="tab" id="tab-cancion" aria-controls="panel-cancion" aria-selected="true" tabindex="0">Canción</button>
+          <button type="button" role="tab" class="tab" id="tab-diseno" aria-controls="panel-diseno" aria-selected="false" tabindex="-1">Diseño</button>
+          <button type="button" role="tab" class="tab" id="tab-letra" aria-controls="panel-letra" aria-selected="false" tabindex="-1">Letra</button>
+          <button type="button" role="tab" class="tab" id="tab-salida" aria-controls="panel-salida" aria-selected="false" tabindex="-1">Salida</button>
         </div>
         <div class="tabpanels">
-        <div class="tabpanel" role="tabpanel" id="panel-cancion" aria-labelledby="tab-cancion">
+        <div class="tabpanel" role="tabpanel" id="panel-cancion" aria-labelledby="tab-cancion" tabindex="0">
         <details class="panel-section" open>
           <summary>Canción</summary>
           <div class="panel-body">
@@ -98,7 +98,7 @@
         </details>
         </div>
 
-        <div class="tabpanel hidden" role="tabpanel" id="panel-diseno" aria-labelledby="tab-diseno">
+        <div class="tabpanel hidden" role="tabpanel" id="panel-diseno" aria-labelledby="tab-diseno" tabindex="0">
         <details class="panel-section" open>
           <summary>Identidad</summary>
           <div class="panel-body">
@@ -286,7 +286,7 @@
         </details>
         </div>
 
-        <div class="tabpanel hidden" role="tabpanel" id="panel-letra" aria-labelledby="tab-letra">
+        <div class="tabpanel hidden" role="tabpanel" id="panel-letra" aria-labelledby="tab-letra" tabindex="0">
         <button
           id="lyrics-open"
           class="secondary wide"
@@ -358,7 +358,7 @@
         </details>
         </div>
 
-        <div class="tabpanel hidden" role="tabpanel" id="panel-salida" aria-labelledby="tab-salida">
+        <div class="tabpanel hidden" role="tabpanel" id="panel-salida" aria-labelledby="tab-salida" tabindex="0">
         <details class="panel-section" open>
           <summary>Salida</summary>
           <div class="panel-body">
