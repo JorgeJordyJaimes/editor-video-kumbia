@@ -4,6 +4,7 @@
   "name": "Vertical Pizarra Limpia",
   "version": "0.1.0",
   "checksum": "",
+  "family": "chicha",
   "format": {
     "width": 1080,
     "height": 1920,

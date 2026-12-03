@@ -4,6 +4,7 @@
   "name": "Chicha Polaroid",
   "version": "0.1.0",
   "checksum": "",
+  "family": "chicha",
   "format": {
     "width": 1920,
     "height": 1080,

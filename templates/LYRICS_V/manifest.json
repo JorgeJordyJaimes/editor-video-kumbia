@@ -4,6 +4,7 @@
   "name": "Gradiente Vertical — Foto superior",
   "version": "0.1.0",
   "checksum": "",
+  "family": "lyrics",
   "format": { "width": 1080, "height": 1920, "fps": [30, 60] },
   "backdrop": "gradient",
   "artwork_style": "cinematic",

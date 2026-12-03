@@ -4,6 +4,7 @@
   "name": "Editorial — Horizontal",
   "version": "0.1.0",
   "checksum": "",
+  "family": "editorial",
   "format": {
     "width": 1920,
     "height": 1080,

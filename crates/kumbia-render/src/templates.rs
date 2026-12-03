@@ -118,6 +118,8 @@ pub struct TemplateOption {
     pub id: String,
     pub name: String,
     pub format: String,
+    /// Familia declarada en `templates/familias/<id>.json`.
+    pub family: String,
     pub has_ficha: bool,
     pub counterpart: String,
     /// Degradado de fondo generado a partir de la portada.
@@ -156,6 +158,20 @@ pub struct TemplateOption {
     pub default_lyric_color: Option<String>,
 }
 
+/// Resuelve la familia de una plantilla: la declarada en su manifiesto o,
+/// si falta, la derivada de su modo de fondo (compatibilidad con lo previo
+/// al contrato).
+pub fn resolve_family(t: &Template) -> String {
+    if !t.family.is_empty() {
+        return t.family.clone();
+    }
+    match t.backdrop {
+        kumbia_core::BackdropMode::Gradient => "lyrics".into(),
+        kumbia_core::BackdropMode::Editorial => "editorial".into(),
+        _ => "chicha".into(),
+    }
+}
+
 /// Lista todas las plantillas embebidas con sus metadatos de interfaz.
 pub fn template_catalog() -> Vec<TemplateOption> {
     CATALOG
@@ -166,6 +182,7 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 id: t.id.clone(),
                 name: t.name.clone(),
                 format: entry.format.to_string(),
+                family: resolve_family(&t),
                 has_ficha: t.region("ficha").is_some(),
                 counterpart: entry.counterpart.to_string(),
                 gradient: t.backdrop == kumbia_core::BackdropMode::Gradient,
@@ -363,5 +380,87 @@ mod tests {
             track.y + track.h <= progress.y,
             "el progreso invade la pista"
         );
+    }
+
+    #[test]
+    fn toda_plantilla_declara_familia_resoluble() {
+        for entry in CATALOG.iter() {
+            let t: Template = serde_json::from_str(entry.manifest).expect("el manifiesto parsea");
+            assert!(
+                !t.family.is_empty(),
+                "{}: el manifiesto debe declarar familia",
+                t.id
+            );
+            assert_eq!(
+                resolve_family(&t),
+                t.family,
+                "{}: la familia declarada no debe necesitar derivación",
+                t.id
+            );
+            assert!(
+                crate::families::family_by_id(&t.family).is_some(),
+                "{}: la familia {} no tiene archivo",
+                t.id,
+                t.family
+            );
+        }
+    }
+
+    #[test]
+    fn los_defaults_pertenecen_al_menu_de_su_familia() {
+        for entry in CATALOG.iter() {
+            let t: Template = serde_json::from_str(entry.manifest).expect("el manifiesto parsea");
+            let family = crate::families::family_by_id(&resolve_family(&t))
+                .expect("la familia de la plantilla existe");
+            for (param, menu) in [
+                ("lyric_style", &family.lyric_styles),
+                ("palette", &family.palettes),
+                ("underline", &family.underlines),
+            ] {
+                let Some(default) = t.param_default(param).and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                assert!(
+                    menu.is_empty() || menu.iter().any(|option| option == default),
+                    "{}: el default {} de {} no está en el menú de su familia",
+                    t.id,
+                    default,
+                    param
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn las_fuentes_de_plantilla_pertenecen_a_su_familia() {
+        for entry in CATALOG.iter() {
+            let t: Template = serde_json::from_str(entry.manifest).expect("el manifiesto parsea");
+            let family = crate::families::family_by_id(&resolve_family(&t))
+                .expect("la familia de la plantilla existe");
+            if family.fonts.is_empty() {
+                continue;
+            }
+            let options = match t.params.get("font").map(|spec| &spec.kind) {
+                Some(kumbia_core::template::ParamKind::Choice { options }) => options.clone(),
+                _ => continue,
+            };
+            for font in options {
+                assert!(
+                    family.fonts.contains(&font),
+                    "{}: la fuente {} no pertenece a su familia",
+                    t.id,
+                    font
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn una_familia_inventada_no_resuelve() {
+        let mut t: Template =
+            serde_json::from_str(CATALOG[0].manifest).expect("el manifiesto parsea");
+        t.family = "inventada".into();
+        assert_eq!(resolve_family(&t), "inventada");
+        assert!(crate::families::family_by_id(&t.family).is_none());
     }
 }

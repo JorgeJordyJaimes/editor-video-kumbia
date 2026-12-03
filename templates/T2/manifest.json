@@ -4,6 +4,7 @@
   "name": "Cartel Tipográfico (sin portada)",
   "version": "0.1.0",
   "checksum": "",
+  "family": "chicha",
   "format": { "width": 1920, "height": 1080, "fps": [30, 60] },
   "ficha_align": "center",
   "sticker": false,

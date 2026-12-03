@@ -221,6 +221,10 @@ pub struct Template {
     /// Huella del contenido del paquete. Vacío durante el desarrollo.
     #[serde(default)]
     pub checksum: String,
+    /// Familia declarada en `templates/familias/<id>.json`. Vacía = se deriva
+    /// por `backdrop` (compatibilidad con manifiestos externos).
+    #[serde(default)]
+    pub family: String,
     pub format: Format,
     /// Regiones por nombre: `artwork`, `lyric`, `index`, `runway`, `progress`,
     /// `ficha`, `wordmark`, `title`.
@@ -395,6 +399,7 @@ mod tests {
             name: "Reproductor 16:9".into(),
             version: "0.1.0".into(),
             checksum: String::new(),
+            family: String::new(),
             format: Format {
                 width: 1920,
                 height: 1080,

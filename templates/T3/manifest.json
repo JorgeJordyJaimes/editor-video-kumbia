@@ -4,6 +4,7 @@
   "name": "Vertical 9:16",
   "version": "0.2.0",
   "checksum": "",
+  "family": "chicha",
   "format": {
     "width": 1080,
     "height": 1920,
