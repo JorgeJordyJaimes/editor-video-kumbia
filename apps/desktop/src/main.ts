@@ -1612,7 +1612,11 @@ function startPlayback() {
     if (!scrubbing) {
       el.scrub.value = String(Math.round(t));
     }
+    if (!lyricsScrubbing) {
+      el.lyricsScrub.value = String(Math.round(t));
+    }
     el.time.textContent = mmss(t);
+    el.lyricsTime.textContent = mmssPrecise(t);
     audio.volume = effectiveVolume(t);
     void requestFrame(t);
 
@@ -3582,6 +3586,10 @@ function seekEditor(ms: number) {
   const t = Math.max(0, Math.min(project.duration_ms, ms));
   audio.currentTime = t / 1000;
   el.scrub.value = String(Math.round(t));
+  if (playing) {
+    clockBaseMs = t;
+    clockStart = performance.now();
+  }
   updateTime(t);
   el.lyricsTime.textContent = mmssPrecise(t);
   void requestFrame(t, true);
@@ -3854,7 +3862,9 @@ async function openLyricsEditor() {
 
   if (lyricsClock !== null) window.clearInterval(lyricsClock);
   lyricsClock = window.setInterval(() => {
-    el.lyricsTime.textContent = mmssPrecise(editorTimeMs());
+    const t = editorTimeMs();
+    el.lyricsTime.textContent = mmssPrecise(t);
+    if (!lyricsScrubbing) el.lyricsScrub.value = String(Math.round(t));
     el.lyricsPlay.textContent = playing ? "❚❚" : "▶";
   }, 100);
 

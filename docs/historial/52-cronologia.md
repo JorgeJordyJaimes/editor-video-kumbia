@@ -352,6 +352,7 @@
 - El guardado, «Guardar en el audio» y la exportación LRC se bloquean si queda un final sin inicio.
 - Cada fila separadora tiene un botón **♪ Nota** que convierte esa misma fila en marcador instrumental; sigue siendo frontera de estrofa y no agrega líneas ([D-T61](51-decisiones-tecnicas.md#d-t61)).
 - **Borrar tiempos…** quita los tiempos de la letra activa y, si existen, del audio; conserva el texto y respalda antes ([D-T62](51-decisiones-tecnicas.md#d-t62)).
+- La barra del editor de letra avanza con el audio y el tiempo, y se puede arrastrar sin que el reloj la pise ([D-T63](51-decisiones-tecnicas.md#d-t63)).
 
 ## Relacionado
 
