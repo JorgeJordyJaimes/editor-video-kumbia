@@ -176,6 +176,7 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.editorial_accent` | color o `auto` | Acento manual; solo en `manual`. |
 | `params.editorial_show_artist` | booleano | Dibuja el texto sobre el panel de la foto. |
 | `params.editorial_photo_text` | texto | Texto propio sobre la foto; vacío usa `meta.artist`. |
+| `params.photo_text_enabled` | booleano | Muestra el texto sobre la foto en plantillas que no son Editorial; por defecto está apagado. |
 | `params.editorial_show_cover` | booleano | Dibuja la imagen editorial. |
 | `params.editorial_cover_scale` | número 0.6-1.4 | Tamaño de la imagen editorial; no cambia su proporción. |
 | `params.editorial_cover_x` | número 0-1 | Centro horizontal de la imagen editorial, en fracción del ancho. |

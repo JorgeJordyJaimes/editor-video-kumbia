@@ -508,6 +508,8 @@ pub struct EditorialStyle {
     pub accent: String,
     /// Nombre del artista sobre el panel de la foto.
     pub show_artist: bool,
+    /// Activa el texto sobre la foto en plantillas que no son Editorial.
+    pub photo_text_enabled: bool,
     /// Texto propio sobre la foto; vacío usa el artista.
     pub photo_text: Option<String>,
     /// Imagen editorial en la zona superior.
@@ -544,6 +546,7 @@ impl Default for EditorialStyle {
             support: preset.support.into(),
             accent: preset.accent.into(),
             show_artist: true,
+            photo_text_enabled: false,
             photo_text: None,
             show_cover: true,
             cover_scale: 1.0,
@@ -650,6 +653,7 @@ impl EditorialStyle {
             support: preset.support.into(),
             accent: preset.accent.into(),
             show_artist,
+            photo_text_enabled: false,
             photo_text: None,
             show_cover,
             cover_scale: cover_scale.clamp(0.6, 1.4),
@@ -1130,11 +1134,18 @@ impl Renderer {
                 }
             }
         }
-        if self.backdrop == BackdropMode::Editorial && self.editorial.show_artist {
+        if self.editorial.show_artist || self.editorial.photo_text_enabled {
             if let Some(region) = self.artwork_region {
-                self.artist = self
-                    .build_editorial_artist(meta, region)
-                    .map(|(art, rect)| (Arc::new(art), rect));
+                let show = if self.backdrop == BackdropMode::Editorial {
+                    self.editorial.show_artist
+                } else {
+                    self.editorial.photo_text_enabled
+                };
+                if show {
+                    self.artist = self
+                        .build_editorial_artist(meta, region)
+                        .map(|(art, rect)| (Arc::new(art), rect));
+                }
             }
         }
         if self.backdrop == BackdropMode::Editorial {
@@ -2618,7 +2629,11 @@ impl Renderer {
             .to_uppercase();
         let height = self.spec.height as f32;
         let size = (height * 0.030).clamp(16.0, 44.0);
-        let color = self.editorial.ink_on_support();
+        let color = if self.backdrop == BackdropMode::Editorial {
+            self.editorial.ink_on_support()
+        } else {
+            "#F4EFE2".to_string()
+        };
         let panel = self.editorial_panel();
         let max_w = (panel.w - region.x * 2.0).max(region.w);
         let art = self.editorial_text_art(&text, size, 900, &color, max_w)?;
@@ -4465,6 +4480,38 @@ mod tests {
     }
 
     #[test]
+    fn el_texto_sobre_la_foto_funciona_en_plantillas_no_editoriales() {
+        let raw = include_str!("../../../templates/LYRICS_V/manifest.json");
+        let template: Template =
+            serde_json::from_str(raw).expect("el manifiesto de Gradiente debe ser válido");
+        let skin = Skin::embedded_for("LYRICS_V");
+        let build = |enabled: bool| {
+            Renderer::new(
+                skin.fonts(),
+                RenderSpec::vertical(),
+                &template,
+                &doc(),
+                10_000,
+                &skin,
+            )
+            .expect("el compositor Gradiente debe construirse")
+            .with_lyric_font(crate::resolve_lyric_font(Some("sora")))
+            .with_editorial(EditorialStyle {
+                photo_text_enabled: enabled,
+                ..EditorialStyle::default()
+            })
+            .with_media(&meta_completa(), None, None)
+        };
+        let enabled = build(true);
+        assert!(
+            enabled.artwork_region.is_some(),
+            "la plantilla debe tener foto"
+        );
+        assert!(enabled.artist.is_some());
+        assert!(build(false).artist.is_none());
+    }
+
+    #[test]
     fn una_portada_transparente_muestra_el_fondo_de_la_plantilla() {
         let mut art = Raster::new(40, 40);
         for px in art.pixmap.data_mut().chunks_exact_mut(4) {
@@ -4491,6 +4538,7 @@ mod tests {
             support: "#00FF00".into(),
             accent: "#FFFFFF".into(),
             show_artist: false,
+            photo_text_enabled: false,
             photo_text: None,
             show_cover: false,
             cover_scale: 1.0,

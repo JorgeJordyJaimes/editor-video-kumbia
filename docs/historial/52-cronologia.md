@@ -358,6 +358,7 @@
 - **Tamaño del logo** amplía su máximo de `+0.2` a `+0.4` en la interfaz y en el motor ([D-T66](51-decisiones-tecnicas.md#d-t66)).
 - La exportación sube de calidad sin cambiar resolución: `libx264` pasa a `preset medium` y `CRF 16` en horizontal y vertical ([D-T67](51-decisiones-tecnicas.md#d-t67)).
 - **Pista** estrena posición horizontal y vertical del grupo de ficha y pista, compartida por todas las plantillas y guardada por formato; la línea de tiempo conserva su posición ([D-T68](51-decisiones-tecnicas.md#d-t68)).
+- **Texto sobre la foto** deja de ser exclusivo de Editorial y aparece en todas las plantillas con portada, apagado por defecto ([D-T69](51-decisiones-tecnicas.md#d-t69)).
 
 ## Relacionado
 

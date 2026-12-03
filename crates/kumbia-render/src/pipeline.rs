@@ -168,6 +168,7 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
             editorial_preset.accent.to_string()
         },
         show_artist: flag("editorial_show_artist", true),
+        photo_text_enabled: flag("photo_text_enabled", false),
         photo_text: {
             let value = text("editorial_photo_text", "");
             let value = value.trim();

@@ -61,6 +61,7 @@ type Params = {
   editorial_support: string;
   editorial_accent: string;
   editorial_show_artist: boolean;
+  photo_text_enabled: boolean;
   editorial_photo_text: string;
   editorial_show_cover: boolean;
   editorial_cover_scale: number;
@@ -1081,7 +1082,7 @@ function syncFormatUi() {
   // Canción: nivel de ficha y nombre del artista viven junto a los metadatos.
   el.fichaField.classList.toggle("hidden", !active?.has_ficha);
   el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
-  el.editorialArtistField.classList.toggle("hidden", !editorial);
+  el.editorialArtistField.classList.toggle("hidden", !hasArtwork);
   el.trackSection.classList.remove("hidden");
   syncEndScreenUi();
 
@@ -1348,7 +1349,10 @@ function fillEditorial(params: Params) {
   el.pEditorialAccent.value = preset
     ? preset.accent
     : hexOr(params.editorial_accent, "#101010");
-  el.pEditorialArtist.checked = params.editorial_show_artist;
+  const editorial = !!activeTemplate()?.editorial;
+  el.pEditorialArtist.checked = editorial
+    ? params.editorial_show_artist
+    : params.photo_text_enabled;
   el.pEditorialPhoto.value = params.editorial_photo_text;
   el.pEditorialCover.checked = params.editorial_show_cover;
   el.pEditorialScale.value = String(params.editorial_cover_scale);
@@ -1487,6 +1491,7 @@ function syncEditorialUi(updateColors = false) {
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const editorial = !!template?.editorial;
   const hasLogo = !!template?.has_logo;
+  const hasArtwork = !!template?.has_artwork;
   el.editorialControls.classList.toggle("hidden", !editorial);
   el.editorialLogo.classList.toggle("hidden", !hasLogo);
   el.editorialLyricLayout.classList.remove("hidden");
@@ -1495,8 +1500,6 @@ function syncEditorialUi(updateColors = false) {
     el.pEditorialBg,
     el.pEditorialSupport,
     el.pEditorialAccent,
-    el.pEditorialArtist,
-    el.pEditorialPhoto,
     el.pEditorialCover,
     el.pEditorialScale,
     el.pEditorialLogo,
@@ -1510,6 +1513,8 @@ function syncEditorialUi(updateColors = false) {
   ];
   for (const control of controls) control.disabled = !editorial;
   el.pEditorialLyricOffset.disabled = false;
+  el.pEditorialArtist.disabled = !hasArtwork;
+  el.pEditorialPhoto.disabled = !hasArtwork || !el.pEditorialArtist.checked;
   const hasCover = editorial && !!template?.has_cover;
   el.pEditorialCover.disabled = !hasCover;
   el.pEditorialScale.disabled = !hasCover;
@@ -1517,7 +1522,6 @@ function syncEditorialUi(updateColors = false) {
   el.pEditorialCoverY.disabled = !hasCover;
   el.pickBadge.disabled = !hasCover;
   el.resetBadge.disabled = !hasCover || !project?.params.badge_path;
-  el.pEditorialPhoto.disabled = !editorial || !el.pEditorialArtist.checked;
   const customLogo = !!project?.params.editorial_logo_path;
   const canAdjustLogo = hasLogo && (!template?.has_wordmark || customLogo);
   el.pEditorialLogo.disabled = !hasLogo;
@@ -2076,6 +2080,10 @@ el.pTemplate.addEventListener("change", () => {
   const previousFamily = activeFamily;
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const family = familyOf(template);
+  const stored = project?.params;
+  el.pEditorialArtist.checked = template?.editorial
+    ? (stored?.editorial_show_artist ?? true)
+    : (stored?.photo_text_enabled ?? false);
   // Las plantillas Gradiente y Editorial traen su propio look por defecto; las
   // demás conservan lo que el usuario ya tenía. La tipografía no se toca aquí:
   // se restaura desde el perfil de la familia.
@@ -2740,6 +2748,7 @@ function currentParams(override?: { format?: string; template?: string | null })
   const fy = Number(el.pArtworkY.value);
   const fz = Number(el.pArtworkZoom.value);
   const stored = project?.params;
+  const editorialTemplate = !!templateForDefaults?.editorial;
   const lyricColorAuto = el.pLyricColor.dataset.auto !== "0";
   const meta = readMetaScales();
   // El perfil de la familia activa se actualiza con lo que hay en pantalla
@@ -2776,7 +2785,12 @@ function currentParams(override?: { format?: string; template?: string | null })
     editorial_bg: editorialChoice === "manual" ? el.pEditorialBg.value : "auto",
     editorial_support: editorialChoice === "manual" ? el.pEditorialSupport.value : "auto",
     editorial_accent: editorialChoice === "manual" ? el.pEditorialAccent.value : "auto",
-    editorial_show_artist: el.pEditorialArtist.checked,
+    editorial_show_artist: editorialTemplate
+      ? el.pEditorialArtist.checked
+      : (stored?.editorial_show_artist ?? true),
+    photo_text_enabled: editorialTemplate
+      ? (stored?.photo_text_enabled ?? false)
+      : el.pEditorialArtist.checked,
     editorial_photo_text: el.pEditorialPhoto.value.trim(),
     editorial_show_cover: el.pEditorialCover.checked,
     editorial_cover_scale: Number(el.pEditorialScale.value),
@@ -2846,6 +2860,8 @@ function syncSharedParams(target: Params, source: Params) {
   target.badge_path = source.badge_path;
   target.editorial_logo_path = source.editorial_logo_path;
   target.font = source.font;
+  target.editorial_photo_text = source.editorial_photo_text;
+  target.photo_text_enabled = source.photo_text_enabled;
   target.lyric_weight = source.lyric_weight;
   target.lyric_size = source.lyric_size;
   target.lyric_color = source.lyric_color;

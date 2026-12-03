@@ -224,6 +224,9 @@ struct Params {
     /// Texto propio sobre la foto; vacío usa el nombre del artista.
     #[serde(default)]
     editorial_photo_text: String,
+    /// Muestra el texto sobre la foto en plantillas que no son Editorial.
+    #[serde(default)]
+    photo_text_enabled: bool,
     #[serde(default = "default_true")]
     editorial_show_cover: bool,
     #[serde(default = "default_one")]
@@ -516,6 +519,7 @@ impl Default for Params {
             editorial_accent: default_auto(),
             editorial_show_artist: true,
             editorial_photo_text: String::new(),
+            photo_text_enabled: false,
             editorial_show_cover: true,
             editorial_cover_scale: default_one(),
             editorial_cover_x: default_cover_x(),
@@ -1886,6 +1890,11 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "Mostrar artista",
         ),
         (
+            "photo_text_enabled",
+            params.photo_text_enabled,
+            "Mostrar texto sobre la foto",
+        ),
+        (
             "editorial_show_cover",
             params.editorial_show_cover,
             "Mostrar imagen",
@@ -2090,6 +2099,8 @@ fn share_params(target: &mut Params, source: &Params) {
     target.badge_path = source.badge_path.clone();
     target.editorial_logo_path = source.editorial_logo_path.clone();
     target.font = source.font.clone();
+    target.editorial_photo_text = source.editorial_photo_text.clone();
+    target.photo_text_enabled = source.photo_text_enabled;
     target.lyric_weight = source.lyric_weight.clone();
     target.lyric_size = source.lyric_size;
     target.lyric_color = source.lyric_color.clone();
