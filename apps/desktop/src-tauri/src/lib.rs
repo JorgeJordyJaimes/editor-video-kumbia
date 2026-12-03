@@ -347,7 +347,8 @@ struct Params {
     artwork_h_focus_y: Option<f32>,
     #[serde(default)]
     artwork_h_zoom: Option<f32>,
-    /// Preferencias tipográficas por familia, persistidas con el proyecto.
+    /// Preferencias por familia —tipografía, aspecto y fondo—, persistidas
+    /// con el proyecto como mapa abierto.
     #[serde(default)]
     family_profiles: FamilyTypeProfiles,
     /// Marcas del fragmento; `None` deja que la ventana use 0 / duración.

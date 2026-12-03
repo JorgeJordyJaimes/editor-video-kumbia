@@ -1339,7 +1339,7 @@ function syncFormatUi() {
       ? "Tipografía de la familia"
       : "Tipografía de la letra";
   el.fontNote.textContent = info.fontNote;
-  el.typeNote.classList.toggle("hidden", family !== "chicha");
+  el.typeNote.classList.toggle("hidden", lyricFamily);
   const allowedFonts = active && active.fonts.length > 0 ? active.fonts : null;
   const fontValue = el.pFont.value;
   const fontLegacy = !!allowedFonts && !!fontValue && !allowedFonts.includes(fontValue);
@@ -2087,7 +2087,20 @@ el.lyricColorAuto.addEventListener("click", () => {
 el.resetFamilyType.addEventListener("click", () => {
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const family = familyOf(template);
-  const profile = defaultTypeProfile(template);
+  // Restaura SOLO tipografía. El estilo, la paleta, el subrayado y el fondo
+  // son del usuario y se conservan, como antes del contrato de familias.
+  const current = readTypeProfile();
+  const profile: TypeProfile = {
+    ...defaultTypeProfile(template),
+    lyric_style: current.lyric_style,
+    palette: current.palette,
+    underline: current.underline,
+    backdrop_palette: current.backdrop_palette,
+    backdrop_color: current.backdrop_color,
+    backdrop_glow: current.backdrop_glow,
+    backdrop_intensity: current.backdrop_intensity,
+    backdrop_direction: current.backdrop_direction,
+  };
   familyProfiles[family] = profile;
   activeFamily = family;
   applyTypeProfile(profile, template);
@@ -2125,7 +2138,13 @@ el.resetFamily.addEventListener("click", async () => {
   activeFamily = family;
   applyTypeProfile(profile, template);
 
-  if (family === "editorial") {
+  // El resaltado y la variación editorial son de la plantilla: keyados por
+  // los booleans del motor, no por nombre de familia. El resto del look ya
+  // lo aplicó el perfil (con el bloque de fondo solo en plantillas gradient).
+  if (!template?.editorial && template?.default_highlight) {
+    el.pHighlight.value = template.default_highlight;
+  }
+  if (template?.editorial) {
     editorialChoice = template?.default_editorial_palette ?? "referencia";
     const preset = editorialPreset(editorialChoice);
     if (preset) {
@@ -2137,21 +2156,6 @@ el.resetFamily.addEventListener("click", async () => {
     el.pEditorialCover.checked = true;
     el.pEditorialScale.value = "1";
     renderEditorialPalettes();
-  } else {
-    // Sin default de manifiesto, la fábrica es el primer ítem del menú.
-    const menus = familyMenus(family);
-    el.pStyle.value = template?.default_lyric_style ?? menus.styles[0] ?? el.pStyle.value;
-    el.pPalette.value = template?.default_palette ?? menus.palettes[0] ?? el.pPalette.value;
-    el.pUnderline.value =
-      template?.default_underline ?? menus.underlines[0] ?? el.pUnderline.value;
-    if (template?.default_highlight) el.pHighlight.value = template.default_highlight;
-  }
-  if (family === "lyrics") {
-    el.pBackdrop.value = template?.default_backdrop_palette ?? "auto";
-    el.pBackdropColor.value = "#1b0b33";
-    el.pBackdropGlow.value = "#7c3aed";
-    el.pBackdropIntensity.value = "0.6";
-    el.pBackdropDirection.value = "diagonal";
   }
 
   syncFormatUi();
@@ -2703,8 +2707,10 @@ function populateWeights(selected?: string | null, clamp = false) {
   const family = familyOf(templates.find((t) => t.id === el.pTemplate.value));
   const font = fontCatalog.bundled.find((f) => f.id === el.pFont.value);
   const weights = font?.weights ?? [];
-  const filtered =
-    (family === "lyrics" || family === "editorial") && !!font && weights.length > 0;
+  // Filtra los pesos reales solo en familias con catálogo restringido:
+  // la lista de fuentes de su archivo, no un nombre de familia.
+  const familyFonts = families.find((f) => f.id === family)?.fonts ?? [];
+  const filtered = familyFonts.length > 0 && !!font && weights.length > 0;
   const choices =
     filtered && font
       ? WEIGHT_CHOICES.filter((choice) => weights.includes(choice.weight))
@@ -2751,8 +2757,11 @@ function populateWeights(selected?: string | null, clamp = false) {
 /** Muestra el nombre de la familia en su propia tipografía. */
 function updateFontPreview() {
   const css = fontPreviewFamily(el.pFont.value);
-  const family = familyOf(templates.find((t) => t.id === el.pTemplate.value));
-  if (!css || family === "chicha") {
+  const active = templates.find((t) => t.id === el.pTemplate.value);
+  // La muestra vive en las familias con tipografía a medida: booleanos del
+  // motor, no nombre de familia.
+  const lyricFamily = !!active?.gradient || !!active?.editorial;
+  if (!css || !lyricFamily) {
     el.fontPreview.classList.add("hidden");
     el.fontPreview.style.fontFamily = "";
     return;
