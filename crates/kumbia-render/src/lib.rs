@@ -16,6 +16,7 @@ use kumbia_core::{Project, RenderSpec};
 use thiserror::Error;
 
 pub mod end_screen_assets;
+pub mod families;
 pub mod fonts;
 pub mod overrides;
 pub mod pipeline;
@@ -24,6 +25,7 @@ pub mod skin;
 pub mod templates;
 pub mod waveform;
 
+pub use families::{family_by_id, family_specs, FamilySpec};
 pub use fonts::{font_catalog, resolve_lyric_font, FontCatalog, FontOption, LyricFont};
 pub use pipeline::{manifest_look, render, ManifestLook, RenderJob, RenderStats};
 pub use renderer::FichaLevel;
