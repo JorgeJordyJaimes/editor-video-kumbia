@@ -3210,6 +3210,13 @@ fn list_templates() -> Vec<kumbia_render::TemplateOption> {
     kumbia_render::template_catalog()
 }
 
+/// Devuelve las familias declaradas en `templates/familias/`: identidad y
+/// menús que la ventana renderiza sin familias escritas en su código.
+#[tauri::command]
+fn list_families() -> Vec<kumbia_render::FamilySpec> {
+    kumbia_render::family_specs()
+}
+
 /// Devuelve los videos del cierre para que la ventana los muestre en preview.
 #[tauri::command]
 fn end_screen_video(kind: String) -> Result<tauri::ipc::Response, String> {
@@ -3278,6 +3285,7 @@ pub fn run() {
             export_clip,
             cancel_export,
             list_templates,
+            list_families,
             end_screen_video,
             list_editorial_palettes,
             list_fonts,
@@ -3569,6 +3577,56 @@ mod tests {
                 "{} no tiene pizarra para su formato",
                 t.id
             );
+        }
+    }
+
+    #[test]
+    fn list_families_devuelve_las_tres_con_identidad() {
+        let families = list_families();
+        assert_eq!(families.len(), 3);
+        assert_eq!(families[0].id, "chicha");
+        assert_eq!(families[0].label, "Chicha");
+        assert_eq!(families[1].id, "lyrics");
+        assert_eq!(families[1].label, "Gradiente");
+        assert_eq!(families[2].id, "editorial");
+        assert_eq!(families[2].label, "Editorial");
+        for family in &families {
+            assert!(!family.desc.is_empty());
+            assert!(!family.font_note.is_empty());
+        }
+    }
+
+    #[test]
+    fn el_catalogo_lleva_la_familia_correcta_por_plantilla() {
+        let expected = [
+            (
+                "chicha",
+                vec![
+                    "T1",
+                    "T1_PIZARRA",
+                    "T1_POLAROID",
+                    "T2",
+                    "T3",
+                    "T3_CARTEL",
+                    "T3_PIZARRA",
+                    "T5_SPLIT",
+                    "T6_ASIMETRICA",
+                ],
+            ),
+            (
+                "lyrics",
+                vec!["LYRICS_H_DER", "LYRICS_H_IZQ", "LYRICS_V"],
+            ),
+            ("editorial", vec!["EDITORIAL_H", "EDITORIAL_V"]),
+        ];
+        for (family, ids) in expected {
+            for id in ids {
+                let item = kumbia_render::template_catalog()
+                    .into_iter()
+                    .find(|t| t.id == id)
+                    .expect("la plantilla debe existir");
+                assert_eq!(item.family, family, "{}: familia equivocada", id);
+            }
         }
     }
 

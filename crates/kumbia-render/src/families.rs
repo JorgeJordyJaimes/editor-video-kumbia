@@ -5,7 +5,7 @@
 //! `list_families` y ya no mantiene familias escritas en su código (ver
 //! `docs/especificacion/14-contrato-de-plantilla.md`).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Esquema actual del archivo de familia.
 pub const FAMILY_SCHEMA: u32 = 1;
@@ -16,7 +16,7 @@ pub const FAMILY_SCHEMA: u32 = 1;
 /// de opciones que la familia permite, en orden. Los tres menús vacíos
 /// significan que la familia no usa el sistema de color de letra (el caso
 /// Editorial).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FamilySpec {
     pub schema: u32,
