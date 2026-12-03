@@ -360,6 +360,14 @@
 - **Pista** estrena posición horizontal y vertical del grupo de ficha y pista, compartida por todas las plantillas y guardada por formato; la línea de tiempo conserva su posición ([D-T68](51-decisiones-tecnicas.md#d-t68)).
 - **Texto sobre la foto** deja de ser exclusivo de Editorial y aparece en todas las plantillas con portada, con posición horizontal y vertical, apagado por defecto ([D-T69](51-decisiones-tecnicas.md#d-t69)).
 
+## 2026-12-03 - Inspector en pestañas por fase
+
+- El panel derecho pasa de acordeón de nueve secciones a **cuatro pestañas** alineadas con el flujo: **Canción · Diseño · Letra · Salida**. Diseño reúne Identidad, Imagen, Pista y Color y fondo; Salida reúne fps, Cierre y Avanzado. Los grupos siguen siendo plegables y abren por defecto.
+- El botón **Letra…** del topbar se muda a la pestaña Letra como **Editar y sincronizar…**; el modal, su flujo y sus garantías no cambian.
+- Cada pestaña enciende un **punto ●** cuando algún control aplicable difiere del valor de fábrica: barras contra su default, selects contra los `default_*` de la plantilla activa, casillas y colores contra su fábrica. Los controles sin efecto en la plantilla activa no cuentan.
+- Flechas ←/→ recorren las pestañas (roving tabindex) y la activa se recuerda durante la sesión. El inspector pasa de 330 a 360 px y el scroll queda dentro del panel activo.
+- Sin cambios de motor, sidecar, preview ni exportación. Diseño y decisiones: [spec del inspector con pestañas](../superpowers/specs/2026-12-03-inspector-pestanas-diseno.md). `tsc` y `vite build` limpios; pestañas, teclado y punto verificados por DOM en navegador.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

@@ -5,7 +5,7 @@
 
 ## El flujo normal
 
-1. **Elegir canción…** — diálogo nativo (MP3/FLAC/M4A/WAV). Se lee el audio, su portada y su letra. La app informa cuántos versos encontró y cuántos están sincronizados. Si no hay letra, se puede crear desde **Letra…**.
+1. **Elegir canción…** — diálogo nativo (MP3/FLAC/M4A/WAV). Se lee el audio, su portada y su letra. La app informa cuántos versos encontró y cuántos están sincronizados. Si no hay letra, se puede crear desde **Editar y sincronizar…**, en la pestaña **Letra** del inspector.
 2. **Previsualizar y recorrer** — el fotograma real se compone en el cabezal. Play (o la barra espaciadora) reproduce el audio y el video avanza con él; el deslizador permite saltar a cualquier instante.
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Se leen de los tags y se pueden corregir a mano. Lo que falta se omite; no hay rótulos vacíos.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
@@ -26,7 +26,6 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 |---|---|
 | Título de la app | — |
 | Nombre del archivo cargado | texto truncado con elipsis |
-| **Letra…** | abre el editor de letra y sincronización: pegar/cargar, marcar líneas mientras suena, ajustar tiempos y elegir entre letra del tag y manual |
 | **Restablecer valores…** | pide confirmación; devuelve estilo, tipografía, colores, fondo, ficha, portada, encuadre, fps y logo del formato activo a sus valores de fábrica. Conserva canción, letra, formato y diseño; la otra orientación mantiene su propia configuración |
 | **Elegir canción…** | diálogo nativo, filtros MP3/FLAC/M4A/WAV |
 
@@ -42,7 +41,18 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 | Tiempos | transcurrido / total |
 | **🔊 + deslizador de volumen** | volumen del audio de previsualización con su porcentaje visible; el botón silencia. **No afecta al audio exportado**: el MP4 usa el archivo original |
 
-### Inspector (columna derecha, acordeón desplazable)
+### Inspector (columna derecha, pestañas por fase)
+
+El inspector se organiza en **cuatro pestañas** alineadas con el flujo: **Canción · Diseño · Letra · Salida**. La barra queda fija arriba y el panel activo desplaza debajo. Dentro de cada pestaña, los grupos siguen siendo secciones plegables, abiertas por defecto. Las flechas ←/→ recorren las pestañas y la activa se recuerda durante la sesión (no se persiste).
+
+| Pestaña | Grupos |
+|---|---|
+| **Canción** | Canción (metadatos, nivel de ficha, texto sobre la foto) |
+| **Diseño** | Identidad · Imagen · Pista · Color y fondo |
+| **Letra** | Botón **Editar y sincronizar…** (abre el editor de letra) + grupo Letra (tipografía, color, resaltado) |
+| **Salida** | Salida (fps) · Cierre · Avanzado |
+
+Cada pestaña muestra un **punto ●** cuando algún control aplicable de su fase difiere del valor por defecto; los controles deshabilitados u ocultos para la plantilla activa no encienden el punto.
 
 | Sección | Controles | Notas |
 |---|---|---|
@@ -79,7 +89,7 @@ La letra se dibuja **recta y uniforme**: sin rotación por carácter ni tamaños
 
 ### Editor de letra y sincronización
 
-Se abre con **Letra…** y no bloquea el audio: la canción puede seguir sonando.
+Se abre con **Editar y sincronizar…**, en la pestaña **Letra** del inspector, y no bloquea el audio: la canción puede seguir sonando.
 
 | Zona | Control | Comportamiento |
 |---|---|---|
@@ -119,7 +129,7 @@ El renderizador sigue partiendo solo las líneas que no entran, con la misma reg
 
 | Situación | Qué ve el usuario |
 |---|---|
-| Archivo sin letra | aviso; se abre el editor con **Letra…**; sin líneas con tiempo no se puede exportar |
+| Archivo sin letra | aviso; se abre el editor con **Editar y sincronizar…**; sin líneas con tiempo no se puede exportar |
 | FFmpeg ausente | aviso al arrancar con el comando de instalación; exportar bloqueado |
 | Sidecar corrupto o de versión futura | aviso en la barra de estado, con la ruta de la copia `.bak` |
 | Render con capas degradadas | «Listo con avisos: …» (ver [23 · Integridad](../arquitectura/23-integridad-y-errores.md)) |

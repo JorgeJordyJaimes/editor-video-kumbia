@@ -601,7 +601,7 @@ Además: intensidad (0.15–1), dirección (`diagonal`, `vertical`, `horizontal`
 ├ barra de exportación: Desde / Hasta (vertical) / Exportar… ┤
 ```
 
-El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni grupos plegables. (La Fase 1, descrita en 5.10, ya lo convirtió en acordeón.)
+El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni grupos plegables. (La Fase 1, descrita en 5.10, ya lo convirtió en acordeón; las pestañas por fase de 5.11 lo reemplazaron el 2026-12-03.)
 
 ### 5.2 Orden exacto de los controles
 
@@ -827,6 +827,17 @@ La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar
 - `TemplateOption` expone `has_artwork` y `has_wordmark` para que la ventana no muestre controles sin efecto.
 
 Quedan para fases posteriores: el campo `family` explícito y el contrato de capacidades.
+
+### 5.11 Pestañas por fase (2026-12-03)
+
+Reorganización de la Fase 1 sobre la misma base técnica: sin cambios de motor, sidecar, preview ni exportación. El inspector pasa de un acordeón de nueve secciones a **cuatro pestañas** alineadas con el flujo de [02 · Interfaz y flujo](../producto/02-interfaz-y-flujo.md).
+
+- **Barra fija arriba**: `Canción · Diseño · Letra · Salida`, con roles ARIA y flechas ←/→ (roving tabindex). La pestaña activa se recuerda durante la sesión; no se persiste.
+- **Mapeo**: Canción queda como estaba; **Diseño** reúne Identidad, Imagen, Pista y Color y fondo; **Letra** reúne el botón **Editar y sincronizar…** y el grupo de tipografía; **Salida** reúne fps, Cierre y Avanzado. Los grupos siguen siendo `<details>` abiertos por defecto.
+- **Letra…** se muda del topbar a la pestaña Letra como **Editar y sincronizar…**; el modal, su flujo y sus garantías no cambian.
+- **Punto ● por pestaña**: enciende cuando algún control aplicable difiere del valor de fábrica. Barras contra `rangeDefault`, selects contra los `default_*` de la plantilla activa, casillas contra su HTML y colores Editorial contra la variación activa. Los controles deshabilitados u ocultos para la plantilla activa no cuentan; la pestaña inactiva no cuenta como oculta.
+- **Ancho** del inspector: 330 → 360 px; el scroll pasa del `<aside>` al panel activo.
+- Diseño y decisiones: [spec 2026-12-03](../superpowers/specs/2026-12-03-inspector-pestanas-diseno.md). El «Fase 2» de [D-T39](../historial/51-decisiones-tecnicas.md#d-t39) —`family` y capacidades en el manifiesto— sigue pendiente y no forma parte de este cambio.
 
 ### 5.10 Cierre y fragmento
 

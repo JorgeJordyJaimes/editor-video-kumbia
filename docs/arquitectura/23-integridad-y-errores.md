@@ -67,7 +67,7 @@ Un video «exitoso» pero sin una estrofa, publicado sin que nadie lo sepa, es p
 | Situación | Comportamiento |
 |---|---|
 | FFmpeg ausente | `system_check` lo detecta al arrancar; aviso con el comando de instalación; exportar bloqueado |
-| Sin letra | se abre y previsualiza; se puede crear una letra manual con **Letra…**; sin líneas con tiempo, exportar queda bloqueado |
+| Sin letra | se abre y previsualiza; se puede crear una letra manual con **Editar y sincronizar…**, en la pestaña **Letra** del inspector; sin líneas con tiempo, exportar queda bloqueado |
 | Destino no escribible | error legible; el archivo a medias se borra |
 | Exportación en curso | una sola a la vez; el resto de la UI sigue usable |
 | Pánico dentro del `Mutex` de sesión | `lock_session` recupera el dato; la app sigue viva |

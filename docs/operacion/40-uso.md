@@ -33,7 +33,7 @@ npm run installer
 
 ## El flujo normal
 
-1. **Elegir canción…** — la app muestra cuántos versos encontró y cuántos están sincronizados. Si no hay letra, lo dice y ofrece crearla con **Letra…**.
+1. **Elegir canción…** — la app muestra cuántos versos encontró y cuántos están sincronizados. Si no hay letra, lo dice y ofrece crearla con **Editar y sincronizar…**, en la pestaña **Letra** del inspector.
 2. **Reproducir o recorrer** - play o barra espaciadora; el deslizador salta a cualquier instante sin cortar el audio. **Stop** detiene y vuelve a 0:00; la pausa conserva el segundo.
 3. **Revisar la ficha** — artista, título, álbum, sello y año. Lo que falte no se dibuja.
 4. **Elegir formato** — `16:9` para el canal, `9:16` para shorts.
@@ -64,7 +64,7 @@ Detalles que no están en el flujo principal:
 ## Si el audio no tiene letra
 
 1. Abrir la canción: la app avisa que el archivo no tiene letra.
-2. Pulsar **Letra…** en la barra superior.
+2. Abrir la pestaña **Letra** del inspector y pulsar **Editar y sincronizar…**.
 3. Pegar la letra (una línea por verso, línea en blanco entre estrofas) o cargar un `.lrc`. Las filas del panel derecho se crean **solas** mientras escribes o pegas, leyendo renglón por renglón.
 4. **Preparar líneas** ya no hace falta para empezar: vuelve a leer el texto y conserva los tiempos de las líneas con el mismo texto.
 5. Pulsar **▶** y, cuando empiece cada verso, **Marcar inicio**. La marca usa el segundo actual y **avanza a la línea siguiente**. También puedes trabajar solo con finales: pulsa **Marcar final** al terminar cada línea, tenga o no inicio, y la selección avanza. El botón pequeño **Inicio** de una fila marca su inicio sin avanzar; el botón **Final** de una fila marca su final sin avanzar. En una fila **separador / línea vacía**, pulsa **♪ Nota** para convertir esa misma fila en un marcador instrumental; la fila sigue actuando como frontera de estrofa y no se agrega ni se quita ninguna línea.
@@ -72,7 +72,7 @@ Detalles que no están en el flujo principal:
 7. Corregir lo que haga falta: **Deshacer**, **−50 / +50 ms**, clic en una fila para volver a marcarla, **÷** para dividir, **∪** para unir, borrar o añadir líneas. La línea de tiempo y el volumen están dentro del editor.
 8. **Guardar** es lo único que persiste los cambios de la letra. Si cierras con cambios pendientes, la app pregunta si quieres **Guardar y cerrar**, **Descartar cambios** o **Cancelar**; descartar recupera la última versión guardada. Si queda alguna línea con final pero sin inicio, el guardado se bloquea y avisa; usa **Cerrar huecos** o marca su inicio, pero eso no impide cerrar la ventana. **Guardar en el audio…** escribe LRC y fines en los tags, con confirmación y respaldo. **Borrar tiempos…** quita todos los tiempos de la letra activa y, si los tiene, del audio; conserva el texto y los encabezados, y pide confirmación. Exportar se habilita cuando hay al menos una línea con tiempo.
 
-Si el audio ya trae letra, **Letra…** abre esa letra para revisarla. Al guardar se crea una copia manual; el tag original no se toca hasta pulsar **Guardar en el audio…**. **Usar letra del audio** vuelve a la original y **Usar letra manual** regresa a la copia.
+Si el audio ya trae letra, **Editar y sincronizar…** abre esa letra para revisarla. Al guardar se crea una copia manual; el tag original no se toca hasta pulsar **Guardar en el audio…**. **Usar letra del audio** vuelve a la original y **Usar letra manual** regresa a la copia.
 
 **Exportar .lrc…** guarda la letra activa como archivo para llevarla a KumbiaTag. Los fines manuales viajan en el JSON de tiempos del sidecar y del comentario del audio; el LRC estándar conserva los inicios.
 
@@ -126,7 +126,7 @@ cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --s
 
 | Síntoma | Qué hacer |
 |---|---|
-| «Este audio no tiene letra» | El tag no tiene LRC. Usa **Letra…** para escribirla y sincronizarla en la app |
+| «Este audio no tiene letra» | El tag no tiene LRC. Usa **Editar y sincronizar…**, en la pestaña **Letra** del inspector, para escribirla y sincronizarla en la app |
 | «No encuentro ffmpeg» | Instálalo y reinicia la app |
 | La exportación no avanza | Cancela y revisa que el destino no esté abierto en otro programa |
 | La previsualización se ve vacía | Mueve el cabezal: al abrir se coloca antes de la primera línea |
