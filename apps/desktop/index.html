@@ -540,6 +540,28 @@
       </div>
     </div>
 
+    <div
+      id="lyrics-unsaved-modal"
+      class="modal lyrics-unsaved-modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lyrics-unsaved-title"
+    >
+      <div class="modal-card confirm-card">
+        <header class="modal-head">
+          <h2 id="lyrics-unsaved-title">Cambios sin guardar</h2>
+        </header>
+        <p class="note">
+          La letra tiene cambios que todavía no se guardaron. ¿Quieres guardarlos antes de cerrar?
+        </p>
+        <footer class="modal-foot">
+          <button id="lyrics-unsaved-cancel" class="secondary">Cancelar</button>
+          <button id="lyrics-unsaved-discard" class="secondary">Descartar cambios</button>
+          <button id="lyrics-unsaved-save" class="primary">Guardar y cerrar</button>
+        </footer>
+      </div>
+    </div>
+
     <footer class="exportbar">
       <span id="clip-fields" class="clip-fields hidden">
         <label class="inline">Desde (s) <input id="from" type="number" value="0" min="0" step="0.5" /></label>

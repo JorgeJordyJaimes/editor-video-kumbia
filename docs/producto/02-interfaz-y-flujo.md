@@ -100,9 +100,10 @@ Se abre con **Letra…** y no bloquea el audio: la canción puede seguir sonando
 | Lista | **♪ Nota** | en una fila separadora, convierte esa misma fila en un marcador instrumental que sigue actuando como frontera de estrofa; no agrega líneas |
 | Pie | **Guardar en el audio…** | escribe LRC y los fines en los tags, con confirmación y respaldo `.kumbia-bak`; se bloquea si hay finales sin inicio |
 | Pie | **Borrar tiempos…** | quita todos los tiempos de la letra activa y, si los tiene, del audio; conserva el texto y pide confirmación; si toca el audio, respalda antes con `.kumbia-bak` |
-| Pie | **Guardar** | autoguarda además con cada marca; escribe el sidecar y se bloquea si hay finales sin inicio |
+| Pie | **Guardar** | guarda la letra en el sidecar y se bloquea si hay finales sin inicio; es lo único que persiste los cambios provisionales |
+| Cerrar | **Cerrar** | si hay cambios pendientes pregunta **Guardar y cerrar**, **Descartar cambios** o **Cancelar**; descartar recupera la última versión guardada |
 
-La letra manual va al `.kumbia.json`; el audio solo se escribe si se pulsa **Guardar en el audio…** o **Borrar tiempos…** y se confirma. Si hay letra en el tag y manual, la app recuerda cuál está activa. El fin manual es opcional; sin él, el barrido termina en el inicio siguiente menos 40 ms.
+La letra manual va al `.kumbia.json`; el audio solo se escribe si se pulsa **Guardar en el audio…** o **Borrar tiempos…** y se confirma. Mientras el editor está abierto, las marcas y ediciones son provisionales: solo **Guardar** las persiste. Si hay letra en el tag y manual, la app recuerda cuál está activa. El fin manual es opcional; sin él, el barrido termina en el inicio siguiente menos 40 ms.
 
 ### Revisión de líneas largas
 

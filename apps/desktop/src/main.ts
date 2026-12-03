@@ -280,6 +280,10 @@ const el = {
   closeGapsUnresolved: $<HTMLParagraphElement>("close-gaps-unresolved"),
   closeGapsCancel: $<HTMLButtonElement>("close-gaps-cancel"),
   closeGapsApply: $<HTMLButtonElement>("close-gaps-apply"),
+  lyricsUnsavedModal: $<HTMLDivElement>("lyrics-unsaved-modal"),
+  lyricsUnsavedCancel: $<HTMLButtonElement>("lyrics-unsaved-cancel"),
+  lyricsUnsavedDiscard: $<HTMLButtonElement>("lyrics-unsaved-discard"),
+  lyricsUnsavedSave: $<HTMLButtonElement>("lyrics-unsaved-save"),
   lyricsClearTimes: $<HTMLButtonElement>("lyrics-clear-times"),
   lyricsToAudio: $<HTMLButtonElement>("lyrics-to-audio"),
   lyricsSave: $<HTMLButtonElement>("lyrics-save"),
@@ -501,7 +505,6 @@ let markHistory: MarkAction[] = [];
 let pendingGapPlan: GapPlan | null = null;
 let gapReturnFocus: HTMLElement | null = null;
 let lyricsDirty = false;
-let lyricsTimer: number | null = null;
 let lyricsSaveChain: Promise<void> = Promise.resolve();
 let lyricsClock: number | null = null;
 let lyricsScrubbing = false;
@@ -3061,7 +3064,7 @@ function markStartAt(index: number, advance = true) {
   renderEditorLines();
   updateLyricsAvailability();
   setLyricsStatus(`Inicio marcado en ${mmssPrecise(at)}.`, "ok");
-  void saveLyricsNow();
+  markLyricsDirty();
 }
 
 function markEndAt(index: number, advance = true) {
@@ -3083,7 +3086,7 @@ function markEndAt(index: number, advance = true) {
   }
   renderEditorLines();
   setLyricsStatus(`Fin marcado en ${mmssPrecise(at)}.`, "ok");
-  void saveLyricsNow();
+  markLyricsDirty();
 }
 
 function truncateLine(text: string, max = 56): string {
@@ -3194,7 +3197,7 @@ function applyCloseGaps() {
     `Cierre aplicado: ${starts} ${starts === 1 ? "inicio" : "inicios"} y ${ends} ${ends === 1 ? "final" : "finales"}.`,
     "ok",
   );
-  void saveLyricsNow();
+  markLyricsDirty();
 }
 
 el.lyricsCloseGaps.addEventListener("click", () => void openCloseGapsPreview());
@@ -3235,7 +3238,7 @@ async function splitLineAt(index: number) {
     markHistory = [];
     el.lyricsTextarea.value = plainTextFromLines(editorLines);
     renderEditorLines();
-    void saveLyricsNow();
+    markLyricsDirty();
     setLyricsStatus("Línea dividida. Marca el inicio de la segunda.", "ok");
   } catch (e) {
     setLyricsStatus(`No se pudo dividir: ${e}`, "error");
@@ -3262,7 +3265,7 @@ function insertNoteAt(index: number) {
   el.lyricsTextarea.value = plainTextFromLines(editorLines);
   renderEditorLines();
   updateLyricsAvailability();
-  void saveLyricsNow();
+  markLyricsDirty();
   setLyricsStatus("Nota instrumental creada. Marca su inicio o final.", "ok");
 }
 
@@ -3282,7 +3285,7 @@ function mergeWithNext(index: number) {
   markHistory = [];
   el.lyricsTextarea.value = plainTextFromLines(editorLines);
   renderEditorLines();
-  void saveLyricsNow();
+  markLyricsDirty();
   setLyricsStatus("Líneas unidas.", "ok");
 }
 
@@ -3390,7 +3393,7 @@ function buildLineActions(
       line.start_ms = Math.max(0, line.start_ms - 50);
       editorCurrent = index;
       renderEditorLines();
-      void saveLyricsNow();
+      markLyricsDirty();
     },
     line.start_ms === null,
   );
@@ -3404,7 +3407,7 @@ function buildLineActions(
       line.start_ms = Math.min(limit, line.start_ms + 50);
       editorCurrent = index;
       renderEditorLines();
-      void saveLyricsNow();
+      markLyricsDirty();
     },
     line.start_ms === null,
   );
@@ -3423,7 +3426,7 @@ function buildLineActions(
       line.end_ms = null;
       editorCurrent = index;
       renderEditorLines();
-      void saveLyricsNow();
+      markLyricsDirty();
     },
     line.end_ms === null,
   );
@@ -3450,7 +3453,7 @@ function buildLineActions(
         editorCurrent = index;
         el.lyricsTextarea.value = plainTextFromLines(editorLines);
         renderEditorLines();
-        void saveLyricsNow();
+        markLyricsDirty();
       }),
     );
   } else {
@@ -3461,7 +3464,7 @@ function buildLineActions(
         markHistory = [];
         el.lyricsTextarea.value = plainTextFromLines(editorLines);
         renderEditorLines();
-        void saveLyricsNow();
+        markLyricsDirty();
       }),
     );
   }
@@ -3540,7 +3543,7 @@ function renderEditorLines() {
           markHistory = [];
           el.lyricsTextarea.value = plainTextFromLines(editorLines);
           renderEditorLines();
-          void saveLyricsNow();
+          markLyricsDirty();
         });
         actions.append(note, remove);
         row.append(time, label, actions);
@@ -3557,7 +3560,7 @@ function renderEditorLines() {
       line.text = input.value;
       el.lyricsTextarea.value = plainTextFromLines(editorLines);
       updateLyricsHint();
-      scheduleLyricsSave();
+      markLyricsDirty();
     });
 
     row.append(time, input, buildLineActions(line, index, true));
@@ -3631,15 +3634,11 @@ function needsLyricsSave(): boolean {
   return lyricsDirty || linesSyncPending;
 }
 
-function scheduleLyricsSave() {
+/** Marca la letra como pendiente. Nada se persiste hasta pulsar «Guardar». */
+function markLyricsDirty() {
   if (!project) return;
   lyricsDirty = true;
-  el.lyricsEditStatus.textContent = "Cambios sin guardar…";
-  if (lyricsTimer !== null) window.clearTimeout(lyricsTimer);
-  lyricsTimer = window.setTimeout(() => {
-    lyricsTimer = null;
-    void saveLyricsNow();
-  }, 250);
+  el.lyricsEditStatus.textContent = "Cambios sin guardar.";
 }
 
 async function saveLyricsNow(): Promise<void> {
@@ -3649,10 +3648,6 @@ async function saveLyricsNow(): Promise<void> {
   // Si el texto aún no se pudo convertir, no se guardan líneas viejas.
   if (linesSyncPending) return;
   if (blockOrphanSave()) return;
-  if (lyricsTimer !== null) {
-    window.clearTimeout(lyricsTimer);
-    lyricsTimer = null;
-  }
   lyricsDirty = false;
   const snapshot = editorLines.map((line) => ({ ...line }));
   const task = lyricsSaveChain.then(async () => {
@@ -3808,7 +3803,7 @@ async function autoSyncLines() {
       );
       return;
     }
-    scheduleLyricsSave();
+    markLyricsDirty();
     setLyricsStatus(
       `${result.lines} líneas listas; marca el inicio de la primera.`,
       "ok",
@@ -3827,7 +3822,7 @@ async function prepareLyrics() {
     });
     if (!result) return;
     setLyricsStatus(`${result.lines} líneas, ${result.timed} con tiempo.`, "ok");
-    await saveLyricsNow();
+    markLyricsDirty();
   } catch (e) {
     setLyricsStatus(`No se pudieron preparar las líneas: ${e}`, "error");
   }
@@ -3872,20 +3867,60 @@ async function openLyricsEditor() {
   else el.lyricsMark.focus();
 }
 
-async function closeLyricsEditor() {
-  await lyricsSaveChain;
-  if (needsLyricsSave()) await saveLyricsNow();
-  if (needsLyricsSave()) return;
+async function closeLyricsEditorNow() {
   if (lyricsClock !== null) {
     window.clearInterval(lyricsClock);
     lyricsClock = null;
   }
+  el.lyricsUnsavedModal.classList.add("hidden");
   el.lyricsModal.classList.add("hidden");
   await requestFrame(Number(el.scrub.value), true);
 }
 
+async function discardLyricsChanges(): Promise<boolean> {
+  try {
+    const state = await invoke<LyricsState>("lyrics_state");
+    lyricsDirty = false;
+    applyLyricsState(state);
+    return true;
+  } catch (e) {
+    setLyricsStatus(`No se pudieron descartar los cambios: ${e}`, "error");
+    return false;
+  }
+}
+
+function requestCloseLyricsEditor() {
+  if (!needsLyricsSave()) {
+    void closeLyricsEditorNow();
+    return;
+  }
+  el.lyricsUnsavedModal.classList.remove("hidden");
+  el.lyricsUnsavedCancel.focus();
+}
+
+function cancelUnsavedClose() {
+  el.lyricsUnsavedModal.classList.add("hidden");
+  el.lyricsClose.focus();
+}
+
+async function saveAndCloseLyrics() {
+  el.lyricsUnsavedModal.classList.add("hidden");
+  await saveLyricsNow();
+  if (needsLyricsSave()) return;
+  await closeLyricsEditorNow();
+}
+
+async function discardAndCloseLyrics() {
+  el.lyricsUnsavedModal.classList.add("hidden");
+  if (!(await discardLyricsChanges())) return;
+  await closeLyricsEditorNow();
+}
+
 el.lyricsOpen.addEventListener("click", () => void openLyricsEditor());
-el.lyricsClose.addEventListener("click", () => void closeLyricsEditor());
+el.lyricsClose.addEventListener("click", () => requestCloseLyricsEditor());
+el.lyricsUnsavedCancel.addEventListener("click", cancelUnsavedClose);
+el.lyricsUnsavedSave.addEventListener("click", () => void saveAndCloseLyrics());
+el.lyricsUnsavedDiscard.addEventListener("click", () => void discardAndCloseLyrics());
 el.lyricsSave.addEventListener("click", () => void saveLyricsNow());
 el.lyricsPrepare.addEventListener("click", () => void prepareLyrics());
 // Escribir o pegar en el panel izquierdo crea las líneas del panel derecho,
@@ -4086,7 +4121,7 @@ el.lyricsUndo.addEventListener("click", () => {
     el.lyricsTextarea.value = plainTextFromLines(editorLines);
     renderEditorLines();
     updateLyricsAvailability();
-    void saveLyricsNow();
+    markLyricsDirty();
     setLyricsStatus("Cierre de huecos deshecho.", "info");
     return;
   }
@@ -4101,7 +4136,7 @@ el.lyricsUndo.addEventListener("click", () => {
   editorCurrent = action.index;
   renderEditorLines();
   updateLyricsAvailability();
-  void saveLyricsNow();
+  markLyricsDirty();
   setLyricsStatus("Última marca deshecha.", "info");
 });
 
@@ -4119,12 +4154,39 @@ el.lyricsAdd.addEventListener("click", () => {
   el.lyricsTextarea.value = plainTextFromLines(editorLines);
   renderEditorLines();
   updateLyricsAvailability();
-  scheduleLyricsSave();
+  markLyricsDirty();
   const row = el.lyricsLines.children[index] as HTMLElement | undefined;
   row?.querySelector<HTMLInputElement>(".lyric-text")?.focus();
 });
 
 window.addEventListener("keydown", (event) => {
+  if (!el.lyricsUnsavedModal.classList.contains("hidden")) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelUnsavedClose();
+      return;
+    }
+    if (event.key === "Tab") {
+      const focusable = Array.from(
+        el.lyricsUnsavedModal.querySelectorAll<HTMLElement>(
+          "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+        ),
+      ).filter((item) => !item.classList.contains("hidden"));
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      const inside = active !== null && el.lyricsUnsavedModal.contains(active);
+      if (event.shiftKey && (!inside || active === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || active === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
   if (!el.closeGapsModal.classList.contains("hidden")) {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -4155,7 +4217,7 @@ window.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   if (el.lyricsModal.classList.contains("hidden")) return;
   event.preventDefault();
-  void closeLyricsEditor();
+  requestCloseLyricsEditor();
 });
 
 // --- valores por defecto ----------------------------------------------------

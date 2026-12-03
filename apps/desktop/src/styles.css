@@ -709,6 +709,18 @@ button.icon:hover {
   z-index: 60;
 }
 
+.lyrics-unsaved-modal {
+  z-index: 70;
+}
+
+.confirm-card {
+  width: min(520px, 100%);
+}
+
+.confirm-card .modal-foot {
+  justify-content: flex-end;
+}
+
 .close-gaps-card {
   width: min(760px, 100%);
 }
