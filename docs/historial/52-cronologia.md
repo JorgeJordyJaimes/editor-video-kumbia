@@ -376,6 +376,15 @@
 - Accesibilidad: `aria-controls` en las pestañas y `tabindex` en los paneles; `.tabpanel` endurecido con `:not(.hidden)` para no depender del `!important` de `.hidden`. §5.11 del doc 35 pasa a su lugar tras las dos §5.10.
 - Sin cambios de motor ni de sidecar. `tsc`/`vite build`, `fmt`, `clippy -D warnings` y las 149 pruebas del workspace en verde; teclado y punto con canción confirmados a mano.
 
+## 2026-12-03 - Contrato de familias: identidad y menús en datos
+
+- Cada familia pasa a ser **un archivo** (`templates/familias/<id>.json`): identidad (rótulo, descripción, nota de tipografía) y menús (fuentes, estilos, paletas, subrayados), embebido en el binario. Los 14 manifiestos declaran `"family"`; sin el campo se deriva por `backdrop` como antes ([D-T70](51-decisiones-tecnicas.md#d-t70)).
+- La ventana consume `list_families` y ya no tiene familias en su código: optgroups, desplegables filtrados e insignia salen de los datos. Los tres menús vacíos ocultan el bloque de color (el caso Editorial).
+- **Perfiles de aspecto por familia**: el sidecar pasa de tres claves fijas a mapa abierto; el perfil guarda tipografía y aspecto (estilo, paleta, subrayado y fondo). Cruzar de familia restaura lo de la destino, cambiar de variante conserva lo del usuario y muere la regla provisional de reset al volver a Chicha. Al abrir, `params` manda y el perfil se siembra desde él.
+- Validación que blinda la ampliación: familia con archivo, defaults de plantilla dentro del menú, fuentes de plantilla dentro de la familia, catálogo completo resoluble. La fábrica de un select sin default es el primer ítem del menú (los tres fallbacks históricos, ahora derivados).
+- Prueba de «no se rompe»: una familia falsa con menú ampliado y una plantilla apuntada aparece en la ventana sin tocar `main.ts`; descartada antes del commit.
+- Contrato canónico en [14 · Contrato de plantilla](../especificacion/14-contrato-de-plantilla.md#familia); modelo en [13](../especificacion/13-modelo-de-datos.md); diseño en [spec](../superpowers/specs/2026-12-03-contrato-familias-design.md). 160 pruebas de workspace + 51 de la app en verde; `fmt`, `clippy`, `tsc` y `vite build` limpios.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

@@ -61,6 +61,10 @@ La familia Lyrics comparte piel en `templates/LYRICS_BASE` (board, nota, Sora, S
 
 La familia **Editorial Music** comparte `templates/EDITORIAL_BASE` (board mínimo, Sniglet para controles y Montserrat en cinco pesos) y no usa nota ni wordmark. Sus colores y el disco viven en `editorial_*`; el fondo se dibuja en el renderizador, no en un SVG.
 
+## Familias
+
+Cada familia se declara en `templates/familias/<id>.json`: identidad (rótulo, descripción, nota de tipografía) y menús (fuentes, estilos, paletas, subrayados) que la ventana renderiza vía `list_families`. Los manifiestos apuntan con el campo `"family"`; sin él se deriva de `backdrop`. El contrato completo, con las reglas de validación y cómo agregar o ampliar una familia, está en [14 · Contrato de plantilla](../docs/especificacion/14-contrato-de-plantilla.md).
+
 ## Pendiente
 
 - `RA`, `RB`, `RC` (rockola) — fase 2.

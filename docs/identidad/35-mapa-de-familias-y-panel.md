@@ -767,15 +767,16 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 
 ### 5.8 Lo que hoy **no** existe
 
-- No hay un campo `family` en el manifiesto ni en `TemplateOption`; la ventana infiere:
-  - `gradient === true` → Gradiente.
-  - `editorial === true` → Editorial.
-  - ninguno → Chicha.
+> Estado previo al contrato de familias (2026-12-03). Lo que esta sección
+> describía como ausente pasó a existir: ver [14 · Contrato de plantilla](../especificacion/14-contrato-de-plantilla.md#familia)
+> y la [§5.11](#511-pestañas-por-fase-2026-12-03).
+
+- ~~No hay un campo `family` en el manifiesto ni en `TemplateOption`~~: desde el contrato, `family` vive en el manifiesto y en `TemplateOption`, y la familia se declara en `templates/familias/<id>.json`.
 - Hay listas de **fuentes permitidas** por familia desde el manifiesto (`fonts` en `TemplateOption`), pero no de estilos/paletas/subrayados.
-- No hay listas de **estilos/paletas/subrayados permitidos** por familia.
-- Hay **perfiles tipográficos por familia**, pero no presets de estilo/paleta ni historial de cambios.
+- ~~No hay listas de **estilos/paletas/subrayados permitidos** por familia~~: ahora son los menús del archivo de familia.
+- Hay **perfiles tipográficos por familia**, pero no presets de estilo/paleta ni historial de cambios. Los perfiles ahora guardan también el aspecto; los presets y el historial siguen sin existir.
 - Hay **reset por familia para tipografía**; no hay reset por grupo para medios, color o salida.
-- No hay **optgroups** en el selector de diseño.
+- ~~No hay **optgroups** en el selector de diseño~~: los grupos se renderizan desde `list_families`.
 - No hay **control de visibilidad del logo** por región.
 - No hay una **vista previa de la muestra de color** en el selector de paleta de letra; el Editorial sí tiene muestras.
 
@@ -902,6 +903,12 @@ Ninguno de los dos órdenes, tal como están escritos, resuelve por sí solo el 
 - impedir que cambiar de formato herede el tamaño, las líneas o el color de la otra orientación.
 
 ### 6.3 Contrato de capacidades propuesto (para discutir)
+
+> **Implementado el 2026-12-03** con la forma del [14 · Contrato de plantilla](../especificacion/14-contrato-de-plantilla.md#familia):
+> un archivo `templates/familias/<id>.json` por familia con identidad y menús,
+> campo `family` en los manifiestos, `list_families` para la ventana y
+> perfiles de aspecto por familia. Esta sección queda como la propuesta que
+> originó el contrato.
 
 Ya implementado: `fonts` por familia, filtro del selector y perfiles tipográficos persistentes. Sigue en discusión el resto de las capacidades (estilos, paletas, subrayados, pesos permitidos y visibilidad de medios).
 

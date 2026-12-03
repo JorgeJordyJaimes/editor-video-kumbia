@@ -110,7 +110,15 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
         "size": 1.0,
         "color": "auto",
         "align": "center",
-        "lines": 3
+        "lines": 3,
+        "lyric_style": "solid",
+        "palette": "cine",
+        "underline": "none",
+        "backdrop_palette": "auto",
+        "backdrop_color": "#1b0b33",
+        "backdrop_glow": "#7c3aed",
+        "backdrop_intensity": 0.6,
+        "backdrop_direction": "diagonal"
       },
       "editorial": {
         "font": "montserrat",
@@ -220,7 +228,7 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.lyric_lines` | entero 1–3 | Bloques visibles: activa; activa y siguiente; o anterior, activa y siguiente. |
 | `params.lyric_gap` | número 0.5–2 | Aire entre los bloques de letra; sin control, usa el default del manifiesto. |
 | `params.lyric_tracking` | número -6–6 | Espaciado entre caracteres, en píxeles del tamaño de salida; sin control, usa el default del manifiesto. |
-| `params.family_profiles` | objeto | Perfiles tipográficos por familia: `lyrics`, `editorial` y `chicha`. Cada perfil guarda `font`, `weight`, `size`, `color`, `align` y `lines`. Si falta, se deriva de los parámetros actuales al abrir. |
+| `params.family_profiles` | mapa abierto | Perfiles por familia, keyed por su identificador (`lyrics`, `editorial`, `chicha`, o la que venga). Cada perfil guarda `font`, `weight`, `size`, `color`, `align`, `lines` y, si el usuario los tocó, el aspecto: `lyric_style`, `palette`, `underline` y el bloque `backdrop_*`. Si falta, se deriva de los parámetros actuales al abrir. |
 | `params.clip_from` | número o `null` | Segundo de inicio del fragmento; solo se usa en vertical. En horizontal el export empieza en 0. |
 | `params.clip_to` | número o `null` | Segundo final del fragmento; solo se usa en vertical. En horizontal el export usa la duración completa. |
 | `params.artwork_path` | ruta o `null` | Imagen elegida a mano; `null` usa la del audio. |
@@ -249,12 +257,12 @@ Un sidecar viejo con `"artwork": "breathe"` sigue abriendo: el campo se ignora y
 
 ### Perfiles tipográficos por familia
 
-Cada canción guarda un perfil por familia (`lyrics`, `editorial`, `chicha`) en `params.family_profiles`. El perfil contiene solo los parámetros que el usuario puede cambiar desde el bloque de tipografía: familia, peso, tamaño, color, alineación y líneas visibles. El interlineado, el aire entre bloques y el espaciado entre caracteres se retiraron de la interfaz y vuelven al valor del manifiesto.
+Cada canción guarda un perfil por familia en `params.family_profiles`, un mapa abierto keyed por el identificador de la familia ([14 · Contrato de plantilla](14-contrato-de-plantilla.md#familia)): las tres actuales y las que se agreguen. El perfil contiene la tipografía (fuente, peso, tamaño, color, alineación, líneas visibles) **y el aspecto** (estilo, paleta, subrayado y bloque de fondo). El interlineado, el aire y el espaciado se retiraron de la interfaz y vuelven al valor del manifiesto.
 
-- Al abrir una canción, el perfil de la familia activa se aplica; si no existe, se deriva de los parámetros viejos y se guarda en el siguiente autoguardado.
-- Al cambiar de plantilla se guarda el perfil de la familia anterior y se restaura el de la nueva. Cambiar entre variantes de la misma familia conserva el mismo perfil.
+- Al abrir una canción, manda el snapshot del formato (`params`): es lo que renderiza y no puede cambiar el primer render. El perfil de la familia activa se aplica; si no existe o le faltan los campos de aspecto, se siembran desde `params` y se guardan en el siguiente autoguardado.
+- Al cambiar de familia se guarda el perfil de la anterior (con aspecto) y se restaura el de la nueva, o los defaults de su manifiesto si no existe. Cambiar entre variantes de la misma familia conserva el ajuste del usuario; solo la ficha y el resaltado vuelven del manifiesto al saltar a Gradiente o Editorial, como siempre.
 - **Restaurar tipografía de esta familia** borra solo el perfil activo y vuelve a los defaults del manifiesto; los otros perfiles no se tocan.
-- Un sidecar sin `family_profiles` sigue abriendo: `serde` aplica el objeto vacío. No hay migración de esquema.
+- Un sidecar sin `family_profiles` sigue abriendo: `serde` aplica el mapa vacío. Los perfiles viejos sin campos de aspecto abren con `None` en ellos y se siembran desde `params`. No hay migración de esquema.
 - Los perfiles viven en el sidecar, no en `plantillas.json`: cada canción puede tener su propia configuración por familia. La posición del logo sigue siendo el único ajuste global por plantilla.
 
 ### Perfiles por formato

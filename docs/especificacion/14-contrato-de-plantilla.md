@@ -1,7 +1,7 @@
 # 14 · Contrato de plantilla
 
 > **Documento canónico del manifiesto.** Define qué es una plantilla, qué puede declarar, qué se valida y qué no se puede tocar. La lista concreta de las 14 está en [31 · Catálogo](../identidad/31-catalogo-de-plantillas.md); el estilo de la familia chicha, en [30 · Estilo chicha](../identidad/30-estilo-chicha.md).
-> Implementación: `crates/kumbia-core/src/template.rs`, `kumbia-render/src/skin.rs`, `templates/*/manifest.json`.
+> Implementación: `crates/kumbia-core/src/template.rs`, `kumbia-render/src/skin.rs`, `kumbia-render/src/families.rs`, `templates/*/manifest.json`, `templates/familias/*.json`.
 
 ## Qué es una plantilla
 
@@ -31,6 +31,7 @@ Las rutas de `skin` son **relativas a la carpeta del manifiesto**. Una plantilla
 | `name` | texto | sí | Nombre visible en el selector. |
 | `version` | texto | sí | Versión de la plantilla. |
 | `checksum` | texto | no | **Reservado para fase 2.** Vacío mientras las plantillas viajen en el binario (ver [D-P11](../historial/50-decisiones-de-producto.md#d-p11)). |
+| `family` | texto | no | Familia declarada: identificador de `templates/familias/<id>.json`. Sin ella, se deriva de `backdrop` (`gradient`→`lyrics`, `editorial`→`editorial`, resto→`chicha`). |
 | `format.width`, `format.height` | enteros | sí | Resolución nativa (1920×1080 o 1080×1920). |
 | `format.fps` | enteros | sí | Tasas admitidas, en orden de preferencia. Se valida `1..=240`. |
 | `regions` | mapa nombre → región | sí | Rectángulos normalizados 0–1. |
@@ -78,6 +79,32 @@ Un parámetro es un valor **tipado y cerrado**:
 ```
 
 Tipos admitidos: `bool`, `choice` (lista cerrada) y `number` (rango). Si un ajuste no está en el esquema, no existe para esa plantilla.
+
+## Familia
+
+La familia es **un archivo de datos con dueño único**: `templates/familias/<id>.json`, embebido en el binario y expuesto a la ventana por `list_families`. Las plantillas la referencian con el campo `family` del manifiesto. La identidad (rótulo, descripción, nota de tipografía) y los menús (estilos, paletas, subrayados, fuentes) que la ventana renderiza salen de acá; **ninguna familia vive escrita en el código de la ventana**.
+
+```json
+{
+  "schema": 1,
+  "id": "chicha",
+  "label": "Chicha",
+  "desc": "pizarra y collage del canal",
+  "font_note": "El título y la ficha usan la piel de la plantilla; …",
+  "fonts": [],
+  "lyric_styles": ["gradient", "solid", "neon", "shadow"],
+  "palettes": ["chicha", "fuego", "lima", "oceano", "violeta", "dorado", "cine"],
+  "underlines": ["brush", "thin", "none"]
+}
+```
+
+- `fonts` vacío = catálogo completo. Las plantillas de la familia no pueden ofrecer una fuente fuera de la lista.
+- Los tres menús vacíos = la familia no usa el sistema de color de letra y la ventana oculta ese bloque (el caso Editorial).
+- La fábrica de estilo/paleta/subrayado cuando el manifiesto no declara default es el **primer ítem del menú**; una prueba fija que coincide con los fallbacks históricos.
+- Se valida: `schema` actual, id único, rótulo/descripción/nota no vacíos, menús vacíos o llenos en bloque, defaults de las plantillas dentro del menú de su familia, y toda plantilla del catálogo resuelve a una familia con archivo.
+- El perfil por familia del sidecar guarda tipografía **y aspecto** (estilo, paleta, subrayado y bloque de fondo); ver [13 · Modelo de datos](13-modelo-de-datos.md).
+
+**Agregar una familia** = crear su archivo, sumarlo a la lista embebida de `families.rs` (una línea, como una entrada de `CATALOG`) y apuntar las plantillas con `"family"`. Cero cambios en la ventana. **Ampliar una** = editar su archivo; la validación avisa si algún manifiesto queda desalineado.
 
 La ventana expone un conjunto curado -ficha, formato, tipografía, grosor, tamaño, color, alineación, líneas visibles, estilo, paleta, fondo editorial, texto sobre la foto editorial, subrayado, resaltado y fps- y **vuelca esas elecciones al manifiesto antes de renderizar** (`apply_ui_params`). El interlineado, el aire entre bloques y el espaciado entre caracteres ya no se editan: se envían con el valor del manifiesto. Añade el encuadre y el zoom de la portada en vertical y en las plantillas con `framing`; horizontal y vertical guardan su propio encuadre. La ficha se ignora si la plantilla no tiene la región; estilo, paleta, fondo, subrayado, resaltado y tipografía se aplican siempre. El manifiesto declara los valores iniciales, no una lista que limite a la ventana. La CLI resuelve desde el manifiesto con el mismo fallback (Lilita One) que la app.
 
