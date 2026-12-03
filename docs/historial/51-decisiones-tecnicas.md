@@ -542,9 +542,9 @@
 ### D-T68 · Posición en bloque de la pista
 
 - **Antes:** título, artista, álbum, sello, año y línea de tiempo tenían tamaños independientes, pero no una posición compartida. Mover el conjunto obligaba a tocar cada capa o la plantilla.
-- **Ahora:** **Pista** tiene **Posición horizontal del grupo** y **Posición vertical del grupo**, de `-0.5` a `0.5`. Mueven en bloque las regiones de ficha, título, pista y progreso, y el artista sobre la foto; la letra, la portada, el logo y los tamaños no se tocan. Funciona en todas las plantillas y guarda un ajuste por formato.
-- **Cómo se integra:** `meta_group_x/y` viaja en `Params`; `apply_ui_params` lo inyecta en el manifiesto; `manifest_look` lo expone y `Renderer::with_meta_offset` desplaza las regiones antes de rasterizarlas. El rectángulo del artista editorial pasa por el mismo desplazamiento.
-- **Por qué:** el grupo de pista comparte composición, pero no siempre el mismo espacio libre que la letra o la portada. Un desplazamiento único evita repetir ajustes en cada plantilla.
+- **Ahora:** **Pista** tiene **Posición horizontal del grupo** y **Posición vertical del grupo**, de `-0.5` a `0.5`. Mueven en bloque las regiones de ficha, título y pista, y el artista sobre la foto; la letra, la portada, el logo, la línea de tiempo y los tamaños no se tocan. Funciona en todas las plantillas y guarda un ajuste por formato.
+- **Cómo se integra:** `meta_group_x/y` viaja en `Params`; `apply_ui_params` lo inyecta en el manifiesto; `manifest_look` lo expone y `Renderer::with_meta_offset` desplaza las regiones antes de rasterizarlas. El rectángulo del artista editorial pasa por el mismo desplazamiento; la región de `progress` se queda quieta.
+- **Por qué:** el grupo de pista comparte composición, pero no siempre el mismo espacio libre que la letra o la portada. La línea de tiempo es el punto de referencia: solo cambia de tamaño.
 
 ## Verificación de la ronda
 

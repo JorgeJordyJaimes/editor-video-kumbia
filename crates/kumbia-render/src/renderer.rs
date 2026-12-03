@@ -1184,9 +1184,9 @@ impl Renderer {
         self
     }
 
-    /// Desplaza en bloque las regiones de la ficha, el título, la pista y la
-    /// línea de tiempo. Debe llamarse antes de `with_media`, que rasteriza esas
-    /// regiones.
+    /// Desplaza en bloque las regiones de la ficha, el título y la pista.
+    /// La línea de tiempo queda fija como referencia. Debe llamarse antes de
+    /// `with_media`, que rasteriza esas regiones.
     pub fn with_meta_offset(mut self, x: f32, y: f32) -> Self {
         self.meta_offset_x = x.clamp(-0.5, 0.5);
         self.meta_offset_y = y.clamp(-0.5, 0.5);
@@ -1198,7 +1198,6 @@ impl Renderer {
             region.x = (region.x + dx).clamp(0.0, (frame_w - region.w).max(0.0));
             region.y = (region.y + dy).clamp(0.0, (frame_h - region.h).max(0.0));
         };
-        shift(&mut self.progress);
         if let Some(region) = self.ficha_region.as_mut() {
             shift(region);
         }
@@ -3964,7 +3963,7 @@ mod tests {
     }
 
     #[test]
-    fn el_desplazamiento_de_pista_mueve_el_grupo_sin_tocar_la_letra() {
+    fn el_desplazamiento_de_pista_mueve_el_grupo_sin_tocar_letra_ni_tiempo() {
         let doc = doc();
         let base = build(&doc, 10_000);
         let shifted = build(&doc, 10_000).with_meta_offset(0.1, 0.05);
@@ -3972,8 +3971,8 @@ mod tests {
         let shifted_ficha = shifted.ficha_region.expect("T1 tiene ficha");
         assert!(shifted_ficha.x > base_ficha.x);
         assert!(shifted_ficha.y > base_ficha.y);
-        assert!(shifted.progress.x > base.progress.x);
-        assert!(shifted.progress.y > base.progress.y);
+        assert_eq!(shifted.progress.x, base.progress.x);
+        assert_eq!(shifted.progress.y, base.progress.y);
         assert_eq!(shifted.lyric.x, base.lyric.x);
         assert_eq!(shifted.lyric.y, base.lyric.y);
     }
