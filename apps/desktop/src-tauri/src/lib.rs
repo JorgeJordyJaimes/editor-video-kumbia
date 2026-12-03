@@ -227,6 +227,12 @@ struct Params {
     /// Muestra el texto sobre la foto en plantillas que no son Editorial.
     #[serde(default)]
     photo_text_enabled: bool,
+    /// Desplazamiento horizontal del texto sobre la foto, en fracción del ancho.
+    #[serde(default)]
+    photo_text_offset_x: f32,
+    /// Desplazamiento vertical del texto sobre la foto, en fracción del alto.
+    #[serde(default)]
+    photo_text_offset_y: f32,
     #[serde(default = "default_true")]
     editorial_show_cover: bool,
     #[serde(default = "default_one")]
@@ -520,6 +526,8 @@ impl Default for Params {
             editorial_show_artist: true,
             editorial_photo_text: String::new(),
             photo_text_enabled: false,
+            photo_text_offset_x: 0.0,
+            photo_text_offset_y: 0.0,
             editorial_show_cover: true,
             editorial_cover_scale: default_one(),
             editorial_cover_x: default_cover_x(),
@@ -1682,6 +1690,20 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             -0.5,
             0.5,
             "Posición vertical del grupo",
+        ),
+        (
+            "photo_text_offset_x",
+            params.photo_text_offset_x.clamp(-1.0, 1.0),
+            -1.0,
+            1.0,
+            "Posición horizontal del texto sobre la foto",
+        ),
+        (
+            "photo_text_offset_y",
+            params.photo_text_offset_y.clamp(-1.0, 1.0),
+            -1.0,
+            1.0,
+            "Posición vertical del texto sobre la foto",
         ),
     ] {
         template.params.insert(

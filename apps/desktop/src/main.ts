@@ -62,6 +62,8 @@ type Params = {
   editorial_accent: string;
   editorial_show_artist: boolean;
   photo_text_enabled: boolean;
+  photo_text_offset_x: number;
+  photo_text_offset_y: number;
   editorial_photo_text: string;
   editorial_show_cover: boolean;
   editorial_cover_scale: number;
@@ -411,6 +413,8 @@ const el = {
   pEditorialAccent: $<HTMLInputElement>("p-editorial-accent"),
   pEditorialArtist: $<HTMLInputElement>("p-editorial-artist"),
   pEditorialPhoto: $<HTMLInputElement>("p-editorial-photo"),
+  pPhotoTextX: $<HTMLInputElement>("p-photo-text-x"),
+  pPhotoTextY: $<HTMLInputElement>("p-photo-text-y"),
   pEditorialCover: $<HTMLInputElement>("p-editorial-cover"),
   pEditorialScale: $<HTMLInputElement>("p-editorial-cover-scale"),
   pEditorialCoverX: $<HTMLInputElement>("p-editorial-cover-x"),
@@ -690,6 +694,8 @@ const RANGE_IDS = [
   "p-editorial-logo-x",
   "p-editorial-logo-y",
   "p-editorial-title-scale",
+  "p-photo-text-x",
+  "p-photo-text-y",
   "p-editorial-artist-scale",
   "p-editorial-timeline-scale",
   "p-meta-group-x",
@@ -1354,6 +1360,8 @@ function fillEditorial(params: Params) {
     ? params.editorial_show_artist
     : params.photo_text_enabled;
   el.pEditorialPhoto.value = params.editorial_photo_text;
+  el.pPhotoTextX.value = String(params.photo_text_offset_x);
+  el.pPhotoTextY.value = String(params.photo_text_offset_y);
   el.pEditorialCover.checked = params.editorial_show_cover;
   el.pEditorialScale.value = String(params.editorial_cover_scale);
   el.pEditorialCoverX.value = String(params.editorial_cover_x);
@@ -1515,6 +1523,8 @@ function syncEditorialUi(updateColors = false) {
   el.pEditorialLyricOffset.disabled = false;
   el.pEditorialArtist.disabled = !hasArtwork;
   el.pEditorialPhoto.disabled = !hasArtwork || !el.pEditorialArtist.checked;
+  el.pPhotoTextX.disabled = !hasArtwork || !el.pEditorialArtist.checked;
+  el.pPhotoTextY.disabled = !hasArtwork || !el.pEditorialArtist.checked;
   const hasCover = editorial && !!template?.has_cover;
   el.pEditorialCover.disabled = !hasCover;
   el.pEditorialScale.disabled = !hasCover;
@@ -1787,6 +1797,8 @@ el.pLyricWeight.addEventListener("change", () => scheduleSave(80));
   el.pArtworkZoom,
   el.pBackdropIntensity,
   el.pEditorialTitleScale,
+  el.pPhotoTextX,
+  el.pPhotoTextY,
   el.pEditorialArtistScale,
   el.pEditorialTimelineScale,
   el.pMetaGroupX,
@@ -2791,6 +2803,8 @@ function currentParams(override?: { format?: string; template?: string | null })
     photo_text_enabled: editorialTemplate
       ? (stored?.photo_text_enabled ?? false)
       : el.pEditorialArtist.checked,
+    photo_text_offset_x: Number(el.pPhotoTextX.value),
+    photo_text_offset_y: Number(el.pPhotoTextY.value),
     editorial_photo_text: el.pEditorialPhoto.value.trim(),
     editorial_show_cover: el.pEditorialCover.checked,
     editorial_cover_scale: Number(el.pEditorialScale.value),

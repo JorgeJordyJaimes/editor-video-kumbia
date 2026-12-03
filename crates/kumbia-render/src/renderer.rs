@@ -512,6 +512,10 @@ pub struct EditorialStyle {
     pub photo_text_enabled: bool,
     /// Texto propio sobre la foto; vacío usa el artista.
     pub photo_text: Option<String>,
+    /// Desplazamiento horizontal del texto sobre la foto.
+    pub photo_text_offset_x: f32,
+    /// Desplazamiento vertical del texto sobre la foto.
+    pub photo_text_offset_y: f32,
     /// Imagen editorial en la zona superior.
     pub show_cover: bool,
     /// Multiplicador de la imagen dentro de su región, sin cambiar su forma.
@@ -548,6 +552,8 @@ impl Default for EditorialStyle {
             show_artist: true,
             photo_text_enabled: false,
             photo_text: None,
+            photo_text_offset_x: 0.0,
+            photo_text_offset_y: 0.0,
             show_cover: true,
             cover_scale: 1.0,
             cover_x: 0.4375,
@@ -655,6 +661,8 @@ impl EditorialStyle {
             show_artist,
             photo_text_enabled: false,
             photo_text: None,
+            photo_text_offset_x: 0.0,
+            photo_text_offset_y: 0.0,
             show_cover,
             cover_scale: cover_scale.clamp(0.6, 1.4),
             cover_x: 0.4375,
@@ -2638,12 +2646,13 @@ impl Renderer {
         let max_w = (panel.w - region.x * 2.0).max(region.w);
         let art = self.editorial_text_art(&text, size, 900, &color, max_w)?;
         let horizontal = self.spec.width >= self.spec.height;
-        let x = region.x;
-        let y = if horizontal {
+        let x = region.x + self.editorial.photo_text_offset_x.clamp(-1.0, 1.0) * region.w;
+        let base_y = if horizontal {
             (region.y - art.height() as f32 - height * 0.012).max(height * 0.015)
         } else {
             (panel.h - art.height() as f32 - height * 0.008).max(height * 0.01)
         };
+        let y = base_y + self.editorial.photo_text_offset_y.clamp(-1.0, 1.0) * region.h;
         let rect = self.meta_rect(Pixels {
             x,
             y,
@@ -4485,7 +4494,7 @@ mod tests {
         let template: Template =
             serde_json::from_str(raw).expect("el manifiesto de Gradiente debe ser válido");
         let skin = Skin::embedded_for("LYRICS_V");
-        let build = |enabled: bool| {
+        let build = |enabled: bool, offset_x: f32, offset_y: f32| {
             Renderer::new(
                 skin.fonts(),
                 RenderSpec::vertical(),
@@ -4498,17 +4507,22 @@ mod tests {
             .with_lyric_font(crate::resolve_lyric_font(Some("sora")))
             .with_editorial(EditorialStyle {
                 photo_text_enabled: enabled,
+                photo_text_offset_x: offset_x,
+                photo_text_offset_y: offset_y,
                 ..EditorialStyle::default()
             })
             .with_media(&meta_completa(), None, None)
         };
-        let enabled = build(true);
+        let base = build(true, 0.0, 0.0);
         assert!(
-            enabled.artwork_region.is_some(),
+            base.artwork_region.is_some(),
             "la plantilla debe tener foto"
         );
-        assert!(enabled.artist.is_some());
-        assert!(build(false).artist.is_none());
+        let base_artist = base.artist.expect("debe dibujar el texto");
+        let moved = build(true, 0.5, 0.2).artist.expect("debe dibujar el texto");
+        assert!(moved.1.x > base_artist.1.x);
+        assert!(moved.1.y > base_artist.1.y);
+        assert!(build(false, 0.0, 0.0).artist.is_none());
     }
 
     #[test]
@@ -4540,6 +4554,8 @@ mod tests {
             show_artist: false,
             photo_text_enabled: false,
             photo_text: None,
+            photo_text_offset_x: 0.0,
+            photo_text_offset_y: 0.0,
             show_cover: false,
             cover_scale: 1.0,
             cover_x: 0.4375,

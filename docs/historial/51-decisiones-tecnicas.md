@@ -550,7 +550,7 @@
 ### D-T69 · Texto sobre la foto en todas las plantillas
 
 - **Antes:** solo Editorial tenía **Mostrar texto sobre la foto** y **Texto sobre la foto**. En Gradiente, Chicha y el resto no había forma de poner un texto propio junto a la portada.
-- **Ahora:** el campo aparece en todas las plantillas con región `artwork`. Editorial conserva su comportamiento (`editorial_show_artist`); las demás usan `photo_text_enabled`, apagado por defecto, con el mismo `editorial_photo_text` y el artista como respaldo. El texto se coloca junto al borde de la foto, por encima en horizontal y al pie del panel en vertical.
+- **Ahora:** el campo aparece en todas las plantillas con región `artwork`. Editorial conserva su comportamiento (`editorial_show_artist`); las demás usan `photo_text_enabled`, apagado por defecto, con el mismo `editorial_photo_text` y el artista como respaldo. El texto se coloca junto al borde de la foto, por encima en horizontal y al pie del panel en vertical, y dos controles (`photo_text_offset_x/y`, de -1 a 1) lo mueven por todo el panel de la foto.
 - **Cómo se integra:** `photo_text_enabled` viaja en `Params`; `apply_ui_params` lo publica como booleano; `manifest_look` lo pasa a `EditorialStyle`; `with_media` construye el texto para cualquier plantilla con portada y `build_editorial_artist` elige un color claro fuera de Editorial.
 - **Por qué:** el texto sobre la foto es parte de la identidad de la canción, no una exclusiva de una familia. Al estar apagado por defecto, ninguna plantilla cambia hasta que el usuario lo active.
 
