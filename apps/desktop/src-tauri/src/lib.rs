@@ -108,11 +108,9 @@ struct Session {
     lyrics_text: String,
 }
 
-/// Perfil tipográfico de una familia.
-///
-/// Es deliberadamente pequeño: solo los parámetros que el usuario puede
-/// cambiar desde el bloque de tipografía. El estilo, la paleta y el resto del
-/// look viven en `Params`, no en el perfil.
+/// Perfil de una familia: tipografía + aspecto (estilo, paleta, subrayado y
+/// bloque de fondo). Los campos de aspecto son opcionales porque los sidecars
+/// escritos antes del contrato no los traen; `None` = sembrar desde `params`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct TypeProfile {
     font: String,
@@ -121,18 +119,27 @@ struct TypeProfile {
     color: String,
     align: String,
     lines: u32,
+    #[serde(default)]
+    lyric_style: Option<String>,
+    #[serde(default)]
+    palette: Option<String>,
+    #[serde(default)]
+    underline: Option<String>,
+    #[serde(default)]
+    backdrop_palette: Option<String>,
+    #[serde(default)]
+    backdrop_color: Option<String>,
+    #[serde(default)]
+    backdrop_glow: Option<String>,
+    #[serde(default)]
+    backdrop_intensity: Option<f32>,
+    #[serde(default)]
+    backdrop_direction: Option<String>,
 }
 
-/// Perfiles por familia. `None` = esa familia todavía no tiene preferencias.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-struct FamilyTypeProfiles {
-    #[serde(default)]
-    lyrics: Option<TypeProfile>,
-    #[serde(default)]
-    editorial: Option<TypeProfile>,
-    #[serde(default)]
-    chicha: Option<TypeProfile>,
-}
+/// Perfiles por familia como mapa abierto: una cuarta familia persiste sin
+/// tocar el modelo. Clave ausente = esa familia todavía no tiene preferencias.
+type FamilyTypeProfiles = BTreeMap<String, TypeProfile>;
 
 /// Parámetros que el usuario puede cambiar sin romper la identidad.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -3613,10 +3620,7 @@ mod tests {
                     "T6_ASIMETRICA",
                 ],
             ),
-            (
-                "lyrics",
-                vec!["LYRICS_H_DER", "LYRICS_H_IZQ", "LYRICS_V"],
-            ),
+            ("lyrics", vec!["LYRICS_H_DER", "LYRICS_H_IZQ", "LYRICS_V"]),
             ("editorial", vec!["EDITORIAL_H", "EDITORIAL_V"]),
         ];
         for (family, ids) in expected {
@@ -3673,26 +3677,130 @@ mod tests {
     #[test]
     fn los_perfiles_tipograficos_van_y_vuelven_en_el_sidecar() {
         let mut params = Params::default();
-        params.family_profiles.lyrics = Some(TypeProfile {
-            font: "sora".into(),
-            weight: "bold".into(),
-            size: 1.2,
-            color: "auto".into(),
-            align: "left".into(),
-            lines: 2,
-        });
-        params.family_profiles.editorial = Some(TypeProfile {
-            font: "montserrat".into(),
-            weight: "extrabold".into(),
-            size: 1.15,
-            color: "#FFC61A".into(),
-            align: "left".into(),
-            lines: 1,
-        });
+        params.family_profiles.insert(
+            "lyrics".into(),
+            TypeProfile {
+                font: "sora".into(),
+                weight: "bold".into(),
+                size: 1.2,
+                color: "auto".into(),
+                align: "left".into(),
+                lines: 2,
+                lyric_style: Some("solid".into()),
+                palette: Some("violeta".into()),
+                underline: Some("none".into()),
+                backdrop_palette: Some("auto".into()),
+                backdrop_color: Some("#1b0b33".into()),
+                backdrop_glow: Some("#7c3aed".into()),
+                backdrop_intensity: Some(0.6),
+                backdrop_direction: Some("diagonal".into()),
+            },
+        );
+        params.family_profiles.insert(
+            "editorial".into(),
+            TypeProfile {
+                font: "montserrat".into(),
+                weight: "extrabold".into(),
+                size: 1.15,
+                color: "#FFC61A".into(),
+                align: "left".into(),
+                lines: 1,
+                lyric_style: None,
+                palette: None,
+                underline: None,
+                backdrop_palette: None,
+                backdrop_color: None,
+                backdrop_glow: None,
+                backdrop_intensity: None,
+                backdrop_direction: None,
+            },
+        );
+        params.family_profiles.insert(
+            "chicha".into(),
+            TypeProfile {
+                font: "lilita_one".into(),
+                weight: "normal".into(),
+                size: 1.0,
+                color: "auto".into(),
+                align: "center".into(),
+                lines: 3,
+                lyric_style: Some("gradient".into()),
+                palette: Some("chicha".into()),
+                underline: Some("brush".into()),
+                backdrop_palette: None,
+                backdrop_color: None,
+                backdrop_glow: None,
+                backdrop_intensity: None,
+                backdrop_direction: None,
+            },
+        );
 
         let raw = serde_json::to_string(&params).expect("debe serializar");
         let back: Params = serde_json::from_str(&raw).expect("debe deserializar");
         assert_eq!(back.family_profiles, params.family_profiles);
+        assert_eq!(back.family_profiles.len(), 3);
+        let lyrics = back
+            .family_profiles
+            .get("lyrics")
+            .expect("la clave lyrics sobrevive");
+        assert_eq!(lyrics.lyric_style.as_deref(), Some("solid"));
+        assert_eq!(lyrics.backdrop_direction.as_deref(), Some("diagonal"));
+    }
+
+    #[test]
+    fn un_perfil_viejo_sin_campos_de_aspecto_abre_con_nulos() {
+        // Un sidecar escrito antes del contrato: el perfil solo traía tipografía.
+        let raw = r#"{
+            "font": "sora",
+            "weight": "bold",
+            "size": 1.2,
+            "color": "auto",
+            "align": "left",
+            "lines": 2
+        }"#;
+        let profile: TypeProfile = serde_json::from_str(raw).expect("debe deserializar");
+        assert_eq!(profile.font, "sora");
+        assert!(profile.lyric_style.is_none());
+        assert!(profile.palette.is_none());
+        assert!(profile.underline.is_none());
+        assert!(profile.backdrop_palette.is_none());
+        assert!(profile.backdrop_color.is_none());
+        assert!(profile.backdrop_glow.is_none());
+        assert!(profile.backdrop_intensity.is_none());
+        assert!(profile.backdrop_direction.is_none());
+    }
+
+    #[test]
+    fn una_cuarta_familia_persiste_y_se_relee() {
+        let mut params = Params::default();
+        params.family_profiles.insert(
+            "rockola".into(),
+            TypeProfile {
+                font: "bangers".into(),
+                weight: "normal".into(),
+                size: 1.0,
+                color: "auto".into(),
+                align: "center".into(),
+                lines: 3,
+                lyric_style: Some("neon".into()),
+                palette: Some("fuego".into()),
+                underline: None,
+                backdrop_palette: None,
+                backdrop_color: None,
+                backdrop_glow: None,
+                backdrop_intensity: None,
+                backdrop_direction: None,
+            },
+        );
+
+        let raw = serde_json::to_string(&params).expect("debe serializar");
+        let back: Params = serde_json::from_str(&raw).expect("debe deserializar");
+        let rockola = back
+            .family_profiles
+            .get("rockola")
+            .expect("la cuarta familia sobrevive");
+        assert_eq!(rockola.font, "bangers");
+        assert_eq!(rockola.lyric_style.as_deref(), Some("neon"));
     }
 
     #[test]
@@ -3822,9 +3930,9 @@ mod tests {
             .expect("Params es un objeto")
             .remove("family_profiles");
         let back: Params = serde_json::from_value(value).expect("debe abrir");
-        assert!(back.family_profiles.lyrics.is_none());
-        assert!(back.family_profiles.editorial.is_none());
-        assert!(back.family_profiles.chicha.is_none());
+        assert!(!back.family_profiles.contains_key("lyrics"));
+        assert!(!back.family_profiles.contains_key("editorial"));
+        assert!(!back.family_profiles.contains_key("chicha"));
     }
 
     #[test]
