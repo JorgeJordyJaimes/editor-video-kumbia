@@ -14,14 +14,6 @@
       </div>
       <div class="topbar-actions">
         <button
-          id="lyrics-open"
-          class="secondary"
-          disabled
-          title="Escribir, corregir o sincronizar la letra de esta canción"
-        >
-          Letra…
-        </button>
-        <button
           id="reset-defaults"
           class="secondary"
           disabled
@@ -64,6 +56,14 @@
       </section>
 
       <aside class="inspector">
+        <div class="tabs" role="tablist" aria-label="Fases del editor">
+          <button type="button" role="tab" class="tab" id="tab-cancion" aria-selected="true" tabindex="0">Canción</button>
+          <button type="button" role="tab" class="tab" id="tab-diseno" aria-selected="false" tabindex="-1">Diseño</button>
+          <button type="button" role="tab" class="tab" id="tab-letra" aria-selected="false" tabindex="-1">Letra</button>
+          <button type="button" role="tab" class="tab" id="tab-salida" aria-selected="false" tabindex="-1">Salida</button>
+        </div>
+        <div class="tabpanels">
+        <div class="tabpanel" role="tabpanel" id="panel-cancion" aria-labelledby="tab-cancion">
         <details class="panel-section" open>
           <summary>Canción</summary>
           <div class="panel-body">
@@ -96,7 +96,9 @@
             </div>
           </div>
         </details>
+        </div>
 
+        <div class="tabpanel hidden" role="tabpanel" id="panel-diseno" aria-labelledby="tab-diseno">
         <details class="panel-section" open>
           <summary>Identidad</summary>
           <div class="panel-body">
@@ -124,7 +126,7 @@
           </div>
         </details>
 
-        <details id="image-section" class="panel-section">
+        <details id="image-section" class="panel-section" open>
           <summary>Imagen</summary>
           <div class="panel-body">
             <div id="artwork-group">
@@ -177,69 +179,7 @@
           </div>
         </details>
 
-        <details class="panel-section">
-          <summary>Letra</summary>
-          <div class="panel-body">
-            <label>
-              <span id="font-label">Tipografía de la letra</span>
-              <select id="p-font">
-                <option value="lilita_one">Lilita One — cartel con fuerza</option>
-              </select>
-            </label>
-            <p id="font-preview" class="font-preview hidden" aria-live="polite">Aa Kumbia 123</p>
-            <p id="font-note" class="note"></p>
-            <label>
-              Grosor de letra
-              <select id="p-lyric-weight">
-                <option value="normal">Normal</option>
-                <option value="regular">Regular (400)</option>
-                <option value="medium">Medium</option>
-                <option value="semibold">Semibold</option>
-                <option value="bold">Bold</option>
-                <option value="extrabold">ExtraBold</option>
-                <option value="black">Black</option>
-              </select>
-            </label>
-            <p id="weight-legacy" class="note warn hidden"></p>
-            <label>Tamaño <input id="p-lyric-size" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
-            <label>
-              Alineación
-              <select id="p-lyric-align">
-                <option value="left">Izquierda</option>
-                <option value="center" selected>Centro</option>
-                <option value="right">Derecha</option>
-              </select>
-            </label>
-            <label>
-              Líneas visibles
-              <select id="p-lyric-lines">
-                <option value="1">Solo la activa</option>
-                <option value="2">Activa y siguiente</option>
-                <option value="3" selected>Anterior, activa y siguiente</option>
-              </select>
-            </label>
-            <label>Color de letra <input id="p-lyric-color" type="color" value="#ffffff" /></label>
-            <button id="lyric-color-auto" class="secondary">Usar la paleta</button>
-            <label>
-              Resaltado
-              <select id="p-highlight">
-                <option value="wipe">Barrido progresivo</option>
-                <option value="full">Completo</option>
-              </select>
-            </label>
-            <p id="type-note" class="note hidden">
-              En chicha estos ajustes quedan guardados, pero la composición de
-              la letra la decide la plantilla. La fuente sí cambia el rótulo.
-            </p>
-            <p id="type-legacy" class="note warn hidden"></p>
-            <button id="reset-family-type" class="secondary">Restaurar tipografía de esta familia</button>
-            <div id="editorial-lyric-layout" class="hidden">
-              <label>Posición vertical de la letra <input id="p-editorial-lyric-offset" type="range" min="-0.4" max="0.4" step="0.01" value="0" /></label>
-            </div>
-          </div>
-        </details>
-
-        <details id="track-section" class="panel-section hidden">
+        <details id="track-section" class="panel-section hidden" open>
           <summary>Pista</summary>
           <div class="panel-body">
             <p class="note">
@@ -262,7 +202,7 @@
           </div>
         </details>
 
-        <details class="panel-section">
+        <details class="panel-section" open>
           <summary>Color y fondo</summary>
           <div class="panel-body">
             <div id="lyric-color-controls">
@@ -344,8 +284,82 @@
             </div>
           </div>
         </details>
+        </div>
 
-        <details class="panel-section">
+        <div class="tabpanel hidden" role="tabpanel" id="panel-letra" aria-labelledby="tab-letra">
+        <button
+          id="lyrics-open"
+          class="secondary wide"
+          disabled
+          title="Escribir, corregir o sincronizar la letra de esta canción"
+        >
+          Editar y sincronizar…
+        </button>
+        <details class="panel-section" open>
+          <summary>Letra</summary>
+          <div class="panel-body">
+            <label>
+              <span id="font-label">Tipografía de la letra</span>
+              <select id="p-font">
+                <option value="lilita_one">Lilita One — cartel con fuerza</option>
+              </select>
+            </label>
+            <p id="font-preview" class="font-preview hidden" aria-live="polite">Aa Kumbia 123</p>
+            <p id="font-note" class="note"></p>
+            <label>
+              Grosor de letra
+              <select id="p-lyric-weight">
+                <option value="normal">Normal</option>
+                <option value="regular">Regular (400)</option>
+                <option value="medium">Medium</option>
+                <option value="semibold">Semibold</option>
+                <option value="bold">Bold</option>
+                <option value="extrabold">ExtraBold</option>
+                <option value="black">Black</option>
+              </select>
+            </label>
+            <p id="weight-legacy" class="note warn hidden"></p>
+            <label>Tamaño <input id="p-lyric-size" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+            <label>
+              Alineación
+              <select id="p-lyric-align">
+                <option value="left">Izquierda</option>
+                <option value="center" selected>Centro</option>
+                <option value="right">Derecha</option>
+              </select>
+            </label>
+            <label>
+              Líneas visibles
+              <select id="p-lyric-lines">
+                <option value="1">Solo la activa</option>
+                <option value="2">Activa y siguiente</option>
+                <option value="3" selected>Anterior, activa y siguiente</option>
+              </select>
+            </label>
+            <label>Color de letra <input id="p-lyric-color" type="color" value="#ffffff" /></label>
+            <button id="lyric-color-auto" class="secondary">Usar la paleta</button>
+            <label>
+              Resaltado
+              <select id="p-highlight">
+                <option value="wipe">Barrido progresivo</option>
+                <option value="full">Completo</option>
+              </select>
+            </label>
+            <p id="type-note" class="note hidden">
+              En chicha estos ajustes quedan guardados, pero la composición de
+              la letra la decide la plantilla. La fuente sí cambia el rótulo.
+            </p>
+            <p id="type-legacy" class="note warn hidden"></p>
+            <button id="reset-family-type" class="secondary">Restaurar tipografía de esta familia</button>
+            <div id="editorial-lyric-layout" class="hidden">
+              <label>Posición vertical de la letra <input id="p-editorial-lyric-offset" type="range" min="-0.4" max="0.4" step="0.01" value="0" /></label>
+            </div>
+          </div>
+        </details>
+        </div>
+
+        <div class="tabpanel hidden" role="tabpanel" id="panel-salida" aria-labelledby="tab-salida">
+        <details class="panel-section" open>
           <summary>Salida</summary>
           <div class="panel-body">
             <label>
@@ -358,7 +372,7 @@
           </div>
         </details>
 
-        <details class="panel-section">
+        <details class="panel-section" open>
           <summary>Cierre</summary>
           <div class="panel-body">
             <label class="inline">
@@ -425,7 +439,7 @@
           </div>
         </details>
 
-        <details class="panel-section">
+        <details class="panel-section" open>
           <summary>Avanzado</summary>
           <div class="panel-body">
             <button id="logo-adjust" class="secondary">Ajustar logo…</button>
@@ -436,6 +450,8 @@
             </p>
           </div>
         </details>
+        </div>
+        </div>
       </aside>
     </main>
 
