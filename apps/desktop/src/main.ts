@@ -24,11 +24,7 @@ type TypeProfile = {
   lines: number;
 };
 
-type FamilyTypeProfiles = {
-  lyrics?: TypeProfile;
-  editorial?: TypeProfile;
-  chicha?: TypeProfile;
-};
+type FamilyTypeProfiles = Partial<Record<string, TypeProfile>>;
 
 type Params = {
   ficha: string;
@@ -125,6 +121,7 @@ type TemplateOption = {
   id: string;
   name: string;
   format: string;
+  family: string;
   has_ficha: boolean;
   counterpart: string;
   gradient: boolean;
@@ -508,7 +505,19 @@ let fontCatalog: FontCatalog = { bundled: [], system: [] };
 let subscribeUrl: string | null = null;
 let tiktokUrl: string | null = null;
 let editorialPalettes: EditorialPalette[] = [];
-type FamilyKey = "chicha" | "lyrics" | "editorial";
+type FamilyKey = string;
+/** Familias declaradas en `templates/familias/`, cargadas con `list_families`. */
+type FamilyInfo = {
+  id: string;
+  label: string;
+  desc: string;
+  font_note: string;
+  fonts: string[];
+  lyric_styles: string[];
+  palettes: string[];
+  underlines: string[];
+};
+let families: FamilyInfo[] = [];
 let familyProfiles: FamilyTypeProfiles = {};
 let activeFamily: FamilyKey = "chicha";
 let lastOut: string | null = null;
@@ -599,34 +608,41 @@ function setLyricColor(value: string) {
 }
 
 function familyOf(template: TemplateOption | undefined): FamilyKey {
+  // La familia declarada en el manifiesto manda; los booleanos de backdrop
+  // quedan como derivación de compatibilidad.
+  if (template?.family) return template.family;
   if (template?.editorial) return "editorial";
   if (template?.gradient) return "lyrics";
   return "chicha";
 }
 
-const FAMILY_INFO: Record<
-  FamilyKey,
-  { label: string; desc: string; fontNote: string }
-> = {
-  chicha: {
-    label: "Chicha",
-    desc: "pizarra y collage del canal",
-    fontNote:
-      "El título y la ficha usan la piel de la plantilla; la fuente elegida viste el rótulo de la letra.",
-  },
-  lyrics: {
-    label: "Gradiente",
-    desc: "foto a sangre y letra cinematográfica",
-    fontNote:
-      "La letra usa la fuente elegida; el título va en Space Grotesk, los metadatos en Manrope y los tiempos en DM Sans.",
-  },
-  editorial: {
-    label: "Editorial",
-    desc: "superficies planas, imagen limpia y metadatos en fila",
-    fontNote:
-      "La fuente elegida viste la letra, el artista y los metadatos; el peso de cada rol es fijo.",
-  },
-};
+/** Identidad de una familia, desde `templates/familias/<id>.json`. */
+function familyInfo(family: FamilyKey): {
+  label: string;
+  desc: string;
+  fontNote: string;
+} {
+  const f = families.find((x) => x.id === family);
+  return f
+    ? { label: f.label, desc: f.desc, fontNote: f.font_note }
+    : { label: family, desc: "", fontNote: "" };
+}
+
+/** Menús de una familia: estilos, paletas y subrayados, desde sus datos.
+ * Los tres vacíos = la familia no usa el sistema de color de letra.
+ */
+function familyMenus(family: FamilyKey): {
+  styles: string[];
+  palettes: string[];
+  underlines: string[];
+} {
+  const f = families.find((x) => x.id === family);
+  return {
+    styles: f?.lyric_styles ?? [],
+    palettes: f?.palettes ?? [],
+    underlines: f?.underlines ?? [],
+  };
+}
 
 const STYLE_LABELS: Record<string, string> = {
   gradient: "Degradado",
@@ -650,19 +666,6 @@ const UNDERLINE_LABELS: Record<string, string> = {
   thin: "Línea fina",
   none: "Sin subrayado",
 };
-
-/** Estilos, paletas y subrayados que pertenecen a cada familia. */
-function familyChoices(kind: "style" | "palette" | "underline", family: FamilyKey): string[] {
-  if (family === "editorial") return [];
-  if (family === "lyrics") {
-    if (kind === "style") return ["solid", "gradient"];
-    if (kind === "palette") return ["cine", "violeta", "oceano"];
-    return ["none", "thin"];
-  }
-  if (kind === "style") return ["gradient", "solid", "neon", "shadow"];
-  if (kind === "palette") return ["chicha", "fuego", "lima", "oceano", "violeta", "dorado", "cine"];
-  return ["brush", "thin", "none"];
-}
 
 /**
  * Rehace las opciones de un selector con las de la familia activa. Un valor
@@ -1204,11 +1207,21 @@ function populateTemplates(format: string, selectedId?: string | null) {
   if (list.length === 0) return;
 
   el.pTemplate.replaceChildren();
-  const groups: { key: FamilyKey; label: string }[] = [
-    { key: "chicha", label: "Chicha" },
-    { key: "lyrics", label: "Gradiente" },
-    { key: "editorial", label: "Editorial" },
-  ];
+  // Los grupos llegan de los datos: agregar una familia no toca este código.
+  const groups: { key: FamilyKey; label: string }[] = families.map((f) => ({
+    key: f.id,
+    label: f.label,
+  }));
+  if (groups.length === 0) {
+    // Sin catálogo de familias (arranque degradado) la lista queda plana.
+    for (const t of list) {
+      const opt = document.createElement("option");
+      opt.value = t.id;
+      opt.textContent = t.name;
+      opt.disabled = t.hidden;
+      el.pTemplate.appendChild(opt);
+    }
+  }
   for (const group of groups) {
     const items = list.filter((t) => familyOf(t) === group.key);
     if (items.length === 0) continue;
@@ -1238,7 +1251,7 @@ function syncFormatUi() {
   }
   const active = templates.find((t) => t.id === el.pTemplate.value);
   const family = familyOf(active);
-  const info = FAMILY_INFO[family];
+  const info = familyInfo(family);
   const gradient = !!active?.gradient;
   const editorial = !!active?.editorial;
   const lyricFamily = gradient || editorial;
@@ -1297,13 +1310,20 @@ function syncFormatUi() {
   el.pBackdropColor.disabled = !gradient;
   el.pBackdropGlow.disabled = !gradient;
 
-  el.lyricColorControls.classList.toggle("hidden", editorial);
-  if (!editorial) {
-    const styleLegacy = setChoices(el.pStyle, familyChoices("style", family), STYLE_LABELS);
-    const paletteLegacy = setChoices(el.pPalette, familyChoices("palette", family), PALETTE_LABELS);
+  // Color y fondo: un solo sistema por familia, leído de sus menús. Los tres
+  // menús vacíos = la familia no usa el sistema de color de letra.
+  const menus = familyMenus(family);
+  const sinSistema =
+    menus.styles.length === 0 &&
+    menus.palettes.length === 0 &&
+    menus.underlines.length === 0;
+  el.lyricColorControls.classList.toggle("hidden", sinSistema);
+  if (!sinSistema) {
+    const styleLegacy = setChoices(el.pStyle, menus.styles, STYLE_LABELS);
+    const paletteLegacy = setChoices(el.pPalette, menus.palettes, PALETTE_LABELS);
     const underlineLegacy = setChoices(
       el.pUnderline,
-      familyChoices("underline", family),
+      menus.underlines,
       UNDERLINE_LABELS,
     );
     setLegacyNote(el.styleLegacy, el.pStyle.value, STYLE_LABELS, styleLegacy);
@@ -1315,6 +1335,8 @@ function syncFormatUi() {
       note.classList.add("hidden");
     }
   }
+  // El botón automático habla del sistema de color del motor: en Editorial el
+  // auto es el acento, no la paleta.
   el.lyricColorAuto.textContent = editorial ? "Usar el acento" : "Usar la paleta";
 
   // La tipografía a medida es de las familias Gradiente y Editorial: en las demás
@@ -2022,7 +2044,7 @@ el.resetFamily.addEventListener("click", async () => {
   if (!project || exporting) return;
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const family = familyOf(template);
-  const info = FAMILY_INFO[family];
+  const info = familyInfo(family);
   let confirmed = false;
   try {
     confirmed = await confirmDialog(
@@ -2759,11 +2781,13 @@ function populateFonts(selected?: string | null) {
 /** Carga las plantillas disponibles al arrancar. */
 (async () => {
   try {
-    const [list, palettes] = await Promise.all([
+    const [list, familyList, palettes] = await Promise.all([
       invoke<TemplateOption[]>("list_templates"),
+      invoke<FamilyInfo[]>("list_families"),
       invoke<EditorialPalette[]>("list_editorial_palettes"),
     ]);
     templates = list;
+    families = familyList;
     editorialPalettes = palettes;
     renderEditorialPalettes();
     const active = project as ProjectView | null;
