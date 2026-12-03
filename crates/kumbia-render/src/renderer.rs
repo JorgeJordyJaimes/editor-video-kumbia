@@ -779,6 +779,10 @@ pub struct Renderer {
     title_region: Option<Pixels>,
     /// Región del título/artista junto al progreso.
     track_region: Option<Pixels>,
+    /// Desplazamiento horizontal del grupo de pista, en fracción del ancho.
+    meta_offset_x: f32,
+    /// Desplazamiento vertical del grupo de pista, en fracción del alto.
+    meta_offset_y: f32,
     /// Región del disco/portada editorial.
     cover_region: Option<Pixels>,
     /// Región del logotipo superior editorial.
@@ -958,6 +962,8 @@ impl Renderer {
             ficha_region,
             title_region,
             track_region,
+            meta_offset_x: 0.0,
+            meta_offset_y: 0.0,
             cover_region,
             logo_region,
             waveform: Vec::new(),
@@ -1176,6 +1182,44 @@ impl Renderer {
     pub fn with_gradient(mut self, gradient: GradientStyle) -> Self {
         self.gradient = gradient;
         self
+    }
+
+    /// Desplaza en bloque las regiones de la ficha, el título, la pista y la
+    /// línea de tiempo. Debe llamarse antes de `with_media`, que rasteriza esas
+    /// regiones.
+    pub fn with_meta_offset(mut self, x: f32, y: f32) -> Self {
+        self.meta_offset_x = x.clamp(-0.5, 0.5);
+        self.meta_offset_y = y.clamp(-0.5, 0.5);
+        let dx = self.meta_offset_x * self.spec.width as f32;
+        let dy = self.meta_offset_y * self.spec.height as f32;
+        let frame_w = self.spec.width as f32;
+        let frame_h = self.spec.height as f32;
+        let shift = |region: &mut Pixels| {
+            region.x = (region.x + dx).clamp(0.0, (frame_w - region.w).max(0.0));
+            region.y = (region.y + dy).clamp(0.0, (frame_h - region.h).max(0.0));
+        };
+        shift(&mut self.progress);
+        if let Some(region) = self.ficha_region.as_mut() {
+            shift(region);
+        }
+        if let Some(region) = self.title_region.as_mut() {
+            shift(region);
+        }
+        if let Some(region) = self.track_region.as_mut() {
+            shift(region);
+        }
+        self
+    }
+
+    /// Aplica el desplazamiento del grupo a un rectángulo ya calculado.
+    fn meta_rect(&self, rect: Pixels) -> Pixels {
+        let frame_w = self.spec.width as f32;
+        let frame_h = self.spec.height as f32;
+        Pixels {
+            x: (rect.x + self.meta_offset_x * frame_w).clamp(0.0, (frame_w - rect.w).max(0.0)),
+            y: (rect.y + self.meta_offset_y * frame_h).clamp(0.0, (frame_h - rect.h).max(0.0)),
+            ..rect
+        }
     }
 
     /// Elige los tres colores y las opciones de la familia Editorial.
@@ -2586,12 +2630,12 @@ impl Renderer {
         } else {
             (panel.h - art.height() as f32 - height * 0.008).max(height * 0.01)
         };
-        let rect = Pixels {
+        let rect = self.meta_rect(Pixels {
             x,
             y,
             w: art.width() as f32,
             h: art.height() as f32,
-        };
+        });
         Some((art, rect))
     }
 
@@ -3917,6 +3961,21 @@ mod tests {
             &skin,
         )
         .expect("el compositor debe construirse")
+    }
+
+    #[test]
+    fn el_desplazamiento_de_pista_mueve_el_grupo_sin_tocar_la_letra() {
+        let doc = doc();
+        let base = build(&doc, 10_000);
+        let shifted = build(&doc, 10_000).with_meta_offset(0.1, 0.05);
+        let base_ficha = base.ficha_region.expect("T1 tiene ficha");
+        let shifted_ficha = shifted.ficha_region.expect("T1 tiene ficha");
+        assert!(shifted_ficha.x > base_ficha.x);
+        assert!(shifted_ficha.y > base_ficha.y);
+        assert!(shifted.progress.x > base.progress.x);
+        assert!(shifted.progress.y > base.progress.y);
+        assert_eq!(shifted.lyric.x, base.lyric.x);
+        assert_eq!(shifted.lyric.y, base.lyric.y);
     }
 
     #[test]

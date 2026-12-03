@@ -75,6 +75,8 @@ type Params = {
   editorial_meta_v_album: number;
   editorial_meta_v_label: number;
   editorial_meta_v_year: number;
+  meta_group_x: number;
+  meta_group_y: number;
   end_screen_enabled: boolean;
   end_screen_duration: number;
   tiktok_end_screen_enabled: boolean;
@@ -415,6 +417,8 @@ const el = {
   pEditorialTitleScale: $<HTMLInputElement>("p-editorial-title-scale"),
   pEditorialArtistScale: $<HTMLInputElement>("p-editorial-artist-scale"),
   pEditorialTimelineScale: $<HTMLInputElement>("p-editorial-timeline-scale"),
+  pMetaGroupX: $<HTMLInputElement>("p-meta-group-x"),
+  pMetaGroupY: $<HTMLInputElement>("p-meta-group-y"),
   pMetaAlbum: $<HTMLInputElement>("p-meta-album"),
   pMetaLabel: $<HTMLInputElement>("p-meta-label"),
   pMetaYear: $<HTMLInputElement>("p-meta-year"),
@@ -687,6 +691,8 @@ const RANGE_IDS = [
   "p-editorial-title-scale",
   "p-editorial-artist-scale",
   "p-editorial-timeline-scale",
+  "p-meta-group-x",
+  "p-meta-group-y",
   "p-meta-album",
   "p-meta-label",
   "p-meta-year",
@@ -1356,6 +1362,8 @@ function fillEditorial(params: Params) {
   el.pEditorialTitleScale.value = String(params.editorial_title_scale);
   el.pEditorialArtistScale.value = String(params.editorial_artist_scale);
   el.pEditorialTimelineScale.value = String(params.editorial_timeline_scale);
+  el.pMetaGroupX.value = String(params.meta_group_x);
+  el.pMetaGroupY.value = String(params.meta_group_y);
   fillMetaScales(params);
   syncLogoUi();
   renderEditorialPalettes();
@@ -1777,6 +1785,8 @@ el.pLyricWeight.addEventListener("change", () => scheduleSave(80));
   el.pEditorialTitleScale,
   el.pEditorialArtistScale,
   el.pEditorialTimelineScale,
+  el.pMetaGroupX,
+  el.pMetaGroupY,
   el.pMetaAlbum,
   el.pMetaLabel,
   el.pMetaYear,
@@ -2775,6 +2785,8 @@ function currentParams(override?: { format?: string; template?: string | null })
     editorial_title_scale: Number(el.pEditorialTitleScale.value),
     editorial_artist_scale: Number(el.pEditorialArtistScale.value),
     editorial_timeline_scale: Number(el.pEditorialTimelineScale.value),
+    meta_group_x: Number(el.pMetaGroupX.value),
+    meta_group_y: Number(el.pMetaGroupY.value),
     editorial_meta_h_album: vertical
       ? (stored?.editorial_meta_h_album ?? 1)
       : meta[0],

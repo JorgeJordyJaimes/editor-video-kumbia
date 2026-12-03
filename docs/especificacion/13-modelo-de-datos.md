@@ -189,6 +189,8 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.editorial_meta_v_album` | número 0.6-1.6 | Tamaño del álbum en la fila vertical. |
 | `params.editorial_meta_v_label` | número 0.6-1.6 | Tamaño del sello en la fila vertical. |
 | `params.editorial_meta_v_year` | número 0.6-1.6 | Tamaño del año en la fila vertical. |
+| `params.meta_group_x` | número -0.5-0.5 | Desplazamiento horizontal del grupo de pista, en fracción del ancho. |
+| `params.meta_group_y` | número -0.5-0.5 | Desplazamiento vertical del grupo de pista, en fracción del alto. |
 | `params.end_screen_enabled` | booleano | Incluye la pantalla final en el video. |
 | `params.end_screen_duration` | número 2-20 | Segundos que permanece visible. |
 | `params.tiktok_end_screen_enabled` | booleano | Activa el cierre exclusivo de TikTok; solo se usa en vertical. |

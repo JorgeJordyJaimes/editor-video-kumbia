@@ -89,6 +89,9 @@ pub struct ManifestLook {
     pub artwork_zoom: f32,
     pub gradient: GradientStyle,
     pub editorial: EditorialStyle,
+    /// Desplazamiento del grupo de pista, en fracción del lienzo.
+    pub meta_offset_x: f32,
+    pub meta_offset_y: f32,
     pub lyric_layout: LyricLayout,
     pub end_screen: EndScreenStyle,
 }
@@ -327,6 +330,8 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
             direction: GradientDirection::parse(&text("backdrop_direction", "diagonal")),
         },
         editorial,
+        meta_offset_x: number("meta_group_x", 0.0).clamp(-0.5, 0.5),
+        meta_offset_y: number("meta_group_y", 0.0).clamp(-0.5, 0.5),
         lyric_layout,
         end_screen,
     }
@@ -395,6 +400,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     .with_editorial(look.editorial.clone())
     .with_editorial_logo(job.logo)
     .with_lyric_layout(look.lyric_layout.clone())
+    .with_meta_offset(look.meta_offset_x, look.meta_offset_y)
     .with_media(job.meta, job.artwork, job.badge)
     .with_end_screen(look.end_screen.clone(), end_start_ms);
 

@@ -256,6 +256,11 @@ struct Params {
     editorial_meta_v_label: f32,
     #[serde(default = "default_one")]
     editorial_meta_v_year: f32,
+    /// Desplazamiento del grupo de pista, en fracción del lienzo.
+    #[serde(default)]
+    meta_group_x: f32,
+    #[serde(default)]
+    meta_group_y: f32,
     /// Pantalla final compartida por todas las plantillas.
     #[serde(default)]
     end_screen_enabled: bool,
@@ -524,6 +529,8 @@ impl Default for Params {
             editorial_meta_v_album: default_one(),
             editorial_meta_v_label: default_one(),
             editorial_meta_v_year: default_one(),
+            meta_group_x: 0.0,
+            meta_group_y: 0.0,
             end_screen_enabled: false,
             end_screen_duration: default_end_duration(),
             tiktok_end_screen_enabled: false,
@@ -1658,6 +1665,20 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             1.6,
             "Tamaño del año",
         ),
+        (
+            "meta_group_x",
+            params.meta_group_x.clamp(-0.5, 0.5),
+            -0.5,
+            0.5,
+            "Posición horizontal del grupo",
+        ),
+        (
+            "meta_group_y",
+            params.meta_group_y.clamp(-0.5, 0.5),
+            -0.5,
+            0.5,
+            "Posición vertical del grupo",
+        ),
     ] {
         template.params.insert(
             key.to_string(),
@@ -2230,6 +2251,7 @@ fn build_preview(
     .with_editorial(look.editorial.clone())
     .with_editorial_logo(logo)
     .with_lyric_layout(look.lyric_layout.clone())
+    .with_meta_offset(look.meta_offset_x, look.meta_offset_y)
     .with_media(meta, artwork, badge)
     .with_end_screen(
         look.end_screen.clone(),
@@ -4071,6 +4093,23 @@ mod tests {
     }
 
     #[test]
+    fn el_grupo_de_pista_llega_al_look_en_todas_las_plantillas() {
+        let params = Params {
+            meta_group_x: 0.25,
+            meta_group_y: -0.2,
+            ..Params::default()
+        };
+        for item in kumbia_render::template_catalog() {
+            let mut template = kumbia_render::embedded_template(&item.id)
+                .unwrap_or_else(|_| panic!("falta la plantilla {}", item.id));
+            apply_ui_params(&mut template, &params);
+            let look = kumbia_render::manifest_look(&template);
+            assert_eq!(look.meta_offset_x, 0.25, "{}", item.id);
+            assert_eq!(look.meta_offset_y, -0.2, "{}", item.id);
+        }
+    }
+
+    #[test]
     fn la_paleta_editorial_llega_al_look_y_el_acento_pinta_la_letra() {
         let mut template = kumbia_render::embedded_template("EDITORIAL_H").unwrap();
         let params = Params {
@@ -4085,6 +4124,8 @@ mod tests {
             editorial_meta_h_album: 1.1,
             editorial_meta_h_label: 0.9,
             editorial_meta_h_year: 1.2,
+            meta_group_x: 0.2,
+            meta_group_y: -0.15,
             end_screen_enabled: true,
             end_screen_duration: 8.0,
             end_screen_message: "Mira más".into(),
@@ -4111,6 +4152,8 @@ mod tests {
         assert_eq!(look.editorial.artist_scale, 0.8);
         assert_eq!(look.editorial.timeline_scale, 1.2);
         assert_eq!(look.editorial.meta_scales, [1.1, 0.9, 1.2]);
+        assert_eq!(look.meta_offset_x, 0.2);
+        assert_eq!(look.meta_offset_y, -0.15);
         assert!(look.end_screen.enabled);
         assert_eq!(look.end_screen.duration_ms, 8_000);
         assert_eq!(look.end_screen.message, "Mira más");

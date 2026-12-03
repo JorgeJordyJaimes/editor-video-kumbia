@@ -244,8 +244,12 @@
               Tamaño del título, del artista, de la línea de tiempo y de cada
               metadato. En Editorial mueve sus capas propias; en las demás
               familias escala las filas de la ficha y los tiempos, y guarda un
-              ajuste propio para horizontal y otro para vertical.
+              ajuste propio para horizontal y otro para vertical. Las dos
+              posiciones mueven el grupo completo de la pista en todas las
+              plantillas.
             </p>
+            <label>Posición horizontal del grupo <input id="p-meta-group-x" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
+            <label>Posición vertical del grupo <input id="p-meta-group-y" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
             <label>Título de la canción <input id="p-editorial-title-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
             <label>Nombre del artista <input id="p-editorial-artist-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
             <label>Línea de tiempo <input id="p-editorial-timeline-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
