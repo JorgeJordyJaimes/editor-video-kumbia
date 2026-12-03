@@ -97,7 +97,7 @@ body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 18px;
   padding: 14px 22px;
 }
@@ -282,12 +282,10 @@ input[type="range"]:disabled {
 .inspector {
   display: flex;
   flex-direction: column;
-  gap: 9px;
   padding: 14px 16px;
   background: var(--board);
   border: 1px solid var(--line);
   border-radius: 10px;
-  overflow-y: auto;
   min-height: 0;
 }
 
@@ -299,7 +297,67 @@ input[type="range"]:disabled {
   color: var(--muted);
 }
 
-/* Inspector en acordeón: una columna, secciones plegables. */
+/* Pestañas por fase: la barra queda fija arriba y el panel activo desplaza. */
+.tabs {
+  flex: none;
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  flex: 1;
+  padding: 8px 0 9px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  position: relative;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--lime);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+
+/* Punto de cambios: algún control de la fase difiere de su valor de fábrica. */
+.tab[data-dirty="true"]::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lime);
+}
+
+/* El panel activo desplaza dentro del inspector; el resto queda oculto. */
+.tabpanels {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 9px;
+}
+
+.tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* Secciones plegables dentro de cada pestaña. */
 .panel-section {
   border-top: 1px solid var(--line);
   padding-top: 3px;
