@@ -634,6 +634,22 @@ fn has_start(line: &EditorLine) -> bool {
     line.start_ms.is_some_and(|start| start >= 0)
 }
 
+/// Exige que la primera línea tenga inicio y final manuales antes de cerrar
+/// huecos: es el ancla desde la que se derivan los inicios siguientes.
+fn anchor_gap_error(lines: &[EditorLine]) -> Option<String> {
+    let Some(first) = lines.iter().find(|line| line_is_content(line)) else {
+        return Some("No hay líneas de letra para cerrar huecos.".into());
+    };
+    if first.start_ms.is_some() && first.end_ms.is_some() {
+        None
+    } else {
+        Some(
+            "Para cerrar huecos, marca el inicio y el final de la primera línea de la letra."
+                .into(),
+        )
+    }
+}
+
 fn orphan_end_count(lines: &[EditorLine]) -> usize {
     lines
         .iter()
@@ -681,19 +697,6 @@ fn close_gaps(mut lines: Vec<EditorLine>) -> GapPlan {
         .collect();
     let mut changes = Vec::new();
     let mut large_gaps = Vec::new();
-
-    if let Some(&first) = content.first() {
-        let line = &mut lines[first];
-        if line.start_ms.is_none() && line.end_ms.is_some_and(|end| end > 0) {
-            line.start_ms = Some(0);
-            changes.push(GapChange {
-                index: first,
-                target: "start",
-                from: None,
-                to: 0,
-            });
-        }
-    }
 
     for pair in content.windows(2) {
         let (a_index, b_index) = (pair[0], pair[1]);
@@ -2531,8 +2534,12 @@ fn split_line_text(text: String) -> Option<(String, String)> {
 
 /// Calcula el plan de «Cerrar huecos» sin tocar el proyecto.
 #[tauri::command]
-fn plan_close_gaps(lines: Vec<EditorLine>) -> GapPlan {
-    close_gaps(lines)
+fn plan_close_gaps(lines: Vec<EditorLine>) -> Result<GapPlan, String> {
+    let plan = close_gaps(lines);
+    if let Some(message) = anchor_gap_error(&plan.lines) {
+        return Err(message);
+    }
+    Ok(plan)
 }
 
 /// Guarda la letra manual, reconstruye la previsualización y persiste el sidecar.
@@ -2726,6 +2733,61 @@ async fn write_audio_tags(state: State<'_, AppState>) -> Result<TagSaveResult, S
     })
     .await
     .map_err(|e| format!("no se pudo escribir la letra en el audio: {e}"))?
+}
+
+/// Borra las marcas de tiempo de la letra guardada en los tags del audio.
+///
+/// Conserva el texto y el resto de los metadatos y deja un respaldo previo. No
+/// toca la letra manual del sidecar.
+#[tauri::command]
+async fn clear_audio_timestamps(state: State<'_, AppState>) -> Result<TagSaveResult, String> {
+    if state.exporting.load(Ordering::Acquire) {
+        return Err("no se puede escribir el audio mientras se exporta".into());
+    }
+    let session_lock = Arc::clone(&state.session);
+    tauri::async_runtime::spawn_blocking(move || -> Result<TagSaveResult, String> {
+        let mut slot = lock_session(&session_lock)?;
+        let session = slot.as_mut().ok_or("no hay canción abierta")?;
+
+        let backup = kumbia_tags::FileStore
+            .clear_editor_timestamps(std::path::Path::new(&session.audio))
+            .map_err(|e| e.to_string())?;
+        let info = kumbia_tags::FileStore
+            .read(std::path::Path::new(&session.audio))
+            .map_err(|e| e.to_string())?;
+
+        session.info.lrc = info.lrc.clone();
+        session.info.sync_json = None;
+        session.tag_lrc = info.lrc.clone().filter(|text| !text.trim().is_empty());
+        session.tag_lines = session
+            .tag_lrc
+            .as_deref()
+            .map(lines_from_lrc)
+            .filter(|lines| has_lines(lines));
+
+        if session.lyrics_source == LyricsSource::Tag {
+            let lines = session.tag_lines.clone().unwrap_or_default();
+            set_selected_lyrics(session, LyricsSource::Tag, lines);
+            refresh_preview(session)?;
+        }
+        write_project(
+            &session.audio,
+            &session.meta,
+            &session.params,
+            session.fps,
+            &session.format_profiles,
+            session.manual_lrc.as_deref(),
+            session.manual_lines.as_deref(),
+            session.lyrics_source,
+        )?;
+
+        Ok(TagSaveResult {
+            state: lyrics_view(session),
+            backup: backup.display().to_string(),
+        })
+    })
+    .await
+    .map_err(|e| format!("no se pudieron borrar los tiempos del audio: {e}"))?
 }
 
 /// Reconstruye la previsualización con parámetros nuevos y guarda el proyecto.
@@ -3114,6 +3176,7 @@ pub fn run() {
             read_lrc_file,
             export_lrc,
             write_audio_tags,
+            clear_audio_timestamps,
             apply_params,
             reset_project,
             export_clip,
@@ -3166,7 +3229,7 @@ mod tests {
     #[test]
     fn cierra_huecos_deriva_inicios_en_cadena() {
         let plan = close_gaps(vec![
-            text_line("A", None, Some(1_000)),
+            text_line("A", Some(0), Some(1_000)),
             text_line("B", None, Some(2_000)),
             text_line("C", None, Some(3_000)),
         ]);
@@ -3177,12 +3240,34 @@ mod tests {
     }
 
     #[test]
-    fn la_primera_linea_con_final_recibe_inicio_cero() {
+    fn la_primera_linea_sin_inicio_no_inventa_cero() {
         let plan = close_gaps(vec![text_line("A", None, Some(500))]);
-        assert_eq!(plan.lines[0].start_ms, Some(0));
-        assert_eq!(plan.changes[0].target, "start");
-        assert_eq!(plan.changes[0].from, None);
-        assert_eq!(plan.changes[0].to, 0);
+        assert_eq!(plan.lines[0].start_ms, None);
+        assert_eq!(plan.unresolved, vec![0]);
+    }
+
+    #[test]
+    fn el_cierre_exige_inicio_y_final_en_la_primera_linea() {
+        let sin_inicio = vec![
+            text_line("A", None, Some(1_000)),
+            text_line("B", Some(1_020), Some(2_000)),
+        ];
+        assert!(anchor_gap_error(&sin_inicio).is_some());
+
+        let sin_final = vec![
+            text_line("A", Some(0), None),
+            text_line("B", None, Some(2_000)),
+        ];
+        assert!(anchor_gap_error(&sin_final).is_some());
+
+        let anclada = vec![
+            text_line("A", Some(0), Some(1_000)),
+            text_line("B", None, Some(2_000)),
+        ];
+        assert!(anchor_gap_error(&anclada).is_none());
+
+        let solo_separadores = vec![separator()];
+        assert!(anchor_gap_error(&solo_separadores).is_some());
     }
 
     #[test]
@@ -3330,7 +3415,7 @@ mod tests {
     #[test]
     fn la_nota_separadora_participa_del_cierre_de_huecos() {
         let plan = close_gaps(vec![
-            text_line("A", None, Some(1_000)),
+            text_line("A", Some(0), Some(1_000)),
             note_separator(None, Some(2_000)),
             text_line("B", None, Some(3_000)),
         ]);

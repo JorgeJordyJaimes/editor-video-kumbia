@@ -129,6 +129,41 @@ pub fn apply_timestamps(original: &str, doc: &LyricDoc) -> String {
     out
 }
 
+/// Quita las marcas de tiempo de una letra sin tocar el texto ni los encabezados.
+///
+/// Es la operación inversa a [`apply_timestamps`]: conserva el orden, las líneas
+/// en blanco y cualquier corchete que no sea un tiempo (`[ar:...]`,
+/// `[Estribillo]`). Una línea que solo tenía marcas queda vacía.
+pub fn strip_timestamps(original: &str) -> String {
+    let mut out = String::with_capacity(original.len());
+
+    for chunk in original.split_inclusive('\n') {
+        let (line, terminator) = split_terminator(chunk);
+        let mut rest = line.trim_start().trim_start_matches('\u{FEFF}');
+        let mut removed = false;
+
+        while let Some(after_open) = rest.strip_prefix('[') {
+            let Some(end) = after_open.find(']') else {
+                break;
+            };
+            if parse_timestamp(&after_open[..end]).is_none() {
+                break;
+            }
+            rest = &after_open[end + 1..];
+            removed = true;
+        }
+
+        if removed {
+            out.push_str(rest.trim_start());
+        } else {
+            out.push_str(line);
+        }
+        out.push_str(terminator);
+    }
+
+    out
+}
+
 /// Devuelve la línea con los corchetes ajustados a los tiempos de los cues que
 /// le corresponden.
 fn patch_line(
@@ -402,6 +437,31 @@ mod tests {
     fn ida_y_vuelta_byte_a_byte() {
         let doc = parse(SAMPLE);
         assert_eq!(apply_timestamps(SAMPLE, &doc), SAMPLE);
+    }
+
+    #[test]
+    fn borra_solo_las_marcas_de_tiempo() {
+        let plain = strip_timestamps(SAMPLE);
+        assert_eq!(
+            plain,
+            "[ar:Cielo Gris]\n[ti:Bajo la luna]\n\nPrimera línea\nSegunda línea\n\nEstrofa nueva\nSin parar\n♪\nSin tiempo\n"
+        );
+    }
+
+    #[test]
+    fn borra_varias_marcas_y_conserva_etiquetas() {
+        let original = "[00:01.00][00:10.00] Coro\n[Estribillo]\n[00:20.00]\n[00:30.00] ♪\n";
+        assert_eq!(strip_timestamps(original), "Coro\n[Estribillo]\n\n♪\n");
+    }
+
+    #[test]
+    fn borrar_marcas_es_idempotente_y_respeta_el_texto_sin_tiempo() {
+        let plain = "Hola\n\n[Estribillo]\nMundo\n";
+        assert_eq!(strip_timestamps(plain), plain);
+        assert_eq!(
+            strip_timestamps(&strip_timestamps(SAMPLE)),
+            strip_timestamps(SAMPLE)
+        );
     }
 
     #[test]

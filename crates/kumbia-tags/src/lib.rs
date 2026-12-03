@@ -188,6 +188,68 @@ impl FileStore {
 
         Ok(backup)
     }
+
+    /// Quita las marcas de tiempo de la letra guardada en el audio.
+    ///
+    /// Conserva el texto y los encabezados, elimina el JSON del editor con los
+    /// fines y deja un respaldo `<audio>.kumbia-bak` antes de tocar el archivo.
+    pub fn clear_editor_timestamps(&self, path: &Path) -> Result<PathBuf, TagsError> {
+        if Container::from_path(path).is_none() {
+            return Err(TagsError::UnsupportedContainer(path.display().to_string()));
+        }
+
+        let mut tagged = Probe::open(path)
+            .map_err(|e| TagsError::Read(e.to_string()))?
+            .read()
+            .map_err(|e| TagsError::Read(e.to_string()))?;
+
+        let mut tag = tagged
+            .primary_tag()
+            .cloned()
+            .or_else(|| tagged.first_tag().cloned())
+            .ok_or(TagsError::NoLyrics)?;
+
+        let lrc = find_lyrics(&tag).ok_or(TagsError::NoLyrics)?;
+        let plain = kumbia_core::lrc::strip_timestamps(&lrc);
+        let comment = tag.get_string(&ItemKey::Comment).unwrap_or("").to_string();
+        let has_sync = comment.lines().any(|line| line.starts_with(SYNC_MARKER));
+
+        if plain == lrc && !has_sync {
+            return Err(TagsError::NoTimestamps);
+        }
+
+        let backup = PathBuf::from(format!("{}.kumbia-bak", path.display()));
+        std::fs::copy(path, &backup)
+            .map_err(|e| TagsError::Write(format!("respaldo {}: {e}", backup.display())))?;
+
+        if !tag.insert_text(ItemKey::Lyrics, plain) {
+            return Err(TagsError::Write(
+                "el formato no acepta el campo de letra".into(),
+            ));
+        }
+
+        if has_sync {
+            let kept = comment
+                .lines()
+                .filter(|line| !line.starts_with(SYNC_MARKER))
+                .collect::<Vec<_>>()
+                .join("\n");
+            if kept.is_empty() {
+                tag.remove_key(&ItemKey::Comment);
+            } else if !tag.insert_text(ItemKey::Comment, kept) {
+                return Err(TagsError::Write(
+                    "el formato no acepta el tag de tiempos".into(),
+                ));
+            }
+        }
+
+        tagged.insert_tag(tag);
+        tagged
+            .save_to_path(path, WriteOptions::default())
+            .map_err(|e| TagsError::Write(e.to_string()))?;
+
+        Ok(backup)
+    }
 }
 
 impl LyricsStore for FileStore {
@@ -359,6 +421,8 @@ pub enum TagsError {
     Write(String),
     #[error("el archivo no contiene un tag de letra reconocible")]
     NoLyrics,
+    #[error("el audio no tiene tiempos que borrar")]
+    NoTimestamps,
     #[error("no implementado todavía")]
     NotImplemented,
 }
@@ -400,6 +464,35 @@ mod tests {
         let info = FileStore.read(&temp).expect("debe releer");
         assert_eq!(info.lrc.as_deref(), Some(lrc));
         assert_eq!(info.sync_json.as_deref(), Some(json));
+
+        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(backup);
+    }
+
+    #[test]
+    fn borra_los_tiempos_del_audio_y_deja_el_texto() {
+        let source = Path::new("../../fixtures/cancion.mp3");
+        if !source.exists() {
+            return;
+        }
+        let temp =
+            std::env::temp_dir().join(format!("kumbia-tags-clear-{}.mp3", std::process::id()));
+        std::fs::copy(source, &temp).unwrap();
+
+        let lrc = "[ar:Cielo]\n[00:01.00] Hola\n[00:03.00] ♪\n\n[00:05.00] Mundo\n";
+        let json = r#"[{"text":"Hola","start_ms":1000,"end_ms":2500,"blank":false}]"#;
+        FileStore
+            .write_editor_tags(&temp, lrc, Some(json))
+            .expect("debe escribir los tags");
+
+        let backup = FileStore
+            .clear_editor_timestamps(&temp)
+            .expect("debe borrar los tiempos");
+        assert!(backup.exists(), "falta el respaldo");
+
+        let info = FileStore.read(&temp).expect("debe releer");
+        assert_eq!(info.lrc.as_deref(), Some("[ar:Cielo]\nHola\n♪\n\nMundo\n"));
+        assert_eq!(info.sync_json, None);
 
         let _ = std::fs::remove_file(&temp);
         let _ = std::fs::remove_file(backup);

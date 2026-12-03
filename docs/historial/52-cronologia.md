@@ -348,8 +348,10 @@
 
 - El editor permite marcar el final sin inicio con el botón grande **Marcar final**, que avanza a la siguiente línea; los botones pequeños **Inicio** y **Final** de cada fila marcan sin avanzar ([D-T60](51-decisiones-tecnicas.md#d-t60)).
 - **Cerrar huecos** deriva inicios desde los finales, estira huecos de hasta 1 s y respeta los mayores, con vista previa y un solo paso de deshacer.
+- **Cerrar huecos** solo se activa si la primera línea de la letra tiene inicio y final manuales; sin ese ancla no se calcula el plan.
 - El guardado, «Guardar en el audio» y la exportación LRC se bloquean si queda un final sin inicio.
 - Cada fila separadora tiene un botón **♪ Nota** que convierte esa misma fila en marcador instrumental; sigue siendo frontera de estrofa y no agrega líneas ([D-T61](51-decisiones-tecnicas.md#d-t61)).
+- **Borrar tiempos del audio…** quita las marcas de tiempo y el JSON del editor del archivo, conserva el texto y respalda antes ([D-T62](51-decisiones-tecnicas.md#d-t62)).
 
 ## Relacionado
 

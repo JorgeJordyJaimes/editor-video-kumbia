@@ -93,15 +93,16 @@ Se abre con **Letra…** y no bloquea el audio: la canción puede seguir sonando
 | Tiempos | **Deshacer** | quita la última marca o deshace el último cierre de huecos |
 | Lista | `Inicio` / `Fin` | muestra ambos tiempos; el fin automático va en cursiva y el manual en teal |
 | Lista | ▶ / −50 / +50 / **Inicio** / **Final** / **Auto** | ir al inicio, ajustar 50 ms, marcar el inicio o el final de esa fila sin avanzar, o volver al fin automático |
-| Lista | **Cerrar huecos** | abre la vista previa que deriva inicios desde los finales y estira huecos cortos; aplicar es un solo paso de deshacer |
+| Lista | **Cerrar huecos** | abre la vista previa que deriva inicios desde los finales y estira huecos cortos; solo se activa si la primera línea tiene inicio y final; aplicar es un solo paso de deshacer |
 | Lista | **÷** / **∪** | dividir la línea en dos o unirla con la siguiente |
 | Lista | clic en una fila | selecciona la línea para marcarla o ajustarla |
 | Lista | **＋ Añadir línea** | inserta una línea después de la seleccionada |
 | Lista | **♪ Nota** | en una fila separadora, convierte esa misma fila en un marcador instrumental que sigue actuando como frontera de estrofa; no agrega líneas |
 | Pie | **Guardar en el audio…** | escribe LRC y los fines en los tags, con confirmación y respaldo `.kumbia-bak`; se bloquea si hay finales sin inicio |
+| Pie | **Borrar tiempos del audio…** | quita las marcas de tiempo de la letra y el JSON del editor del archivo, conserva el texto y pide confirmación con respaldo `.kumbia-bak` |
 | Pie | **Guardar** | autoguarda además con cada marca; escribe el sidecar y se bloquea si hay finales sin inicio |
 
-La letra manual va al `.kumbia.json`; el audio solo se escribe si se pulsa **Guardar en el audio…** y se confirma. Si hay letra en el tag y manual, la app recuerda cuál está activa. El fin manual es opcional; sin él, el barrido termina en el inicio siguiente menos 40 ms.
+La letra manual va al `.kumbia.json`; el audio solo se escribe si se pulsa **Guardar en el audio…** o **Borrar tiempos del audio…** y se confirma. Si hay letra en el tag y manual, la app recuerda cuál está activa. El fin manual es opcional; sin él, el barrido termina en el inicio siguiente menos 40 ms.
 
 ### Revisión de líneas largas
 

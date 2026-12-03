@@ -1,6 +1,6 @@
 # 35 · Mapa de familias, tipografía y panel
 
-> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-02. Estado del código: tras [D-T61](../historial/51-decisiones-tecnicas.md#d-t61).
+> **Documento de revisión, no contrato canónico.** Fecha: 2026-12-02. Estado del código: tras [D-T62](../historial/51-decisiones-tecnicas.md#d-t62).
 > El objetivo es que otra IA pueda revisar el diseño y proponer un **orden** para el panel derecho **con el contexto real de uso de la app**.
 > La sección 0 explica qué es la app, para quién trabaja, qué salidas produce y qué garantías no se pueden romper; el resto describe el estado actual.
 > Este documento **no cambia** el comportamiento: describe lo que hay, lo que se hereda y lo que hoy se mezcla.
@@ -1078,5 +1078,5 @@ Con esto la ventana podría:
 - [31 · Catálogo de plantillas](31-catalogo-de-plantillas.md) — las 14 y sus diferencias.
 - [21 · Motor de render](../arquitectura/21-motor-de-render.md) — composición, fuentes, fondos y barras.
 - [23 · Integridad](../arquitectura/23-integridad-y-errores.md) — autoguardado, sidecar y audio.
-- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t61) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial), D-T49 (logo de la horizontal), D-T50 (controles de letra retirados), D-T51 (perfiles por formato), D-T52 (alfa del cierre), D-T53 (posición del logo), D-T54 (horizontal completo y exportación), D-T55 (posición de la imagen), D-T56 (cierre horizontal), D-T57 (cierre horizontal minimal), D-T58 (familias y personalización transversal), D-T59 (catálogo Chicha), D-T60 (calibración por finales) y D-T61 (nota instrumental).
+- [51 · Decisiones técnicas](../historial/51-decisiones-tecnicas.md#d-t62) — D-T37 (tipografía cinematográfica), D-T38 (perfiles por familia), D-T47 (cierres), D-T48 (Editorial), D-T49 (logo de la horizontal), D-T50 (controles de letra retirados), D-T51 (perfiles por formato), D-T52 (alfa del cierre), D-T53 (posición del logo), D-T54 (horizontal completo y exportación), D-T55 (posición de la imagen), D-T56 (cierre horizontal), D-T57 (cierre horizontal minimal), D-T58 (familias y personalización transversal), D-T59 (catálogo Chicha), D-T60 (calibración por finales), D-T61 (nota instrumental) y D-T62 (borrar tiempos del audio y ancla de cierre).
 - [52 · Cronología](../historial/52-cronologia.md) — el relato de ambas rondas.

@@ -280,6 +280,7 @@ const el = {
   closeGapsUnresolved: $<HTMLParagraphElement>("close-gaps-unresolved"),
   closeGapsCancel: $<HTMLButtonElement>("close-gaps-cancel"),
   closeGapsApply: $<HTMLButtonElement>("close-gaps-apply"),
+  lyricsClearTimes: $<HTMLButtonElement>("lyrics-clear-times"),
   lyricsToAudio: $<HTMLButtonElement>("lyrics-to-audio"),
   lyricsSave: $<HTMLButtonElement>("lyrics-save"),
   lyricsStatus: $<HTMLParagraphElement>("lyrics-status"),
@@ -3011,6 +3012,11 @@ function currentLineIsContent(): boolean {
   return line !== undefined && isContentLine(line);
 }
 
+function closeGapsAnchorReady(): boolean {
+  const first = editorLines.find(isContentLine);
+  return first !== undefined && first.start_ms !== null && first.end_ms !== null;
+}
+
 function firstPendingIndex(): number {
   const pending = editorLines.findIndex(
     (line) => isContentLine(line) && line.start_ms === null,
@@ -3131,6 +3137,13 @@ async function openCloseGapsPreview() {
   if (linesSyncPending) await flushLinesSync();
   if (!editorLines.some((line) => isContentLine(line) && line.end_ms !== null)) {
     setLyricsStatus("Marca al menos un final antes de cerrar huecos.", "info");
+    return;
+  }
+  if (!closeGapsAnchorReady()) {
+    setLyricsStatus(
+      "Para cerrar huecos, marca el inicio y el final de la primera línea de la letra.",
+      "error",
+    );
     return;
   }
   try {
@@ -3280,9 +3293,14 @@ function updateLyricsAvailability() {
   el.lyricsUseManual.disabled = !editorHasManual || editorSource === "manual";
   el.lyricsMark.disabled = !project || !currentLineIsContent();
   el.lyricsMarkEnd.disabled = !project || !currentLineIsContent();
-  el.lyricsCloseGaps.disabled =
-    !project ||
-    !editorLines.some((line) => isContentLine(line) && line.end_ms !== null);
+  const hasEnd = editorLines.some(
+    (line) => isContentLine(line) && line.end_ms !== null,
+  );
+  const anchored = closeGapsAnchorReady();
+  el.lyricsCloseGaps.disabled = !project || !hasEnd || !anchored;
+  el.lyricsCloseGaps.title = anchored
+    ? "Deriva los inicios que faltan desde los finales"
+    : "Marca el inicio y el final de la primera línea para cerrar huecos";
   el.lyricsUndo.disabled = markHistory.length === 0;
   const hasText = editorLines.some(isContentLine);
   el.lyricsExport.disabled = !hasText;
@@ -3291,6 +3309,7 @@ function updateLyricsAvailability() {
     !editorLines.some((line) => isContentLine(line) && line.start_ms !== null);
   el.lyricsAdd.disabled = !project;
   el.lyricsSave.disabled = !project;
+  el.lyricsClearTimes.disabled = !project || !editorHasTag;
   el.lyricsScrub.disabled = !project;
   el.lyricsVolume.disabled = !project;
   el.lyricsStop.disabled = !project;
@@ -3953,6 +3972,52 @@ el.lyricsToAudio.addEventListener("click", async () => {
     audio.src = source;
     audio.currentTime = position / 1000;
     setLyricsStatus(`No se pudo escribir en el audio: ${e}`, "error");
+  }
+});
+
+el.lyricsClearTimes.addEventListener("click", async () => {
+  if (!project || !editorHasTag) return;
+  const usingManual = editorSource === "manual";
+  const confirmed = await confirmDialog(
+    "Se quitarán las marcas de tiempo de la letra guardada en el archivo de audio. " +
+      "El texto y el resto de los metadatos no se modifican. " +
+      (usingManual
+        ? "La letra manual del proyecto no se toca. "
+        : "La letra del audio quedará sin tiempos. ") +
+      "Antes se guardará una copia de respaldo junto al archivo.",
+    {
+      title: "Borrar tiempos del audio",
+      kind: "warning",
+      okLabel: "Borrar tiempos",
+      cancelLabel: "Cancelar",
+    },
+  );
+  if (!confirmed) return;
+
+  const position = Number(el.scrub.value);
+  const source = convertFileSrc(project.path);
+  stopPlayback();
+  // Liberar el archivo para que Windows permita reescribir los tags.
+  audio.removeAttribute("src");
+  audio.load();
+  setLyricsStatus("Borrando los tiempos del audio…");
+
+  try {
+    const result = await invoke<TagSaveResult>("clear_audio_timestamps");
+    applyLyricsState(result.state);
+    audio.src = source;
+    audio.currentTime = position / 1000;
+    await requestFrame(position, true);
+    setLyricsStatus(
+      usingManual
+        ? `Tiempos del audio borrados. La letra manual del proyecto no cambió. Respaldo: ${result.backup}`
+        : `Tiempos del audio borrados. Respaldo: ${result.backup}`,
+      "ok",
+    );
+  } catch (e) {
+    audio.src = source;
+    audio.currentTime = position / 1000;
+    setLyricsStatus(`No se pudieron borrar los tiempos del audio: ${e}`, "error");
   }
 });
 
