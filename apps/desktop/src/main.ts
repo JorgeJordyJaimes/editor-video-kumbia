@@ -855,6 +855,91 @@ function syncRangeReadouts() {
 }
 syncRangeReadouts();
 
+/* --- punto de cambios por pestaña ----------------------------------------- */
+
+type PanelControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+/** Selects cuyo valor de fábrica viene del manifiesto de la plantilla activa. */
+const SELECT_DEFAULT_FIELDS: Partial<Record<string, keyof TemplateOption>> = {
+  "p-ficha": "default_ficha",
+  "p-font": "default_font",
+  "p-style": "default_lyric_style",
+  "p-palette": "default_palette",
+  "p-underline": "default_underline",
+  "p-highlight": "default_highlight",
+  "p-backdrop": "default_backdrop_palette",
+  "p-lyric-weight": "default_lyric_weight",
+  "p-lyric-align": "default_lyric_align",
+  "p-lyric-lines": "default_lyric_lines",
+};
+
+/** Variación editorial activa: es la fábrica de sus tres colores. */
+function editorialPaletteById(): EditorialPalette | null {
+  const id = project?.params.editorial_palette;
+  if (!id) return null;
+  return editorialPalettes.find((p) => p.id === id) ?? null;
+}
+
+/** Valor de fábrica de un control; null = no rastreado. */
+function controlDefault(c: PanelControl): string | null {
+  if (c instanceof HTMLSelectElement) {
+    if (c.id === "p-fps") return "30";
+    const field = SELECT_DEFAULT_FIELDS[c.id];
+    if (!field) return null;
+    const value = activeTemplate()?.[field];
+    return value === null || value === undefined ? null : String(value);
+  }
+  if (c instanceof HTMLInputElement) {
+    if (c.type === "range") return String(rangeDefault(c));
+    if (c.type === "checkbox") return c.defaultChecked ? "checked" : "unchecked";
+    if (c.type === "color") {
+      const palette = editorialPaletteById();
+      if (c.id === "p-editorial-bg" && palette) return palette.background.toLowerCase();
+      if (c.id === "p-editorial-support" && palette) return palette.support.toLowerCase();
+      if (c.id === "p-editorial-accent" && palette) return palette.accent.toLowerCase();
+      return c.defaultValue.trim().toLowerCase();
+    }
+    return c.defaultValue.trim();
+  }
+  return c.defaultValue.trim();
+}
+
+/** Comparación con tolerancia al paso en las barras y a las mayúsculas en colores. */
+function controlEquals(c: PanelControl, def: string): boolean {
+  if (c instanceof HTMLInputElement && c.type === "range") {
+    const factor = 10 ** rangeDecimals(c);
+    return Math.round((Number(c.value) - Number(def)) * factor) === 0;
+  }
+  if (c instanceof HTMLInputElement && c.type === "checkbox") {
+    return (c.checked ? "checked" : "unchecked") === def;
+  }
+  if (c instanceof HTMLInputElement && c.type === "color") {
+    return c.value.toLowerCase() === def;
+  }
+  return c.value.trim() === def;
+}
+
+/** Pinta el punto ● de cada pestaña cuando algún control aplicable difiere de fábrica.
+ *
+ * Un control deshabilitado o dentro de un subgrupo oculto no tiene efecto en la
+ * plantilla activa y no enciende el punto; la pestaña inactiva no cuenta como
+ * subgrupo oculto porque su contenido sigue siendo el del usuario.
+ */
+function syncTabDots() {
+  for (const tab of TAB_NAMES) {
+    const controls = tabPanels[tab].querySelectorAll<PanelControl>("input, select, textarea");
+    let dirty = false;
+    for (const c of controls) {
+      if (c.disabled || c.closest(".hidden:not(.tabpanel)")) continue;
+      const def = controlDefault(c);
+      if (def === null || controlEquals(c, def)) continue;
+      dirty = true;
+      break;
+    }
+    tabButtons[tab].dataset.dirty = dirty ? "true" : "false";
+  }
+}
+
 const kb = (bytes: number) =>
   bytes > 1_048_576
     ? `${(bytes / 1_048_576).toFixed(1)} MB`
@@ -1216,6 +1301,7 @@ function syncFormatUi() {
   syncEndScreenUi();
   syncEndScreenPreview(currentTimeMs());
   syncArtworkUi(false);
+  syncTabDots();
 }
 
 /** Punto focal y zoom del formato visible.
