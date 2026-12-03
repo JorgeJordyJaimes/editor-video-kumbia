@@ -356,6 +356,7 @@
 - La letra del editor queda provisional hasta pulsar **Guardar**; al cerrar con cambios se puede guardar, descartar o cancelar, y el bloqueo por finales huérfanos ya no impide cerrar ([D-T64](51-decisiones-tecnicas.md#d-t64)).
 - **Posición vertical de la letra** amplía su rango a ±0.4 en la interfaz y en el motor ([D-T65](51-decisiones-tecnicas.md#d-t65)).
 - **Tamaño del logo** amplía su máximo de `+0.2` a `+0.4` en la interfaz y en el motor ([D-T66](51-decisiones-tecnicas.md#d-t66)).
+- La exportación sube de calidad sin cambiar resolución: `libx264` pasa a `preset medium` y `CRF 16` en horizontal y vertical ([D-T67](51-decisiones-tecnicas.md#d-t67)).
 
 ## Relacionado
 

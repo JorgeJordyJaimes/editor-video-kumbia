@@ -113,12 +113,13 @@ La letra sigue viviendo en el archivo sin partir: el corte es una decisión de r
 plan → Renderer (1920×1080 o 1080×1920)
      → compose(t) por fotograma
      → rawvideo RGBA por stdin
-     → libx264 -preset veryfast -crf 20 -pix_fmt yuv420p
+     → libx264 -preset medium -crf 16 -pix_fmt yuv420p
      → AAC 192k + faststart
      → out.mp4
 ```
 
 - **Una sola pasada de composición por fotograma.** Las capas estáticas y las líneas se cachean en memoria.
+- **Calidad:** `-crf 16` y `-preset medium` para conservar logos, texto pequeño y degradados en un televisor FHD. El audio no cambia.
 - **Progreso:** se emite cada 24 fotogramas.
 - **Cancelación:** cada 24 fotogramas; al cancelar se mata FFmpeg y se borra el archivo a medias.
 - **Audio que termina antes:** se cuentan los **fotogramas escritos** y se comparan con los pedidos; la UI avisa en vez de reportar un éxito falso.

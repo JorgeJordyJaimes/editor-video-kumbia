@@ -429,7 +429,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
         width,
         height: height.max(1),
         fps: 30,
-        crf: 20,
+        crf: kumbia_core::EXPORT_CRF,
     };
     let mut renderer = match kumbia_render::Renderer::new(
         skin.fonts_for_roles(&[
@@ -678,7 +678,7 @@ fn cmd_render(args: &[String]) -> ExitCode {
             width: width.unwrap_or(template.format.width),
             height: height.unwrap_or(template.format.height).max(1),
             fps,
-            crf: 20,
+            crf: kumbia_core::EXPORT_CRF,
         },
         audio_duration_ms: info.duration_ms,
         from_ms,

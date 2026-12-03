@@ -11,7 +11,7 @@
 | FFmpeg | **En el `PATH`**. La app lo comprueba al arrancar y avisa si falta |
 | Audio de entrada | MP3, FLAC, M4A o WAV |
 | Letra | LRC en el tag estándar del audio (ver [12 · Contrato LRC](../especificacion/12-contrato-lrc.md)) |
-| Salida | 1920×1080 (16:9) o 1080×1920 (9:16), H.264 + AAC, 1080p fijo |
+| Salida | 1920×1080 (16:9) o 1080×1920 (9:16), H.264 + AAC de alta calidad (CRF 16, preset `medium`), 1080p fijo |
 
 FFmpeg se instala con `winget install Gyan.FFmpeg` y hay que reiniciar la aplicación. Sin FFmpeg se puede abrir y previsualizar, pero no exportar.
 

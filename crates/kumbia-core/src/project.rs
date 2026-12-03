@@ -57,13 +57,17 @@ impl Meta {
     }
 }
 
+/// CRF de exportación. Más bajo que el de la vista previa: el MP4 se ve en
+/// televisores y no debe perder detalle en logos, texto pequeño ni degradados.
+pub const EXPORT_CRF: u8 = 16;
+
 /// Parámetros de exportación.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RenderSpec {
     pub width: u32,
     pub height: u32,
     pub fps: u32,
-    /// Calidad de x264. 20 es el valor por defecto del proyecto.
+    /// Calidad de x264. `EXPORT_CRF` es el valor por defecto del proyecto.
     pub crf: u8,
 }
 
@@ -73,7 +77,7 @@ impl Default for RenderSpec {
             width: 1920,
             height: 1080,
             fps: 30,
-            crf: 20,
+            crf: EXPORT_CRF,
         }
     }
 }
@@ -209,5 +213,11 @@ mod tests {
         assert_eq!(spec.frame_count(1_000), 30);
         assert_eq!(spec.frame_count(45 * 60 * 1000), 81_000);
         assert_eq!(spec.frame_count(0), 0);
+    }
+
+    #[test]
+    fn la_exportacion_prioriza_calidad_sobre_tamano() {
+        assert_eq!(RenderSpec::default().crf, EXPORT_CRF);
+        assert_eq!(EXPORT_CRF, 16);
     }
 }

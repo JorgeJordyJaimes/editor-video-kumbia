@@ -8,6 +8,10 @@ use std::time::{Duration, Instant};
 
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 
+/// Preset de x264 para las exportaciones. `medium` conserva más detalle que
+/// `veryfast` (logos, tipografía y degradados) sin disparar el tiempo de render.
+const X264_PRESET: &str = "medium";
+
 use crate::renderer::{
     editorial_palette, EditorialStyle, EndScreenKind, EndScreenStyle, EndTransition, FichaLevel,
     GradientDirection, GradientStyle, Look, LyricLayout, LyricWeight, Renderer,
@@ -449,7 +453,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         "-c:v".into(),
         "libx264".into(),
         "-preset".into(),
-        "veryfast".into(),
+        X264_PRESET.into(),
         "-crf".into(),
         job.spec.crf.to_string(),
         "-pix_fmt".into(),

@@ -1359,6 +1359,7 @@ fn preview_spec(format: &str, width: u32) -> RenderSpec {
         width: w,
         height: h,
         fps: 30,
+        // El preview no pasa por x264; este CRF solo completa el contrato.
         crf: 20,
     }
 }
@@ -1373,7 +1374,7 @@ fn export_spec(format: &str, fps: u32) -> RenderSpec {
         width,
         height,
         fps,
-        crf: 20,
+        crf: kumbia_core::EXPORT_CRF,
     }
 }
 
