@@ -440,6 +440,56 @@ const el = {
   resetFamilyType: $<HTMLButtonElement>("reset-family-type"),
 };
 
+/* --- pestañas del inspector ----------------------------------------------- */
+
+type TabName = "cancion" | "diseno" | "letra" | "salida";
+
+const TAB_NAMES: readonly TabName[] = ["cancion", "diseno", "letra", "salida"];
+
+const tabButtons = {
+  cancion: $<HTMLButtonElement>("tab-cancion"),
+  diseno: $<HTMLButtonElement>("tab-diseno"),
+  letra: $<HTMLButtonElement>("tab-letra"),
+  salida: $<HTMLButtonElement>("tab-salida"),
+} as Record<TabName, HTMLButtonElement>;
+
+const tabPanels = {
+  cancion: $<HTMLElement>("panel-cancion"),
+  diseno: $<HTMLElement>("panel-diseno"),
+  letra: $<HTMLElement>("panel-letra"),
+  salida: $<HTMLElement>("panel-salida"),
+} as Record<TabName, HTMLElement>;
+
+/** Pestaña activa: se recuerda durante la sesión y no se persiste. */
+let activeTab: TabName = "cancion";
+
+function showTab(name: TabName) {
+  activeTab = name;
+  for (const tab of TAB_NAMES) {
+    const selected = tab === name;
+    tabPanels[tab].classList.toggle("hidden", !selected);
+    tabButtons[tab].setAttribute("aria-selected", selected ? "true" : "false");
+    tabButtons[tab].tabIndex = selected ? 0 : -1;
+  }
+}
+
+for (const tab of TAB_NAMES) {
+  tabButtons[tab].addEventListener("click", () => showTab(tab));
+}
+
+/** Flechas ←/→: recorren las pestañas cíclicamente y las activan (roving tabindex). */
+document.querySelector<HTMLElement>(".tabs")?.addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  event.preventDefault();
+  const step = event.key === "ArrowRight" ? 1 : -1;
+  const index = TAB_NAMES.indexOf(activeTab);
+  const next = TAB_NAMES[(index + step + TAB_NAMES.length) % TAB_NAMES.length];
+  showTab(next);
+  tabButtons[next].focus();
+});
+
+showTab("cancion");
+
 const audio = new Audio();
 audio.preload = "auto";
 installFontPreviews();
