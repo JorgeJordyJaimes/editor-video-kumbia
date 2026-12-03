@@ -1180,7 +1180,7 @@ impl Renderer {
 
     /// Elige los tres colores y las opciones de la familia Editorial.
     pub fn with_editorial(mut self, editorial: EditorialStyle) -> Self {
-        let dy = editorial.lyric_offset.clamp(-0.2, 0.2) * self.spec.height as f32;
+        let dy = editorial.lyric_offset.clamp(-0.4, 0.4) * self.spec.height as f32;
         self.lyric.y =
             (self.lyric.y + dy).clamp(0.0, (self.spec.height as f32 - self.lyric.h).max(0.0));
         self.editorial = editorial;

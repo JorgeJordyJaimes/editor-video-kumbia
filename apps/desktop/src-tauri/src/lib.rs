@@ -1595,9 +1595,9 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
         ),
         (
             "editorial_lyric_offset",
-            params.editorial_lyric_offset.clamp(-0.2, 0.2),
-            -0.2,
-            0.2,
+            params.editorial_lyric_offset.clamp(-0.4, 0.4),
+            -0.4,
+            0.4,
             "Posición de la letra",
         ),
         (

@@ -169,7 +169,7 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.editorial_logo_scale` | número 0.5-1.2 | Tamaño del logo. |
 | `params.editorial_logo_x` | número 0-1 | Centro horizontal del logo, en fracción del ancho. |
 | `params.editorial_logo_y` | número 0-1 | Centro vertical del logo, en fracción del alto. |
-| `params.editorial_lyric_offset` | número -0.2-0.2 | Desplazamiento vertical de la letra, en fracción del alto. |
+| `params.editorial_lyric_offset` | número -0.4-0.4 | Desplazamiento vertical de la letra, en fracción del alto. |
 | `params.editorial_palette` | id de variación o `manual` | Fondo, apoyo y acento de la familia Editorial. |
 | `params.editorial_bg` | color o `auto` | Fondo manual; solo en `manual`. |
 | `params.editorial_support` | color o `auto` | Apoyo manual; solo en `manual`. |

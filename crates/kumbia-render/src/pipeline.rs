@@ -202,7 +202,7 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
                 .unwrap_or(0.08),
         )
         .clamp(0.0, 1.0),
-        lyric_offset: number("editorial_lyric_offset", 0.0).clamp(-0.2, 0.2),
+        lyric_offset: number("editorial_lyric_offset", 0.0).clamp(-0.4, 0.4),
         title_scale: number("editorial_title_scale", 1.0).clamp(0.6, 1.6),
         artist_scale: number("editorial_artist_scale", 1.0).clamp(0.6, 1.6),
         timeline_scale: number("editorial_timeline_scale", 1.0).clamp(0.6, 1.6),
