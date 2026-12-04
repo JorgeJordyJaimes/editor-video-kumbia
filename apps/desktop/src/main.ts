@@ -1862,7 +1862,9 @@ function syncEditorialUi(updateColors = false) {
   el.pEditorialLogoX.disabled = !canAdjustLogo || !el.pEditorialLogo.checked;
   el.pEditorialLogoY.disabled = !canAdjustLogo || !el.pEditorialLogo.checked;
   el.pickLogo.disabled = !hasLogo;
-  el.resetLogo.disabled = !hasLogo || (!customLogo && !project?.params.logo_customized);
+  // Siempre disponible: también limpia una posición global vieja de
+  // `plantillas.json` que la UI no puede detectar por sí sola.
+  el.resetLogo.disabled = !hasLogo;
   if (editorial && updateColors && project) {
     fillEditorial(project.params);
   }
@@ -1895,7 +1897,7 @@ function syncLogoUi() {
   el.resetLogo.textContent = template?.has_wordmark
     ? "Usar el de la plantilla"
     : "Usar el del canal";
-  el.resetLogo.disabled = !hasLogo || (!custom && !project.params.logo_customized);
+  el.resetLogo.disabled = !hasLogo;
 }
 
 /** El logo dejó de estar de fábrica: sus valores pasan a mandar sobre el manifiesto. */
