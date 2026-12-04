@@ -326,6 +326,9 @@ formato, y `logo_customized` dice si el usuario los tocó.
 - `%APPDATA%\EditorVideoKumbia\plantillas.json` se conserva **solo como lectura
   de compatibilidad** para proyectos viejos y para la CLI. La ventana deja de
   escribirlo; al restablecer el logo, borra la entrada de esa plantilla.
+- La CLI que renderiza desde una plantilla no lee el sidecar de la canción: sigue
+  usando el override global. El export de la ventana sí usa la posición por
+  canción y formato. Es una diferencia conocida de la puerta CLI.
 
 ## Lo que no se guarda
 

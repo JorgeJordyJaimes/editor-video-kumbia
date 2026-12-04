@@ -1275,6 +1275,9 @@ impl Renderer {
             .map(Arc::new);
         if self.editorial.show_logo {
             if let Some(base) = self.editorial_logo_base.as_deref() {
+                // El arrastre reconstruye desde la base: si hay logo propio,
+                // debe previsualizar ese logo y no el wordmark de la piel.
+                self.wordmark_base = self.editorial_logo_base.clone();
                 self.outro_wordmark = self.build_outro_wordmark(base);
                 if let Some(region) = self.logo_region {
                     self.editorial_logo = self
@@ -1306,13 +1309,26 @@ impl Renderer {
     ///
     /// No toca el manifiesto ni el sidecar: el ajuste se guarda al soltar.
     pub fn move_wordmark(&mut self, center_x: f32, center_y: f32) -> bool {
-        let Some(base) = self.wordmark_base.as_deref() else {
-            return false;
-        };
-        let Some(region) = self.wordmark_region else {
-            return false;
-        };
         let center = (center_x.clamp(0.0, 1.0), center_y.clamp(0.0, 1.0));
+        // Editorial V usa la región `logo`; Chicha y Gradiente, `wordmark`.
+        if let (Some(base), Some(region)) = (
+            self.editorial_logo_base
+                .as_deref()
+                .or(self.end_logo_base.as_deref()),
+            self.logo_region,
+        ) {
+            return match self.build_logo_at(base, region, Some(center)) {
+                Some((art, rect)) => {
+                    self.editorial_logo = Some((Arc::new(art), rect));
+                    true
+                }
+                None => false,
+            };
+        }
+        let (Some(base), Some(region)) = (self.wordmark_base.as_deref(), self.wordmark_region)
+        else {
+            return false;
+        };
         match self.build_logo_at(base, region, Some(center)) {
             Some(moved) => {
                 self.wordmark = Some(moved);
@@ -1322,9 +1338,13 @@ impl Renderer {
         }
     }
 
-    /// Rectángulo real del logo en coordenadas 0-1, para colocar el recuadro.
+    /// Rectángulo real del logo visible en coordenadas 0-1.
     pub fn wordmark_box(&self) -> Option<(f32, f32, f32, f32)> {
-        let (_, rect) = self.wordmark.as_ref()?;
+        let rect = self
+            .wordmark
+            .as_ref()
+            .map(|(_, rect)| rect)
+            .or_else(|| self.editorial_logo.as_ref().map(|(_, rect)| rect))?;
         let frame_w = self.spec.width as f32;
         let frame_h = self.spec.height as f32;
         Some((
@@ -4239,6 +4259,39 @@ mod tests {
         assert!((x + w / 2.0 - 0.2).abs() < 0.01);
         assert!((y + h / 2.0 - 0.8).abs() < 0.01);
         r.compose(1_000);
+    }
+
+    #[test]
+    fn el_logo_oficial_de_editorial_v_se_puede_mover() {
+        let template = crate::embedded_template("EDITORIAL_V").expect("debe existir");
+        let skin = Skin::embedded_for("EDITORIAL_V");
+        let doc = doc();
+        let mut r = Renderer::new(
+            skin.fonts(),
+            RenderSpec {
+                width: 1080,
+                height: 1920,
+                fps: 30,
+                crf: 20,
+            },
+            &template,
+            &doc,
+            10_000,
+            &skin,
+        )
+        .expect("el compositor debe construirse")
+        .with_editorial(EditorialStyle {
+            logo_x: 0.11,
+            logo_y: 0.08,
+            ..EditorialStyle::default()
+        })
+        .with_editorial_logo(Some(crate::end_screen_assets::LOGO_PNG));
+
+        assert!(r.wordmark_box().is_some(), "falta el logo editorial");
+        assert!(r.move_wordmark(0.5, 0.5));
+        let (x, y, w, h) = r.wordmark_box().expect("sigue visible");
+        assert!((x + w / 2.0 - 0.5).abs() < 0.01);
+        assert!((y + h / 2.0 - 0.5).abs() < 0.01);
     }
 
     #[test]

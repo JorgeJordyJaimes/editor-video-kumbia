@@ -754,7 +754,7 @@ Severidad orientativa: **A** = rompe la identidad o confunde; **B** = orden/visi
 | P-07 | B | El selector de diseño es plano y no muestra familia. | No se percibe Chicha/Gradiente/Editorial; los nombres no bastan. |
 | P-08 | B | “Paleta”, “Fondo” y “Editorial” son tres sistemas de color con nombres ambiguos. | El usuario no sabe qué controla la letra, el fondo o el acento. |
 | P-09 | B | `lyric-color-auto` dice “paleta” también en Editorial, donde el auto es el acento. | Etiqueta incorrecta. |
-| P-10 | B | `Ajustar logo` visible en Editorial (sin `wordmark`). | Botón sin efecto; recuadro cero. |
+| P-10 | - | Resuelto: `Ajustar logo` funciona con el logo oficial de Editorial V y con el wordmark de las demás. | El recuadro usa el rectángulo real del logo. |
 | P-11 | B | `Portada` visible en T2/T3_CARTEL (sin `artwork`). | Elegir imagen no cambia nada. |
 | P-12 | B | `Encuadre` visible en T3_CARTEL (sin `artwork`). | Sliders sin efecto. |
 | P-13 | B | `Ficha` (nivel) está dentro de `Plantilla`, lejos de los metadatos. | Se busca en el lugar equivocado. |
@@ -823,7 +823,7 @@ La propuesta de orden del panel se aplicó en su **Fase 1**: reordenar y filtrar
 - **Pista** ajusta por separado el título, el artista, la línea de tiempo y los tres metadatos (álbum, sello, año) en todas las familias. En Editorial usa sus capas propias; en Chicha y Gradiente escala las filas de la ficha y los tiempos. Los tamaños se guardan por formato.
 - **Cierre** es una pantalla final común a todas las plantillas: duración, transición, fundido de audio, logo y, en horizontal, solo el logo grande centrado con la animación de suscripción debajo; el mensaje, la llamada y las zonas quedan para el cierre vertical.
 - **Color y fondo** muestra un solo sistema: estilo, paleta y subrayado en chicha y Gradiente; fondo degradado solo en Gradiente; tres colores y variaciones solo en Editorial.
-- **Avanzado** contiene «Ajustar logo» (solo con región `wordmark`), «Restablecer esta familia» y la nota de autoguardado.
+- **Avanzado** contiene «Ajustar logo» (con región `wordmark` o `logo`), «Restablecer esta familia» y la nota de autoguardado.
 - Los valores fuera de la lista se conservan como **(heredado)** con un aviso discreto; «Restablecer esta familia» los corrige.
 - Al volver a chicha desde otra familia, estilo, paleta y subrayado se restablecen a los defaults de chicha (regla provisional de la Fase 1).
 - `TemplateOption` expone `has_artwork` y `has_wordmark` para que la ventana no muestre controles sin efecto.

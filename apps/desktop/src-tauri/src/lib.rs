@@ -853,24 +853,6 @@ struct RegionBox {
     h: f32,
 }
 
-fn wordmark_box(template: &Template) -> RegionBox {
-    template
-        .region("wordmark")
-        .copied()
-        .map(|r| RegionBox {
-            x: r.x,
-            y: r.y,
-            w: r.w,
-            h: r.h,
-        })
-        .unwrap_or(RegionBox {
-            x: 0.0,
-            y: 0.0,
-            w: 0.0,
-            h: 0.0,
-        })
-}
-
 /// Resultado de aplicar parámetros: región del logo y avisos no fatales.
 #[derive(Serialize)]
 struct ApplyResult {
@@ -3100,7 +3082,29 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
             format_profiles,
             has_cover: session.artwork.is_some(),
             has_badge: session.badge.is_some(),
-            wordmark: wordmark_box(&session.template),
+            wordmark: session
+                .preview
+                .wordmark_box()
+                .map(|(x, y, w, h)| RegionBox { x, y, w, h })
+                .or_else(|| {
+                    session
+                        .template
+                        .region("wordmark")
+                        .or_else(|| session.template.region("logo"))
+                        .copied()
+                        .map(|r| RegionBox {
+                            x: r.x,
+                            y: r.y,
+                            w: r.w,
+                            h: r.h,
+                        })
+                })
+                .unwrap_or(RegionBox {
+                    x: 0.0,
+                    y: 0.0,
+                    w: 0.0,
+                    h: 0.0,
+                }),
             warnings: artwork_warning
                 .into_iter()
                 .chain(badge_warning)

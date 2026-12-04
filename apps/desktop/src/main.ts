@@ -868,10 +868,17 @@ function activeTemplate(): TemplateOption | undefined {
 
 /** Valor de fábrica de una barra según la plantilla activa. */
 function rangeDefault(input: HTMLInputElement): number {
-  const profile = defaultTypeProfile(activeTemplate());
+  const template = activeTemplate();
+  const profile = defaultTypeProfile(template);
   switch (input.id) {
     case "p-lyric-size":
       return profile.size;
+    case "p-editorial-logo-scale":
+      return template?.default_logo_scale ?? 1;
+    case "p-editorial-logo-x":
+      return template?.default_logo_x ?? (Number(input.defaultValue) || 0);
+    case "p-editorial-logo-y":
+      return template?.default_logo_y ?? (Number(input.defaultValue) || 0);
     default:
       return Number(input.defaultValue) || 0;
   }
@@ -1917,8 +1924,10 @@ function stopPlayback() {
   audio.pause();
   el.play.textContent = "▶";
   el.play.title = "Reproducir (espacio)";
-  // Al pausar se recupera la resolución completa.
-  void requestFrame(Number(el.scrub.value));
+  // Al pausar se recupera la resolución completa. `force` es obligatorio:
+  // durante el play casi siempre hay un fotograma en vuelo y, sin él, la
+  // petición se descarta y la pausa se queda en 960 px.
+  void requestFrame(Number(el.scrub.value), true);
 }
 
 let scrubbing = false;
