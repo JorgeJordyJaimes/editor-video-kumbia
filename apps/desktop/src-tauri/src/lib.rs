@@ -16,7 +16,7 @@ use tauri::{Emitter, State};
 
 use kumbia_core::lrc;
 use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
-use kumbia_render::overrides::{self, WordmarkPos};
+use kumbia_render::overrides;
 use kumbia_render::{Renderer, Skin};
 use kumbia_tags::{AudioInfo, LyricsStore};
 
@@ -213,6 +213,9 @@ struct Params {
     /// Centro vertical del logo editorial, en fracción del alto.
     #[serde(default = "default_logo_y")]
     editorial_logo_y: f32,
+    /// El usuario ajustó tamaño o posición del logo. `false` = de fábrica.
+    #[serde(default)]
+    logo_customized: bool,
     /// Desplazamiento vertical de la letra editorial, en fracción del alto.
     #[serde(default = "default_lyric_offset")]
     editorial_lyric_offset: f32,
@@ -526,6 +529,7 @@ impl Default for Params {
             editorial_logo_scale: default_one(),
             editorial_logo_x: default_logo_x(),
             editorial_logo_y: default_logo_y(),
+            logo_customized: false,
             editorial_lyric_offset: default_lyric_offset(),
             editorial_palette: default_editorial_palette(),
             editorial_bg: default_auto(),
@@ -1349,29 +1353,13 @@ fn parse_template(params: &Params) -> Result<Template, String> {
         })
         .map_err(|e| e.to_string())?;
 
-    // Ajuste manual del logo, si el usuario lo movió alguna vez.
-    overrides::apply(&mut template);
+    // Compatibilidad: el ajuste global viejo solo aplica mientras el proyecto
+    // no tenga su propio logo ajustado.
+    if !params.logo_customized {
+        overrides::apply(&mut template);
+    }
 
     Ok(template)
-}
-
-/// Guarda la posición manual del logo para una plantilla.
-///
-/// No toca la canción abierta: la interfaz vuelve a pedir la previsualización
-/// con los parámetros actuales y el ajuste se aplica al reparsear la plantilla.
-#[tauri::command]
-fn set_wordmark(template: String, x: f32, y: f32) -> Result<(), String> {
-    // Las coordenadas llegan por IPC: se acotan al cuadro y al tamaño real de
-    // la región, para que el logo no pueda quedar recortado por el borde.
-    let (w, h) = kumbia_render::embedded_template(&template)
-        .ok()
-        .and_then(|t| t.region("wordmark").map(|r| (r.w, r.h)))
-        .unwrap_or((0.06, 0.095));
-    let x = x.clamp(0.0, (1.0 - w).max(0.0));
-    let y = y.clamp(0.0, (1.0 - h).max(0.0));
-    let mut map = overrides::load();
-    map.insert(template, WordmarkPos { x, y });
-    overrides::save(&map).map_err(|e| e.to_string())
 }
 
 /// Resolución de trabajo según el formato.
@@ -1533,6 +1521,12 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
     }
 
     let (focus_x, focus_y, zoom) = effective_framing(params);
+    // Un logo de fábrica usa la posición calibrada en el manifiesto. Los
+    // `editorial_logo_*` viejos del sidecar solo mandan cuando el usuario los
+    // tocó o eligió un logo propio.
+    let keep_factory_logo = !params.logo_customized
+        && params.editorial_logo_path.is_none()
+        && template.region("wordmark").is_some();
     for (key, value, min, max, label) in [
         ("artwork_focus_x", focus_x, 0.0, 1.0, "Encuadre horizontal"),
         ("artwork_focus_y", focus_y, 0.0, 1.0, "Encuadre vertical"),
@@ -1714,6 +1708,14 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "Posición vertical del texto sobre la foto",
         ),
     ] {
+        if keep_factory_logo
+            && matches!(
+                key,
+                "editorial_logo_scale" | "editorial_logo_x" | "editorial_logo_y"
+            )
+        {
+            continue;
+        }
         template.params.insert(
             key.to_string(),
             kumbia_core::ParamSpec {
@@ -2557,8 +2559,9 @@ async fn preview_frame(
 
 /// Compone el fotograma actual con el logo en una posición provisional.
 ///
-/// Solo mueve el logo del compositor en memoria: el ajuste se persiste al
-/// soltar, con `set_wordmark`.
+/// `x` e `y` son el centro normalizado del logo. Solo mueve el compositor en
+/// memoria: el ajuste se persiste al soltar, cuando la ventana guarda el
+/// proyecto con las nuevas coordenadas.
 #[tauri::command]
 async fn preview_wordmark(
     x: f32,
@@ -2570,12 +2573,7 @@ async fn preview_wordmark(
     tauri::async_runtime::spawn_blocking(move || -> Result<tauri::ipc::Response, String> {
         let mut slot = lock_session(&session_lock)?;
         let session = slot.as_mut().ok_or("no hay canción abierta")?;
-        let (w, h) = session
-            .template
-            .region("wordmark")
-            .map(|r| (r.w, r.h))
-            .unwrap_or((0.06, 0.095));
-        if !session.preview.move_wordmark(x, y, w, h) {
+        if !session.preview.move_wordmark(x, y) {
             return Err("la plantilla no tiene logo para mover".into());
         }
         let raster = session.preview.compose(t_ms.max(0));
@@ -2978,18 +2976,24 @@ async fn apply_params(
             session.lyrics_source,
         )?;
 
-        // La ventana necesita la región resuelta para colocar el recuadro del
-        // logo: si cambia el formato o la plantilla, no puede seguir usando la
-        // región del diseño anterior.
+        // La ventana necesita el rectángulo real del logo para colocar el
+        // recuadro: si cambia el formato, la plantilla o la escala, no puede
+        // seguir usando el rectángulo del diseño anterior.
         let wordmark = session
-            .template
-            .region("wordmark")
-            .copied()
-            .map(|r| RegionBox {
-                x: r.x,
-                y: r.y,
-                w: r.w,
-                h: r.h,
+            .preview
+            .wordmark_box()
+            .map(|(x, y, w, h)| RegionBox { x, y, w, h })
+            .or_else(|| {
+                session
+                    .template
+                    .region("wordmark")
+                    .copied()
+                    .map(|r| RegionBox {
+                        x: r.x,
+                        y: r.y,
+                        w: r.w,
+                        h: r.h,
+                    })
             })
             .unwrap_or(RegionBox {
                 x: 0.0,
@@ -3297,7 +3301,6 @@ pub fn run() {
             end_screen_video,
             list_editorial_palettes,
             list_fonts,
-            set_wordmark,
             system_check
         ])
         .run(tauri::generate_context!())
@@ -3810,6 +3813,66 @@ mod tests {
         let params = default_params_for(&template, "vertical");
         assert_eq!(params.editorial_logo_x, 0.11);
         assert_eq!(params.editorial_logo_y, 0.08);
+    }
+
+    #[test]
+    fn un_sidecar_viejo_sin_logo_customized_abre_en_falso() {
+        let mut value = serde_json::to_value(Params::default()).expect("Params es un objeto");
+        value
+            .as_object_mut()
+            .expect("Params es un objeto")
+            .remove("logo_customized");
+        let back: Params = serde_json::from_value(value).expect("debe abrir");
+        assert!(!back.logo_customized);
+    }
+
+    #[test]
+    fn apply_ui_params_no_pisa_el_logo_de_fabrica_sin_logo_customized() {
+        let template = kumbia_render::embedded_template("T1").expect("debe existir");
+        let manifest_x = template
+            .param_default("editorial_logo_x")
+            .and_then(serde_json::Value::as_f64)
+            .expect("T1 declara la posición del logo");
+
+        let mut target = template.clone();
+        let params = Params {
+            editorial_logo_x: 0.2,
+            editorial_logo_y: 0.2,
+            editorial_logo_scale: 1.3,
+            logo_customized: false,
+            ..Params::default()
+        };
+        apply_ui_params(&mut target, &params);
+
+        assert_eq!(
+            target
+                .param_default("editorial_logo_x")
+                .and_then(serde_json::Value::as_f64),
+            Some(manifest_x)
+        );
+    }
+
+    #[test]
+    fn apply_ui_params_aplica_el_logo_cuando_logo_customized_es_verdadero() {
+        let mut target = kumbia_render::embedded_template("T1").expect("debe existir");
+        let params = Params {
+            editorial_logo_x: 0.2,
+            editorial_logo_y: 0.3,
+            editorial_logo_scale: 1.25,
+            logo_customized: true,
+            ..Params::default()
+        };
+        apply_ui_params(&mut target, &params);
+
+        let number = |key: &str| {
+            target
+                .param_default(key)
+                .and_then(serde_json::Value::as_f64)
+                .unwrap_or_default()
+        };
+        assert!((number("editorial_logo_x") - 0.2).abs() < 1e-6);
+        assert!((number("editorial_logo_y") - 0.3).abs() < 1e-6);
+        assert!((number("editorial_logo_scale") - 1.25).abs() < 1e-6);
     }
 
     #[test]

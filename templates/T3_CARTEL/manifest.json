@@ -41,7 +41,7 @@
     }
   },
   "params": {
-    "editorial_logo_x": { "kind": { "type": "number", "min": 0, "max": 1 }, "default": 0.77, "label": "Posición horizontal del logo" },
+    "editorial_logo_x": { "kind": { "type": "number", "min": 0, "max": 1 }, "default": 0.826294, "label": "Posición horizontal del logo" },
     "editorial_logo_y": { "kind": { "type": "number", "min": 0, "max": 1 }, "default": 0.809, "label": "Posición vertical del logo" },
     "ficha": {
       "kind": {
