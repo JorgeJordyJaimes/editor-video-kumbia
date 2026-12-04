@@ -127,7 +127,7 @@ La pantalla final no se declara en cada manifiesto: es una capa común que la ve
 
 Estas reglas corren en el test del catálogo: las 14 plantillas se validan en CI, así que ninguna futura puede reincidir sin romper el build.
 
-El **ajuste manual del logo** se aplica después de la validación: se salta el solape con datos y la zona segura, porque es una decisión explícita del usuario con la previsualización delante. Las coordenadas se acotan al cuadro; el tamaño lo sigue decidiendo el manifiesto.
+El **ajuste del logo** vive en el proyecto, por canción y formato: escala y centro salen de `editorial_logo_*`, con `logo_customized` como distinción entre fábrica y ajuste. El recuadro de arrastre usa el rectángulo real del logo. La validación de solape y zona segura se aplica al manifiesto; el ajuste explícito del usuario se acota al cuadro y es una decisión con la previsualización delante.
 
 ## Zonas seguras
 

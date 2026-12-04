@@ -683,7 +683,8 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 | `pick-badge` / `reset-badge` | button | — | null | Editorial | Segunda imagen; fallback a la portada embebida. |
 | `p-underline` | select | brush/thin/none | brush | Todas | Subrayado chicha; en Editorial el fino usa la paleta, no el acento. |
 | `p-fps` | select | 30/60 | 30 | Todas | Salida. |
-| `logo-adjust` | button | — | — | Chicha, Gradiente | **También visible en Editorial**, que no tiene región `wordmark`. |
+| `p-preview-quality` | select | auto/100/75/50 | auto | Todas | Preferencia local; solo afecta a la pausa. |
+| `logo-adjust` | button | — | — | Toda plantilla con logo | Mueve el logo precargado o el propio. El recuadro usa el rectángulo real. |
 | `pick-artwork` / `reset-artwork` | button | — | null | Chicha con artwork, Gradiente, Editorial | Visible en T2/T3_CARTEL, que no tienen región `artwork`. |
 | `p-artwork-x/y/zoom` | range | 0–1 / 0–3 | 0.5/0.5/1 | Vertical y plantillas con `framing` | En horizontal chicha no se muestra. |
 | `from` / `to` / export | inputs/buttons | — | 0 / duración | Todas | Fuera del inspector. |
@@ -710,7 +711,7 @@ El inspector es **una sola columna con scroll**; no hay pestañas, acordeón ni 
 | Insignia | No | No | Sí | Oculto. |
 | Subrayado | Sí | Sí | Sí | Los 3 chicha. |
 | fps | Sí | Sí | Sí | — |
-| Ajustar logo | Sí | Sí | Sí | Editorial no tiene logo. |
+| Ajustar logo | Sí | Sí | Sí | Editorial H no tiene logo; Editorial V sí. |
 
 ### 5.5 Estado de los valores al cambiar de familia
 
@@ -736,7 +737,7 @@ Ejemplo real con perfiles por familia:
 - **Ficha:** `p-ficha` cambia el nivel; en Editorial `full` = título/álbum/sello/año, `minimal` = título/año, `hidden` = nada.
 - **Foto:** `pick-artwork` reemplaza; `reset-artwork` vuelve a la embebida; el encuadre se guarda por formato.
 - **Disco:** `pick-badge` reemplaza; `reset-badge` vuelve a la embebida; si no hay ninguna, no se dibuja.
-- **Logo:** el recuadro se coloca con la región `wordmark`; el ajuste se guarda por plantilla; en Editorial la región es cero.
+- **Logo:** tamaño y posición se ajustan por canción y formato. El recuadro usa el rectángulo real del logo; el logo precargado y el propio comparten los mismos controles. `plantillas.json` queda solo como compatibilidad.
 
 ### 5.7 Problemas detectados
 
@@ -1013,7 +1014,7 @@ Con esto la ventana podría:
 
 ### 7.3 Preview y export
 
-- Preview: `build_preview` con `apply_ui_params` + `manifest_look` + `Renderer`; el ancho se adapta a la ventana (hasta 1600 en pausa y 960 al reproducir).
+- Preview: `build_preview` con `apply_ui_params` + `manifest_look` + `Renderer`; el ancho se adapta a la ventana (hasta 1600 en pausa y 960 al reproducir) o al porcentaje elegido en «Calidad de previsualización» (100/75/50 %).
 - Export: `export_clip` con el mismo `apply_ui_params` y `manifest_look`; `export_spec` a 1920×1080 o 1080×1920; FFmpeg.
 - CLI: `preview` y `render`; usan `Skin::load` y `manifest_look`; el badge del CLI es la portada embebida (no hay `--badge`).
 - `Skin::fonts_for_roles` carga la fuente display de la piel, la fuente lyric de la piel y todas las caras de los roles (letra, título, metadatos, interfaz). Montserrat aporta 500–900; Sora 500–800.

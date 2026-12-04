@@ -23,9 +23,9 @@
 10. **En la mayoría de horizontales no hay control de encuadre de portada.** El recorte es *cover* centrado; las plantillas Gradiente horizontales sí permiten punto focal y zoom.
 11. **No hay deshacer** para el ajuste manual del logo.
 12. **Sin gestión de plantillas en la UI.** Las 14 viajan compiladas; retocar un SVG exige recompilar.
-13. **La previsualización compone cada fotograma al vuelo.** En un equipo lento baja la tasa de refresco; no hay control de calidad más allá del ancho adaptativo.
+13. **La previsualización compone cada fotograma al vuelo.** En un equipo lento baja la tasa de refresco. Ya existe un selector de calidad (Automática/100/75/50), pero no un modo de zoom 1:1 de la previsualización.
 14. **Superficie Tauri sobrante:** `opener:default` sin acotar, `withGlobalTauri: true` y un scope de assets amplio para audio y video (`**/*.mp3`, `**/*.mp4`, `**/*.wav`, …). Aceptable para una app local de un solo usuario, pero no es mínima.
-15. **`system_check` y `set_wordmark` son síncronos** (spawn de proceso y disco en el hilo principal); con antivirus se nota.
+15. **`system_check` y `clear_wordmark` son síncronos** (spawn de proceso y disco en el hilo principal); con antivirus se nota.
 
 ## Robustez del render
 

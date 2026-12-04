@@ -561,6 +561,18 @@
 - **Por qué:** el usuario planea agregar familias y ampliar las existentes; el riesgo era romper la ventana o los proyectos viejos en cada intento. Con el contrato, agregar una familia es crear su archivo y apuntar plantillas; la validación (familia existe, defaults ∈ menú, fuentes ⊆ familia) falla en las pruebas antes de llegar al usuario. Sin bump de esquema: los sidecars viejos abren tal cual y los campos nuevos del perfil se siembran desde `params` al abrir.
 - **Diseño y decisiones:** [spec del contrato de familias](../superpowers/specs/2026-12-03-contrato-familias-design.md); contrato canónico en [14 · Contrato de plantilla](../especificacion/14-contrato-de-plantilla.md#familia).
 
+### D-T71 · El logo precargado se personaliza como uno propio
+
+- **Antes:** los controles de tamaño y posición solo se activaban al subir un logo. El wordmark de la plantilla se componía con `build_wordmark`, que ignoraba `editorial_logo_*`; el arrastre guardaba una posición global por plantilla en `plantillas.json`.
+- **Ahora:** el wordmark de fábrica y el logo oficial pasan por `build_editorial_logo`, con `logo_customized` por canción y formato. Los deslizadores y el arrastre escriben el mismo dato en el proyecto; el recuadro usa el rectángulo real del logo. `plantillas.json` queda como lectura de compatibilidad y deja de escribirse.
+- **Por qué:** es la misma marca y no tiene sentido exigir un archivo para ajustarla. El marcador evita mover los proyectos viejos: sin `logo_customized` se usan los centros calibrados del manifiesto. Los logos se escalan con `Raster::resized` (bicúbico), no con el vecino más cercano de `draw_centered`.
+
+### D-T72 · Calidad de previsualización elegible
+
+- **Antes:** el ancho se adaptaba a la pantalla y bajaba a 960 px al reproducir; no había control para pedir más detalle.
+- **Ahora:** **Salida → Calidad de previsualización** ofrece Automática, 100 %, 75 % y 50 %. Se guarda en `localStorage` y solo cambia el fotograma en pausa; al reproducir se conserva el tope de 960 px.
+- **Por qué:** leer detalles en pausa no debe competir con la fluidez del play. Renderizar más píxeles no agranda la imagen en pantalla; para eso haría falta un zoom, que sigue pendiente.
+
 ## Verificación de la ronda
 
 - `cargo test --workspace`: **149 pruebas** en verde, incluidas ida y vuelta de BOM, multi-marca, marca malformada, etiquetas, overflow, parpadeo de la nota, intro, sidecar corrupto, validación de geometría, paridad tipográfica, progreso del barrido, hueco entre renglones, recorte de la capa pintada, movimiento del logo, color dominante, dos acentos, normalización de colores, independencia del filtro de grosor, encuadre por formato, nueve variaciones editoriales, fila de metadatos sin artista, contraste de tinta, los pesos reales de Montserrat/Sora, los assets del cierre, la selección del cierre TikTok, el reemplazo del wordmark por un logo propio, el color manual solo en la línea activa, el borrado de marcas de tiempo con ida y vuelta por tags, el CRF de exportación, el desplazamiento en bloque de la pista y el texto sobre la foto en Gradiente.

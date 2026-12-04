@@ -1,6 +1,6 @@
 # 13 · Modelo de datos
 
-> **Documento canónico de lo que se persiste.** Define el sidecar por canción, el archivo global de posiciones y las reglas de carga y guardado. El manifiesto de plantilla tiene su propio contrato en [14](./14-contrato-de-plantilla.md).
+> **Documento canónico de lo que se persiste.** Define el sidecar por canción y las reglas de carga y guardado. El manifiesto de plantilla tiene su propio contrato en [14](./14-contrato-de-plantilla.md).
 > Implementación: `apps/desktop/src-tauri/src/lib.rs` y `crates/kumbia-render/src/overrides.rs`.
 
 ## Tres planos distintos
@@ -9,7 +9,7 @@
 |---|---|---|---|
 | **Audio y tags** | El archivo de música | **Nadie en esta app** | Letra LRC, metadatos, portada |
 | **Proyecto de la canción** | `<audio>.kumbia.json`, al lado del audio | La app (autoguardado) | Ficha corregida, parámetros, perfiles tipográficos por familia y letra manual |
-| **Ajustes globales** | `%APPDATA%\EditorVideoKumbia\plantillas.json` | La app (al soltar el logo) | Posición del logo por plantilla |
+| **Compatibilidad** | `%APPDATA%\EditorVideoKumbia\plantillas.json` | Solo lectura | Posiciones de logo guardadas por versiones anteriores |
 
 La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el audio. La letra **manual** sí vive en el sidecar, porque no tiene otro hogar y el audio nunca se reescribe.
 
@@ -49,6 +49,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
     "editorial_logo_scale": 1.0,
     "editorial_logo_x": 0.11,
     "editorial_logo_y": 0.08,
+    "logo_customized": false,
     "editorial_lyric_offset": -0.06,
     "editorial_palette": "referencia",
     "editorial_bg": "auto",
@@ -177,6 +178,7 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 | `params.editorial_logo_scale` | número 0.5-1.4 | Tamaño del logo. |
 | `params.editorial_logo_x` | número 0-1 | Centro horizontal del logo, en fracción del ancho. |
 | `params.editorial_logo_y` | número 0-1 | Centro vertical del logo, en fracción del alto. |
+| `params.logo_customized` | booleano | `false` usa la posición calibrada del manifiesto; `true` usa los tres valores anteriores. Un sidecar viejo abre en `false`. |
 | `params.editorial_lyric_offset` | número -0.4-0.4 | Desplazamiento vertical de la letra, en fracción del alto. |
 | `params.editorial_palette` | id de variación o `manual` | Fondo, apoyo y acento de la familia Editorial. |
 | `params.editorial_bg` | color o `auto` | Fondo manual; solo en `manual`. |
@@ -263,7 +265,7 @@ Cada canción guarda un perfil por familia en `params.family_profiles`, un mapa 
 - Al cambiar de familia se guarda el perfil de la anterior (con aspecto) y se restaura el de la nueva, o los defaults de su manifiesto si no existe. Cambiar entre variantes de la misma familia conserva el ajuste del usuario; solo la ficha y el resaltado vuelven del manifiesto al saltar a Gradiente o Editorial, como siempre.
 - **Restaurar tipografía de esta familia** borra solo el perfil activo y vuelve a los defaults del manifiesto; los otros perfiles no se tocan.
 - Un sidecar sin `family_profiles` sigue abriendo: `serde` aplica el mapa vacío. Los perfiles viejos sin campos de aspecto abren con `None` en ellos y se siembran desde `params`. No hay migración de esquema.
-- Los perfiles viven en el sidecar, no en `plantillas.json`: cada canción puede tener su propia configuración por familia. La posición del logo sigue siendo el único ajuste global por plantilla.
+- Los perfiles viven en el sidecar: cada canción puede tener su propia configuración por familia. El logo también vive en el proyecto, por formato.
 
 ### Perfiles por formato
 
@@ -310,20 +312,20 @@ La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o bo
 - Las instantáneas de composición y salida por formato (`format_profiles`) se autoguardan con el proyecto; cambiar de formato no crea un sidecar adicional.
 - Si el contenedor no admite los campos, la escritura falla con mensaje y el sidecar sigue siendo la fuente.
 
-## Ajustes globales: posición del logo
+## Posición del logo
 
-```json
-{
-  "T1": { "x": 0.895, "y": 0.065 },
-  "T3": { "x": 0.42, "y": 0.05 }
-}
-```
+El logo —precargado o propio— se ajusta en el proyecto. `editorial_logo_scale`,
+`editorial_logo_x` y `editorial_logo_y` viven en `params` y en el perfil de cada
+formato, y `logo_customized` dice si el usuario los tocó.
 
-- Ruta: `%APPDATA%\EditorVideoKumbia\plantillas.json`. Si `%APPDATA%` no existe, cae a `%TEMP%` para no romper el arranque.
-- Es **global por plantilla**, no por canción: mover el logo de T1 lo mueve en todas las canciones que usen T1.
-- Solo guarda la esquina superior izquierda de la región; el tamaño lo sigue decidiendo el manifiesto.
-- Lo leen **la ventana y la CLI** desde `kumbia_render::overrides`, para que la misma canción no produzca dos videos según la puerta (NFR-08). Ver [D-T13](../historial/51-decisiones-tecnicas.md#d-t13).
-- Los tests usan una carpeta aislada: el archivo real del usuario no se toca ni por accidente.
+- `logo_customized = false`: se usan los defaults calibrados del manifiesto.
+  Un sidecar anterior al ajuste abre así y conserva la posición de fábrica.
+- `logo_customized = true`: mandan los tres valores del proyecto.
+- El arrastre de «Ajustar logo» escribe esos mismos valores; ya no crea un
+  ajuste distinto por plantilla.
+- `%APPDATA%\EditorVideoKumbia\plantillas.json` se conserva **solo como lectura
+  de compatibilidad** para proyectos viejos y para la CLI. La ventana deja de
+  escribirlo; al restablecer el logo, borra la entrada de esa plantilla.
 
 ## Lo que no se guarda
 
@@ -331,7 +333,6 @@ La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o bo
 - El video exportado (va donde el usuario elija).
 - Los cambios de plantilla (son de solo lectura).
 - El historial de deshacer.
-- La posición del logo (vive en `plantillas.json`, no en el proyecto).
 
 ## Relacionado
 

@@ -24,6 +24,7 @@ IPC binario  →  Blob  →  <img>
 
 - La previsualización se compone al **ancho real en pantalla** (`clientWidth × dpr`, hasta 1600 px), no a un tamaño fijo. Al maximizar, se recompone a más resolución.
 - **Al reproducir baja a 960 px** de ancho para mantener la fluidez; al pausar vuelve a resolución completa.
+- **Calidad de previsualización:** Automática, 100 %, 75 % o 50 %. La elección se guarda en `localStorage`, no en el sidecar, y solo cambia el ancho pedido al motor mientras está en pausa. 100 % usa 1920×1080 o 1080×1920; al reproducir se conserva el tope de 960 px.
 - Los fotogramas viajan como **bytes crudos** (`tauri::ipc::Response`), no como base64: menos peso y ninguna decodificación por fotograma.
 
 ## Reproducción

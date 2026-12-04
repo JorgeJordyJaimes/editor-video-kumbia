@@ -385,6 +385,14 @@
 - Prueba de «no se rompe»: una familia falsa con menú ampliado y una plantilla apuntada aparece en la ventana sin tocar `main.ts`; descartada antes del commit.
 - Contrato canónico en [14 · Contrato de plantilla](../especificacion/14-contrato-de-plantilla.md#familia); modelo en [13](../especificacion/13-modelo-de-datos.md); diseño en [spec](../superpowers/specs/2026-12-03-contrato-familias-design.md). 160 pruebas de workspace + 51 de la app en verde; `fmt`, `clippy`, `tsc` y `vite build` limpios.
 
+## 2026-12-03 - Logo precargado y calidad de previsualización
+
+- El logo que ya trae la app —wordmark de la plantilla o logo oficial— se ajusta con los mismos controles que uno propio: tamaño y posición por canción y formato. `logo_customized` distingue fábrica de ajuste; los centros de los manifiestos se recalibraron y `plantillas.json` queda como compatibilidad ([D-T71](51-decisiones-tecnicas.md#d-t71)).
+- El arrastre usa el rectángulo real del logo y escribe `editorial_logo_x/y` en el proyecto; ya no guarda un ajuste global por plantilla. Reset vuelve a los defaults del manifiesto.
+- El logo oficial y el propio se reducen con filtro bicúbico; se corrigió el vecino más cercano de `draw_centered` que los pixelaba.
+- **Calidad de previsualización:** Automática, 100 %, 75 % o 50 % en Salida. Es una preferencia local (`localStorage`) y solo cambia la pausa; al reproducir se mantiene el tope de 960 px ([D-T72](51-decisiones-tecnicas.md#d-t72)).
+- Verificación: `cargo test --workspace`, pruebas de la app, `cargo fmt --check`, `clippy -D warnings`, `tsc` y `vite build`.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

@@ -33,7 +33,7 @@ La ventana se divide en cuatro zonas fijas. La altura se gestiona con `flex`; **
 
 | Control | Comportamiento |
 |---|---|
-| Imagen de previsualización | PNG compuesto por el motor, ajustado al ancho real de pantalla (hasta 1600 px) |
+| Imagen de previsualización | PNG compuesto por el motor, ajustado al ancho real de pantalla (hasta 1600 px) o al porcentaje elegido en Salida (100/75/50 %) |
 | Recuadro punteado del logo | visible solo en modo «Ajustar logo»; arrastrable con el ratón |
 | **▶ / ❚❚** | reproduce o pausa. También la barra espaciadora (sin autorepeat) |
 | **■ Stop** | detiene la reproducción y vuelve al inicio (0:00); la pausa conserva el segundo |
