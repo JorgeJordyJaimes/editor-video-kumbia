@@ -21,13 +21,24 @@ Este archivo lo leen los agentes que trabajan en el repositorio. Si algo acá co
 ## Comandos
 
 ```powershell
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-cargo fmt --all
+./scripts/check.ps1      # fmt + clippy + tests Rust/app/frontend + build
+./scripts/dev.ps1        # levanta la app con recarga del frontend
 
 cargo run -p kumbia-cli -- lyrics "fixtures/cancion.mp3"
 cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --seconds 8
 ```
+
+## Niveles de cambio
+
+No todo cambio merece el mismo proceso:
+
+| Nivel | Qué incluye | Qué exige |
+|---|---|---|
+| **Trivial** | Copy, CSS, un `disabled`, un typo, un ajuste sin cambio de comportamiento. | `./scripts/check.ps1` y push. Sin spec ni plan. |
+| **Comportamiento** | Cambia lo que el usuario ve o cómo se guarda/renderiza. | Diseño corto, pruebas, documento dueño, cronología y push. |
+| **Arquitectura** | Modelo de datos, contrato de plantilla, motor o refactor grande. | Spec y plan en `docs/superpowers/`, revisión final, documentos dueños y push. |
+
+Si dudás del nivel, elegí el mayor. La documentación de comportamiento se actualiza en **un** documento dueño; no se copia el contrato a otros.
 
 ## Documentación
 

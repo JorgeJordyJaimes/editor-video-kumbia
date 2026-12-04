@@ -49,6 +49,7 @@ jobs:
       - name: Desktop (TypeScript)
         run: |
           npm --prefix apps/desktop ci
+          npm --prefix apps/desktop run test
           npm --prefix apps/desktop run build
 
   plantillas:

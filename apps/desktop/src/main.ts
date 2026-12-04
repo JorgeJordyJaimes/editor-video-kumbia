@@ -4,6 +4,19 @@ import { confirm as confirmDialog, open, save } from "@tauri-apps/plugin-dialog"
 import { openPath } from "@tauri-apps/plugin-opener";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { fontPreviewFamily, installFontPreviews } from "./font-preview";
+import {
+  logoCenterFromBox,
+  logoResetValues,
+  logoSliderValues,
+  usesLogoParams,
+} from "./logo-layout";
+import {
+  PREVIEW_QUALITY_KEY,
+  parsePreviewQuality,
+  previewQualityNote,
+  previewWidthFor,
+  type PreviewQuality,
+} from "./preview-quality";
 
 type Meta = {
   title: string | null;
@@ -874,11 +887,17 @@ function rangeDefault(input: HTMLInputElement): number {
     case "p-lyric-size":
       return profile.size;
     case "p-editorial-logo-scale":
-      return template?.default_logo_scale ?? 1;
     case "p-editorial-logo-x":
-      return template?.default_logo_x ?? (Number(input.defaultValue) || 0);
-    case "p-editorial-logo-y":
-      return template?.default_logo_y ?? (Number(input.defaultValue) || 0);
+    case "p-editorial-logo-y": {
+      const logo = logoResetValues({
+        scale: template?.default_logo_scale ?? null,
+        x: template?.default_logo_x ?? null,
+        y: template?.default_logo_y ?? null,
+      });
+      if (input.id === "p-editorial-logo-scale") return logo.scale;
+      if (input.id === "p-editorial-logo-x") return logo.x;
+      return logo.y;
+    }
     default:
       return Number(input.defaultValue) || 0;
   }
@@ -1053,18 +1072,12 @@ function updateExportEnabled() {
     !project || !project.has_lyrics || project.synced === 0 || !ffmpegOk;
 }
 
-type PreviewQuality = "auto" | "1" | "0.75" | "0.5";
-
-const PREVIEW_QUALITY_KEY = "kumbia.previewQuality";
-
 function readPreviewQuality(): PreviewQuality {
   try {
-    const value = localStorage.getItem(PREVIEW_QUALITY_KEY);
-    if (value === "1" || value === "0.75" || value === "0.5") return value;
+    return parsePreviewQuality(localStorage.getItem(PREVIEW_QUALITY_KEY));
   } catch {
-    // Sin localStorage se usa la automática.
+    return "auto";
   }
-  return "auto";
 }
 
 let previewQuality: PreviewQuality = readPreviewQuality();
@@ -1076,30 +1089,18 @@ function nativePreviewWidth(): number {
 
 /** Ancho real de la previsualización en píxeles. */
 function previewWidth(): number {
-  if (!playing && previewQuality !== "auto") {
-    const native = nativePreviewWidth() * Number(previewQuality);
-    return Math.min(1920, Math.max(400, Math.round(native)));
-  }
-  const dpr = window.devicePixelRatio || 1;
-  const full = Math.round(el.frame.clientWidth * dpr);
-  // Al reproducir se baja la resolución: el movimiento fluido importa más que
-  // el detalle fino, y al pausar vuelve la nitidez completa.
-  const cap = playing ? 960 : 1600;
-  return Math.min(cap, Math.max(400, full));
+  return previewWidthFor({
+    quality: previewQuality,
+    playing,
+    nativeWidth: nativePreviewWidth(),
+    viewportWidth: el.frame.clientWidth,
+    dpr: window.devicePixelRatio || 1,
+  });
 }
 
 function syncPreviewQualityNote() {
-  const width = nativePreviewWidth();
-  const height = el.pFormat.value === "vertical" ? width * (16 / 9) : width * (9 / 16);
-  if (previewQuality === "auto") {
-    el.previewQualityNote.textContent =
-      "Automática: hasta 1600 px en pausa y 960 px al reproducir.";
-    return;
-  }
-  const percent = Math.round(Number(previewQuality) * 100);
-  el.previewQualityNote.textContent =
-    `${percent} %: ${width}×${Math.round(height)} en pausa; ` +
-    "al reproducir se usa la resolución fluida.";
+  const format = el.pFormat.value === "vertical" ? "vertical" : "landscape";
+  el.previewQualityNote.textContent = previewQualityNote(previewQuality, format);
 }
 
 el.pPreviewQuality.value = previewQuality;
@@ -1673,17 +1674,26 @@ function fillEditorial(params: Params) {
   // Sin ajuste propio, los sliders muestran la fábrica del manifiesto. Un
   // proyecto viejo trae los `editorial_logo_*` anteriores y no debe mover el
   // logo al abrirse.
-  const useLogoParams =
-    params.logo_customized || !!params.editorial_logo_path || !logo?.has_wordmark;
-  el.pEditorialLogoScale.value = String(
-    useLogoParams ? params.editorial_logo_scale : (logo?.default_logo_scale ?? params.editorial_logo_scale),
+  const logoValues = logoSliderValues(
+    {
+      scale: params.editorial_logo_scale,
+      x: params.editorial_logo_x,
+      y: params.editorial_logo_y,
+    },
+    {
+      scale: logo?.default_logo_scale ?? null,
+      x: logo?.default_logo_x ?? null,
+      y: logo?.default_logo_y ?? null,
+    },
+    {
+      customized: params.logo_customized,
+      hasCustomPath: !!params.editorial_logo_path,
+      hasWordmark: !!logo?.has_wordmark,
+    },
   );
-  el.pEditorialLogoX.value = String(
-    useLogoParams ? params.editorial_logo_x : (logo?.default_logo_x ?? params.editorial_logo_x),
-  );
-  el.pEditorialLogoY.value = String(
-    useLogoParams ? params.editorial_logo_y : (logo?.default_logo_y ?? params.editorial_logo_y),
-  );
+  el.pEditorialLogoScale.value = String(logoValues.scale);
+  el.pEditorialLogoX.value = String(logoValues.x);
+  el.pEditorialLogoY.value = String(logoValues.y);
   el.pEditorialLyricOffset.value = String(params.editorial_lyric_offset);
   el.pEditorialTitleScale.value = String(params.editorial_title_scale);
   el.pEditorialArtistScale.value = String(params.editorial_artist_scale);
@@ -1846,16 +1856,24 @@ function syncEditorialUi(updateColors = false) {
   el.pEditorialCoverY.disabled = !hasCover;
   el.pickBadge.disabled = !hasCover;
   el.resetBadge.disabled = !hasCover || !project?.params.badge_path;
-  const customLogo = !!project?.params.editorial_logo_path;
   const canAdjustLogo = hasLogo;
-  const useLogoParams =
-    !!project?.params.logo_customized || customLogo || !template?.has_wordmark;
-  if (!useLogoParams && template) {
-    el.pEditorialLogoScale.value = String(
-      template.default_logo_scale ?? el.pEditorialLogoScale.value,
-    );
-    el.pEditorialLogoX.value = String(template.default_logo_x ?? el.pEditorialLogoX.value);
-    el.pEditorialLogoY.value = String(template.default_logo_y ?? el.pEditorialLogoY.value);
+  const customLogo = !!project?.params.editorial_logo_path;
+  if (
+    project &&
+    !usesLogoParams({
+      customized: project.params.logo_customized,
+      hasCustomPath: customLogo,
+      hasWordmark: !!template?.has_wordmark,
+    })
+  ) {
+    const values = logoResetValues({
+      scale: template?.default_logo_scale ?? null,
+      x: template?.default_logo_x ?? null,
+      y: template?.default_logo_y ?? null,
+    });
+    el.pEditorialLogoScale.value = String(values.scale);
+    el.pEditorialLogoX.value = String(values.x);
+    el.pEditorialLogoY.value = String(values.y);
   }
   el.pEditorialLogo.disabled = !hasLogo;
   el.pEditorialLogoScale.disabled = !canAdjustLogo || !el.pEditorialLogo.checked;
@@ -2396,14 +2414,19 @@ el.resetLogo.addEventListener("click", async () => {
   } catch {
     // Si no había posición global vieja, no hay nada que limpiar.
   }
+  const reset = logoResetValues({
+    scale: template?.default_logo_scale ?? null,
+    x: template?.default_logo_x ?? null,
+    y: template?.default_logo_y ?? null,
+  });
   project.params.editorial_logo_path = null;
   project.params.logo_customized = false;
-  project.params.editorial_logo_scale = template?.default_logo_scale ?? 1;
-  project.params.editorial_logo_x = template?.default_logo_x ?? 0.11;
-  project.params.editorial_logo_y = template?.default_logo_y ?? 0.08;
-  el.pEditorialLogoScale.value = String(project.params.editorial_logo_scale);
-  el.pEditorialLogoX.value = String(project.params.editorial_logo_x);
-  el.pEditorialLogoY.value = String(project.params.editorial_logo_y);
+  project.params.editorial_logo_scale = reset.scale;
+  project.params.editorial_logo_x = reset.x;
+  project.params.editorial_logo_y = reset.y;
+  el.pEditorialLogoScale.value = String(reset.scale);
+  el.pEditorialLogoX.value = String(reset.x);
+  el.pEditorialLogoY.value = String(reset.y);
   const ok = await saveNow();
   if (!ok) {
     project.params.editorial_logo_path = previous.path;
@@ -3321,9 +3344,13 @@ logoHandle?.addEventListener("pointermove", (event) => {
   if (img.width === 0) return;
   const left = parseFloat(logoHandle.style.left || "0") - (img.left - frame.left);
   const top = parseFloat(logoHandle.style.top || "0") - (img.top - frame.top);
-  const centerX = (left + (project.wordmark.w * img.width) / 2) / img.width;
-  const centerY = (top + (project.wordmark.h * img.height) / 2) / img.height;
-  void requestWordmarkFrame(centerX, centerY);
+  const center = logoCenterFromBox({
+    x: left / img.width,
+    y: top / img.height,
+    w: project.wordmark.w,
+    h: project.wordmark.h,
+  });
+  void requestWordmarkFrame(center.x, center.y);
 });
 
 logoHandle?.addEventListener("pointerup", async (event) => {
@@ -3335,13 +3362,17 @@ logoHandle?.addEventListener("pointerup", async (event) => {
   const frame = el.frame.getBoundingClientRect();
   const left = parseFloat(logoHandle.style.left || "0") - (img.left - frame.left);
   const top = parseFloat(logoHandle.style.top || "0") - (img.top - frame.top);
-  const centerX = (left + (project.wordmark.w * img.width) / 2) / img.width;
-  const centerY = (top + (project.wordmark.h * img.height) / 2) / img.height;
+  const center = logoCenterFromBox({
+    x: left / img.width,
+    y: top / img.height,
+    w: project.wordmark.w,
+    h: project.wordmark.h,
+  });
 
   try {
     markLogoCustomized();
-    el.pEditorialLogoX.value = String(Math.max(0, Math.min(1, centerX)));
-    el.pEditorialLogoY.value = String(Math.max(0, Math.min(1, centerY)));
+    el.pEditorialLogoX.value = String(Math.max(0, Math.min(1, center.x)));
+    el.pEditorialLogoY.value = String(Math.max(0, Math.min(1, center.y)));
     const ok = await saveNow();
     if (!ok) return;
     setStatus("Logo movido y guardado en esta canción y formato.", "ok");
