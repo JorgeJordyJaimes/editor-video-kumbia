@@ -60,6 +60,7 @@ type Params = {
   editorial_logo_scale: number;
   editorial_logo_x: number;
   editorial_logo_y: number;
+  logo_customized: boolean;
   editorial_lyric_offset: number;
   editorial_palette: string;
   editorial_bg: string;
@@ -150,6 +151,9 @@ type TemplateOption = {
   default_highlight: string | null;
   default_backdrop_palette: string | null;
   default_editorial_palette: string | null;
+  default_logo_scale: number | null;
+  default_logo_x: number | null;
+  default_logo_y: number | null;
   default_lyric_size: number | null;
   default_lyric_align: string | null;
   default_lyric_weight: string | null;
@@ -336,6 +340,8 @@ const el = {
   familyDesc: $<HTMLSpanElement>("family-desc"),
   formatNote: $<HTMLParagraphElement>("format-note"),
   pFps: $<HTMLSelectElement>("p-fps"),
+  pPreviewQuality: $<HTMLSelectElement>("p-preview-quality"),
+  previewQualityNote: $<HTMLParagraphElement>("preview-quality-note"),
   pStyle: $<HTMLSelectElement>("p-style"),
   pHighlight: $<HTMLSelectElement>("p-highlight"),
   pPalette: $<HTMLSelectElement>("p-palette"),
@@ -1040,8 +1046,33 @@ function updateExportEnabled() {
     !project || !project.has_lyrics || project.synced === 0 || !ffmpegOk;
 }
 
-/** Ancho real de la previsualización en píxeles de pantalla. */
+type PreviewQuality = "auto" | "1" | "0.75" | "0.5";
+
+const PREVIEW_QUALITY_KEY = "kumbia.previewQuality";
+
+function readPreviewQuality(): PreviewQuality {
+  try {
+    const value = localStorage.getItem(PREVIEW_QUALITY_KEY);
+    if (value === "1" || value === "0.75" || value === "0.5") return value;
+  } catch {
+    // Sin localStorage se usa la automática.
+  }
+  return "auto";
+}
+
+let previewQuality: PreviewQuality = readPreviewQuality();
+
+/** Ancho nativo del formato activo, el mismo del MP4. */
+function nativePreviewWidth(): number {
+  return el.pFormat.value === "vertical" ? 1080 : 1920;
+}
+
+/** Ancho real de la previsualización en píxeles. */
 function previewWidth(): number {
+  if (!playing && previewQuality !== "auto") {
+    const native = nativePreviewWidth() * Number(previewQuality);
+    return Math.min(1920, Math.max(400, Math.round(native)));
+  }
   const dpr = window.devicePixelRatio || 1;
   const full = Math.round(el.frame.clientWidth * dpr);
   // Al reproducir se baja la resolución: el movimiento fluido importa más que
@@ -1049,6 +1080,23 @@ function previewWidth(): number {
   const cap = playing ? 960 : 1600;
   return Math.min(cap, Math.max(400, full));
 }
+
+function syncPreviewQualityNote() {
+  const width = nativePreviewWidth();
+  const height = el.pFormat.value === "vertical" ? width * (16 / 9) : width * (9 / 16);
+  if (previewQuality === "auto") {
+    el.previewQualityNote.textContent =
+      "Automática: hasta 1600 px en pausa y 960 px al reproducir.";
+    return;
+  }
+  const percent = Math.round(Number(previewQuality) * 100);
+  el.previewQualityNote.textContent =
+    `${percent} %: ${width}×${Math.round(height)} en pausa; ` +
+    "al reproducir se usa la resolución fluida.";
+}
+
+el.pPreviewQuality.value = previewQuality;
+syncPreviewQualityNote();
 
 /** Muestra bytes PNG (o una data URL) en la previsualización. */
 function showPreviewBytes(bytes: ArrayBuffer | string) {
@@ -1302,7 +1350,6 @@ function syncFormatUi() {
   const editorial = !!active?.editorial;
   const lyricFamily = gradient || editorial;
   const hasArtwork = !!active?.has_artwork;
-  const hasWordmark = !!active?.has_wordmark;
   const hasLogo = !!active?.has_logo;
 
   // Identidad: la familia se entiende sin leer el nombre del diseño.
@@ -1327,10 +1374,7 @@ function syncFormatUi() {
   el.editorialMedia.classList.toggle("hidden", !editorial || !active?.has_cover);
   el.imageNote.classList.toggle("hidden", hasArtwork || editorial || hasLogo);
   el.imageSection.classList.toggle("hidden", !hasArtwork && !editorial && !hasLogo);
-  el.logoAdjust.classList.toggle(
-    "hidden",
-    !hasWordmark || !!project?.params.editorial_logo_path,
-  );
+  el.logoAdjust.classList.toggle("hidden", !hasLogo);
 
   // Letra: etiquetas por familia y nota para la composición de chicha.
   el.fontLabel.textContent = gradient
@@ -1406,6 +1450,7 @@ function syncFormatUi() {
   syncEndScreenPreview(currentTimeMs());
   syncArtworkUi(false);
   syncTabDots();
+  syncPreviewQualityNote();
 }
 
 /** Punto focal y zoom del formato visible.
@@ -1617,9 +1662,21 @@ function fillEditorial(params: Params) {
   el.pEditorialCoverX.value = String(params.editorial_cover_x);
   el.pEditorialCoverY.value = String(params.editorial_cover_y);
   el.pEditorialLogo.checked = params.editorial_show_logo;
-  el.pEditorialLogoScale.value = String(params.editorial_logo_scale);
-  el.pEditorialLogoX.value = String(params.editorial_logo_x);
-  el.pEditorialLogoY.value = String(params.editorial_logo_y);
+  const logo = activeTemplate();
+  // Sin ajuste propio, los sliders muestran la fábrica del manifiesto. Un
+  // proyecto viejo trae los `editorial_logo_*` anteriores y no debe mover el
+  // logo al abrirse.
+  const useLogoParams =
+    params.logo_customized || !!params.editorial_logo_path || !logo?.has_wordmark;
+  el.pEditorialLogoScale.value = String(
+    useLogoParams ? params.editorial_logo_scale : (logo?.default_logo_scale ?? params.editorial_logo_scale),
+  );
+  el.pEditorialLogoX.value = String(
+    useLogoParams ? params.editorial_logo_x : (logo?.default_logo_x ?? params.editorial_logo_x),
+  );
+  el.pEditorialLogoY.value = String(
+    useLogoParams ? params.editorial_logo_y : (logo?.default_logo_y ?? params.editorial_logo_y),
+  );
   el.pEditorialLyricOffset.value = String(params.editorial_lyric_offset);
   el.pEditorialTitleScale.value = String(params.editorial_title_scale);
   el.pEditorialArtistScale.value = String(params.editorial_artist_scale);
@@ -1783,13 +1840,22 @@ function syncEditorialUi(updateColors = false) {
   el.pickBadge.disabled = !hasCover;
   el.resetBadge.disabled = !hasCover || !project?.params.badge_path;
   const customLogo = !!project?.params.editorial_logo_path;
-  const canAdjustLogo = hasLogo && (!template?.has_wordmark || customLogo);
+  const canAdjustLogo = hasLogo;
+  const useLogoParams =
+    !!project?.params.logo_customized || customLogo || !template?.has_wordmark;
+  if (!useLogoParams && template) {
+    el.pEditorialLogoScale.value = String(
+      template.default_logo_scale ?? el.pEditorialLogoScale.value,
+    );
+    el.pEditorialLogoX.value = String(template.default_logo_x ?? el.pEditorialLogoX.value);
+    el.pEditorialLogoY.value = String(template.default_logo_y ?? el.pEditorialLogoY.value);
+  }
   el.pEditorialLogo.disabled = !hasLogo;
   el.pEditorialLogoScale.disabled = !canAdjustLogo || !el.pEditorialLogo.checked;
   el.pEditorialLogoX.disabled = !canAdjustLogo || !el.pEditorialLogo.checked;
   el.pEditorialLogoY.disabled = !canAdjustLogo || !el.pEditorialLogo.checked;
   el.pickLogo.disabled = !hasLogo;
-  el.resetLogo.disabled = !hasLogo || !customLogo;
+  el.resetLogo.disabled = !hasLogo || (!customLogo && !project?.params.logo_customized);
   if (editorial && updateColors && project) {
     fillEditorial(project.params);
   }
@@ -1822,7 +1888,14 @@ function syncLogoUi() {
   el.resetLogo.textContent = template?.has_wordmark
     ? "Usar el de la plantilla"
     : "Usar el del canal";
-  el.resetLogo.disabled = !hasLogo || !custom;
+  el.resetLogo.disabled = !hasLogo || (!custom && !project.params.logo_customized);
+}
+
+/** El logo dejó de estar de fábrica: sus valores pasan a mandar sobre el manifiesto. */
+function markLogoCustomized() {
+  if (project && !project.params.logo_customized) {
+    project.params.logo_customized = true;
+  }
 }
 
 // --- reproducción ---------------------------------------------------------
@@ -2199,14 +2272,17 @@ el.pEditorialLogo.addEventListener("change", () => {
   scheduleSave(120);
 });
 el.pEditorialLogoScale.addEventListener("input", () => {
+  markLogoCustomized();
   syncRangeReadouts();
   scheduleSave(150);
 });
 el.pEditorialLogoX.addEventListener("input", () => {
+  markLogoCustomized();
   syncRangeReadouts();
   scheduleSave(150);
 });
 el.pEditorialLogoY.addEventListener("input", () => {
+  markLogoCustomized();
   syncRangeReadouts();
   scheduleSave(150);
 });
@@ -2296,16 +2372,53 @@ el.pickLogo.addEventListener("click", async () => {
 
 el.resetLogo.addEventListener("click", async () => {
   if (!project) return;
-  const previous = project.params.editorial_logo_path;
+  const template = templates.find((t) => t.id === el.pTemplate.value);
+  const previous = {
+    path: project.params.editorial_logo_path,
+    customized: project.params.logo_customized,
+    scale: project.params.editorial_logo_scale,
+    x: project.params.editorial_logo_x,
+    y: project.params.editorial_logo_y,
+  };
+  try {
+    await invoke("clear_wordmark", { template: el.pTemplate.value });
+  } catch {
+    // Si no había posición global vieja, no hay nada que limpiar.
+  }
   project.params.editorial_logo_path = null;
+  project.params.logo_customized = false;
+  project.params.editorial_logo_scale = template?.default_logo_scale ?? 1;
+  project.params.editorial_logo_x = template?.default_logo_x ?? 0.11;
+  project.params.editorial_logo_y = template?.default_logo_y ?? 0.08;
+  el.pEditorialLogoScale.value = String(project.params.editorial_logo_scale);
+  el.pEditorialLogoX.value = String(project.params.editorial_logo_x);
+  el.pEditorialLogoY.value = String(project.params.editorial_logo_y);
   const ok = await saveNow();
-  if (!ok) project.params.editorial_logo_path = previous;
+  if (!ok) {
+    project.params.editorial_logo_path = previous.path;
+    project.params.logo_customized = previous.customized;
+    project.params.editorial_logo_scale = previous.scale;
+    project.params.editorial_logo_x = previous.x;
+    project.params.editorial_logo_y = previous.y;
+  }
+  syncEditorialUi();
   syncLogoUi();
 });
 
 // Al cambiar de formato se guarda la composición del saliente y se carga la del
 // entrante. La canción, la letra, los metadatos y los archivos elegidos siguen
 // siendo los mismos; tamaños, colores, posición, cierre y recorte no se copian.
+el.pPreviewQuality.addEventListener("change", () => {
+  previewQuality = el.pPreviewQuality.value as PreviewQuality;
+  try {
+    localStorage.setItem(PREVIEW_QUALITY_KEY, previewQuality);
+  } catch {
+    // La preferencia no se persiste, pero la sesión actual la respeta.
+  }
+  syncPreviewQualityNote();
+  if (project) void requestFrame(Number(el.scrub.value), true);
+});
+
 el.pFormat.addEventListener("change", () => {
   if (!project) {
     syncFormatUi();
@@ -3042,6 +3155,7 @@ function currentParams(override?: { format?: string; template?: string | null })
     editorial_logo_scale: Number(el.pEditorialLogoScale.value),
     editorial_logo_x: Number(el.pEditorialLogoX.value),
     editorial_logo_y: Number(el.pEditorialLogoY.value),
+    logo_customized: stored?.logo_customized ?? false,
     editorial_lyric_offset: Number(el.pEditorialLyricOffset.value),
     editorial_palette: editorialChoice,
     editorial_bg: editorialChoice === "manual" ? el.pEditorialBg.value : "auto",
@@ -3169,7 +3283,7 @@ logoBtn?.addEventListener("click", async () => {
   logoBtn.textContent = adjustingLogo ? "Terminar de ajustar" : "Ajustar logo…";
   if (adjustingLogo) {
     placeHandle();
-    setStatus("Arrastra el recuadro sobre el logo y suéltalo. Se guarda para todas las canciones.");
+    setStatus("Arrastra el recuadro sobre el logo y suéltalo. Se guarda en esta canción y formato.");
   } else {
     setStatus("Posición del logo guardada.", "ok");
   }
@@ -3196,9 +3310,9 @@ logoHandle?.addEventListener("pointermove", (event) => {
   if (img.width === 0) return;
   const left = parseFloat(logoHandle.style.left || "0") - (img.left - frame.left);
   const top = parseFloat(logoHandle.style.top || "0") - (img.top - frame.top);
-  const x = Math.max(0, Math.min(1 - project.wordmark.w, left / img.width));
-  const y = Math.max(0, Math.min(1 - project.wordmark.h, top / img.height));
-  void requestWordmarkFrame(x, y);
+  const centerX = (left + (project.wordmark.w * img.width) / 2) / img.width;
+  const centerY = (top + (project.wordmark.h * img.height) / 2) / img.height;
+  void requestWordmarkFrame(centerX, centerY);
 });
 
 logoHandle?.addEventListener("pointerup", async (event) => {
@@ -3210,39 +3324,16 @@ logoHandle?.addEventListener("pointerup", async (event) => {
   const frame = el.frame.getBoundingClientRect();
   const left = parseFloat(logoHandle.style.left || "0") - (img.left - frame.left);
   const top = parseFloat(logoHandle.style.top || "0") - (img.top - frame.top);
-
-  const x = Math.max(
-    0,
-    Math.min(1 - project.wordmark.w, left / img.width),
-  );
-  const y = Math.max(
-    0,
-    Math.min(1 - project.wordmark.h, top / img.height),
-  );
+  const centerX = (left + (project.wordmark.w * img.width) / 2) / img.width;
+  const centerY = (top + (project.wordmark.h * img.height) / 2) / img.height;
 
   try {
-    await invoke("set_wordmark", { template: el.pTemplate.value, x, y });
-    const params = currentParams();
-    const fps = Number(el.pFps.value);
-    const formatProfiles = captureFormatProfiles(params, fps);
-    const result = await invoke<ApplyResult>("apply_params", {
-      params,
-      meta: readMeta(),
-      fps,
-      formatProfiles,
-    });
-    project.params = params;
-    project.fps = fps;
-    project.format_profiles = formatProfiles;
-    project.wordmark = result.wordmark;
-    await requestFrame(Number(el.scrub.value));
-    placeHandle();
-    setStatus(
-      result.warnings.length > 0
-        ? `Logo movido, con avisos: ${result.warnings.join("; ")}`
-        : "Logo movido y guardado.",
-      result.warnings.length > 0 ? "info" : "ok",
-    );
+    markLogoCustomized();
+    el.pEditorialLogoX.value = String(Math.max(0, Math.min(1, centerX)));
+    el.pEditorialLogoY.value = String(Math.max(0, Math.min(1, centerY)));
+    const ok = await saveNow();
+    if (!ok) return;
+    setStatus("Logo movido y guardado en esta canción y formato.", "ok");
   } catch (e) {
     setStatus(`No se pudo mover el logo: ${e}`, "error");
   }

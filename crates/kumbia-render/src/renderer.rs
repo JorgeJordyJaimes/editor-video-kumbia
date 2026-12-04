@@ -1312,10 +1312,7 @@ impl Renderer {
         let Some(region) = self.wordmark_region else {
             return false;
         };
-        let center = (
-            center_x.clamp(0.0, 1.0),
-            center_y.clamp(0.0, 1.0),
-        );
+        let center = (center_x.clamp(0.0, 1.0), center_y.clamp(0.0, 1.0));
         match self.build_logo_at(base, region, Some(center)) {
             Some(moved) => {
                 self.wordmark = Some(moved);
@@ -2652,10 +2649,8 @@ impl Renderer {
         let half_w = width as f32 / 2.0;
         let half_h = height as f32 / 2.0;
         let (nx, ny) = center.unwrap_or((self.editorial.logo_x, self.editorial.logo_y));
-        let center_x =
-            (nx.clamp(0.0, 1.0) * frame_w).clamp(half_w, (frame_w - half_w).max(half_w));
-        let center_y =
-            (ny.clamp(0.0, 1.0) * frame_h).clamp(half_h, (frame_h - half_h).max(half_h));
+        let center_x = (nx.clamp(0.0, 1.0) * frame_w).clamp(half_w, (frame_w - half_w).max(half_w));
+        let center_y = (ny.clamp(0.0, 1.0) * frame_h).clamp(half_h, (frame_h - half_h).max(half_h));
         let rect = Pixels {
             x: center_x - half_w,
             y: center_y - half_h,

@@ -148,6 +148,9 @@ pub struct TemplateOption {
     pub default_highlight: Option<String>,
     pub default_backdrop_palette: Option<String>,
     pub default_editorial_palette: Option<String>,
+    pub default_logo_scale: Option<f32>,
+    pub default_logo_x: Option<f32>,
+    pub default_logo_y: Option<f32>,
     pub default_lyric_size: Option<f32>,
     pub default_lyric_align: Option<String>,
     pub default_lyric_weight: Option<String>,
@@ -229,6 +232,18 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                     .param_default("editorial_palette")
                     .and_then(|v| v.as_str())
                     .map(str::to_string),
+                default_logo_scale: t
+                    .param_default("editorial_logo_scale")
+                    .and_then(|v| v.as_f64())
+                    .map(|v| v as f32),
+                default_logo_x: t
+                    .param_default("editorial_logo_x")
+                    .and_then(|v| v.as_f64())
+                    .map(|v| v as f32),
+                default_logo_y: t
+                    .param_default("editorial_logo_y")
+                    .and_then(|v| v.as_f64())
+                    .map(|v| v as f32),
                 default_lyric_size: t
                     .param_default("lyric_size")
                     .and_then(|v| v.as_f64())

@@ -1362,6 +1362,18 @@ fn parse_template(params: &Params) -> Result<Template, String> {
     Ok(template)
 }
 
+/// Borra la posición global vieja del logo para una plantilla.
+///
+/// Solo se usa al restablecer el logo: el ajuste nuevo vive en el proyecto.
+#[tauri::command]
+fn clear_wordmark(template: String) -> Result<(), String> {
+    let mut map = overrides::load();
+    if map.remove(&template).is_some() {
+        overrides::save(&map).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Resolución de trabajo según el formato.
 fn preview_spec(format: &str, width: u32) -> RenderSpec {
     let width = width.clamp(320, 1920);
@@ -2446,14 +2458,16 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             has_tag_lyrics: tag_lines.as_ref().is_some_and(|l| has_lines(l)),
             has_manual_lyrics: manual_lines.as_ref().is_some_and(|l| has_lines(l)),
             marks_ms,
-            wordmark: template
-                .regions
-                .get("wordmark")
-                .map(|r| RegionBox {
-                    x: r.x,
-                    y: r.y,
-                    w: r.w,
-                    h: r.h,
+            wordmark: preview
+                .wordmark_box()
+                .map(|(x, y, w, h)| RegionBox { x, y, w, h })
+                .or_else(|| {
+                    template.regions.get("wordmark").map(|r| RegionBox {
+                        x: r.x,
+                        y: r.y,
+                        w: r.w,
+                        h: r.h,
+                    })
                 })
                 .unwrap_or(RegionBox {
                     x: 0.895,
@@ -3301,6 +3315,7 @@ pub fn run() {
             end_screen_video,
             list_editorial_palettes,
             list_fonts,
+            clear_wordmark,
             system_check
         ])
         .run(tauri::generate_context!())
