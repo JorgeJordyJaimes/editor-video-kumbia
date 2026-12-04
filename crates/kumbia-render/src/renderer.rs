@@ -4295,6 +4295,41 @@ mod tests {
     }
 
     #[test]
+    fn todas_las_plantillas_componen_y_ubican_su_logo() {
+        for entry in crate::template_catalog() {
+            let template = crate::embedded_template(&entry.id).expect("la plantilla existe");
+            let skin = Skin::embedded_for(&entry.id);
+            let height = (320 * template.format.height / template.format.width).max(1);
+            let spec = RenderSpec {
+                width: 320,
+                height,
+                fps: 30,
+                crf: 20,
+            };
+            let mut renderer = Renderer::new(skin.fonts(), spec, &template, &doc(), 10_000, &skin)
+                .expect("el compositor debe construirse")
+                .with_editorial(crate::manifest_look(&template).editorial)
+                .with_media(&meta_completa(), None, None);
+
+            let box_ = renderer.wordmark_box();
+            assert_eq!(
+                box_.is_some(),
+                entry.has_logo,
+                "{}: logo presente/ausente inesperado",
+                entry.id
+            );
+            if let Some((x, y, w, h)) = box_ {
+                assert!(
+                    x >= 0.0 && y >= 0.0 && x + w <= 1.0001 && y + h <= 1.0001,
+                    "{}: el logo se sale del cuadro",
+                    entry.id
+                );
+            }
+            renderer.compose(1_000);
+        }
+    }
+
+    #[test]
     fn el_texto_de_la_barra_cinematografica_se_rasteriza() {
         let doc = doc();
         let mut r = build(&doc, 10_000);
