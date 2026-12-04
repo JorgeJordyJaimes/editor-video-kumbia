@@ -45,7 +45,8 @@ Si dudás del nivel, elegí el mayor. La documentación de comportamiento se act
 - El índice es **`docs/README.md`**. Cada documento trata **un tema**; no agregues un archivo que mezcle producto, contrato e historial.
 - Los contratos tienen **un único dueño**: requerimientos en `docs/especificacion/10` y `11`, LRC en `12`, modelo de datos en `13`, plantilla en `14`, estilo en `docs/identidad/30`.
 - **No dupliques un contrato** para «tenerlo a mano»: cítalo por ruta o por ID (`RF-*`, `NFR-*`, `D-P*`, `D-T*`).
-- Al cambiar comportamiento, actualiza el documento dueño **y** `docs/historial/52-cronologia.md`; si es una corrección con causa, añádela a `docs/historial/51-decisiones-tecnicas.md` con «antes / ahora / por qué».
+- **No actualices documentación salvo que el usuario lo pida explícitamente.** Si no lo pide, el código y las pruebas son el único cierre.
+- Cuando el usuario pida actualizar documentación: actualiza el documento dueño **y** `docs/historial/52-cronologia.md`; si es una corrección con causa, añádela a `docs/historial/51-decisiones-tecnicas.md` con «antes / ahora / por qué».
 - `AUDITORIA.md` es la **puerta** para un auditor, no el contenido: si crece, algo se está duplicando.
 
 ## Idioma
