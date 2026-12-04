@@ -758,6 +758,8 @@ pub struct Renderer {
     wordmark_region: Option<Pixels>,
     /// Logo original sin escalar, para poder moverlo en vivo durante el ajuste.
     wordmark_base: Option<Arc<Raster>>,
+    /// El manifiesto trae una posición global vieja y debe conservarla.
+    manual_wordmark: bool,
     /// Etiqueta LETRA, derivada de la región de letra.
     sticker: Option<(Raster, Pixels)>,
     /// Wordmark grande del cierre.
@@ -955,6 +957,7 @@ impl Renderer {
             wordmark: None,
             wordmark_region: wordmark,
             wordmark_base: None,
+            manual_wordmark: template.manual_wordmark,
             sticker: None,
             outro_wordmark: None,
             end_screen: EndScreenStyle::default(),
@@ -1027,7 +1030,12 @@ impl Renderer {
             .map_err(|e| RenderError::Asset(format!("wordmark: {e}")))?
             .map(Arc::new);
         renderer.wordmark = match (brand.as_deref(), wordmark) {
-            (Some(base), Some(rect)) => renderer.build_wordmark(base, rect),
+            // El ajuste global viejo se conserva tal cual: solo aplica a
+            // proyectos que todavía no migraron a `logo_customized`.
+            (Some(base), Some(rect)) if template.manual_wordmark => {
+                renderer.build_wordmark(base, rect)
+            }
+            (Some(base), Some(rect)) => renderer.build_editorial_logo(base, rect),
             _ => None,
         };
         renderer.outro_wordmark = brand
@@ -1249,6 +1257,12 @@ impl Renderer {
         if !self.editorial.show_logo {
             self.wordmark = None;
             self.outro_wordmark = None;
+        } else if !self.manual_wordmark {
+            if let (Some(base), Some(region)) =
+                (self.wordmark_base.as_deref(), self.wordmark_region)
+            {
+                self.wordmark = self.build_editorial_logo(base, region);
+            }
         }
         self
     }
@@ -1291,27 +1305,37 @@ impl Renderer {
     /// Mueve el logo en memoria para la previsualización del arrastre.
     ///
     /// No toca el manifiesto ni el sidecar: el ajuste se guarda al soltar.
-    pub fn move_wordmark(&mut self, x: f32, y: f32, w: f32, h: f32) -> bool {
+    pub fn move_wordmark(&mut self, center_x: f32, center_y: f32) -> bool {
         let Some(base) = self.wordmark_base.as_deref() else {
             return false;
         };
-        let w = w.clamp(0.0, 1.0);
-        let h = h.clamp(0.0, 1.0);
-        let x = x.clamp(0.0, (1.0 - w).max(0.0));
-        let y = y.clamp(0.0, (1.0 - h).max(0.0));
-        let rect = Pixels {
-            x: x * self.spec.width as f32,
-            y: y * self.spec.height as f32,
-            w: w * self.spec.width as f32,
-            h: h * self.spec.height as f32,
+        let Some(region) = self.wordmark_region else {
+            return false;
         };
-        match self.build_wordmark(base, rect) {
+        let center = (
+            center_x.clamp(0.0, 1.0),
+            center_y.clamp(0.0, 1.0),
+        );
+        match self.build_logo_at(base, region, Some(center)) {
             Some(moved) => {
                 self.wordmark = Some(moved);
                 true
             }
             None => false,
         }
+    }
+
+    /// Rectángulo real del logo en coordenadas 0-1, para colocar el recuadro.
+    pub fn wordmark_box(&self) -> Option<(f32, f32, f32, f32)> {
+        let (_, rect) = self.wordmark.as_ref()?;
+        let frame_w = self.spec.width as f32;
+        let frame_h = self.spec.height as f32;
+        Some((
+            rect.x / frame_w,
+            rect.y / frame_h,
+            rect.w / frame_w,
+            rect.h / frame_h,
+        ))
     }
 
     /// Registra una degradación para que el export la reporte en vez de
@@ -2599,6 +2623,21 @@ impl Renderer {
 
     /// Logotipo superior limpio, sin máscaras ni marcos.
     fn build_editorial_logo(&self, image: &Raster, region: Pixels) -> Option<(Raster, Pixels)> {
+        self.build_logo_at(image, region, None)
+    }
+
+    /// Compone el logo al tamaño que corresponde a su región y lo centra.
+    ///
+    /// El `center` explícito lo usa el arrastre para previsualizar sin tocar
+    /// los parámetros. El escalado baja con filtro bicúbico: con
+    /// `draw_centered` el filtro por defecto de `tiny-skia` es el vecino más
+    /// cercano y el logo grande se veía en bloques.
+    fn build_logo_at(
+        &self,
+        image: &Raster,
+        region: Pixels,
+        center: Option<(f32, f32)>,
+    ) -> Option<(Raster, Pixels)> {
         let factor = self.editorial.logo_scale.clamp(0.5, 1.4);
         let scale =
             (region.w / image.width() as f32).min(region.h / image.height() as f32) * factor;
@@ -2607,23 +2646,23 @@ impl Renderer {
         }
         let width = (image.width() as f32 * scale).round().max(1.0) as u32;
         let height = (image.height() as f32 * scale).round().max(1.0) as u32;
-        let mut out = Raster::new(width, height);
-        out.draw_centered(image, width as f32 / 2.0, height as f32 / 2.0, scale, 1.0);
+        let art = image.resized(width, height);
         let frame_w = self.spec.width as f32;
         let frame_h = self.spec.height as f32;
         let half_w = width as f32 / 2.0;
         let half_h = height as f32 / 2.0;
-        let center_x = (self.editorial.logo_x.clamp(0.0, 1.0) * frame_w)
-            .clamp(half_w, (frame_w - half_w).max(half_w));
-        let center_y = (self.editorial.logo_y.clamp(0.0, 1.0) * frame_h)
-            .clamp(half_h, (frame_h - half_h).max(half_h));
+        let (nx, ny) = center.unwrap_or((self.editorial.logo_x, self.editorial.logo_y));
+        let center_x =
+            (nx.clamp(0.0, 1.0) * frame_w).clamp(half_w, (frame_w - half_w).max(half_w));
+        let center_y =
+            (ny.clamp(0.0, 1.0) * frame_h).clamp(half_h, (frame_h - half_h).max(half_h));
         let rect = Pixels {
             x: center_x - half_w,
             y: center_y - half_h,
             w: width as f32,
             h: height as f32,
         };
-        Some((out, rect))
+        Some((art, rect))
     }
 
     fn build_editorial_artist(&self, meta: &Meta, region: Pixels) -> Option<(Raster, Pixels)> {
@@ -4048,6 +4087,27 @@ mod tests {
     }
 
     #[test]
+    fn el_logo_de_fabrica_obedece_escala_y_centro() {
+        let doc = doc();
+        let base = build(&doc, 10_000);
+        let (_, _, _, base_h) = base.wordmark_box().expect("T1 tiene logo de fábrica");
+
+        let scaled = build(&doc, 10_000).with_editorial(EditorialStyle {
+            logo_scale: 1.4,
+            logo_x: 0.5,
+            logo_y: 0.5,
+            ..EditorialStyle::default()
+        });
+        let (x, y, w, h) = scaled
+            .wordmark_box()
+            .expect("el logo de fábrica debe seguir visible");
+
+        assert!((x + w / 2.0 - 0.5).abs() < 0.01, "centro horizontal");
+        assert!((y + h / 2.0 - 0.5).abs() < 0.01, "centro vertical");
+        assert!(h > base_h, "el logo debe crecer con la escala");
+    }
+
+    #[test]
     fn el_progreso_va_de_cero_a_uno() {
         let doc = doc();
         let mut r = build(&doc, 10_000);
@@ -4174,11 +4234,15 @@ mod tests {
     #[test]
     fn mover_el_logo_cambia_su_region_en_memoria() {
         let doc = doc();
-        let mut r = build(&doc, 10_000);
-        let before = r.wordmark.as_ref().expect("T1 tiene logo").1.x;
-        assert!(r.move_wordmark(0.1, 0.8, 0.16, 0.115));
-        let after = r.wordmark.as_ref().expect("sigue teniendo logo").1.x;
-        assert!(after < before, "el logo debe moverse a la izquierda");
+        let mut r = build(&doc, 10_000).with_editorial(EditorialStyle {
+            logo_x: 0.9,
+            logo_y: 0.1,
+            ..EditorialStyle::default()
+        });
+        assert!(r.move_wordmark(0.2, 0.8));
+        let (x, y, w, h) = r.wordmark_box().expect("sigue teniendo logo");
+        assert!((x + w / 2.0 - 0.2).abs() < 0.01);
+        assert!((y + h / 2.0 - 0.8).abs() < 0.01);
         r.compose(1_000);
     }
 
