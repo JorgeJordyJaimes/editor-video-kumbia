@@ -100,7 +100,7 @@ Las fuentes del sistema son una grieta del determinismo: ver [05 §7](../product
 - **Kumbia Sound**, logotipo blanco sobre negro: letras redondas, trazo irregular tipo pincel, **baseline arqueada**.
 - Encaja sin retoques con el estilo: ya es un rótulo dibujado a mano.
 - Necesita **PNG con transparencia** para colocarse sobre collage o pizarra.
-- Ubicación por defecto: esquina superior derecha, ajustable a mano y global por plantilla ([D-P07](../historial/50-decisiones-de-producto.md#d-p07)).
+- Ubicación por defecto: esquina superior derecha, ajustable a mano por canción y formato ([D-P07](../historial/50-decisiones-de-producto.md#d-p07)).
 
 ## Layout: qué posición viene de dónde
 

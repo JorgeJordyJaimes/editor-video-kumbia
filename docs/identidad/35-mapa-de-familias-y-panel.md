@@ -1008,7 +1008,7 @@ Con esto la ventana podría:
 
 - Sidecar `<audio>.kumbia.json`, esquema 3; incluye `meta`, `params`, `fps`, `format_profiles`, `manual_lyrics`, `manual_lines`, `lyrics_source`.
 - Autoguardado con debounce; escritura atómica temporal → rename.
-- La posición del logo se guarda aparte, por plantilla, en `%APPDATA%\EditorVideoKumbia\plantillas.json`.
+- La posición y el tamaño del logo se guardan en el proyecto, por canción y formato. `%APPDATA%\EditorVideoKumbia\plantillas.json` solo se lee como compatibilidad.
 - El audio y los tags no se escriben salvo “Guardar en el audio…”, con confirmación y copia `.kumbia-bak`.
 - Los perfiles tipográficos por familia viven en `params.family_profiles` del sidecar; no hay presets de estilo por familia ni historial de cambios.
 

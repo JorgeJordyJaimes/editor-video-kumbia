@@ -94,13 +94,13 @@
 ---
 
 <a id="d-p07"></a>
-## D-P07 · El logo se mueve a mano, global por plantilla
+## D-P07 · El logo se ajusta a mano por canción y formato
 
-**Decisión:** además de la posición del manifiesto, el usuario puede arrastrar el logo. El ajuste es global por plantilla, no por canción, y vive fuera del proyecto y del binario.
+**Decisión:** además de la posición del manifiesto, el usuario puede arrastrar y redimensionar el logo. El ajuste vive en el proyecto, por canción y formato, igual que el tamaño y la posición del resto de la composición. `plantillas.json` queda solo como compatibilidad para proyectos viejos.
 
-**Por qué:** cada plantilla tiene su borde a una altura distinta y el disco del logo es casi del mismo negro que la pizarra; a ojo no se acierta. Global por plantilla evita repetir el ajuste en cada canción.
+**Por qué:** cada plantilla tiene su borde a una altura distinta y el disco del logo es casi del mismo negro que la pizarra; a ojo no se acierta. Al principio el ajuste era global por plantilla para no repetirlo, pero convivía con sliders por canción y producía dos videos distintos según la puerta. La decisión vigente es [D-T71](51-decisiones-tecnicas.md#d-t71).
 
-**Dónde se cumple:** [13 · Overrides](../especificacion/13-modelo-de-datos.md), `kumbia_render::overrides`, `%APPDATA%\EditorVideoKumbia\plantillas.json`.
+**Dónde se cumple:** [13 · Modelo de datos](../especificacion/13-modelo-de-datos.md), `kumbia_render::overrides` (solo lectura legado).
 
 ---
 

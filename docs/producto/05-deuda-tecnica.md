@@ -12,7 +12,7 @@
 
 ## Interfaz y determinismo
 
-5. **El ajuste manual del logo se salta la zona segura y el solape con datos.** Es una decisión explícita con la previsualización delante, pero puede tapar la ficha o la letra; no hay aviso ni deshacer. *Dónde:* `overrides.rs`, `set_wordmark`.
+5. **El ajuste manual del logo se salta la zona segura y el solape con datos.** Es una decisión explícita con la previsualización delante, pero puede tapar la ficha o la letra; no hay aviso ni deshacer. *Dónde:* `editorial_logo_*`, `logo_customized`; `overrides.rs` solo para proyectos viejos.
 6. **El inspector ofrece Ficha en plantillas que no tienen esa región.** Varias verticales (T3, T3_PIZARRA) no dibujan ficha. El valor se guarda para otra plantilla, pero en la actual el control no hace nada. *Dónde:* inspector + regiones del manifiesto.
 7. **Las fuentes `system:` rompen el determinismo.** El selector permite familias de Windows; dos máquinas pueden tener versiones distintas. Contradice NFR-08. La decisión es documentar la excepción o acotar el selector a las empaquetadas.
 8. **`build_title` solo controla el ancho**, no la altura: una plantilla futura con región de título alta puede desbordar.
