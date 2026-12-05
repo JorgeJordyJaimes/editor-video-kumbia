@@ -38,10 +38,12 @@ struct TrackArt {
     artist: Option<Arc<Raster>>,
 }
 
-/// Cabecera de la familia glossy: artista, álbum y conteo.
+/// Cabecera de la familia glossy: canción, artista y ficha del archivo.
 #[derive(Clone)]
 struct GlossyHeader {
     items: Vec<(Arc<Raster>, f32, f32, f32)>,
+    /// Separadores verticales entre los metadatos: (x, y, alto).
+    bars: Vec<(f32, f32, f32)>,
 }
 
 /// Datos de un barrido de karaoke sobre una línea ya rasterizada.
@@ -2259,7 +2261,8 @@ impl Renderer {
         Some(art)
     }
 
-    /// Cabecera del reproductor glossy: canción, artista y ficha del archivo.
+    /// Cabecera del reproductor glossy: canción/artista a la izquierda y la
+    /// ficha del archivo en una fila a la derecha, separada por barras.
     fn build_glossy_header(&self, meta: &Meta) -> Option<GlossyHeader> {
         let region = self.ficha_region?;
         if self.ficha_level == FichaLevel::Hidden {
@@ -2267,28 +2270,27 @@ impl Renderer {
         }
         let ink = self.editorial.glossy_ink();
         let base = region.h;
+        let left_w = region.w * 0.36;
+        let right_x = region.x + region.w * 0.40;
+        let right_w = region.w * 0.60;
         let artist = clean(&meta.artist).map(str::to_uppercase);
         let title = clean(&meta.title).or_else(|| clean(&meta.album));
-        if artist.is_none() && title.is_none() {
-            return None;
-        }
-
         let mut items = Vec::new();
+        let mut bars = Vec::new();
+
         let gap = (base * 0.06).max(2.0);
         let mut y = region.y;
         if let Some(artist) = artist {
             let size = (base * 0.22 * self.editorial.artist_scale.clamp(0.6, 1.6)).max(8.0);
-            if let Some(art) = self.editorial_text_art(&artist, size, 600, &ink, region.w * 0.9) {
+            if let Some(art) = self.editorial_text_art(&artist, size, 600, &ink, left_w) {
                 y += art.height() as f32 + gap;
                 items.push((Arc::new(art), region.x, region.y, 0.62));
             }
         }
         if let Some(title) = title {
             let size = (base * 0.40 * self.editorial.title_scale.clamp(0.6, 1.6)).max(10.0);
-            if let Some(art) = self.editorial_text_art(title, size, 700, &ink, region.w) {
-                let top = y;
-                y += art.height() as f32 + gap;
-                items.push((Arc::new(art), region.x, top, 1.0));
+            if let Some(art) = self.editorial_text_art(title, size, 700, &ink, left_w) {
+                items.push((Arc::new(art), region.x, y, 1.0));
             }
         }
 
@@ -2310,16 +2312,15 @@ impl Renderer {
                     .filter_map(|(text, index, weight)| {
                         let size = (meta_base * self.editorial.meta_scales[*index].clamp(0.6, 1.6))
                             .max(8.0);
-                        self.editorial_text_art(text, size, *weight, &ink, region.w * 0.9)
+                        self.editorial_text_art(text, size, *weight, &ink, right_w * 0.9)
                     })
                     .collect();
-                let dot = self.editorial_text_art("·", meta_base * 0.9, 500, &ink, region.w * 0.1);
+                let bar_w = (self.spec.width as f32 * 0.0012).max(1.5);
                 let sep_gap = (meta_base * 0.55).max(6.0);
-                let dot_w = dot.as_ref().map(|d| d.width() as f32).unwrap_or(0.0);
                 let widths: f32 = arts.iter().map(|a| a.width() as f32).sum::<f32>()
-                    + (arts.len().saturating_sub(1) as f32) * (dot_w + sep_gap * 2.0);
-                let scale = if widths > 0.0 {
-                    (region.w / widths).min(1.0)
+                    + (arts.len().saturating_sub(1) as f32) * (bar_w + sep_gap * 2.0);
+                let scale = if widths > right_w {
+                    right_w / widths
                 } else {
                     1.0
                 };
@@ -2330,37 +2331,33 @@ impl Renderer {
                         *art = art.resized(w, h);
                     }
                 }
-                let dot = dot.map(|d| {
-                    if scale < 1.0 {
-                        d.resized(
-                            (d.width() as f32 * scale).round().max(1.0) as u32,
-                            (d.height() as f32 * scale).round().max(1.0) as u32,
-                        )
-                    } else {
-                        d
-                    }
-                });
                 let max_h = arts.iter().map(|a| a.height()).max().unwrap_or(1) as f32;
                 let row_h = (max_h * 1.15).max(meta_base);
+                let row_top = region.y + (region.h - row_h) / 2.0;
+                let bar_h = (row_h * 0.62).max(8.0);
+                let bar_y = row_top + (row_h - bar_h) / 2.0;
+                if !arts.is_empty() {
+                    bars.push((right_x - sep_gap, bar_y, bar_h));
+                }
                 let art_count = arts.len();
-                let mut x = region.x;
+                let mut x = right_x;
                 for (index, art) in arts.into_iter().enumerate() {
-                    let top = y + (row_h - art.height() as f32) / 2.0;
+                    let top = row_top + (row_h - art.height() as f32) / 2.0;
                     let (next_x, art) = (x, art);
                     x += art.width() as f32 + sep_gap;
                     items.push((Arc::new(art), next_x, top, 0.62));
                     if index + 1 < art_count {
-                        if let Some(dot) = &dot {
-                            let top = y + (row_h - dot.height() as f32) / 2.0;
-                            items.push((Arc::new(dot.clone()), x, top, 0.35));
-                            x += dot.width() as f32 + sep_gap;
-                        }
+                        bars.push((x, bar_y, bar_h));
+                        x += bar_w + sep_gap;
                     }
                 }
             }
         }
 
-        Some(GlossyHeader { items })
+        if items.is_empty() {
+            return None;
+        }
+        Some(GlossyHeader { items, bars })
     }
 
     fn draw_glossy_header(&mut self) {
@@ -2369,6 +2366,12 @@ impl Renderer {
         };
         for (art, x, y, opacity) in header.items {
             self.canvas.draw(&art, x as i32, y as i32, opacity);
+        }
+        let ink = parse_hex_color(&self.editorial.glossy_ink()).unwrap_or([0xF4, 0xEF, 0xE2]);
+        let width = (self.spec.width as f32 * 0.0012).max(1.5);
+        for (x, y, h) in header.bars {
+            self.canvas
+                .fill_rect(x, y, width, h, [ink[0], ink[1], ink[2], 115]);
         }
     }
 
@@ -3253,11 +3256,15 @@ mod tests {
         let header = renderer
             .glossy_header
             .expect("la cabecera debe construirse");
-        // Artista, canción, álbum, sello, año, separadores y menú.
+        // Artista, canción, álbum, sello y año, con dos separadores.
         assert!(
-            header.items.len() >= 6,
+            header.items.len() >= 5,
             "faltan datos en la cabecera: {} piezas",
             header.items.len()
+        );
+        assert!(
+            header.bars.len() >= 2,
+            "faltan los separadores de metadatos"
         );
     }
 
