@@ -147,8 +147,8 @@ pub struct TemplateOption {
     pub has_cover: bool,
     /// La plantilla tiene región de logotipo propio.
     pub has_logo: bool,
-    /// La letra se dibuja como una lista de temas.
-    pub track_list: bool,
+    /// La plantilla usa superficies glossy y la portada como fondo.
+    pub glossy: bool,
     /// Sigue embebida para proyectos viejos, pero no se ofrece en el selector.
     pub hidden: bool,
     /// Permite encuadre manual de la portada también en horizontal.
@@ -209,7 +209,7 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 has_wordmark: t.region("wordmark").is_some(),
                 has_cover: t.region("cover").is_some(),
                 has_logo: t.region("logo").is_some() || t.region("wordmark").is_some(),
-                track_list: t.track_list,
+                glossy: t.glossy,
                 hidden: HIDDEN.contains(&entry.id),
                 framing: t.framing,
                 fonts: match t.params.get("font").map(|spec| &spec.kind) {
@@ -376,7 +376,7 @@ mod tests {
             .find(|t| t.id == "DISCOGRAFIA_H")
             .expect("la familia Discografía debe existir");
         assert!(discografia.editorial);
-        assert!(discografia.track_list);
+        assert!(discografia.glossy);
         assert!(discografia.framing);
         assert_eq!(discografia.family, "discografia");
         assert!(discografia.has_artwork);

@@ -263,9 +263,6 @@ pub struct Template {
     /// Si la plantilla usa la nota instrumental en los silencios.
     #[serde(default = "default_true")]
     pub note: bool,
-    /// La letra se dibuja como una lista de temas con sus tiempos.
-    #[serde(default)]
-    pub track_list: bool,
     /// Superficies oscuras y brillantes, con la portada difuminada de fondo.
     #[serde(default)]
     pub glossy: bool,
@@ -424,7 +421,6 @@ mod tests {
             ficha_align: TextAlign::Left,
             sticker: true,
             note: true,
-            track_list: false,
             glossy: false,
             manual_wordmark: false,
         }

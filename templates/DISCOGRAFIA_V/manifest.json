@@ -38,19 +38,19 @@
       "x": 0.08,
       "y": 0.61,
       "w": 0.84,
-      "h": 0.15
+      "h": 0.17
     },
     "track": {
       "x": 0.16,
-      "y": 0.782,
+      "y": 0.795,
       "w": 0.6,
       "h": 0.04
     },
     "progress": {
       "x": 0.16,
-      "y": 0.828,
+      "y": 0.838,
       "w": 0.7,
-      "h": 0.015
+      "h": 0.012
     }
   },
   "params": {
@@ -137,7 +137,7 @@
         "min": 0.6,
         "max": 1.6
       },
-      "default": 1,
+      "default": 0.8,
       "label": "Tamaño de letra"
     },
     "lyric_weight": {
@@ -151,7 +151,7 @@
           "black"
         ]
       },
-      "default": "extrabold",
+      "default": "bold",
       "label": "Grosor de letra"
     },
     "lyric_color": {
@@ -189,7 +189,7 @@
         "min": 1,
         "max": 3
       },
-      "default": 1,
+      "default": 2,
       "label": "Líneas visibles"
     },
     "lyric_gap": {
@@ -318,15 +318,6 @@
       },
       "default": 0.08,
       "label": "Posición vertical del logo"
-    },
-    "track_rows": {
-      "kind": {
-        "type": "number",
-        "min": 4,
-        "max": 20
-      },
-      "default": 7,
-      "label": "Filas de la lista"
     }
   },
   "safe_area": {
@@ -346,6 +337,5 @@
       "lyric": "../EDITORIAL_BASE/fonts/Montserrat-Medium.ttf"
     }
   },
-  "track_list": true,
   "glossy": true
 }

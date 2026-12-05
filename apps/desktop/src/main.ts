@@ -932,7 +932,7 @@ function syncFormatUi() {
   const info = familyInfo(family);
   const gradient = !!active?.gradient;
   const editorial = !!active?.editorial;
-  const trackList = !!active?.track_list;
+  const glossy = !!active?.glossy;
   const lyricFamily = gradient || editorial;
   const hasArtwork = !!active?.has_artwork;
   const hasLogo = !!active?.has_logo;
@@ -1012,11 +1012,7 @@ function syncFormatUi() {
   }
   // El botón automático habla del sistema de color del motor: en Editorial el
   // auto es el acento, no la paleta.
-  el.lyricColorAuto.textContent = trackList
-    ? "Usar el texto"
-    : editorial
-      ? "Usar el acento"
-      : "Usar la paleta";
+  el.lyricColorAuto.textContent = editorial ? "Usar el acento" : "Usar la paleta";
 
   // La tipografía a medida es de las familias Gradiente y Editorial: en las demás
   // plantillas el motor conserva su composición.
@@ -1026,6 +1022,10 @@ function syncFormatUi() {
   el.lyricColorAuto.disabled = !lyricFamily || el.pLyricColor.dataset.auto !== "0";
   el.pLyricAlign.disabled = !lyricFamily;
   el.pLyricLines.disabled = !lyricFamily;
+  const thirdLine = el.pLyricLines.querySelector<HTMLOptionElement>('option[value="3"]');
+  if (thirdLine) {
+    thirdLine.textContent = glossy ? "Todas las líneas" : "Anterior, activa y siguiente";
+  }
   el.resetFamilyType.classList.toggle("hidden", !lyricFamily);
 
   syncEditorialUi(false);

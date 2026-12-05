@@ -216,14 +216,8 @@ pub struct Renderer {
     gradient: GradientStyle,
     /// Composición tipográfica de la letra.
     lyric_layout: LyricLayout,
-    /// La letra se dibuja como una lista de temas.
-    track_list: bool,
     /// Reproductor glossy: fondo ambiental oscuro y barra de transporte.
     glossy: bool,
-    /// Filas visibles de la lista de temas.
-    track_rows: usize,
-    /// Versos con tiempo, ya ordenados, para la lista de temas.
-    track_items: Vec<(i64, String)>,
     /// Cabecera del reproductor glossy.
     glossy_header: Option<GlossyHeader>,
     /// Estilo de marco para la portada.
@@ -347,19 +341,6 @@ impl Renderer {
             .region("logo")
             .map(|r| Pixels::from_region(r, spec.width, spec.height));
 
-        let track_items = if template.track_list {
-            let mut items: Vec<(i64, String)> = doc
-                .stanzas
-                .iter()
-                .flatten()
-                .filter_map(|cue| cue.start_ms.map(|start| (start, cue.text.clone())))
-                .collect();
-            items.sort_by_key(|(start, _)| *start);
-            items
-        } else {
-            Vec::new()
-        };
-
         let mut renderer = Self {
             fonts,
             spec: spec.clone(),
@@ -409,14 +390,7 @@ impl Renderer {
             backdrop: template.backdrop,
             gradient: GradientStyle::default(),
             lyric_layout: LyricLayout::default(),
-            track_list: template.track_list,
             glossy: template.glossy,
-            track_rows: template
-                .param_default("track_rows")
-                .and_then(|v| v.as_u64())
-                .map(|v| v.clamp(3, 24) as usize)
-                .unwrap_or(12),
-            track_items,
             glossy_header: None,
             artwork_style: template.artwork_style,
             ficha_style: template.ficha_style,
@@ -1173,69 +1147,10 @@ impl Renderer {
 
         if self.glossy {
             self.draw_glossy_header();
-            self.draw_track_list(t_ms);
+            self.draw_lyrics(display.clone(), t_ms);
             self.draw_glossy_player(t_ms);
-        } else if self.track_list {
-            self.draw_track_list(t_ms);
         } else {
-            match display {
-                Display::Idle => {}
-                Display::Active(cue) => {
-                    let prev = self.previous_of(&cue);
-                    if self.lyric_layout.lines >= 3 {
-                        self.draw_prev(prev);
-                    }
-                    let since = cue.start_ms.map(|s| t_ms - s).unwrap_or(ENTRY_MS);
-                    let progress = active_line_progress(&self.doc, &cue, t_ms);
-                    let bottom = self.draw_active(&cue.text, since, progress);
-                    if self.lyric_layout.lines >= 2 {
-                        if let Some(next) = self.doc.next_after_active(t_ms) {
-                            let next = next.clone();
-                            let gap =
-                                (self.lyric.h * 0.03 * self.lyric_layout.gap).max(10.0) as i32;
-                            self.draw_next(&next.text, bottom + gap);
-                        }
-                    }
-                }
-                Display::Gap {
-                    since_ms,
-                    show_note,
-                    ..
-                } => {
-                    let prev = self.doc.active_at(t_ms).cloned();
-                    // Solo la opción de tres bloques conserva la anterior. Con
-                    // «activa y siguiente» el hueco muestra la próxima, nunca la
-                    // que ya se cantó.
-                    if self.lyric_layout.lines >= 3 {
-                        self.draw_prev(prev);
-                    }
-                    if self.lyric_layout.lines >= 2 {
-                        if let Some(next) = self.doc.next_after(t_ms.saturating_sub(1)) {
-                            let next = next.clone();
-                            self.draw_next(&next.text, 0);
-                        }
-                    }
-                    if show_note {
-                        self.draw_note(t_ms - since_ms);
-                    }
-                }
-                Display::Tail { since_ms, outro } => {
-                    let prev = self.doc.active_at(t_ms).cloned();
-                    if outro {
-                        let p =
-                            ((t_ms - (self.duration_ms - OUTRO_MS)) as f32 / 400.0).clamp(0.0, 1.0);
-                        if self.lyric_layout.lines >= 3 {
-                            self.draw_prev_faded(prev, 1.0 - p);
-                        }
-                        self.draw_outro(t_ms);
-                    } else {
-                        if self.lyric_layout.lines >= 3 {
-                            self.draw_prev(prev);
-                        }
-                        self.draw_note(t_ms - since_ms);
-                    }
-                }
-            }
+            self.draw_lyrics(display, t_ms);
         }
 
         if !outro && !self.glossy && self.progress_style == ProgressStyle::Editorial {
@@ -1262,6 +1177,66 @@ impl Renderer {
             }
         }
         &self.canvas
+    }
+
+    /// Dibuja la letra flotante según la máquina de estados y las líneas visibles.
+    fn draw_lyrics(&mut self, display: Display, t_ms: i64) {
+        match display {
+            Display::Idle => {}
+            Display::Active(cue) => {
+                let prev = self.previous_of(&cue);
+                if self.lyric_layout.lines >= 3 {
+                    self.draw_prev(prev);
+                }
+                let since = cue.start_ms.map(|s| t_ms - s).unwrap_or(ENTRY_MS);
+                let progress = active_line_progress(&self.doc, &cue, t_ms);
+                let bottom = self.draw_active(&cue.text, since, progress);
+                if self.lyric_layout.lines >= 2 {
+                    if let Some(next) = self.doc.next_after_active(t_ms) {
+                        let next = next.clone();
+                        let gap = (self.lyric.h * 0.03 * self.lyric_layout.gap).max(10.0) as i32;
+                        self.draw_next(&next.text, bottom + gap);
+                    }
+                }
+            }
+            Display::Gap {
+                since_ms,
+                show_note,
+                ..
+            } => {
+                let prev = self.doc.active_at(t_ms).cloned();
+                // Solo la opción de tres bloques conserva la anterior. Con
+                // «activa y siguiente» el hueco muestra la próxima, nunca la
+                // que ya se cantó.
+                if self.lyric_layout.lines >= 3 {
+                    self.draw_prev(prev);
+                }
+                if self.lyric_layout.lines >= 2 {
+                    if let Some(next) = self.doc.next_after(t_ms.saturating_sub(1)) {
+                        let next = next.clone();
+                        self.draw_next(&next.text, 0);
+                    }
+                }
+                if show_note {
+                    self.draw_note(t_ms - since_ms);
+                }
+            }
+            Display::Tail { since_ms, outro } => {
+                let prev = self.doc.active_at(t_ms).cloned();
+                if outro {
+                    let p = ((t_ms - (self.duration_ms - OUTRO_MS)) as f32 / 400.0).clamp(0.0, 1.0);
+                    if self.lyric_layout.lines >= 3 {
+                        self.draw_prev_faded(prev, 1.0 - p);
+                    }
+                    self.draw_outro(t_ms);
+                } else {
+                    if self.lyric_layout.lines >= 3 {
+                        self.draw_prev(prev);
+                    }
+                    self.draw_note(t_ms - since_ms);
+                }
+            }
+        }
     }
 
     /// Avance de la barra de progreso, de 0 a 1.
@@ -1380,30 +1355,6 @@ impl Renderer {
                     .fill_rect(rect.x - edge, rect.y, edge, rect.h, border);
                 self.canvas
                     .fill_rect(rect.x + rect.w, rect.y, edge, rect.h, border);
-            } else if self.track_list {
-                // La portada del disco lleva un filo fino para separarse del
-                // panel de apoyo, igual que en la referencia del reproductor.
-                let ink = parse_hex_color(&self.editorial.ink_on_support()).unwrap_or([16, 16, 16]);
-                let edge = (self.spec.width.min(self.spec.height) as f32 * 0.0018).max(1.0);
-                let color = [ink[0], ink[1], ink[2], 120];
-                self.canvas.fill_rect(
-                    rect.x - edge,
-                    rect.y - edge,
-                    rect.w + edge * 2.0,
-                    edge,
-                    color,
-                );
-                self.canvas.fill_rect(
-                    rect.x - edge,
-                    rect.y + rect.h,
-                    rect.w + edge * 2.0,
-                    edge,
-                    color,
-                );
-                self.canvas
-                    .fill_rect(rect.x - edge, rect.y, edge, rect.h, color);
-                self.canvas
-                    .fill_rect(rect.x + rect.w, rect.y, edge, rect.h, color);
             }
 
             if self.breathe {
@@ -2092,12 +2043,21 @@ impl Renderer {
     /// Fondo del reproductor glossy: portada difuminada, vidrio oscuro y barra
     /// de transporte. Los tres colores siguen saliendo de la variación editorial.
     fn build_glossy_board(&self, artwork: Option<&[u8]>) -> Raster {
-        let (bg, support, _) = self.editorial.resolved();
-        let accent = parse_hex_color(&self.editorial.glossy_accent()).unwrap_or([0xE9, 0x71, 0x3D]);
+        let (editorial_bg, support, _) = self.editorial.resolved();
+        let editorial_bg_hex = rgb_hex(editorial_bg);
+        // La portada es la fuente cromática: dos acentos dominantes alimentan
+        // el degradado y el resplandor. Si es monocroma, cae al fondo editorial.
+        let (top, glow) = artwork
+            .and_then(|bytes| Raster::from_image_bytes(bytes).ok())
+            .and_then(|image| dominant_palette(&image))
+            .map(|(primary, secondary)| accent_colors(primary, secondary))
+            .unwrap_or_else(|| (editorial_bg_hex.clone(), self.editorial.glossy_accent()));
+        let top_rgb = parse_hex_color(&top).unwrap_or(editorial_bg);
+        let dark = rgb_hex(mix_rgb(top_rgb, [0, 0, 0], 0.55));
+        let darker = rgb_hex(mix_rgb(top_rgb, [0, 0, 0], 0.76));
+        let base = mix_rgb(top_rgb, [0, 0, 0], 0.82);
+        let glow_rgb = parse_hex_color(&glow).unwrap_or([0xE9, 0x71, 0x3D]);
         let ink = parse_hex_color(&self.editorial.glossy_ink()).unwrap_or([0xF4, 0xEF, 0xE2]);
-        let dark = rgb_hex(mix_rgb(bg, [0, 0, 0], 0.74));
-        let darker = rgb_hex(mix_rgb(bg, [0, 0, 0], 0.88));
-        let base = mix_rgb(bg, [0, 0, 0], 0.82);
 
         let mut board = artwork
             .and_then(|bytes| {
@@ -2170,10 +2130,10 @@ impl Renderer {
 </svg>"##,
             w = w,
             h = h,
-            bg = rgb_hex(bg),
+            bg = top,
             dark = dark,
             darker = darker,
-            accent = rgb_hex([accent[0], accent[1], accent[2]]),
+            accent = rgb_hex(glow_rgb),
             support = rgb_hex(support),
             cover_cx = cover_cx,
             cover_cy = cover_cy,
@@ -2193,7 +2153,7 @@ impl Renderer {
         if self.spec.width >= self.spec.height {
             h * 0.84
         } else {
-            h * 0.775
+            h * 0.79
         }
     }
 
@@ -2301,120 +2261,7 @@ impl Renderer {
         }
     }
 
-    /// Lista de temas: cada verso con su tiempo, con la fila activa en acento.
-    ///
-    /// La ventana se centra en el verso activo y se desplaza en pasos de una
-    /// fila cuando la canción avanza. La caché guarda cada fila rasterizada:
-    /// componer un fotograma no vuelve a rasterizar toda la lista.
-    fn draw_track_list(&mut self, t_ms: i64) {
-        if self.track_items.is_empty() || self.lyric.h <= 1.0 {
-            return;
-        }
-
-        let total = self.track_items.len();
-        let rows = self.track_rows.max(1);
-        let visible = total.min(rows);
-        let limit = t_ms.saturating_add(LyricDoc::ANTICIPATION_MS);
-        let active = self
-            .track_items
-            .iter()
-            .rposition(|(start, _)| *start <= limit);
-        let start = match active {
-            Some(index) => index
-                .saturating_sub(rows / 2)
-                .min(total.saturating_sub(visible)),
-            None => 0,
-        };
-
-        let region = self.lyric;
-        let row_h = region.h / rows as f32;
-        let base = (row_h * 0.44 * self.lyric_layout.scale.clamp(0.6, 1.6)).max(9.0);
-        let active_weight = self.lyric_layout.weight.numeric(800);
-        let inactive_weight = active_weight.saturating_sub(200).max(400);
-        let ink_hex = if self.glossy {
-            self.editorial.glossy_ink()
-        } else {
-            self.editorial.ink_on_background()
-        };
-        let ink = parse_hex_color(&ink_hex).unwrap_or([16, 16, 16]);
-        let accent_hex = if self.glossy {
-            self.editorial.glossy_accent()
-        } else {
-            self.editorial.accent_hex()
-        };
-        let accent = parse_hex_color(&accent_hex).unwrap_or(ink);
-        let active_color = self
-            .lyric_layout
-            .color
-            .clone()
-            .unwrap_or_else(|| ink_hex.clone());
-        let marker_w = (region.w * 0.006).clamp(2.0, 6.0);
-        let gap = (row_h * 0.22).max(8.0);
-        let time_reserved = (region.w * 0.16).max(48.0);
-        let text_w = (region.w - marker_w - gap * 2.0 - time_reserved).max(40.0);
-        let time_size = (base * 0.78).max(9.0);
-        let time_w = time_reserved.max(24.0);
-
-        for (visible_index, cue_index) in (start..start + visible).enumerate() {
-            let (start_ms, text) = self.track_items[cue_index].clone();
-            let row_y = region.y + visible_index as f32 * row_h;
-            let is_active = Some(cue_index) == active;
-
-            if visible_index > 0 {
-                self.canvas
-                    .fill_rect(region.x, row_y, region.w, 1.0, [ink[0], ink[1], ink[2], 30]);
-            }
-
-            let marker_h = row_h * 0.34;
-            let marker_y = row_y + (row_h - marker_h) / 2.0;
-            let marker = if is_active {
-                [accent[0], accent[1], accent[2], 255]
-            } else {
-                [accent[0], accent[1], accent[2], 70]
-            };
-            self.canvas
-                .fill_rect(region.x, marker_y, marker_w, marker_h, marker);
-
-            let time = clock(start_ms);
-            let time_key = format!(
-                "tlt|{time}|{time_size:.1}|{}",
-                if is_active { "a" } else { "i" }
-            );
-            if let Some(art) =
-                self.cached_editorial_text(time_key, &time, time_size, 500, &ink_hex, time_w)
-            {
-                let x = region.x + region.w - art.width() as f32;
-                let y = row_y + (row_h - art.height() as f32) / 2.0;
-                let alpha = if is_active { 0.85 } else { 0.5 };
-                self.canvas.draw(&art, x as i32, y as i32, alpha);
-            }
-
-            let color = if is_active {
-                active_color.as_str()
-            } else {
-                ink_hex.as_str()
-            };
-            let weight = if is_active {
-                active_weight
-            } else {
-                inactive_weight
-            };
-            let key = format!("tl|{text}|{base:.1}|{weight}|{color}|{text_w:.0}");
-            if let Some(art) = self.cached_editorial_text(key, &text, base, weight, color, text_w) {
-                let text_left = region.x + marker_w + gap;
-                let x = match self.lyric_layout.align {
-                    TextAlign::Left => text_left,
-                    TextAlign::Center => text_left + (text_w - art.width() as f32).max(0.0) / 2.0,
-                    TextAlign::Right => text_left + (text_w - art.width() as f32).max(0.0),
-                };
-                let y = row_y + (row_h - art.height() as f32) / 2.0;
-                let alpha = if is_active { 1.0 } else { 0.58 };
-                self.canvas.draw(&art, x as i32, y as i32, alpha);
-            }
-        }
-    }
-
-    /// Rasteriza y cachea un texto de la lista de temas.
+    /// Rasteriza y cachea un texto pequeño del reproductor.
     fn cached_editorial_text(
         &mut self,
         key: String,
@@ -2432,7 +2279,7 @@ impl Renderer {
         Some(art)
     }
 
-    /// Cabecera del reproductor glossy: artista, álbum y número de versos.
+    /// Cabecera del reproductor glossy: canción, artista y ficha del archivo.
     fn build_glossy_header(&self, meta: &Meta) -> Option<GlossyHeader> {
         let region = self.ficha_region?;
         if self.ficha_level == FichaLevel::Hidden {
@@ -2441,10 +2288,8 @@ impl Renderer {
         let ink = self.editorial.glossy_ink();
         let base = region.h;
         let artist = clean(&meta.artist).map(str::to_uppercase);
-        let album = clean(&meta.album).or_else(|| clean(&meta.title));
-        let count = (self.ficha_level == FichaLevel::Full && !self.track_items.is_empty())
-            .then(|| format!("{} versos", self.track_items.len()));
-        if artist.is_none() && album.is_none() && count.is_none() {
+        let title = clean(&meta.title).or_else(|| clean(&meta.album));
+        if artist.is_none() && title.is_none() {
             return None;
         }
 
@@ -2458,20 +2303,83 @@ impl Renderer {
                 items.push((Arc::new(art), region.x, region.y, 0.62));
             }
         }
-        if let Some(album) = album {
-            let size = (base * 0.40 * self.editorial.meta_scales[0].clamp(0.6, 1.6)).max(10.0);
-            if let Some(art) = self.editorial_text_art(album, size, 700, &ink, region.w) {
+        if let Some(title) = title {
+            let size = (base * 0.40 * self.editorial.title_scale.clamp(0.6, 1.6)).max(10.0);
+            if let Some(art) = self.editorial_text_art(title, size, 700, &ink, region.w) {
                 let top = y;
                 y += art.height() as f32 + gap;
                 items.push((Arc::new(art), region.x, top, 1.0));
             }
         }
-        if let Some(count) = count {
-            let size = (base * 0.17 * self.editorial.meta_scales[1].clamp(0.6, 1.6)).max(8.0);
-            if let Some(art) = self.editorial_text_art(&count, size, 500, &ink, region.w * 0.6) {
-                items.push((Arc::new(art), region.x, y, 0.5));
+
+        if self.ficha_level == FichaLevel::Full {
+            let meta_base = (base * 0.17).max(8.0);
+            let mut fields: Vec<(String, usize, u16)> = Vec::new();
+            if let Some(album) = clean(&meta.album) {
+                fields.push((album.to_string(), 0, 600));
+            }
+            if let Some(label) = clean(&meta.label).or_else(|| clean(&meta.catalog)) {
+                fields.push((label.to_string(), 1, 500));
+            }
+            if let Some(year) = meta.year {
+                fields.push((year.to_string(), 2, 500));
+            }
+            if !fields.is_empty() {
+                let mut arts: Vec<Raster> = fields
+                    .iter()
+                    .filter_map(|(text, index, weight)| {
+                        let size = (meta_base * self.editorial.meta_scales[*index].clamp(0.6, 1.6))
+                            .max(8.0);
+                        self.editorial_text_art(text, size, *weight, &ink, region.w * 0.9)
+                    })
+                    .collect();
+                let dot = self.editorial_text_art("·", meta_base * 0.9, 500, &ink, region.w * 0.1);
+                let sep_gap = (meta_base * 0.55).max(6.0);
+                let dot_w = dot.as_ref().map(|d| d.width() as f32).unwrap_or(0.0);
+                let widths: f32 = arts.iter().map(|a| a.width() as f32).sum::<f32>()
+                    + (arts.len().saturating_sub(1) as f32) * (dot_w + sep_gap * 2.0);
+                let scale = if widths > 0.0 {
+                    (region.w / widths).min(1.0)
+                } else {
+                    1.0
+                };
+                if scale < 1.0 {
+                    for art in &mut arts {
+                        let w = (art.width() as f32 * scale).round().max(1.0) as u32;
+                        let h = (art.height() as f32 * scale).round().max(1.0) as u32;
+                        *art = art.resized(w, h);
+                    }
+                }
+                let dot = dot.map(|d| {
+                    if scale < 1.0 {
+                        d.resized(
+                            (d.width() as f32 * scale).round().max(1.0) as u32,
+                            (d.height() as f32 * scale).round().max(1.0) as u32,
+                        )
+                    } else {
+                        d
+                    }
+                });
+                let max_h = arts.iter().map(|a| a.height()).max().unwrap_or(1) as f32;
+                let row_h = (max_h * 1.15).max(meta_base);
+                let art_count = arts.len();
+                let mut x = region.x;
+                for (index, art) in arts.into_iter().enumerate() {
+                    let top = y + (row_h - art.height() as f32) / 2.0;
+                    let (next_x, art) = (x, art);
+                    x += art.width() as f32 + sep_gap;
+                    items.push((Arc::new(art), next_x, top, 0.62));
+                    if index + 1 < art_count {
+                        if let Some(dot) = &dot {
+                            let top = y + (row_h - dot.height() as f32) / 2.0;
+                            items.push((Arc::new(dot.clone()), x, top, 0.35));
+                            x += dot.width() as f32 + sep_gap;
+                        }
+                    }
+                }
             }
         }
+
         if let Some(art) =
             self.editorial_text_art("...", (base * 0.22).max(10.0), 700, &ink, region.w * 0.2)
         {
@@ -2721,6 +2629,8 @@ impl Renderer {
         let x = region.x + self.editorial.photo_text_offset_x.clamp(-1.0, 1.0) * region.w;
         let base_y = if horizontal {
             (region.y - art.height() as f32 - height * 0.012).max(height * 0.015)
+        } else if self.glossy {
+            (region.y + region.h - art.height() as f32 - height * 0.008).max(height * 0.01)
         } else {
             (panel.h - art.height() as f32 - height * 0.008).max(height * 0.01)
         };
@@ -3357,12 +3267,20 @@ mod tests {
     }
 
     #[test]
-    fn la_lista_de_temas_ordena_los_versos_por_tiempo() {
+    fn la_cabecera_glossy_muestra_la_ficha_del_archivo() {
         let raw = include_str!("../../../../templates/DISCOGRAFIA_H/manifest.json");
         let template: Template =
             serde_json::from_str(raw).expect("el manifiesto de Discografía debe ser válido");
         let skin = Skin::embedded_for("DISCOGRAFIA_H");
-        let doc = lrc::parse("[00:05.00] B\n[00:01.00] A\n");
+        let doc = lrc::parse("[00:01.00] Uno\n[00:03.00] Dos\n");
+        let meta = Meta {
+            title: Some("Habla barrio".into()),
+            artist: Some("Grupo Celeste".into()),
+            album: Some("Sentimientos".into()),
+            label: Some("Infopesa".into()),
+            year: Some(1982),
+            ..Meta::default()
+        };
         let renderer = Renderer::new(
             skin.fonts(),
             RenderSpec::default(),
@@ -3371,18 +3289,22 @@ mod tests {
             10_000,
             &skin,
         )
-        .expect("el compositor debe construirse");
+        .expect("el compositor debe construirse")
+        .with_media(&meta, None, None);
 
-        assert!(renderer.track_list);
-        assert_eq!(renderer.track_rows, 11);
-        assert_eq!(
-            renderer.track_items,
-            vec![(1_000, "A".to_string()), (5_000, "B".to_string())]
+        let header = renderer
+            .glossy_header
+            .expect("la cabecera debe construirse");
+        // Artista, canción, álbum, sello, año, separadores y menú.
+        assert!(
+            header.items.len() >= 6,
+            "faltan datos en la cabecera: {} piezas",
+            header.items.len()
         );
     }
 
     #[test]
-    fn la_lista_no_invade_la_cabecera_glossy() {
+    fn la_letra_no_invade_la_cabecera_glossy() {
         let raw = include_str!("../../../../templates/DISCOGRAFIA_H/manifest.json");
         let template: Template =
             serde_json::from_str(raw).expect("el manifiesto de Discografía debe ser válido");
@@ -3407,7 +3329,7 @@ mod tests {
         let header = renderer.ficha_region.expect("la cabecera tiene región");
         assert!(
             renderer.lyric.y >= header.y + header.h,
-            "la lista no debe tapar la cabecera"
+            "la letra no debe tapar la cabecera"
         );
     }
 

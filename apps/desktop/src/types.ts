@@ -133,7 +133,7 @@ export type TemplateOption = {
   has_wordmark: boolean;
   has_cover: boolean;
   has_logo: boolean;
-  track_list: boolean;
+  glossy: boolean;
   hidden: boolean;
   framing: boolean;
   fonts: string[];

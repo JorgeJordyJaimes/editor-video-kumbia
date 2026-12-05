@@ -245,13 +245,9 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         // plantillas chicha conservan su composición de siempre.
         LyricLayout::default()
     };
-    if template.backdrop == kumbia_core::BackdropMode::Editorial
-        && !template.track_list
-        && lyric_layout.color.is_none()
-    {
+    if template.backdrop == kumbia_core::BackdropMode::Editorial && lyric_layout.color.is_none() {
         // El acento es el color natural de la letra en la familia Editorial;
-        // el control de color de letra sigue pudiendo pisarlo. La lista glossy
-        // usa el texto claro y reserva el acento para la fila activa.
+        // el control de color de letra sigue pudiendo pisarlo.
         lyric_layout.color = Some(editorial.accent.clone());
     }
 
