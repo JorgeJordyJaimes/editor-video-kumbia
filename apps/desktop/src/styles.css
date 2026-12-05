@@ -13,7 +13,7 @@
   /* Jerarquía de textos del inspector. */
   --section-title: var(--lime);
   --subsection: #5fd9cb;
-  --label: #e6dfd1;
+  --label: #ffc107;
 }
 
 * {
@@ -519,6 +519,7 @@ label.inline {
   gap: 7px;
   flex: 0 0 auto;
   font-weight: 500;
+  color: var(--text);
   text-transform: none;
   letter-spacing: normal;
   font-size: 12px;
