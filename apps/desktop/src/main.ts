@@ -4041,6 +4041,12 @@ el.lyricsClearTimes.addEventListener("click", async () => {
   );
   if (!confirmed) return;
 
+  // «Borrar tiempos» actúa sobre la letra activa. Si hay texto o marcas sin
+  // guardar, primero se persiste: si no, el backend limpiaría los tiempos de la
+  // copia vieja y devolvería la letra vacía, borrando lo que se ve en pantalla.
+  if (needsLyricsSave()) await saveLyricsNow();
+  if (needsLyricsSave()) return;
+
   const position = Number(el.scrub.value);
   const source = convertFileSrc(project.path);
   stopPlayback();
