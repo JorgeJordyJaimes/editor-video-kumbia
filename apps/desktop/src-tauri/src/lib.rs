@@ -3054,15 +3054,17 @@ mod tests {
     }
 
     #[test]
-    fn list_families_devuelve_las_tres_con_identidad() {
+    fn list_families_devuelve_las_cuatro_con_identidad() {
         let families = list_families();
-        assert_eq!(families.len(), 3);
+        assert_eq!(families.len(), 4);
         assert_eq!(families[0].id, "chicha");
         assert_eq!(families[0].label, "Chicha");
         assert_eq!(families[1].id, "lyrics");
         assert_eq!(families[1].label, "Gradiente");
         assert_eq!(families[2].id, "editorial");
         assert_eq!(families[2].label, "Editorial");
+        assert_eq!(families[3].id, "discografia");
+        assert_eq!(families[3].label, "Discografía");
         for family in &families {
             assert!(!family.desc.is_empty());
             assert!(!family.font_note.is_empty());
@@ -3088,6 +3090,7 @@ mod tests {
             ),
             ("lyrics", vec!["LYRICS_H_DER", "LYRICS_H_IZQ", "LYRICS_V"]),
             ("editorial", vec!["EDITORIAL_H", "EDITORIAL_V"]),
+            ("discografia", vec!["DISCOGRAFIA_H", "DISCOGRAFIA_V"]),
         ];
         for (family, ids) in expected {
             for id in ids {

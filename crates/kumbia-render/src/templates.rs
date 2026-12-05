@@ -110,6 +110,19 @@ const CATALOG: &[TemplateEntry] = &[
         counterpart: "EDITORIAL_H",
         manifest: include_str!("../../../templates/EDITORIAL_V/manifest.json"),
     },
+    // --- Discografía ---------------------------------------------------------
+    TemplateEntry {
+        id: "DISCOGRAFIA_H",
+        format: "landscape",
+        counterpart: "DISCOGRAFIA_V",
+        manifest: include_str!("../../../templates/DISCOGRAFIA_H/manifest.json"),
+    },
+    TemplateEntry {
+        id: "DISCOGRAFIA_V",
+        format: "vertical",
+        counterpart: "DISCOGRAFIA_H",
+        manifest: include_str!("../../../templates/DISCOGRAFIA_V/manifest.json"),
+    },
 ];
 
 /// Descripción resumida de una plantilla para la interfaz.
@@ -134,6 +147,8 @@ pub struct TemplateOption {
     pub has_cover: bool,
     /// La plantilla tiene región de logotipo propio.
     pub has_logo: bool,
+    /// La letra se dibuja como una lista de temas.
+    pub track_list: bool,
     /// Sigue embebida para proyectos viejos, pero no se ofrece en el selector.
     pub hidden: bool,
     /// Permite encuadre manual de la portada también en horizontal.
@@ -194,6 +209,7 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 has_wordmark: t.region("wordmark").is_some(),
                 has_cover: t.region("cover").is_some(),
                 has_logo: t.region("logo").is_some() || t.region("wordmark").is_some(),
+                track_list: t.track_list,
                 hidden: HIDDEN.contains(&entry.id),
                 framing: t.framing,
                 fonts: match t.params.get("font").map(|spec| &spec.kind) {
@@ -301,7 +317,7 @@ mod tests {
     #[test]
     fn todas_las_plantillas_del_catalogo_son_validas_y_tienen_piel() {
         let catalog = template_catalog();
-        assert_eq!(catalog.len(), 14);
+        assert_eq!(catalog.len(), 16);
         let hidden: Vec<&str> = catalog
             .iter()
             .filter(|item| item.hidden)
@@ -352,6 +368,26 @@ mod tests {
         );
         assert_eq!(
             editorial.default_editorial_palette.as_deref(),
+            Some("referencia")
+        );
+
+        let discografia = catalog
+            .iter()
+            .find(|t| t.id == "DISCOGRAFIA_H")
+            .expect("la familia Discografía debe existir");
+        assert!(discografia.editorial);
+        assert!(discografia.track_list);
+        assert!(discografia.framing);
+        assert_eq!(discografia.family, "discografia");
+        assert!(discografia.has_artwork);
+        assert!(!discografia.has_cover);
+        assert!(!discografia.has_logo);
+        assert_eq!(
+            discografia.fonts,
+            vec!["montserrat", "archivo_black", "sora", "league_spartan"]
+        );
+        assert_eq!(
+            discografia.default_editorial_palette.as_deref(),
             Some("referencia")
         );
 

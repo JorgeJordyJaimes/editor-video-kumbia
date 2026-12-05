@@ -76,7 +76,10 @@ impl Skin {
     /// Permite que la app de escritorio empaquete todas las plantillas dentro
     /// del binario sin perder la pizarra propia de cada diseño.
     pub fn embedded_for(template_id: &str) -> Self {
-        if matches!(template_id, "EDITORIAL_H" | "EDITORIAL_V") {
+        if matches!(
+            template_id,
+            "EDITORIAL_H" | "EDITORIAL_V" | "DISCOGRAFIA_H" | "DISCOGRAFIA_V"
+        ) {
             let mut skin = Self::embedded();
             skin.board_svg = EDITORIAL_BOARD.to_string();
             skin.note_svg = None;
@@ -274,6 +277,15 @@ mod tests {
     #[test]
     fn editorial_no_carga_nota_ni_wordmark() {
         let skin = Skin::embedded_for("EDITORIAL_H");
+        assert!(skin.note_svg.is_none());
+        assert!(skin.wordmark_png.is_none());
+        assert!(skin.sticker_svg.is_none());
+        assert!(!skin.lyric_font.is_empty());
+    }
+
+    #[test]
+    fn discografia_reutiliza_la_piel_editorial() {
+        let skin = Skin::embedded_for("DISCOGRAFIA_H");
         assert!(skin.note_svg.is_none());
         assert!(skin.wordmark_png.is_none());
         assert!(skin.sticker_svg.is_none());

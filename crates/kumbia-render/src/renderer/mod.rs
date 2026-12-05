@@ -210,6 +210,12 @@ pub struct Renderer {
     gradient: GradientStyle,
     /// Composición tipográfica de la letra.
     lyric_layout: LyricLayout,
+    /// La letra se dibuja como una lista de temas.
+    track_list: bool,
+    /// Filas visibles de la lista de temas.
+    track_rows: usize,
+    /// Versos con tiempo, ya ordenados, para la lista de temas.
+    track_items: Vec<(i64, String)>,
     /// Estilo de marco para la portada.
     artwork_style: ArtworkStyle,
     /// Estilo de la ficha.
@@ -331,6 +337,19 @@ impl Renderer {
             .region("logo")
             .map(|r| Pixels::from_region(r, spec.width, spec.height));
 
+        let track_items = if template.track_list {
+            let mut items: Vec<(i64, String)> = doc
+                .stanzas
+                .iter()
+                .flatten()
+                .filter_map(|cue| cue.start_ms.map(|start| (start, cue.text.clone())))
+                .collect();
+            items.sort_by_key(|(start, _)| *start);
+            items
+        } else {
+            Vec::new()
+        };
+
         let mut renderer = Self {
             fonts,
             spec: spec.clone(),
@@ -380,6 +399,13 @@ impl Renderer {
             backdrop: template.backdrop,
             gradient: GradientStyle::default(),
             lyric_layout: LyricLayout::default(),
+            track_list: template.track_list,
+            track_rows: template
+                .param_default("track_rows")
+                .and_then(|v| v.as_u64())
+                .map(|v| v.clamp(3, 24) as usize)
+                .unwrap_or(12),
+            track_items,
             artwork_style: template.artwork_style,
             ficha_style: template.ficha_style,
             progress_style: template.progress_style,
@@ -1103,59 +1129,65 @@ impl Renderer {
         let display = display_at(&self.doc, self.duration_ms, t_ms);
         let outro = matches!(&display, Display::Tail { outro: true, .. });
 
-        match display {
-            Display::Idle => {}
-            Display::Active(cue) => {
-                let prev = self.previous_of(&cue);
-                if self.lyric_layout.lines >= 3 {
-                    self.draw_prev(prev);
-                }
-                let since = cue.start_ms.map(|s| t_ms - s).unwrap_or(ENTRY_MS);
-                let progress = active_line_progress(&self.doc, &cue, t_ms);
-                let bottom = self.draw_active(&cue.text, since, progress);
-                if self.lyric_layout.lines >= 2 {
-                    if let Some(next) = self.doc.next_after_active(t_ms) {
-                        let next = next.clone();
-                        let gap = (self.lyric.h * 0.03 * self.lyric_layout.gap).max(10.0) as i32;
-                        self.draw_next(&next.text, bottom + gap);
-                    }
-                }
-            }
-            Display::Gap {
-                since_ms,
-                show_note,
-                ..
-            } => {
-                let prev = self.doc.active_at(t_ms).cloned();
-                // Solo la opción de tres bloques conserva la anterior. Con
-                // «activa y siguiente» el hueco muestra la próxima, nunca la
-                // que ya se cantó.
-                if self.lyric_layout.lines >= 3 {
-                    self.draw_prev(prev);
-                }
-                if self.lyric_layout.lines >= 2 {
-                    if let Some(next) = self.doc.next_after(t_ms.saturating_sub(1)) {
-                        let next = next.clone();
-                        self.draw_next(&next.text, 0);
-                    }
-                }
-                if show_note {
-                    self.draw_note(t_ms - since_ms);
-                }
-            }
-            Display::Tail { since_ms, outro } => {
-                let prev = self.doc.active_at(t_ms).cloned();
-                if outro {
-                    let p = ((t_ms - (self.duration_ms - OUTRO_MS)) as f32 / 400.0).clamp(0.0, 1.0);
-                    if self.lyric_layout.lines >= 3 {
-                        self.draw_prev_faded(prev, 1.0 - p);
-                    }
-                    self.draw_outro(t_ms);
-                } else {
+        if self.track_list {
+            self.draw_track_list(t_ms);
+        } else {
+            match display {
+                Display::Idle => {}
+                Display::Active(cue) => {
+                    let prev = self.previous_of(&cue);
                     if self.lyric_layout.lines >= 3 {
                         self.draw_prev(prev);
                     }
-                    self.draw_note(t_ms - since_ms);
+                    let since = cue.start_ms.map(|s| t_ms - s).unwrap_or(ENTRY_MS);
+                    let progress = active_line_progress(&self.doc, &cue, t_ms);
+                    let bottom = self.draw_active(&cue.text, since, progress);
+                    if self.lyric_layout.lines >= 2 {
+                        if let Some(next) = self.doc.next_after_active(t_ms) {
+                            let next = next.clone();
+                            let gap =
+                                (self.lyric.h * 0.03 * self.lyric_layout.gap).max(10.0) as i32;
+                            self.draw_next(&next.text, bottom + gap);
+                        }
+                    }
+                }
+                Display::Gap {
+                    since_ms,
+                    show_note,
+                    ..
+                } => {
+                    let prev = self.doc.active_at(t_ms).cloned();
+                    // Solo la opción de tres bloques conserva la anterior. Con
+                    // «activa y siguiente» el hueco muestra la próxima, nunca la
+                    // que ya se cantó.
+                    if self.lyric_layout.lines >= 3 {
+                        self.draw_prev(prev);
+                    }
+                    if self.lyric_layout.lines >= 2 {
+                        if let Some(next) = self.doc.next_after(t_ms.saturating_sub(1)) {
+                            let next = next.clone();
+                            self.draw_next(&next.text, 0);
+                        }
+                    }
+                    if show_note {
+                        self.draw_note(t_ms - since_ms);
+                    }
+                }
+                Display::Tail { since_ms, outro } => {
+                    let prev = self.doc.active_at(t_ms).cloned();
+                    if outro {
+                        let p =
+                            ((t_ms - (self.duration_ms - OUTRO_MS)) as f32 / 400.0).clamp(0.0, 1.0);
+                        if self.lyric_layout.lines >= 3 {
+                            self.draw_prev_faded(prev, 1.0 - p);
+                        }
+                        self.draw_outro(t_ms);
+                    } else {
+                        if self.lyric_layout.lines >= 3 {
+                            self.draw_prev(prev);
+                        }
+                        self.draw_note(t_ms - since_ms);
+                    }
                 }
             }
         }
@@ -1263,6 +1295,32 @@ impl Renderer {
                 }
                 ArtworkStyle::Bleed => {}
                 ArtworkStyle::Cinematic => {}
+            }
+
+            if self.track_list {
+                // La portada del disco lleva un filo fino para separarse del
+                // panel de apoyo, igual que en la referencia del reproductor.
+                let ink = parse_hex_color(&self.editorial.ink_on_support()).unwrap_or([16, 16, 16]);
+                let edge = (self.spec.width.min(self.spec.height) as f32 * 0.0018).max(1.0);
+                let color = [ink[0], ink[1], ink[2], 120];
+                self.canvas.fill_rect(
+                    rect.x - edge,
+                    rect.y - edge,
+                    rect.w + edge * 2.0,
+                    edge,
+                    color,
+                );
+                self.canvas.fill_rect(
+                    rect.x - edge,
+                    rect.y + rect.h,
+                    rect.w + edge * 2.0,
+                    edge,
+                    color,
+                );
+                self.canvas
+                    .fill_rect(rect.x - edge, rect.y, edge, rect.h, color);
+                self.canvas
+                    .fill_rect(rect.x + rect.w, rect.y, edge, rect.h, color);
             }
 
             if self.breathe {
@@ -2027,6 +2085,124 @@ impl Renderer {
         }
     }
 
+    /// Lista de temas: cada verso con su tiempo, con la fila activa en acento.
+    ///
+    /// La ventana se centra en el verso activo y se desplaza en pasos de una
+    /// fila cuando la canción avanza. La caché guarda cada fila rasterizada:
+    /// componer un fotograma no vuelve a rasterizar toda la lista.
+    fn draw_track_list(&mut self, t_ms: i64) {
+        if self.track_items.is_empty() || self.lyric.h <= 1.0 {
+            return;
+        }
+
+        let total = self.track_items.len();
+        let rows = self.track_rows.max(1);
+        let visible = total.min(rows);
+        let limit = t_ms.saturating_add(LyricDoc::ANTICIPATION_MS);
+        let active = self
+            .track_items
+            .iter()
+            .rposition(|(start, _)| *start <= limit);
+        let start = match active {
+            Some(index) => index
+                .saturating_sub(rows / 2)
+                .min(total.saturating_sub(visible)),
+            None => 0,
+        };
+
+        let region = self.lyric;
+        let row_h = region.h / rows as f32;
+        let base = (row_h * 0.44 * self.lyric_layout.scale.clamp(0.6, 1.6)).max(9.0);
+        let active_weight = self.lyric_layout.weight.numeric(800);
+        let inactive_weight = active_weight.saturating_sub(200).max(400);
+        let ink_hex = self.editorial.ink_on_background();
+        let ink = parse_hex_color(&ink_hex).unwrap_or([16, 16, 16]);
+        let accent_hex = self.editorial.accent_hex();
+        let accent = parse_hex_color(&accent_hex).unwrap_or(ink);
+        let active_color = self
+            .lyric_layout
+            .color
+            .clone()
+            .unwrap_or_else(|| accent_hex.clone());
+        let marker_w = (region.w * 0.006).clamp(2.0, 6.0);
+        let gap = (row_h * 0.22).max(8.0);
+        let time_reserved = (region.w * 0.16).max(48.0);
+        let text_w = (region.w - marker_w - gap * 2.0 - time_reserved).max(40.0);
+        let time_size = (base * 0.78).max(9.0);
+        let time_w = time_reserved.max(24.0);
+
+        for (visible_index, cue_index) in (start..start + visible).enumerate() {
+            let (start_ms, text) = self.track_items[cue_index].clone();
+            let row_y = region.y + visible_index as f32 * row_h;
+            let is_active = Some(cue_index) == active;
+
+            if visible_index > 0 {
+                self.canvas
+                    .fill_rect(region.x, row_y, region.w, 1.0, [ink[0], ink[1], ink[2], 30]);
+            }
+
+            let marker_h = row_h * 0.34;
+            let marker_y = row_y + (row_h - marker_h) / 2.0;
+            let marker = if is_active {
+                [accent[0], accent[1], accent[2], 255]
+            } else {
+                [accent[0], accent[1], accent[2], 70]
+            };
+            self.canvas
+                .fill_rect(region.x, marker_y, marker_w, marker_h, marker);
+
+            let time = clock(start_ms);
+            let time_key = format!(
+                "tlt|{time}|{time_size:.1}|{}",
+                if is_active { "a" } else { "i" }
+            );
+            if let Some(art) =
+                self.cached_editorial_text(time_key, &time, time_size, 500, &ink_hex, time_w)
+            {
+                let x = region.x + region.w - art.width() as f32;
+                let y = row_y + (row_h - art.height() as f32) / 2.0;
+                let alpha = if is_active { 0.85 } else { 0.5 };
+                self.canvas.draw(&art, x as i32, y as i32, alpha);
+            }
+
+            let color = if is_active {
+                active_color.as_str()
+            } else {
+                ink_hex.as_str()
+            };
+            let weight = if is_active {
+                active_weight
+            } else {
+                inactive_weight
+            };
+            let key = format!("tl|{text}|{base:.1}|{weight}|{color}|{text_w:.0}");
+            if let Some(art) = self.cached_editorial_text(key, &text, base, weight, color, text_w) {
+                let x = region.x + marker_w + gap;
+                let y = row_y + (row_h - art.height() as f32) / 2.0;
+                let alpha = if is_active { 1.0 } else { 0.58 };
+                self.canvas.draw(&art, x as i32, y as i32, alpha);
+            }
+        }
+    }
+
+    /// Rasteriza y cachea un texto de la lista de temas.
+    fn cached_editorial_text(
+        &mut self,
+        key: String,
+        text: &str,
+        size: f32,
+        weight: u16,
+        color: &str,
+        max_w: f32,
+    ) -> Option<Arc<Raster>> {
+        if let Some(art) = self.cache.get(&key) {
+            return Some(art.clone());
+        }
+        let art = Arc::new(self.editorial_text_art(text, size, weight, color, max_w)?);
+        self.cache.insert(key, art.clone());
+        Some(art)
+    }
+
     /// Logotipo superior limpio, sin máscaras ni marcos.
     fn build_editorial_logo(&self, image: &Raster, region: Pixels) -> Option<(Raster, Pixels)> {
         self.build_logo_at(image, region, None)
@@ -2725,6 +2901,31 @@ mod tests {
     fn template() -> Template {
         let raw = include_str!("../../../../templates/T1/manifest.json");
         serde_json::from_str(raw).expect("el manifiesto T1 debe ser válido")
+    }
+
+    #[test]
+    fn la_lista_de_temas_ordena_los_versos_por_tiempo() {
+        let raw = include_str!("../../../../templates/DISCOGRAFIA_H/manifest.json");
+        let template: Template =
+            serde_json::from_str(raw).expect("el manifiesto de Discografía debe ser válido");
+        let skin = Skin::embedded_for("DISCOGRAFIA_H");
+        let doc = lrc::parse("[00:05.00] B\n[00:01.00] A\n");
+        let renderer = Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc,
+            10_000,
+            &skin,
+        )
+        .expect("el compositor debe construirse");
+
+        assert!(renderer.track_list);
+        assert_eq!(renderer.track_rows, 12);
+        assert_eq!(
+            renderer.track_items,
+            vec![(1_000, "A".to_string()), (5_000, "B".to_string())]
+        );
     }
 
     fn doc() -> LyricDoc {

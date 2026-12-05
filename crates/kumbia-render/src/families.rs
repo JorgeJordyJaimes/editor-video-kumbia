@@ -38,13 +38,14 @@ pub struct FamilySpec {
 const CHICHA: &str = include_str!("../../../templates/familias/chicha.json");
 const LYRICS: &str = include_str!("../../../templates/familias/lyrics.json");
 const EDITORIAL: &str = include_str!("../../../templates/familias/editorial.json");
+const DISCOGRAFIA: &str = include_str!("../../../templates/familias/discografia.json");
 
-/// Las tres familias embebidas, en orden de aparición del selector.
+/// Las cuatro familias embebidas, en orden de aparición del selector.
 ///
 /// Los archivos viajan en el binario: un JSON corrupto es un defecto de build,
 /// no un estado de ejecución, y se reporta con `panic` antes de abrir ventana.
 pub fn family_specs() -> Vec<FamilySpec> {
-    let specs: Vec<FamilySpec> = [CHICHA, LYRICS, EDITORIAL]
+    let specs: Vec<FamilySpec> = [CHICHA, LYRICS, EDITORIAL, DISCOGRAFIA]
         .iter()
         .map(|raw| {
             let spec: FamilySpec =
@@ -101,14 +102,18 @@ mod tests {
     fn editorial() -> FamilySpec {
         family_by_id("editorial").expect("la familia editorial existe")
     }
+    fn discografia() -> FamilySpec {
+        family_by_id("discografia").expect("la familia discografia existe")
+    }
 
     #[test]
-    fn las_tres_familias_embebidas_cargan() {
+    fn las_cuatro_familias_embebidas_cargan() {
         let specs = family_specs();
-        assert_eq!(specs.len(), 3);
+        assert_eq!(specs.len(), 4);
         assert_eq!(specs[0].id, "chicha");
         assert_eq!(specs[1].id, "lyrics");
         assert_eq!(specs[2].id, "editorial");
+        assert_eq!(specs[3].id, "discografia");
     }
 
     #[test]
@@ -140,6 +145,19 @@ mod tests {
         assert!(e.underlines.is_empty());
         assert_eq!(
             e.fonts,
+            vec!["montserrat", "archivo_black", "sora", "league_spartan"]
+        );
+    }
+
+    #[test]
+    fn discografia_reutiliza_los_colores_de_editorial() {
+        let d = discografia();
+        assert_eq!(d.label, "Discografía");
+        assert!(d.lyric_styles.is_empty());
+        assert!(d.palettes.is_empty());
+        assert!(d.underlines.is_empty());
+        assert_eq!(
+            d.fonts,
             vec!["montserrat", "archivo_black", "sora", "league_spartan"]
         );
     }

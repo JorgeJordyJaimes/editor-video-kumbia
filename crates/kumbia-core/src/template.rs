@@ -263,6 +263,9 @@ pub struct Template {
     /// Si la plantilla usa la nota instrumental en los silencios.
     #[serde(default = "default_true")]
     pub note: bool,
+    /// La letra se dibuja como una lista de temas con sus tiempos.
+    #[serde(default)]
+    pub track_list: bool,
     /// La posición del logo se fijó a mano: se saltan solape y zona segura.
     #[serde(skip)]
     pub manual_wordmark: bool,
@@ -418,6 +421,7 @@ mod tests {
             ficha_align: TextAlign::Left,
             sticker: true,
             note: true,
+            track_list: false,
             manual_wordmark: false,
         }
     }
