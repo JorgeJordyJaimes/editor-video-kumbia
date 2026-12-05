@@ -525,6 +525,17 @@ impl Renderer {
     /// Ambos son opcionales y se resuelven una sola vez: la ficha se reacomoda
     /// según los datos que existan y la portada se encuadra a su región.
     pub fn with_media(mut self, meta: &Meta, artwork: Option<&[u8]>, badge: Option<&[u8]>) -> Self {
+        if self.glossy {
+            // La cabecera y el desplazamiento del grupo pueden mover la ficha
+            // sobre la lista: la lista se acota al hueco real entre ambas.
+            let h = self.spec.height as f32;
+            let min = self
+                .ficha_region
+                .map(|region| region.y + region.h + h * 0.01)
+                .unwrap_or(0.0);
+            let max = (self.glossy_bar_top() - h * 0.01 - self.lyric.h).max(min);
+            self.lyric.y = self.lyric.y.clamp(min, max);
+        }
         if self.backdrop == BackdropMode::Gradient {
             self.board = self.build_gradient_board(artwork);
         }
@@ -691,6 +702,14 @@ impl Renderer {
         let dy = editorial.lyric_offset.clamp(-0.4, 0.4) * self.spec.height as f32;
         self.lyric.y =
             (self.lyric.y + dy).clamp(0.0, (self.spec.height as f32 - self.lyric.h).max(0.0));
+        if self.glossy {
+            // La lista no puede invadir la cabecera: el desplazamiento de la
+            // letra se acota al espacio que queda debajo.
+            if let Some(header) = self.ficha_region {
+                let min = header.y + header.h + self.spec.height as f32 * 0.01;
+                self.lyric.y = self.lyric.y.max(min);
+            }
+        }
         self.editorial = editorial;
         if !self.editorial.show_logo {
             self.wordmark = None;
@@ -2382,7 +2401,12 @@ impl Renderer {
             };
             let key = format!("tl|{text}|{base:.1}|{weight}|{color}|{text_w:.0}");
             if let Some(art) = self.cached_editorial_text(key, &text, base, weight, color, text_w) {
-                let x = region.x + marker_w + gap;
+                let text_left = region.x + marker_w + gap;
+                let x = match self.lyric_layout.align {
+                    TextAlign::Left => text_left,
+                    TextAlign::Center => text_left + (text_w - art.width() as f32).max(0.0) / 2.0,
+                    TextAlign::Right => text_left + (text_w - art.width() as f32).max(0.0),
+                };
                 let y = row_y + (row_h - art.height() as f32) / 2.0;
                 let alpha = if is_active { 1.0 } else { 0.58 };
                 self.canvas.draw(&art, x as i32, y as i32, alpha);
@@ -2683,7 +2707,9 @@ impl Renderer {
             .to_uppercase();
         let height = self.spec.height as f32;
         let size = (height * 0.030).clamp(16.0, 44.0);
-        let color = if self.backdrop == BackdropMode::Editorial {
+        let color = if self.glossy {
+            self.editorial.glossy_accent()
+        } else if self.backdrop == BackdropMode::Editorial {
             self.editorial.ink_on_support()
         } else {
             "#F4EFE2".to_string()

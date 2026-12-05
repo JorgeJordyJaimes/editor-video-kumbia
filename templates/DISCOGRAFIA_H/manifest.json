@@ -248,7 +248,7 @@
       "kind": {
         "type": "bool"
       },
-      "default": false,
+      "default": true,
       "label": "Mostrar artista"
     },
     "editorial_show_cover": {

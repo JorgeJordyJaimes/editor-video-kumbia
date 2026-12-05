@@ -950,7 +950,7 @@ function syncFormatUi() {
   // Canción: nivel de ficha y nombre del artista viven junto a los metadatos.
   el.fichaField.classList.toggle("hidden", !active?.has_ficha);
   el.pFicha.disabled = active ? !active.has_ficha : format === "vertical";
-  el.editorialArtistField.classList.toggle("hidden", !hasArtwork || trackList);
+  el.editorialArtistField.classList.toggle("hidden", !hasArtwork);
   el.trackSection.classList.remove("hidden");
   syncEndScreenUi();
 
@@ -1026,13 +1026,6 @@ function syncFormatUi() {
   el.lyricColorAuto.disabled = !lyricFamily || el.pLyricColor.dataset.auto !== "0";
   el.pLyricAlign.disabled = !lyricFamily;
   el.pLyricLines.disabled = !lyricFamily;
-  el.pLyricAlign.closest("label")?.classList.toggle("hidden", trackList);
-  el.pLyricLines.closest("label")?.classList.toggle("hidden", trackList);
-  const metaScaleLabel = el.pMetaAlbum.closest("label")?.previousElementSibling;
-  metaScaleLabel?.classList.toggle("hidden", trackList);
-  for (const input of [el.pMetaAlbum, el.pMetaLabel, el.pMetaYear]) {
-    input.closest("label")?.classList.toggle("hidden", trackList);
-  }
   el.resetFamilyType.classList.toggle("hidden", !lyricFamily);
 
   syncEditorialUi(false);
@@ -1410,12 +1403,11 @@ function renderEditorialPalettes() {
 function syncEditorialUi(updateColors = false) {
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const editorial = !!template?.editorial;
-  const trackList = !!template?.track_list;
   const hasLogo = !!template?.has_logo;
   const hasArtwork = !!template?.has_artwork;
   el.editorialControls.classList.toggle("hidden", !editorial);
   el.editorialLogo.classList.toggle("hidden", !hasLogo);
-  el.editorialLyricLayout.classList.toggle("hidden", !editorial || trackList);
+  el.editorialLyricLayout.classList.toggle("hidden", !editorial);
   el.editorialMedia.classList.toggle("hidden", !editorial || !template?.has_cover);
   const controls = [
     el.pEditorialBg,
@@ -1433,7 +1425,7 @@ function syncEditorialUi(updateColors = false) {
     el.resetLogo,
   ];
   for (const control of controls) control.disabled = !editorial;
-  el.pEditorialLyricOffset.disabled = !editorial || trackList;
+  el.pEditorialLyricOffset.disabled = !editorial;
   el.pEditorialArtist.disabled = !hasArtwork;
   el.pEditorialPhoto.disabled = !hasArtwork || !el.pEditorialArtist.checked;
   el.pPhotoTextX.disabled = !hasArtwork || !el.pEditorialArtist.checked;
