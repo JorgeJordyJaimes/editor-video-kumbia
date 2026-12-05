@@ -381,7 +381,7 @@ mod tests {
         assert_eq!(discografia.family, "discografia");
         assert!(discografia.has_artwork);
         assert!(!discografia.has_cover);
-        assert!(!discografia.has_logo);
+        assert!(discografia.has_logo);
         assert_eq!(
             discografia.fonts,
             vec!["montserrat", "archivo_black", "sora", "league_spartan"]

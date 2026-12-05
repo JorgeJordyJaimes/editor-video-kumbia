@@ -24,33 +24,33 @@
   "regions": {
     "artwork": {
       "x": 0.1,
-      "y": 0.04,
+      "y": 0.13,
       "w": 0.8,
       "h": 0.45
     },
     "ficha": {
       "x": 0.08,
-      "y": 0.515,
-      "w": 0.84,
+      "y": 0.045,
+      "w": 0.68,
       "h": 0.075
+    },
+    "logo": {
+      "x": 0.78,
+      "y": 0.045,
+      "w": 0.12,
+      "h": 0.07
     },
     "lyric": {
       "x": 0.08,
-      "y": 0.61,
+      "y": 0.6,
       "w": 0.84,
       "h": 0.17
     },
-    "track": {
-      "x": 0.16,
-      "y": 0.795,
-      "w": 0.6,
-      "h": 0.04
-    },
     "progress": {
-      "x": 0.16,
-      "y": 0.838,
-      "w": 0.7,
-      "h": 0.012
+      "x": 0.24,
+      "y": 0.808,
+      "w": 0.5,
+      "h": 0.024
     }
   },
   "params": {
@@ -248,7 +248,7 @@
       "kind": {
         "type": "bool"
       },
-      "default": true,
+      "default": false,
       "label": "Mostrar artista"
     },
     "editorial_show_cover": {
@@ -280,14 +280,14 @@
       "kind": {
         "type": "bool"
       },
-      "default": false,
+      "default": true,
       "label": "Mostrar logotipo"
     },
     "editorial_logo_scale": {
       "kind": {
         "type": "number",
         "min": 0.5,
-        "max": 1.2
+        "max": 1.4
       },
       "default": 1,
       "label": "Tamaño del logo"
@@ -307,7 +307,7 @@
         "min": 0,
         "max": 1
       },
-      "default": 0.11,
+      "default": 0.84,
       "label": "Posición horizontal del logo"
     },
     "editorial_logo_y": {

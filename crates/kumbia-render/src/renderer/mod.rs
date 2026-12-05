@@ -2070,10 +2070,8 @@ impl Renderer {
             });
 
         let (w, h) = (self.spec.width as f32, self.spec.height as f32);
-        let horizontal = self.spec.width >= self.spec.height;
         let bar_top = self.glossy_bar_top();
         let bar_bottom = self.glossy_bar_bottom();
-        let panel_x = self.glossy_panel_x();
         let cover_cx = self
             .artwork_region
             .map(|r| ((r.x + r.w / 2.0) / w).clamp(0.0, 1.0))
@@ -2083,17 +2081,6 @@ impl Renderer {
             .map(|r| ((r.y + r.h / 2.0) / h).clamp(0.0, 1.0))
             .unwrap_or(0.42);
         let mut shapes = String::new();
-        if horizontal {
-            shapes.push_str(&format!(
-                r#"<rect x="{panel_x}" y="0" width="{panel_w}" height="{bar_top}" fill="{dark}" opacity="0.62"/>
-<rect x="{panel_x}" y="0" width="1.5" height="{bar_top}" fill="{ink}" opacity="0.22"/>"#,
-                panel_x = panel_x,
-                panel_w = w - panel_x,
-                bar_top = bar_top,
-                dark = dark,
-                ink = rgb_hex(ink),
-            ));
-        }
         shapes.push_str(&format!(
             r#"<rect x="0" y="{bar_top}" width="{w}" height="{bar_h}" fill="{darker}" opacity="0.94"/>
 <rect x="0" y="{bar_top}" width="{w}" height="1.5" fill="{ink}" opacity="0.18"/>"#,
@@ -2166,13 +2153,6 @@ impl Renderer {
         } else {
             h * 0.85
         }
-    }
-
-    /// Borde izquierdo del panel de vidrio del reproductor.
-    fn glossy_panel_x(&self) -> f32 {
-        let w = self.spec.width as f32;
-        let cover_right = self.artwork_region.map(|r| r.x + r.w).unwrap_or(w * 0.44);
-        (cover_right + w * 0.018).clamp(w * 0.4, w * 0.52)
     }
 
     /// Texto corto ya recortado a su tinta, para metadatos y tiempos.
@@ -2380,12 +2360,6 @@ impl Renderer {
             }
         }
 
-        if let Some(art) =
-            self.editorial_text_art("...", (base * 0.22).max(10.0), 700, &ink, region.w * 0.2)
-        {
-            let x = region.x + region.w - art.width() as f32;
-            items.push((Arc::new(art), x, region.y, 0.45));
-        }
         Some(GlossyHeader { items })
     }
 
@@ -2425,26 +2399,10 @@ impl Renderer {
             x += icon_size * 1.55;
         }
 
-        if let Some(track) = self.track.clone() {
-            let gap = (track.region.h * 0.08).max(2.0);
-            let mut y = track.region.y;
-            if let Some(title) = track.title.as_deref() {
-                self.canvas
-                    .draw(title, track.region.x as i32, y as i32, 1.0);
-                y += title.height() as f32 + gap;
-            }
-            if let Some(artist) = track.artist.as_deref() {
-                if y + artist.height() as f32 <= bar_bottom + 2.0 {
-                    self.canvas
-                        .draw(artist, track.region.x as i32, y as i32, 0.62);
-                }
-            }
-        }
-
         let region = self.progress;
         let p = self.progress_at(t_ms);
         let line_y = region.y + region.h / 2.0;
-        let thickness = (region.h * 0.14).max(1.5);
+        let thickness = (region.h * 0.08).max(1.5);
         let unplayed = [ink[0], ink[1], ink[2], 55];
         self.canvas.fill_rect(
             region.x,
@@ -2627,10 +2585,10 @@ impl Renderer {
         let art = self.editorial_text_art(&text, size, 900, &color, max_w)?;
         let horizontal = self.spec.width >= self.spec.height;
         let x = region.x + self.editorial.photo_text_offset_x.clamp(-1.0, 1.0) * region.w;
-        let base_y = if horizontal {
+        let base_y = if self.glossy {
+            (region.y + region.h - art.height() as f32 - height * 0.012).max(height * 0.015)
+        } else if horizontal {
             (region.y - art.height() as f32 - height * 0.012).max(height * 0.015)
-        } else if self.glossy {
-            (region.y + region.h - art.height() as f32 - height * 0.008).max(height * 0.01)
         } else {
             (panel.h - art.height() as f32 - height * 0.008).max(height * 0.01)
         };

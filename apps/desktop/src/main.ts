@@ -1835,7 +1835,7 @@ el.resetFamily.addEventListener("click", async () => {
       el.pEditorialSupport.value = preset.support;
       el.pEditorialAccent.value = preset.accent;
     }
-    el.pEditorialArtist.checked = true;
+    el.pEditorialArtist.checked = !template?.glossy;
     el.pEditorialCover.checked = true;
     el.pEditorialScale.value = "1";
     renderEditorialPalettes();
@@ -2082,8 +2082,9 @@ el.pTemplate.addEventListener("change", () => {
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const family = familyOf(template);
   const stored = project?.params;
+  const glossy = !!template?.glossy;
   el.pEditorialArtist.checked = template?.editorial
-    ? (stored?.editorial_show_artist ?? true)
+    ? (stored?.editorial_show_artist ?? !glossy)
     : (stored?.photo_text_enabled ?? false);
   // La ficha y el resaltado son de la plantilla, no del perfil de familia:
   // se aplican desde el manifiesto al saltar a Gradiente o Editorial, como hoy.
@@ -2099,7 +2100,7 @@ el.pTemplate.addEventListener("change", () => {
       el.pEditorialSupport.value = preset.support;
       el.pEditorialAccent.value = preset.accent;
     }
-    el.pEditorialArtist.checked = true;
+    el.pEditorialArtist.checked = !template?.glossy;
     el.pEditorialCover.checked = true;
     el.pEditorialScale.value = "1";
     renderEditorialPalettes();
