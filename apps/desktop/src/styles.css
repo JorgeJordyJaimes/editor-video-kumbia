@@ -10,6 +10,10 @@
   --lime: #c6f24b;
   --magenta: #e8326e;
   --teal: #00b3a4;
+  /* Jerarquía de textos del inspector. */
+  --section-title: var(--lime);
+  --subsection: #5fd9cb;
+  --label: #e6dfd1;
 }
 
 * {
@@ -30,6 +34,11 @@ body {
 body {
   display: flex;
   flex-direction: column;
+}
+
+::selection {
+  background: var(--lime);
+  color: #141414;
 }
 
 /* --- barra superior ------------------------------------------------------- */
@@ -369,19 +378,27 @@ input[type="range"]:disabled {
   padding-top: 0;
 }
 
+/* --- jerarquía de textos del inspector ------------------------------------ */
+
+/* Los títulos de las secciones plegables no deben confundirse con la letra
+   normal: llevan el acento de la app y una banda tenue que marca el clic. */
 .panel-section > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 0;
+  padding: 7px 8px;
+  margin: 0;
   cursor: pointer;
   list-style: none;
   user-select: none;
   font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--muted);
+  color: var(--section-title);
+  border-radius: 6px;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .panel-section > summary::-webkit-details-marker {
@@ -391,11 +408,11 @@ input[type="range"]:disabled {
 .panel-section > summary::after {
   content: "▸";
   font-size: 12px;
-  color: var(--muted);
+  color: currentColor;
 }
 
 .panel-section[open] > summary {
-  color: var(--text);
+  background: #c6f24b12;
 }
 
 .panel-section[open] > summary::after {
@@ -403,7 +420,13 @@ input[type="range"]:disabled {
 }
 
 .panel-section > summary:hover {
-  color: var(--text);
+  background: #c6f24b24;
+  color: var(--section-title);
+}
+
+.panel-section > summary:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
 }
 
 .panel-body {
@@ -435,13 +458,18 @@ input[type="range"]:disabled {
   font-size: 11.5px;
 }
 
+/* Separadores internos de una sección (p. ej. «Tamaño de los metadatos»):
+   un color propio y una regla fina para que no se lean como un control. */
 .field-label {
   display: block;
   font-size: 10.5px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
-  color: var(--muted);
-  margin-top: 2px;
+  color: var(--subsection);
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 
 .note.warn {
@@ -477,9 +505,10 @@ label {
   flex-direction: column;
   gap: 4px;
   font-size: 10.5px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
-  color: var(--muted);
+  color: var(--label);
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -489,6 +518,7 @@ label.inline {
   align-items: center;
   gap: 7px;
   flex: 0 0 auto;
+  font-weight: 500;
   text-transform: none;
   letter-spacing: normal;
   font-size: 12px;
