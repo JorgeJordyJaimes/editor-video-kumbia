@@ -388,7 +388,7 @@ mod tests {
         );
         assert_eq!(
             discografia.default_editorial_palette.as_deref(),
-            Some("referencia")
+            Some("variacion_5")
         );
 
         // Capacidades de medios: el panel oculta lo que la plantilla no usa.

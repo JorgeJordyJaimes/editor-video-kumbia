@@ -30,27 +30,27 @@
     },
     "ficha": {
       "x": 0.08,
-      "y": 0.545,
+      "y": 0.515,
       "w": 0.84,
-      "h": 0.026
+      "h": 0.075
     },
     "lyric": {
       "x": 0.08,
-      "y": 0.59,
+      "y": 0.61,
       "w": 0.84,
-      "h": 0.155
+      "h": 0.15
     },
     "track": {
-      "x": 0.08,
-      "y": 0.75,
-      "w": 0.84,
-      "h": 0.05
+      "x": 0.16,
+      "y": 0.782,
+      "w": 0.6,
+      "h": 0.04
     },
     "progress": {
-      "x": 0.08,
-      "y": 0.81,
-      "w": 0.84,
-      "h": 0.028
+      "x": 0.16,
+      "y": 0.828,
+      "w": 0.7,
+      "h": 0.015
     }
   },
   "params": {
@@ -217,7 +217,7 @@
           "manual"
         ]
       },
-      "default": "referencia",
+      "default": "variacion_5",
       "label": "Variación editorial"
     },
     "editorial_bg": {
@@ -346,5 +346,6 @@
       "lyric": "../EDITORIAL_BASE/fonts/Montserrat-Medium.ttf"
     }
   },
-  "track_list": true
+  "track_list": true,
+  "glossy": true
 }

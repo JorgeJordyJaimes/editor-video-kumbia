@@ -266,6 +266,9 @@ pub struct Template {
     /// La letra se dibuja como una lista de temas con sus tiempos.
     #[serde(default)]
     pub track_list: bool,
+    /// Superficies oscuras y brillantes, con la portada difuminada de fondo.
+    #[serde(default)]
+    pub glossy: bool,
     /// La posición del logo se fijó a mano: se saltan solape y zona segura.
     #[serde(skip)]
     pub manual_wordmark: bool,
@@ -422,6 +425,7 @@ mod tests {
             sticker: true,
             note: true,
             track_list: false,
+            glossy: false,
             manual_wordmark: false,
         }
     }

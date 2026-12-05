@@ -1012,7 +1012,11 @@ function syncFormatUi() {
   }
   // El botón automático habla del sistema de color del motor: en Editorial el
   // auto es el acento, no la paleta.
-  el.lyricColorAuto.textContent = editorial ? "Usar el acento" : "Usar la paleta";
+  el.lyricColorAuto.textContent = trackList
+    ? "Usar el texto"
+    : editorial
+      ? "Usar el acento"
+      : "Usar la paleta";
 
   // La tipografía a medida es de las familias Gradiente y Editorial: en las demás
   // plantillas el motor conserva su composición.
@@ -1024,6 +1028,11 @@ function syncFormatUi() {
   el.pLyricLines.disabled = !lyricFamily;
   el.pLyricAlign.closest("label")?.classList.toggle("hidden", trackList);
   el.pLyricLines.closest("label")?.classList.toggle("hidden", trackList);
+  const metaScaleLabel = el.pMetaAlbum.closest("label")?.previousElementSibling;
+  metaScaleLabel?.classList.toggle("hidden", trackList);
+  for (const input of [el.pMetaAlbum, el.pMetaLabel, el.pMetaYear]) {
+    input.closest("label")?.classList.toggle("hidden", trackList);
+  }
   el.resetFamilyType.classList.toggle("hidden", !lyricFamily);
 
   syncEditorialUi(false);

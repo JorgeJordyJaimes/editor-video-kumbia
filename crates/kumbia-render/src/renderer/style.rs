@@ -3,7 +3,7 @@
 use kumbia_core::TextAlign;
 use serde::Serialize;
 
-use super::color::{luminance, parse_hex_color, rgb_hex};
+use super::color::{luminance, mix_rgb, parse_hex_color, rgb_hex};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LyricStyle {
@@ -608,9 +608,37 @@ impl EditorialStyle {
         rgb_hex(ink)
     }
 
+    /// Texto claro para las superficies oscuras de la familia glossy.
+    ///
+    /// El fondo del reproductor se oscurece, así que el texto no puede salir de
+    /// `ink_on_background`: usa el color más claro de la variación y, si los
+    /// tres son oscuros, cae a un crema neutro.
+    pub fn glossy_ink(&self) -> String {
+        let (background, support, _) = self.resolved();
+        let sup = luminance(support);
+        let bg = luminance(background);
+        if sup > 0.55 {
+            rgb_hex(support)
+        } else if bg > 0.55 {
+            rgb_hex(background)
+        } else {
+            "#F4EFE2".into()
+        }
+    }
+
     pub fn accent_rgba(&self) -> [u8; 4] {
         let (_, _, accent) = self.resolved();
         [accent[0], accent[1], accent[2], 255]
+    }
+
+    /// Acento visible sobre las superficies oscuras del reproductor glossy.
+    pub fn glossy_accent(&self) -> String {
+        let accent = self.resolved().2;
+        if luminance(accent) < 0.22 {
+            rgb_hex(mix_rgb(accent, [255, 255, 255], 0.65))
+        } else {
+            rgb_hex(accent)
+        }
     }
 
     pub fn accent_hex(&self) -> String {

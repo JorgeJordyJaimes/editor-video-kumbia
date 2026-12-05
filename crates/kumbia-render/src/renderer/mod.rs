@@ -38,6 +38,12 @@ struct TrackArt {
     artist: Option<Arc<Raster>>,
 }
 
+/// Cabecera de la familia glossy: artista, álbum y conteo.
+#[derive(Clone)]
+struct GlossyHeader {
+    items: Vec<(Arc<Raster>, f32, f32, f32)>,
+}
+
 /// Datos de un barrido de karaoke sobre una línea ya rasterizada.
 struct Wipe<'a> {
     art: &'a Raster,
@@ -212,10 +218,14 @@ pub struct Renderer {
     lyric_layout: LyricLayout,
     /// La letra se dibuja como una lista de temas.
     track_list: bool,
+    /// Reproductor glossy: fondo ambiental oscuro y barra de transporte.
+    glossy: bool,
     /// Filas visibles de la lista de temas.
     track_rows: usize,
     /// Versos con tiempo, ya ordenados, para la lista de temas.
     track_items: Vec<(i64, String)>,
+    /// Cabecera del reproductor glossy.
+    glossy_header: Option<GlossyHeader>,
     /// Estilo de marco para la portada.
     artwork_style: ArtworkStyle,
     /// Estilo de la ficha.
@@ -400,12 +410,14 @@ impl Renderer {
             gradient: GradientStyle::default(),
             lyric_layout: LyricLayout::default(),
             track_list: template.track_list,
+            glossy: template.glossy,
             track_rows: template
                 .param_default("track_rows")
                 .and_then(|v| v.as_u64())
                 .map(|v| v.clamp(3, 24) as usize)
                 .unwrap_or(12),
             track_items,
+            glossy_header: None,
             artwork_style: template.artwork_style,
             ficha_style: template.ficha_style,
             progress_style: template.progress_style,
@@ -519,6 +531,9 @@ impl Renderer {
         if self.backdrop == BackdropMode::Editorial {
             self.board = self.build_editorial_board();
         }
+        if self.glossy {
+            self.board = self.build_glossy_board(artwork);
+        }
         if self.backdrop == BackdropMode::AmbientArtwork {
             if let Some(bytes) = artwork {
                 if let Some(ambient) = self.build_ambient_board(bytes) {
@@ -584,17 +599,25 @@ impl Renderer {
                 self.track = self.build_editorial_track(meta, region);
             }
         }
+        if self.glossy {
+            self.glossy_header = self.build_glossy_header(meta);
+        }
         if let Some(region) = self.ficha_region {
-            self.ficha = self
-                .build_ficha(meta, region)
-                .map(|r| (Arc::new(r), region));
-            let expected = if self.ficha_style == FichaStyle::Editorial {
-                !editorial_metadata(meta, self.ficha_level).is_empty()
+            if self.glossy {
+                // La cabecera glossy tiene su propia composición; la ficha
+                // editorial en fila no se construye para esta familia.
             } else {
-                !ficha_rows(meta, self.ficha_level).is_empty()
-            };
-            if self.ficha.is_none() && expected {
-                self.warn("la ficha no se pudo rasterizar; el video sale sin ella");
+                self.ficha = self
+                    .build_ficha(meta, region)
+                    .map(|r| (Arc::new(r), region));
+                let expected = if self.ficha_style == FichaStyle::Editorial {
+                    !editorial_metadata(meta, self.ficha_level).is_empty()
+                } else {
+                    !ficha_rows(meta, self.ficha_level).is_empty()
+                };
+                if self.ficha.is_none() && expected {
+                    self.warn("la ficha no se pudo rasterizar; el video sale sin ella");
+                }
             }
         }
         if let Some(region) = self.title_region {
@@ -1129,7 +1152,11 @@ impl Renderer {
         let display = display_at(&self.doc, self.duration_ms, t_ms);
         let outro = matches!(&display, Display::Tail { outro: true, .. });
 
-        if self.track_list {
+        if self.glossy {
+            self.draw_glossy_header();
+            self.draw_track_list(t_ms);
+            self.draw_glossy_player(t_ms);
+        } else if self.track_list {
             self.draw_track_list(t_ms);
         } else {
             match display {
@@ -1192,10 +1219,12 @@ impl Renderer {
             }
         }
 
-        if !outro && self.progress_style == ProgressStyle::Editorial {
+        if !outro && !self.glossy && self.progress_style == ProgressStyle::Editorial {
             self.draw_editorial_track();
         }
-        self.draw_progress(t_ms);
+        if !self.glossy {
+            self.draw_progress(t_ms);
+        }
         if !outro {
             if self.show_sticker {
                 self.draw_sticker();
@@ -1297,7 +1326,42 @@ impl Renderer {
                 ArtworkStyle::Cinematic => {}
             }
 
-            if self.track_list {
+            if self.glossy {
+                let ink =
+                    parse_hex_color(&self.editorial.glossy_ink()).unwrap_or([0xF4, 0xEF, 0xE2]);
+                let min = self.spec.width.min(self.spec.height) as f32;
+                let shadow = (min * 0.012).max(6.0);
+                for (i, alpha) in [110u8, 70, 40].iter().enumerate() {
+                    let off = shadow * (i as f32 + 1.0) / 3.0;
+                    self.canvas.fill_rect(
+                        rect.x - off * 0.25,
+                        rect.y + off * 0.45,
+                        rect.w + off * 0.9,
+                        rect.h + off * 1.1,
+                        [0, 0, 0, *alpha],
+                    );
+                }
+                let edge = (min * 0.002).max(1.0);
+                let border = [ink[0], ink[1], ink[2], 110];
+                self.canvas.fill_rect(
+                    rect.x - edge,
+                    rect.y - edge,
+                    rect.w + edge * 2.0,
+                    edge,
+                    border,
+                );
+                self.canvas.fill_rect(
+                    rect.x - edge,
+                    rect.y + rect.h,
+                    rect.w + edge * 2.0,
+                    edge,
+                    border,
+                );
+                self.canvas
+                    .fill_rect(rect.x - edge, rect.y, edge, rect.h, border);
+                self.canvas
+                    .fill_rect(rect.x + rect.w, rect.y, edge, rect.h, border);
+            } else if self.track_list {
                 // La portada del disco lleva un filo fino para separarse del
                 // panel de apoyo, igual que en la referencia del reproductor.
                 let ink = parse_hex_color(&self.editorial.ink_on_support()).unwrap_or([16, 16, 16]);
@@ -1798,6 +1862,9 @@ impl Renderer {
     /// El asset viaja embebido y se adapta al tamaño de salida. Si el SVG no se
     /// pudiera interpretar, cae a un fondo plano para no romper el render.
     fn build_board(&self, skin: &Skin) -> Raster {
+        if self.glossy {
+            return self.build_glossy_board(None);
+        }
         if self.backdrop == BackdropMode::Editorial {
             return self.build_editorial_board();
         }
@@ -2003,6 +2070,132 @@ impl Renderer {
         }
     }
 
+    /// Fondo del reproductor glossy: portada difuminada, vidrio oscuro y barra
+    /// de transporte. Los tres colores siguen saliendo de la variación editorial.
+    fn build_glossy_board(&self, artwork: Option<&[u8]>) -> Raster {
+        let (bg, support, _) = self.editorial.resolved();
+        let accent = parse_hex_color(&self.editorial.glossy_accent()).unwrap_or([0xE9, 0x71, 0x3D]);
+        let ink = parse_hex_color(&self.editorial.glossy_ink()).unwrap_or([0xF4, 0xEF, 0xE2]);
+        let dark = rgb_hex(mix_rgb(bg, [0, 0, 0], 0.74));
+        let darker = rgb_hex(mix_rgb(bg, [0, 0, 0], 0.88));
+        let base = mix_rgb(bg, [0, 0, 0], 0.82);
+
+        let mut board = artwork
+            .and_then(|bytes| {
+                Raster::blurred_cover(bytes, self.spec.width, self.spec.height, 26.0).ok()
+            })
+            .unwrap_or_else(|| {
+                let mut raster = Raster::new(self.spec.width, self.spec.height);
+                raster.fill([base[0], base[1], base[2], 255]);
+                raster
+            });
+
+        let (w, h) = (self.spec.width as f32, self.spec.height as f32);
+        let horizontal = self.spec.width >= self.spec.height;
+        let bar_top = self.glossy_bar_top();
+        let bar_bottom = self.glossy_bar_bottom();
+        let panel_x = self.glossy_panel_x();
+        let cover_cx = self
+            .artwork_region
+            .map(|r| ((r.x + r.w / 2.0) / w).clamp(0.0, 1.0))
+            .unwrap_or(0.25);
+        let cover_cy = self
+            .artwork_region
+            .map(|r| ((r.y + r.h / 2.0) / h).clamp(0.0, 1.0))
+            .unwrap_or(0.42);
+        let mut shapes = String::new();
+        if horizontal {
+            shapes.push_str(&format!(
+                r#"<rect x="{panel_x}" y="0" width="{panel_w}" height="{bar_top}" fill="{dark}" opacity="0.62"/>
+<rect x="{panel_x}" y="0" width="1.5" height="{bar_top}" fill="{ink}" opacity="0.22"/>"#,
+                panel_x = panel_x,
+                panel_w = w - panel_x,
+                bar_top = bar_top,
+                dark = dark,
+                ink = rgb_hex(ink),
+            ));
+        }
+        shapes.push_str(&format!(
+            r#"<rect x="0" y="{bar_top}" width="{w}" height="{bar_h}" fill="{darker}" opacity="0.94"/>
+<rect x="0" y="{bar_top}" width="{w}" height="1.5" fill="{ink}" opacity="0.18"/>"#,
+            bar_top = bar_top,
+            bar_h = bar_bottom - bar_top,
+            w = w,
+            darker = darker,
+            ink = rgb_hex(ink),
+        ));
+
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
+  <defs>
+    <linearGradient id="tint" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0" stop-color="{bg}" stop-opacity="0.32"/>
+      <stop offset="0.48" stop-color="{dark}" stop-opacity="0.76"/>
+      <stop offset="1" stop-color="{darker}" stop-opacity="0.96"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="{cover_cx}" cy="{cover_cy}" r="0.62">
+      <stop offset="0" stop-color="{accent}" stop-opacity="0.16"/>
+      <stop offset="0.65" stop-color="{accent}" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="{accent}" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="{support}" stop-opacity="0.10"/>
+      <stop offset="0.45" stop-color="{support}" stop-opacity="0.02"/>
+      <stop offset="1" stop-color="{support}" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="{w}" height="{h}" fill="url(#tint)"/>
+  <rect width="{w}" height="{h}" fill="url(#glow)"/>
+  <rect width="{w}" height="{h}" fill="url(#sheen)"/>
+  {shapes}
+</svg>"##,
+            w = w,
+            h = h,
+            bg = rgb_hex(bg),
+            dark = dark,
+            darker = darker,
+            accent = rgb_hex([accent[0], accent[1], accent[2]]),
+            support = rgb_hex(support),
+            cover_cx = cover_cx,
+            cover_cy = cover_cy,
+            shapes = shapes,
+        );
+        if let Ok(overlay) = rasterize_sized(&self.fonts, &svg, self.spec.width, self.spec.height) {
+            board.draw(&overlay, 0, 0, 1.0);
+        } else {
+            self.warn("el vidrio del reproductor glossy no se pudo rasterizar");
+        }
+        board
+    }
+
+    /// Arriba de la barra de transporte, en píxeles.
+    fn glossy_bar_top(&self) -> f32 {
+        let h = self.spec.height as f32;
+        if self.spec.width >= self.spec.height {
+            h * 0.84
+        } else {
+            h * 0.775
+        }
+    }
+
+    /// Abajo de la barra de transporte. En vertical se deja libre la zona de
+    /// seguridad de Shorts; en horizontal la barra llega al borde del cuadro.
+    fn glossy_bar_bottom(&self) -> f32 {
+        let h = self.spec.height as f32;
+        if self.spec.width >= self.spec.height {
+            h
+        } else {
+            h * 0.85
+        }
+    }
+
+    /// Borde izquierdo del panel de vidrio del reproductor.
+    fn glossy_panel_x(&self) -> f32 {
+        let w = self.spec.width as f32;
+        let cover_right = self.artwork_region.map(|r| r.x + r.w).unwrap_or(w * 0.44);
+        (cover_right + w * 0.018).clamp(w * 0.4, w * 0.52)
+    }
+
     /// Texto corto ya recortado a su tinta, para metadatos y tiempos.
     fn editorial_text_art(
         &self,
@@ -2047,7 +2240,11 @@ impl Renderer {
 
     /// Título y artista de la canción sobre la barra editorial.
     fn build_editorial_track(&self, meta: &Meta, region: Pixels) -> Option<TrackArt> {
-        let ink = self.editorial.ink_on_background();
+        let ink = if self.glossy {
+            self.editorial.glossy_ink()
+        } else {
+            self.editorial.ink_on_background()
+        };
         let base = (self.spec.height as f32 * 0.033).clamp(20.0, 52.0)
             * self.editorial.title_scale.clamp(0.6, 1.6);
         let title = clean(&meta.title)
@@ -2115,15 +2312,23 @@ impl Renderer {
         let base = (row_h * 0.44 * self.lyric_layout.scale.clamp(0.6, 1.6)).max(9.0);
         let active_weight = self.lyric_layout.weight.numeric(800);
         let inactive_weight = active_weight.saturating_sub(200).max(400);
-        let ink_hex = self.editorial.ink_on_background();
+        let ink_hex = if self.glossy {
+            self.editorial.glossy_ink()
+        } else {
+            self.editorial.ink_on_background()
+        };
         let ink = parse_hex_color(&ink_hex).unwrap_or([16, 16, 16]);
-        let accent_hex = self.editorial.accent_hex();
+        let accent_hex = if self.glossy {
+            self.editorial.glossy_accent()
+        } else {
+            self.editorial.accent_hex()
+        };
         let accent = parse_hex_color(&accent_hex).unwrap_or(ink);
         let active_color = self
             .lyric_layout
             .color
             .clone()
-            .unwrap_or_else(|| accent_hex.clone());
+            .unwrap_or_else(|| ink_hex.clone());
         let marker_w = (region.w * 0.006).clamp(2.0, 6.0);
         let gap = (row_h * 0.22).max(8.0);
         let time_reserved = (region.w * 0.16).max(48.0);
@@ -2199,6 +2404,228 @@ impl Renderer {
             return Some(art.clone());
         }
         let art = Arc::new(self.editorial_text_art(text, size, weight, color, max_w)?);
+        self.cache.insert(key, art.clone());
+        Some(art)
+    }
+
+    /// Cabecera del reproductor glossy: artista, álbum y número de versos.
+    fn build_glossy_header(&self, meta: &Meta) -> Option<GlossyHeader> {
+        let region = self.ficha_region?;
+        if self.ficha_level == FichaLevel::Hidden {
+            return None;
+        }
+        let ink = self.editorial.glossy_ink();
+        let base = region.h;
+        let artist = clean(&meta.artist).map(str::to_uppercase);
+        let album = clean(&meta.album).or_else(|| clean(&meta.title));
+        let count = (self.ficha_level == FichaLevel::Full && !self.track_items.is_empty())
+            .then(|| format!("{} versos", self.track_items.len()));
+        if artist.is_none() && album.is_none() && count.is_none() {
+            return None;
+        }
+
+        let mut items = Vec::new();
+        let gap = (base * 0.06).max(2.0);
+        let mut y = region.y;
+        if let Some(artist) = artist {
+            let size = (base * 0.22 * self.editorial.artist_scale.clamp(0.6, 1.6)).max(8.0);
+            if let Some(art) = self.editorial_text_art(&artist, size, 600, &ink, region.w * 0.9) {
+                y += art.height() as f32 + gap;
+                items.push((Arc::new(art), region.x, region.y, 0.62));
+            }
+        }
+        if let Some(album) = album {
+            let size = (base * 0.40 * self.editorial.meta_scales[0].clamp(0.6, 1.6)).max(10.0);
+            if let Some(art) = self.editorial_text_art(album, size, 700, &ink, region.w) {
+                let top = y;
+                y += art.height() as f32 + gap;
+                items.push((Arc::new(art), region.x, top, 1.0));
+            }
+        }
+        if let Some(count) = count {
+            let size = (base * 0.17 * self.editorial.meta_scales[1].clamp(0.6, 1.6)).max(8.0);
+            if let Some(art) = self.editorial_text_art(&count, size, 500, &ink, region.w * 0.6) {
+                items.push((Arc::new(art), region.x, y, 0.5));
+            }
+        }
+        if let Some(art) =
+            self.editorial_text_art("...", (base * 0.22).max(10.0), 700, &ink, region.w * 0.2)
+        {
+            let x = region.x + region.w - art.width() as f32;
+            items.push((Arc::new(art), x, region.y, 0.45));
+        }
+        Some(GlossyHeader { items })
+    }
+
+    fn draw_glossy_header(&mut self) {
+        let Some(header) = self.glossy_header.clone() else {
+            return;
+        };
+        for (art, x, y, opacity) in header.items {
+            self.canvas.draw(&art, x as i32, y as i32, opacity);
+        }
+    }
+
+    /// Barra de transporte del reproductor glossy: controles, pista, progreso
+    /// y volumen. Son formas decorativas; el video no necesita interacción.
+    fn draw_glossy_player(&mut self, t_ms: i64) {
+        let ink_hex = self.editorial.glossy_ink();
+        let ink = parse_hex_color(&ink_hex).unwrap_or([0xF4, 0xEF, 0xE2]);
+        let accent_hex = self.editorial.glossy_accent();
+        let accent = parse_hex_color(&accent_hex).unwrap_or(ink);
+        let (w, h) = (self.spec.width as f32, self.spec.height as f32);
+        let horizontal = w >= h;
+        let bar_top = self.glossy_bar_top();
+        let bar_bottom = self.glossy_bar_bottom();
+        let bar_center = (bar_top + bar_bottom) / 2.0;
+
+        let icon_size = if horizontal {
+            (h * 0.020).clamp(14.0, 34.0)
+        } else {
+            (h * 0.012).clamp(12.0, 24.0)
+        };
+        let mut x = if horizontal { w * 0.045 } else { w * 0.06 };
+        for name in ["prev", "pause", "next"] {
+            if let Some(art) = self.cached_icon(name, &ink_hex, icon_size) {
+                let y = bar_center - art.height() as f32 / 2.0;
+                self.canvas.draw(&art, x as i32, y as i32, 0.95);
+            }
+            x += icon_size * 1.55;
+        }
+
+        if let Some(track) = self.track.clone() {
+            let gap = (track.region.h * 0.08).max(2.0);
+            let mut y = track.region.y;
+            if let Some(title) = track.title.as_deref() {
+                self.canvas
+                    .draw(title, track.region.x as i32, y as i32, 1.0);
+                y += title.height() as f32 + gap;
+            }
+            if let Some(artist) = track.artist.as_deref() {
+                if y + artist.height() as f32 <= bar_bottom + 2.0 {
+                    self.canvas
+                        .draw(artist, track.region.x as i32, y as i32, 0.62);
+                }
+            }
+        }
+
+        let region = self.progress;
+        let p = self.progress_at(t_ms);
+        let line_y = region.y + region.h / 2.0;
+        let thickness = (region.h * 0.14).max(1.5);
+        let unplayed = [ink[0], ink[1], ink[2], 55];
+        self.canvas.fill_rect(
+            region.x,
+            line_y - thickness / 2.0,
+            region.w,
+            thickness,
+            unplayed,
+        );
+        self.canvas.fill_rect(
+            region.x,
+            line_y - thickness / 2.0,
+            region.w * p,
+            thickness,
+            [accent[0], accent[1], accent[2], 255],
+        );
+        let knob = thickness * 3.0;
+        self.canvas.fill_rect(
+            region.x + region.w * p - knob / 2.0,
+            line_y - knob / 2.0,
+            knob,
+            knob,
+            [accent[0], accent[1], accent[2], 255],
+        );
+
+        let time_size = (h * 0.017).clamp(9.0, 22.0);
+        let gap = (w * 0.006).max(8.0);
+        let elapsed = clock(t_ms.max(0));
+        if let Some(art) = self.cached_editorial_text(
+            format!("gte|{elapsed}|{time_size:.1}"),
+            &elapsed,
+            time_size,
+            500,
+            &ink_hex,
+            region.w * 0.3,
+        ) {
+            let x = region.x - art.width() as f32 - gap;
+            let y = line_y - art.height() as f32 / 2.0;
+            self.canvas.draw(&art, x as i32, y as i32, 0.75);
+        }
+        let total = clock(self.duration_ms);
+        if let Some(art) = self.cached_editorial_text(
+            format!("gtt|{total}|{time_size:.1}"),
+            &total,
+            time_size,
+            500,
+            &ink_hex,
+            region.w * 0.3,
+        ) {
+            let y = line_y - art.height() as f32 / 2.0;
+            self.canvas
+                .draw(&art, (region.x + region.w + gap) as i32, y as i32, 0.55);
+        }
+
+        if horizontal {
+            let vol_icon = icon_size * 0.85;
+            if let Some(art) = self.cached_icon("speaker", &ink_hex, vol_icon) {
+                let x = w * 0.865;
+                let y = bar_center - art.height() as f32 / 2.0;
+                self.canvas.draw(&art, x as i32, y as i32, 0.8);
+            }
+            let line_x = w * 0.895;
+            let line_w = w * 0.055;
+            let vol_y = bar_center;
+            self.canvas.fill_rect(
+                line_x,
+                vol_y - 1.0,
+                line_w,
+                2.0,
+                [ink[0], ink[1], ink[2], 55],
+            );
+            let vol_knob = 3.0;
+            self.canvas.fill_rect(
+                line_x + line_w * 0.72 - vol_knob / 2.0,
+                vol_y - vol_knob / 2.0,
+                vol_knob,
+                vol_knob,
+                [ink[0], ink[1], ink[2], 200],
+            );
+        } else {
+            let vol_icon = icon_size * 0.8;
+            if let Some(art) = self.cached_icon("speaker", &ink_hex, vol_icon) {
+                let x = w * 0.935;
+                let y = bar_center - art.height() as f32 / 2.0;
+                self.canvas.draw(&art, x as i32, y as i32, 0.8);
+            }
+        }
+    }
+
+    /// Icono vectorial cacheado para la barra de transporte.
+    fn cached_icon(&mut self, name: &str, color: &str, size: f32) -> Option<Arc<Raster>> {
+        let key = format!("ic|{name}|{color}|{size:.1}");
+        if let Some(art) = self.cache.get(&key) {
+            return Some(art.clone());
+        }
+        let body = match name {
+            "pause" => {
+                r#"<rect x="10" y="7" width="4" height="18" rx="1"/><rect x="18" y="7" width="4" height="18" rx="1"/>"#
+            }
+            "prev" => {
+                r#"<path d="M24 6 L10 16 L24 26 Z"/><rect x="6" y="6" width="2.5" height="20" rx="0.6"/>"#
+            }
+            "next" => {
+                r#"<path d="M8 6 L22 16 L8 26 Z"/><rect x="24" y="6" width="2.5" height="20" rx="0.6"/>"#
+            }
+            "speaker" => r#"<path d="M4 12 H9 L16 5 V27 L9 20 H4 Z"/>"#,
+            _ => return None,
+        };
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 32 32" fill="{color}">{body}</svg>"#
+        );
+        let full = rasterize(&self.fonts, &svg).ok()?;
+        let (bx, by, bw, bh) = full.ink_bbox()?;
+        let art = Arc::new(full.crop(bx as i32, by as i32, bw, bh)?);
         self.cache.insert(key, art.clone());
         Some(art)
     }
@@ -2921,7 +3348,7 @@ mod tests {
         .expect("el compositor debe construirse");
 
         assert!(renderer.track_list);
-        assert_eq!(renderer.track_rows, 12);
+        assert_eq!(renderer.track_rows, 11);
         assert_eq!(
             renderer.track_items,
             vec![(1_000, "A".to_string()), (5_000, "B".to_string())]
