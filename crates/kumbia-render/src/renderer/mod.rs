@@ -2261,8 +2261,8 @@ impl Renderer {
         Some(art)
     }
 
-    /// Cabecera del reproductor glossy: canción/artista a la izquierda y la
-    /// ficha del archivo en una fila a la derecha, separada por barras.
+    /// Cabecera del reproductor glossy: todos los datos en una sola fila,
+    /// separados por barras verticales y al mismo tamaño por defecto.
     fn build_glossy_header(&self, meta: &Meta) -> Option<GlossyHeader> {
         let region = self.ficha_region?;
         if self.ficha_level == FichaLevel::Hidden {
@@ -2270,93 +2270,88 @@ impl Renderer {
         }
         let ink = self.editorial.glossy_ink();
         let base = region.h;
-        let left_w = region.w * 0.36;
-        let right_x = region.x + region.w * 0.40;
-        let right_w = region.w * 0.60;
-        let artist = clean(&meta.artist).map(str::to_uppercase);
-        let title = clean(&meta.title).or_else(|| clean(&meta.album));
-        let mut items = Vec::new();
-        let mut bars = Vec::new();
+        let base_size = (base * 0.40).max(10.0);
+        let mut fields: Vec<(String, f32, u16)> = Vec::new();
 
-        let gap = (base * 0.06).max(2.0);
-        let mut y = region.y;
-        if let Some(artist) = artist {
-            let size = (base * 0.22 * self.editorial.artist_scale.clamp(0.6, 1.6)).max(8.0);
-            if let Some(art) = self.editorial_text_art(&artist, size, 600, &ink, left_w) {
-                y += art.height() as f32 + gap;
-                items.push((Arc::new(art), region.x, region.y, 0.62));
-            }
+        if let Some(title) = clean(&meta.title) {
+            let size = (base_size * self.editorial.title_scale.clamp(0.6, 1.6)).max(10.0);
+            fields.push((title.to_string(), size, 700));
         }
-        if let Some(title) = title {
-            let size = (base * 0.40 * self.editorial.title_scale.clamp(0.6, 1.6)).max(10.0);
-            if let Some(art) = self.editorial_text_art(title, size, 700, &ink, left_w) {
-                items.push((Arc::new(art), region.x, y, 1.0));
-            }
+        if let Some(artist) = clean(&meta.artist) {
+            let size = (base_size * self.editorial.artist_scale.clamp(0.6, 1.6)).max(8.0);
+            fields.push((artist.to_uppercase(), size, 600));
         }
-
         if self.ficha_level == FichaLevel::Full {
-            let meta_base = (base * 0.17).max(8.0);
-            let mut fields: Vec<(String, usize, u16)> = Vec::new();
             if let Some(album) = clean(&meta.album) {
-                fields.push((album.to_string(), 0, 600));
+                let size = (base_size * self.editorial.meta_scales[0].clamp(0.6, 1.6)).max(8.0);
+                fields.push((album.to_string(), size, 600));
             }
             if let Some(label) = clean(&meta.label).or_else(|| clean(&meta.catalog)) {
-                fields.push((label.to_string(), 1, 500));
+                let size = (base_size * self.editorial.meta_scales[1].clamp(0.6, 1.6)).max(8.0);
+                fields.push((label.to_string(), size, 500));
             }
             if let Some(year) = meta.year {
-                fields.push((year.to_string(), 2, 500));
-            }
-            if !fields.is_empty() {
-                let mut arts: Vec<Raster> = fields
-                    .iter()
-                    .filter_map(|(text, index, weight)| {
-                        let size = (meta_base * self.editorial.meta_scales[*index].clamp(0.6, 1.6))
-                            .max(8.0);
-                        self.editorial_text_art(text, size, *weight, &ink, right_w * 0.9)
-                    })
-                    .collect();
-                let bar_w = (self.spec.width as f32 * 0.0012).max(1.5);
-                let sep_gap = (meta_base * 0.55).max(6.0);
-                let widths: f32 = arts.iter().map(|a| a.width() as f32).sum::<f32>()
-                    + (arts.len().saturating_sub(1) as f32) * (bar_w + sep_gap * 2.0);
-                let scale = if widths > right_w {
-                    right_w / widths
-                } else {
-                    1.0
-                };
-                if scale < 1.0 {
-                    for art in &mut arts {
-                        let w = (art.width() as f32 * scale).round().max(1.0) as u32;
-                        let h = (art.height() as f32 * scale).round().max(1.0) as u32;
-                        *art = art.resized(w, h);
-                    }
-                }
-                let max_h = arts.iter().map(|a| a.height()).max().unwrap_or(1) as f32;
-                let row_h = (max_h * 1.15).max(meta_base);
-                let row_top = region.y + (region.h - row_h) / 2.0;
-                let bar_h = (row_h * 0.62).max(8.0);
-                let bar_y = row_top + (row_h - bar_h) / 2.0;
-                if !arts.is_empty() {
-                    bars.push((right_x - sep_gap, bar_y, bar_h));
-                }
-                let art_count = arts.len();
-                let mut x = right_x;
-                for (index, art) in arts.into_iter().enumerate() {
-                    let top = row_top + (row_h - art.height() as f32) / 2.0;
-                    let (next_x, art) = (x, art);
-                    x += art.width() as f32 + sep_gap;
-                    items.push((Arc::new(art), next_x, top, 0.62));
-                    if index + 1 < art_count {
-                        bars.push((x, bar_y, bar_h));
-                        x += bar_w + sep_gap;
-                    }
-                }
+                let size = (base_size * self.editorial.meta_scales[2].clamp(0.6, 1.6)).max(8.0);
+                fields.push((year.to_string(), size, 500));
             }
         }
-
-        if items.is_empty() {
+        if fields.is_empty() {
             return None;
         }
+
+        let mut arts: Vec<Raster> = fields
+            .iter()
+            .filter_map(|(text, size, weight)| {
+                self.editorial_text_art(text, *size, *weight, &ink, region.w)
+            })
+            .collect();
+        if arts.is_empty() {
+            return None;
+        }
+
+        let bar_w = (self.spec.width as f32 * 0.0012).max(1.5);
+        let min_gap = (base_size * 0.35).max(8.0);
+        let count = arts.len();
+        let gaps = count.saturating_mul(2).saturating_sub(1);
+        let sum = arts.iter().map(|a| a.width() as f32).sum::<f32>();
+        let fixed = count as f32 * bar_w + gaps as f32 * min_gap;
+        let scale = if sum + fixed > region.w {
+            ((region.w - fixed).max(1.0) / sum).min(1.0)
+        } else {
+            1.0
+        };
+        if scale < 1.0 {
+            for art in &mut arts {
+                let w = (art.width() as f32 * scale).round().max(1.0) as u32;
+                let h = (art.height() as f32 * scale).round().max(1.0) as u32;
+                *art = art.resized(w, h);
+            }
+        }
+        let sum_scaled = arts.iter().map(|a| a.width() as f32).sum::<f32>();
+        let gap = if gaps > 0 {
+            ((region.w - sum_scaled - count as f32 * bar_w) / gaps as f32).max(min_gap)
+        } else {
+            0.0
+        };
+
+        let max_h = arts.iter().map(|a| a.height()).max().unwrap_or(1) as f32;
+        let row_h = (max_h * 1.15).max(base_size);
+        let row_top = region.y + (region.h - row_h) / 2.0;
+        let bar_h = (row_h * 0.72).max(8.0);
+        let bar_y = row_top + (row_h - bar_h) / 2.0;
+
+        let mut items = Vec::new();
+        let mut bars = Vec::new();
+        let mut x = region.x;
+        for art in arts {
+            bars.push((x, bar_y, bar_h));
+            x += bar_w + gap;
+            let top = row_top + (row_h - art.height() as f32) / 2.0;
+            let width = art.width() as f32;
+            items.push((Arc::new(art), x, top, 0.78));
+            x += width + gap;
+        }
+
         Some(GlossyHeader { items, bars })
     }
 
