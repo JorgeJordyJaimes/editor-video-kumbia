@@ -3381,6 +3381,36 @@ mod tests {
         );
     }
 
+    #[test]
+    fn la_lista_no_invade_la_cabecera_glossy() {
+        let raw = include_str!("../../../../templates/DISCOGRAFIA_H/manifest.json");
+        let template: Template =
+            serde_json::from_str(raw).expect("el manifiesto de Discografía debe ser válido");
+        let skin = Skin::embedded_for("DISCOGRAFIA_H");
+        let doc = lrc::parse("[00:01.00] Uno\n[00:03.00] Dos\n");
+        let editorial = EditorialStyle {
+            lyric_offset: -0.2,
+            ..Default::default()
+        };
+        let renderer = Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc,
+            10_000,
+            &skin,
+        )
+        .expect("el compositor debe construirse")
+        .with_editorial(editorial)
+        .with_media(&Meta::default(), None, None);
+
+        let header = renderer.ficha_region.expect("la cabecera tiene región");
+        assert!(
+            renderer.lyric.y >= header.y + header.h,
+            "la lista no debe tapar la cabecera"
+        );
+    }
+
     fn doc() -> LyricDoc {
         lrc::parse("[00:01.00] Primera línea\n[00:03.00] Segunda línea\n")
     }
