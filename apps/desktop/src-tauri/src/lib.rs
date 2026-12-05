@@ -179,43 +179,6 @@ fn is_note_line(line: &EditorLine) -> bool {
     line.blank && line.text.trim() == "♪"
 }
 
-fn has_start(line: &EditorLine) -> bool {
-    line.start_ms.is_some_and(|start| start >= 0)
-}
-
-/// Exige que la primera línea tenga inicio y final manuales antes de cerrar
-/// huecos: es el ancla desde la que se derivan los inicios siguientes.
-fn anchor_gap_error(lines: &[EditorLine]) -> Option<String> {
-    let Some(first) = lines.iter().find(|line| line_is_content(line)) else {
-        return Some("No hay líneas de letra para cerrar huecos.".into());
-    };
-    if first.start_ms.is_some() && first.end_ms.is_some() {
-        None
-    } else {
-        Some(
-            "Para cerrar huecos, marca el inicio y el final de la primera línea de la letra."
-                .into(),
-        )
-    }
-}
-
-fn orphan_end_count(lines: &[EditorLine]) -> usize {
-    lines
-        .iter()
-        .filter(|line| line_is_content(line) && line.end_ms.is_some() && !has_start(line))
-        .count()
-}
-
-fn orphan_end_message(count: usize) -> String {
-    if count == 1 {
-        "Hay 1 línea con final pero sin inicio. Usa «Cerrar huecos» o marca su inicio antes de guardar.".into()
-    } else {
-        format!(
-            "Hay {count} líneas con final pero sin inicio. Usa «Cerrar huecos» o marca su inicio antes de guardar."
-        )
-    }
-}
-
 /// Deriva inicios desde los finales y cierra huecos cortos sin tocar los inicios
 /// que el usuario ya marcó. Es una función pura: recibe una copia y devuelve un
 /// plan; no modifica el vector que le pasó el llamador.
@@ -2127,12 +2090,8 @@ fn split_line_text(text: String) -> Option<(String, String)> {
 
 /// Calcula el plan de «Cerrar huecos» sin tocar el proyecto.
 #[tauri::command]
-fn plan_close_gaps(lines: Vec<EditorLine>) -> Result<GapPlan, String> {
-    let plan = close_gaps(lines);
-    if let Some(message) = anchor_gap_error(&plan.lines) {
-        return Err(message);
-    }
-    Ok(plan)
+fn plan_close_gaps(lines: Vec<EditorLine>) -> GapPlan {
+    close_gaps(lines)
 }
 
 /// Guarda la letra manual, reconstruye la previsualización y persiste el sidecar.
@@ -2157,10 +2116,6 @@ async fn apply_manual_lyrics(
                 line.end_ms = None;
             }
             line.effective_end_ms = None;
-        }
-        let orphans = orphan_end_count(&lines);
-        if orphans > 0 {
-            return Err(orphan_end_message(orphans));
         }
         let lrc = lrc_from_lines(&lines);
         session.manual_lrc = if lrc.trim().is_empty() {
@@ -2258,10 +2213,6 @@ async fn export_lrc(path: String, state: State<'_, AppState>) -> Result<(), Stri
         if session.lyrics_text.trim().is_empty() {
             return Err("no hay letra para exportar".into());
         }
-        let orphans = orphan_end_count(&session.lyrics_lines);
-        if orphans > 0 {
-            return Err(orphan_end_message(orphans));
-        }
         std::fs::write(&path, &session.lyrics_text)
             .map_err(|e| format!("no se pudo escribir «{path}»: {e}"))
     })
@@ -2282,10 +2233,6 @@ async fn write_audio_tags(state: State<'_, AppState>) -> Result<TagSaveResult, S
 
         if !has_lines(&session.lyrics_lines) {
             return Err("no hay letra para escribir".into());
-        }
-        let orphans = orphan_end_count(&session.lyrics_lines);
-        if orphans > 0 {
-            return Err(orphan_end_message(orphans));
         }
         let synced = session
             .lyrics_lines
@@ -2899,27 +2846,17 @@ mod tests {
     }
 
     #[test]
-    fn el_cierre_exige_inicio_y_final_en_la_primera_linea() {
-        let sin_inicio = vec![
+    fn cierra_huecos_aunque_la_primera_linea_no_tenga_inicio() {
+        let plan = close_gaps(vec![
             text_line("A", None, Some(1_000)),
-            text_line("B", Some(1_020), Some(2_000)),
-        ];
-        assert!(anchor_gap_error(&sin_inicio).is_some());
-
-        let sin_final = vec![
-            text_line("A", Some(0), None),
             text_line("B", None, Some(2_000)),
-        ];
-        assert!(anchor_gap_error(&sin_final).is_some());
-
-        let anclada = vec![
-            text_line("A", Some(0), Some(1_000)),
-            text_line("B", None, Some(2_000)),
-        ];
-        assert!(anchor_gap_error(&anclada).is_none());
-
-        let solo_separadores = vec![separator()];
-        assert!(anchor_gap_error(&solo_separadores).is_some());
+            text_line("C", None, Some(3_000)),
+        ]);
+        // La primera línea queda como está; la cadena arranca desde su final.
+        assert_eq!(plan.lines[0].start_ms, None);
+        assert_eq!(plan.lines[1].start_ms, Some(1_020));
+        assert_eq!(plan.lines[2].start_ms, Some(2_020));
+        assert_eq!(plan.unresolved, vec![0]);
     }
 
     #[test]
@@ -3012,18 +2949,6 @@ mod tests {
         ]);
         assert_eq!(plan.lines[1].start_ms, Some(1_020));
         assert_eq!(plan.lines[2].start_ms, Some(2_020));
-    }
-
-    #[test]
-    fn el_guardado_detecta_finales_huerfanos() {
-        let lines = vec![
-            text_line("A", None, Some(1_000)),
-            text_line("B", Some(1_100), Some(2_000)),
-            separator(),
-        ];
-        assert_eq!(orphan_end_count(&lines), 1);
-        assert!(orphan_end_message(1).contains("1 línea"));
-        assert!(orphan_end_message(2).contains("2 líneas"));
     }
 
     #[test]

@@ -2993,36 +2993,9 @@ function isContentLine(line: EditorLine): boolean {
   return line.text.trim() !== "" && (!line.blank || isNoteLine(line));
 }
 
-function orphanEndCount(): number {
-  return editorLines.filter(
-    (line) => isContentLine(line) && line.end_ms !== null && line.start_ms === null,
-  ).length;
-}
-
-function orphanEndMessage(count: number): string {
-  return count === 1
-    ? "Hay 1 línea con final pero sin inicio. Usa «Cerrar huecos» o marca su inicio antes de guardar."
-    : `Hay ${count} líneas con final pero sin inicio. Usa «Cerrar huecos» o marca su inicio antes de guardar.`;
-}
-
-function blockOrphanSave(): boolean {
-  const count = orphanEndCount();
-  if (count === 0) return false;
-  const message = orphanEndMessage(count);
-  setLyricsStatus(message, "error");
-  el.lyricsEditStatus.textContent = "Sin guardar.";
-  lyricsDirty = true;
-  return true;
-}
-
 function currentLineIsContent(): boolean {
   const line = editorCurrent >= 0 ? editorLines[editorCurrent] : undefined;
   return line !== undefined && isContentLine(line);
-}
-
-function closeGapsAnchorReady(): boolean {
-  const first = editorLines.find(isContentLine);
-  return first !== undefined && first.start_ms !== null && first.end_ms !== null;
 }
 
 function firstPendingIndex(): number {
@@ -3143,17 +3116,6 @@ function renderCloseGapsPreview(plan: GapPlan) {
 async function openCloseGapsPreview() {
   if (!project) return;
   if (linesSyncPending) await flushLinesSync();
-  if (!editorLines.some((line) => isContentLine(line) && line.end_ms !== null)) {
-    setLyricsStatus("Marca al menos un final antes de cerrar huecos.", "info");
-    return;
-  }
-  if (!closeGapsAnchorReady()) {
-    setLyricsStatus(
-      "Para cerrar huecos, marca el inicio y el final de la primera línea de la letra.",
-      "error",
-    );
-    return;
-  }
   try {
     const plan = await invoke<GapPlan>("plan_close_gaps", {
       lines: editorLines.map((line) => ({ ...line })),
@@ -3301,16 +3263,9 @@ function updateLyricsAvailability() {
   el.lyricsUseManual.disabled = !editorHasManual || editorSource === "manual";
   el.lyricsMark.disabled = !project || !currentLineIsContent();
   el.lyricsMarkEnd.disabled = !project || !currentLineIsContent();
-  const hasEnd = editorLines.some(
-    (line) => isContentLine(line) && line.end_ms !== null,
-  );
-  const anchored = closeGapsAnchorReady();
-  el.lyricsCloseGaps.disabled = !project || !hasEnd || !anchored;
-  el.lyricsCloseGaps.title = anchored
-    ? "Deriva los inicios que faltan desde los finales"
-    : "Marca el inicio y el final de la primera línea para cerrar huecos";
-  el.lyricsUndo.disabled = markHistory.length === 0;
   const hasText = editorLines.some(isContentLine);
+  el.lyricsCloseGaps.disabled = !project || !hasText;
+  el.lyricsUndo.disabled = markHistory.length === 0;
   el.lyricsExport.disabled = !hasText;
   el.lyricsToAudio.disabled =
     !project ||
@@ -3648,7 +3603,6 @@ async function saveLyricsNow(): Promise<void> {
   if (!current) return;
   // Si el texto aún no se pudo convertir, no se guardan líneas viejas.
   if (linesSyncPending) return;
-  if (blockOrphanSave()) return;
   lyricsDirty = false;
   const snapshot = editorLines.map((line) => ({ ...line }));
   const task = lyricsSaveChain.then(async () => {
@@ -3954,7 +3908,6 @@ el.lyricsLoad.addEventListener("click", async () => {
 
 el.lyricsExport.addEventListener("click", async () => {
   if (!project) return;
-  if (blockOrphanSave()) return;
   if (needsLyricsSave()) await saveLyricsNow();
   if (needsLyricsSave()) return;
   const base = (project.meta.title ?? project.title ?? "letra").replace(
@@ -3982,7 +3935,6 @@ el.lyricsExport.addEventListener("click", async () => {
 
 el.lyricsToAudio.addEventListener("click", async () => {
   if (!project) return;
-  if (blockOrphanSave()) return;
   if (needsLyricsSave()) await saveLyricsNow();
   if (needsLyricsSave()) return;
 
