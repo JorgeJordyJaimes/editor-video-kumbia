@@ -78,7 +78,11 @@ impl Skin {
     pub fn embedded_for(template_id: &str) -> Self {
         if matches!(
             template_id,
-            "EDITORIAL_H" | "EDITORIAL_V" | "DISCOGRAFIA_H" | "DISCOGRAFIA_V"
+            "EDITORIAL_H"
+                | "EDITORIAL_V"
+                | "DISCOGRAFIA_H"
+                | "DISCOGRAFIA_V"
+                | "DISCOGRAFIA_RETRATO"
         ) {
             let mut skin = Self::embedded();
             skin.board_svg = EDITORIAL_BOARD.to_string();

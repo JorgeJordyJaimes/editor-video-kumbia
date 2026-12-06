@@ -123,6 +123,12 @@ const CATALOG: &[TemplateEntry] = &[
         counterpart: "DISCOGRAFIA_H",
         manifest: include_str!("../../../templates/DISCOGRAFIA_V/manifest.json"),
     },
+    TemplateEntry {
+        id: "DISCOGRAFIA_RETRATO",
+        format: "landscape",
+        counterpart: "DISCOGRAFIA_V",
+        manifest: include_str!("../../../templates/DISCOGRAFIA_RETRATO/manifest.json"),
+    },
 ];
 
 /// Descripción resumida de una plantilla para la interfaz.
@@ -313,11 +319,12 @@ mod tests {
 
     use super::*;
     use crate::Skin;
+    use kumbia_core::TemplateLayout;
 
     #[test]
     fn todas_las_plantillas_del_catalogo_son_validas_y_tienen_piel() {
         let catalog = template_catalog();
-        assert_eq!(catalog.len(), 16);
+        assert_eq!(catalog.len(), 17);
         let hidden: Vec<&str> = catalog
             .iter()
             .filter(|item| item.hidden)
@@ -397,6 +404,33 @@ mod tests {
             discografia.default_editorial_palette.as_deref(),
             Some("variacion_5")
         );
+
+        let retrato = catalog
+            .iter()
+            .find(|t| t.id == "DISCOGRAFIA_RETRATO")
+            .expect("Retrato debe existir");
+        assert_eq!(retrato.family, "discografia");
+        assert!(retrato.glossy);
+        assert!(retrato.editorial);
+        assert!(retrato.has_artwork);
+        assert!(retrato.has_ficha);
+        assert!(retrato.has_logo);
+        assert!(!retrato.has_cover);
+        assert!(!retrato.has_wordmark);
+        assert_eq!(retrato.default_font.as_deref(), Some("inter"));
+        assert_eq!(retrato.default_lyric_lines, Some(3));
+        assert_eq!(retrato.default_highlight.as_deref(), Some("full"));
+        assert_eq!(
+            retrato.default_editorial_palette.as_deref(),
+            Some("variacion_5")
+        );
+
+        let template = embedded_template("DISCOGRAFIA_RETRATO").expect("manifiesto válido");
+        assert_eq!(template.layout, TemplateLayout::SplitPlayer);
+        template.validate().expect("Retrato debe validar");
+        let ficha = template.region("ficha").expect("falta ficha");
+        let logo = template.region("logo").expect("falta logo");
+        assert!(ficha.x + ficha.w <= logo.x, "el header no debe invadir el logo");
 
         // Capacidades de medios: el panel oculta lo que la plantilla no usa.
         let t1 = catalog

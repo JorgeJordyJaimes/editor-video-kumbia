@@ -3090,7 +3090,10 @@ mod tests {
             ),
             ("lyrics", vec!["LYRICS_H_DER", "LYRICS_H_IZQ", "LYRICS_V"]),
             ("editorial", vec!["EDITORIAL_H", "EDITORIAL_V"]),
-            ("discografia", vec!["DISCOGRAFIA_H", "DISCOGRAFIA_V"]),
+            (
+                "discografia",
+                vec!["DISCOGRAFIA_H", "DISCOGRAFIA_V", "DISCOGRAFIA_RETRATO"],
+            ),
         ];
         for (family, ids) in expected {
             for id in ids {
