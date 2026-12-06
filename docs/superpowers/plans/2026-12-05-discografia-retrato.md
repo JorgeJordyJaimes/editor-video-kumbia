@@ -688,3 +688,21 @@ git push origin main
   `retrato_lee_el_ajuste_de_portada_y_su_degradado`.
 - Verificación visual con `contain` + paleta violeta y con `cover` + paleta
   automática; `./scripts/check.ps1` verde.
+
+---
+
+### Ajuste posterior: metadatos y espacio para la letra
+
+- La cabecera visible ahora muestra primero el **nombre de la canción** (un
+  poco más grande), y debajo `grupo / álbum / año / sello`. El álbum se omite
+  si repite exactamente el nombre de la canción.
+- El reproductor ya no repite la canción cuando la cabecera está visible; solo
+  la muestra con ficha `hidden`.
+- `SplitMetaPart` incorpora `Album`; `editorial_title_scale` pasa a controlar
+  el título de la canción y `editorial_meta_h_album` el álbum de la línea.
+- La ficha baja a `h = 0.14` y la letra sube a `y = 0.225`, `h = 0.515`; el
+  divisor del tablero sigue el borde inferior de la ficha. El límite superior
+  de `clamp_split_lyric` queda en la ficha, dando más espacio hacia arriba.
+- Pruebas actualizadas: `el_retrato_pone_la_cancion_primero_y_los_metadatos_despues`,
+  `ficha_minimal_muestra_solo_el_titulo`, `album_igual_al_titulo_no_repite_la_cancion`
+  y la verificación visual en un instante activo de la letra.

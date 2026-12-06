@@ -66,17 +66,15 @@ C. Reutilizar la composición glossy actual con regiones retorcidas. Es frágil,
 
 ## Decisión de datos
 
-- Si hay álbum:
-  - título grande = álbum;
-  - línea pequeña = `artista / año / sello`;
-  - reproductor = canción actual.
-- Si no hay álbum:
-  - título grande = canción;
-  - línea pequeña = `artista / año / sello`;
-  - el reproductor no repite la canción: solo muestra tiempos, onda y
-    controles.
-- Si la ficha está oculta, no hay título grande y el reproductor muestra la
-  canción.
+- La cabecera visible muestra, en este orden:
+  1. **nombre de la canción**, primero y un poco más grande que el resto;
+  2. **grupo**;
+  3. **álbum** (se omite si repite exactamente el nombre de la canción);
+  4. **año**;
+  5. **sello** (o `catalog` si falta), siempre al final.
+- El reproductor no repite la canción cuando la cabecera está visible: muestra
+  tiempos, onda, controles y volumen.
+- Si la ficha está oculta, no hay cabecera y el reproductor muestra la canción.
 - Si falta `label`, se usa `catalog`. Si faltan ambos, se omite el campo.
 - Los separadores solo van entre datos; nunca al principio ni al final.
 
@@ -93,10 +91,12 @@ C. Reutilizar la composición glossy actual con regiones retorcidas. Es frágil,
   reproductor. Nunca un negro plano fijo.
 - **Logo:** arriba a la derecha del panel derecho, pequeño. La portada queda
   limpia.
-- **Header:** línea de metadatos pequeña, título grande a dos líneas como
-  máximo y un divisor sutil antes de la letra. Con ficha `full` van metadatos +
-  título; con `minimal`, solo el título (sin la línea de artista/año/sello);
-  con `hidden`, no se dibuja header y el reproductor muestra la canción.
+- **Header:** primero el nombre de la canción, un poco más grande que los
+  metadatos; debajo, la línea `grupo / álbum / año / sello`. El título puede
+  ocupar dos líneas. El divisor sigue al header y queda más arriba que antes
+  para dejar aire a la letra. Con ficha `full` van título + metadatos; con
+  `minimal`, solo el título; con `hidden`, no se dibuja header y el reproductor
+  muestra la canción.
 - **Letra:** en el espacio central, alineada a la izquierda, sin divisores ni
   contenedores. Usa los tres modos existentes. La línea activa es la más grande
   y clara; el contexto va más pequeño y atenuado.
@@ -118,8 +118,8 @@ C. Reutilizar la composición glossy actual con regiones retorcidas. Es frágil,
 | Región | x | y | w | h |
 |---|---:|---:|---:|---:|
 | `artwork` | 0.00 | 0.00 | 0.50 | 1.00 |
-| `ficha` | 0.55 | 0.055 | 0.32 | 0.22 |
-| `lyric` | 0.55 | 0.31 | 0.38 | 0.43 |
+| `ficha` | 0.55 | 0.055 | 0.32 | 0.14 |
+| `lyric` | 0.55 | 0.225 | 0.38 | 0.515 |
 | `progress` | 0.55 | 0.78 | 0.38 | 0.17 |
 | `logo` | 0.90 | 0.045 | 0.055 | 0.055 |
 
@@ -189,19 +189,21 @@ ensuciarían el cuadro:
 
 ## Controles existentes que se respetan
 
-- `editorial_meta_h_album` (la escala «Álbum»): tamaño del título grande,
-  porque en Retrato el título grande es el álbum.
-- `editorial_title_scale`: tamaño de la canción en el reproductor.
-- `editorial_artist_scale`: tamaño del artista en la línea de metadatos.
+- `editorial_title_scale`: tamaño del nombre de la canción, que va primero y un
+  poco más grande que los metadatos.
+- `editorial_meta_h_album` (la escala «Álbum»): tamaño del álbum en la línea de
+  metadatos.
+- `editorial_artist_scale`: tamaño del grupo en la línea de metadatos.
 - `editorial_meta_h_label` y `editorial_meta_h_year`: tamaño del sello y del
   año en esa misma línea.
 - `editorial_timeline_scale`: tamaño de los tiempos del reproductor.
 - `meta_group_x/y`: desplazamiento del header, aplicado con `meta_rect`.
-- La línea de metadatos se compone de tres partes con sus propias escalas,
-  separadas por `/`; no se fuerza un tamaño único.
+- La línea de metadatos se compone de grupo, álbum, año y sello con sus propias
+  escalas, separados por `/`; no se fuerza un tamaño único.
 - `editorial_lyric_offset`: sigue activo; en split la letra se acota entre el
-  borde inferior del header y el techo del reproductor (`progress.y`), no con
-  el `glossy_bar_top` de la composición clásica.
+  borde inferior del header y el techo del reproductor (`progress.y`). La ficha
+  ahora es más baja (`h = 0.14`) y la letra empieza en `y = 0.225`, así que el
+  límite superior queda más arriba y hay más espacio para ubicarla.
 - La línea activa usa el `lyric_color` fijado por el manifiesto, no el acento
   editorial. El acento queda para el resplandor y la onda.
 
@@ -236,9 +238,14 @@ ensuciarían el cuadro:
   - `ArtworkFit` (`Cover`/`Contain`) en `build_artwork`: contain usa
     `min(escala)` y centra la imagen; cover usa `max(escala)`. En Retrato no
     se aplica zoom, foco ni `breathe`.
-  - `build_split_header(meta)`: línea de metadatos y título grande.
-  - `draw_split_header()`: compone lo anterior en su región.
-  - `draw_split_player(t_ms)`: canción, tiempos, onda, controles y volumen.
+  - `build_split_header(meta)`: nombre de la canción primero, un poco más
+    grande; debajo, `grupo / álbum / año / sello`. La canción solo se repite en
+    el reproductor cuando la ficha está oculta.
+  - `build_split_title`: tamaño base × 1.7 × `title_scale`; una o dos líneas.
+  - `draw_split_header()`: compone lo anterior en su región; el divisor del
+    tablero sigue el borde inferior de la ficha.
+  - `draw_split_player(t_ms)`: tiempos, onda, controles y volumen; canción solo
+    si la cabecera está oculta.
 - La letra sigue usando `draw_lyrics`; no se toca su máquina de estados ni sus
   tres modos.
 

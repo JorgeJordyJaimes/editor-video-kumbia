@@ -50,6 +50,7 @@ struct GlossyHeader {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SplitMetaPart {
     Artist,
+    Album,
     Year,
     Label,
 }
@@ -2160,7 +2161,10 @@ impl Renderer {
         let panel_w = w - split;
         let content_x = self.progress.x;
         let content_w = self.progress.w;
-        let header_line = h * 0.29;
+        let header_line = self
+            .ficha_region
+            .map(|region| region.y + region.h + h * 0.015)
+            .unwrap_or(h * 0.21);
         let player_line = self.progress.y - h * 0.012;
         let mut board = Raster::new(self.spec.width, self.spec.height);
         board.fill([left_base[0], left_base[1], left_base[2], 255]);
@@ -2479,14 +2483,26 @@ impl Renderer {
     /// Reparte los datos del header de Retrato sin cambiar la caja del texto.
     fn split_header_spec(&self, meta: &Meta) -> SplitHeaderSpec {
         let artist = clean(&meta.artist).map(str::to_string);
+        let album = clean(&meta.album).map(str::to_string);
         let year = meta.year.map(|value| value.to_string());
         let label = clean(&meta.label)
             .or_else(|| clean(&meta.catalog))
             .map(str::to_string);
+        let title = clean(&meta.title).map(str::to_string);
+        let visible = self.ficha_level != FichaLevel::Hidden;
         let mut parts = Vec::new();
-        if self.ficha_level != FichaLevel::Minimal && self.ficha_level != FichaLevel::Hidden {
+        if visible && self.ficha_level == FichaLevel::Full {
             if let Some(artist) = artist {
                 parts.push((SplitMetaPart::Artist, artist));
+            }
+            if let Some(album) = album {
+                let same_as_title = title
+                    .as_deref()
+                    .map(|title| album.trim().eq_ignore_ascii_case(title.trim()))
+                    .unwrap_or(false);
+                if !same_as_title {
+                    parts.push((SplitMetaPart::Album, album));
+                }
             }
             if let Some(year) = year {
                 parts.push((SplitMetaPart::Year, year));
@@ -2495,27 +2511,10 @@ impl Renderer {
                 parts.push((SplitMetaPart::Label, label));
             }
         }
-        let album = clean(&meta.album).map(str::to_string);
-        let title = clean(&meta.title).map(str::to_string);
-        let visible = self.ficha_level != FichaLevel::Hidden;
-        let header_title = if visible {
-            album.clone().or_else(|| title.clone())
-        } else {
-            None
-        };
-        let same_as_title = match (&album, &title) {
-            (Some(album), Some(title)) => album.trim().eq_ignore_ascii_case(title.trim()),
-            _ => false,
-        };
-        let now_playing = if !visible || (album.is_some() && !same_as_title) {
-            title
-        } else {
-            None
-        };
         SplitHeaderSpec {
             meta: parts,
-            title: header_title,
-            now_playing,
+            title: if visible { title.clone() } else { None },
+            now_playing: if visible { None } else { title },
         }
     }
 
@@ -2528,12 +2527,31 @@ impl Renderer {
         let gap = base * 0.35;
 
         if let Some(region) = self.ficha_region {
+            // El título va primero; los metadatos van debajo.
+            let meta_reserved = base * 2.2;
+            let title_region = Pixels {
+                x: region.x,
+                y: region.y,
+                w: region.w,
+                h: (region.h - meta_reserved).max(1.0),
+            };
+            title = spec
+                .title
+                .as_deref()
+                .and_then(|text| self.build_split_title(text, title_region))
+                .map(|art| (Arc::new(art), title_region.x, title_region.y));
+            let meta_top = title
+                .as_ref()
+                .map(|(art, _, y)| *y + art.height() as f32 + base * 0.6)
+                .unwrap_or(region.y);
+
             let parts: Vec<Arc<Raster>> = spec
                 .meta
                 .iter()
                 .filter_map(|(kind, text)| {
                     let scale = match kind {
                         SplitMetaPart::Artist => self.editorial.artist_scale,
+                        SplitMetaPart::Album => self.editorial.meta_scales[0],
                         SplitMetaPart::Year => self.editorial.meta_scales[2],
                         SplitMetaPart::Label => self.editorial.meta_scales[1],
                     }
@@ -2543,7 +2561,7 @@ impl Renderer {
                         .map(Arc::new)
                 })
                 .collect();
-            let mut line_h = parts
+            let line_h = parts
                 .iter()
                 .map(|art| art.height() as f32)
                 .fold(base, f32::max);
@@ -2556,13 +2574,13 @@ impl Renderer {
                 .unwrap_or(base * 0.5);
             let mut x = region.x;
             for (index, art) in parts.iter().enumerate() {
-                let y = region.y + (line_h - art.height() as f32) / 2.0;
+                let y = meta_top + (line_h - art.height() as f32) / 2.0;
                 items.push((art.clone(), x, y));
                 x += art.width() as f32;
                 if index + 1 < parts.len() {
                     x += gap;
                     if let Some(slash) = &slash {
-                        let sy = region.y + (line_h - slash.height() as f32) / 2.0;
+                        let sy = meta_top + (line_h - slash.height() as f32) / 2.0;
                         items.push((slash.clone(), x, sy));
                         x += slash_w + gap;
                     } else {
@@ -2583,23 +2601,9 @@ impl Renderer {
                     let height = (art.height() as f32 * scale).round().max(1.0) as u32;
                     *art = Arc::new(art.resized(width, height));
                     *x = region.x + (*x - region.x) * scale;
-                    *y = region.y + (*y - region.y) * scale;
+                    *y = meta_top + (*y - meta_top) * scale;
                 }
-                line_h *= scale;
             }
-
-            let title_top = region.y + line_h + base * 0.9;
-            let title_region = Pixels {
-                x: region.x,
-                y: title_top,
-                w: region.w,
-                h: (region.y + region.h - title_top).max(1.0),
-            };
-            title = spec
-                .title
-                .as_deref()
-                .and_then(|text| self.build_split_title(text, title_region))
-                .map(|art| (Arc::new(art), title_region.x, title_region.y));
         }
 
         let now_playing = spec.now_playing.as_deref().and_then(|text| {
@@ -2619,14 +2623,14 @@ impl Renderer {
         })
     }
 
-    /// Título grande de Retrato, en una o dos líneas.
+    /// Título de la canción en Retrato, un poco más grande que los metadatos.
     fn build_split_title(&self, text: &str, region: Pixels) -> Option<Raster> {
         let text = text.trim();
         if text.is_empty() {
             return None;
         }
-        let size = (self.spec.height as f32 * 0.055).clamp(36.0, 72.0)
-            * self.editorial.meta_scales[0].clamp(0.6, 1.6);
+        let base = (self.spec.height as f32 * 0.016).clamp(12.0, 22.0);
+        let size = (base * 1.7).clamp(20.0, 48.0) * self.editorial.title_scale.clamp(0.6, 1.6);
         let mut first = text.to_string();
         let mut second = None;
         let count = text.chars().count();
@@ -3928,6 +3932,13 @@ mod tests {
         let spec = retrato(&meta).split_header_spec(&meta);
         assert_eq!(spec.title.as_deref(), Some("Recuerdos"));
         assert_eq!(spec.now_playing, None);
+        assert!(
+            !spec
+                .meta
+                .iter()
+                .any(|(part, _)| *part == SplitMetaPart::Album),
+            "el álbum no debe repetir la canción"
+        );
     }
 
     #[test]
@@ -4173,7 +4184,7 @@ mod tests {
     }
 
     #[test]
-    fn el_retrato_pone_el_album_en_el_titulo_y_la_cancion_en_el_reproductor() {
+    fn el_retrato_pone_la_cancion_primero_y_los_metadatos_despues() {
         let meta = Meta {
             title: Some("canción en minúscula".into()),
             artist: Some("Grupo Celeste".into()),
@@ -4184,12 +4195,13 @@ mod tests {
         };
         let renderer = retrato(&meta);
         let spec = renderer.split_header_spec(&meta);
-        assert_eq!(spec.title.as_deref(), Some("Álbum exacto"));
-        assert_eq!(spec.now_playing.as_deref(), Some("canción en minúscula"));
+        assert_eq!(spec.title.as_deref(), Some("canción en minúscula"));
+        assert_eq!(spec.now_playing, None);
         assert_eq!(
             spec.meta,
             vec![
                 (SplitMetaPart::Artist, "Grupo Celeste".into()),
+                (SplitMetaPart::Album, "Álbum exacto".into()),
                 (SplitMetaPart::Year, "1982".into()),
                 (SplitMetaPart::Label, "Infopesa".into()),
             ]
@@ -4236,8 +4248,8 @@ mod tests {
         renderer.ficha_level = FichaLevel::Minimal;
         let spec = renderer.split_header_spec(&meta);
         assert!(spec.meta.is_empty());
-        assert_eq!(spec.title.as_deref(), Some("Álbum"));
-        assert_eq!(spec.now_playing.as_deref(), Some("Canción"));
+        assert_eq!(spec.title.as_deref(), Some("Canción"));
+        assert_eq!(spec.now_playing, None);
     }
 
     #[test]
@@ -4245,12 +4257,13 @@ mod tests {
         let meta = Meta {
             title: Some("Canción".into()),
             artist: Some("Grupo".into()),
-            album: Some("Álbum".into()),
             ..Meta::default()
         };
         let renderer = retrato(&meta);
         let spec = renderer.split_header_spec(&meta);
         assert_eq!(spec.meta, vec![(SplitMetaPart::Artist, "Grupo".into())]);
+        assert_eq!(spec.title.as_deref(), Some("Canción"));
+        assert_eq!(spec.now_playing, None);
     }
 
     #[test]
