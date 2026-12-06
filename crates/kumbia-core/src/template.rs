@@ -197,6 +197,19 @@ pub enum ProgressStyle {
     Editorial,
 }
 
+/// Portada difuminada como fondo ambiental de la familia glossy.
+///
+/// Sin este ajuste, el desenfoque del reproductor es tan fuerte que la portada
+/// se reduce a un color plano. Con él, la imagen ampliada se reconoce como
+/// textura y aporta sus propios colores al lienzo.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct AmbientBackdrop {
+    /// Intensidad del desenfoque, como fracción del alto del lienzo (0.02–0.2).
+    pub blur: f32,
+    /// Oscuridad máxima del velo que protege la lectura del texto (0–0.9).
+    pub shade: f32,
+}
+
 /// Alineación horizontal de texto en la ficha.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -277,6 +290,9 @@ pub struct Template {
     /// Superficies oscuras y brillantes, con la portada difuminada de fondo.
     #[serde(default)]
     pub glossy: bool,
+    /// La portada difuminada se reconoce como textura de fondo. Requiere `glossy`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ambient: Option<AmbientBackdrop>,
     /// Composición general de la plantilla.
     #[serde(default)]
     pub layout: TemplateLayout,
@@ -357,6 +373,20 @@ impl Template {
                 }
             }
         }
+        // El fondo ambiental solo existe dentro del reproductor glossy, y sus
+        // rangos evitan dos fracasos opuestos: un desenfoque que no se nota o
+        // uno que aplana la portada en un color único.
+        if let Some(ambient) = &self.ambient {
+            if !self.glossy {
+                return Err(TemplateError::InvalidAmbient("requiere glossy"));
+            }
+            if !(0.02..=0.2).contains(&ambient.blur) {
+                return Err(TemplateError::InvalidAmbient("blur fuera de 0.02–0.2"));
+            }
+            if !(0.0..=0.9).contains(&ambient.shade) {
+                return Err(TemplateError::InvalidAmbient("shade fuera de 0–0.9"));
+            }
+        }
         Ok(())
     }
 
@@ -383,6 +413,8 @@ pub enum TemplateError {
     RegionOverlap(String, String),
     #[error("la región «{0}» invade la zona segura declarada por la propia plantilla")]
     UnsafeRegion(String),
+    #[error("el fondo ambiental es inválido: {0}")]
+    InvalidAmbient(&'static str),
 }
 
 #[cfg(test)]
@@ -436,6 +468,7 @@ mod tests {
             sticker: true,
             note: true,
             glossy: false,
+            ambient: None,
             layout: TemplateLayout::Classic,
             manual_wordmark: false,
         }
@@ -460,6 +493,45 @@ mod tests {
     #[test]
     fn manifiesto_valido_pasa() {
         assert!(manifest().validate().is_ok());
+    }
+
+    #[test]
+    fn el_fondo_ambiental_se_declara_en_el_manifiesto() {
+        let mut value = serde_json::to_value(manifest()).expect("serializa");
+        value["glossy"] = json!(true);
+        value["ambient"] = json!({ "blur": 0.07, "shade": 0.68 });
+        let parsed: Template = serde_json::from_value(value).expect("el manifiesto debe parsear");
+        let ambient = parsed.ambient.expect("declara fondo ambiental");
+        assert!((ambient.blur - 0.07).abs() < 1e-6);
+        assert!((ambient.shade - 0.68).abs() < 1e-6);
+        assert!(parsed.validate().is_ok());
+    }
+
+    #[test]
+    fn sin_fondo_ambiental_el_campo_ausente_no_inventa_nada() {
+        let value = serde_json::to_value(manifest()).expect("serializa");
+        assert!(value.get("ambient").is_none());
+        let parsed: Template = serde_json::from_value(value).expect("el manifiesto debe parsear");
+        assert_eq!(parsed.ambient, None);
+    }
+
+    #[test]
+    fn el_fondo_ambiental_fuera_de_rango_no_valida() {
+        fn rechaza(glossy: bool, blur: f32, shade: f32, motivo: &'static str) {
+            let mut t = manifest();
+            t.glossy = glossy;
+            t.ambient = Some(AmbientBackdrop { blur, shade });
+            assert_eq!(
+                t.validate(),
+                Err(TemplateError::InvalidAmbient(motivo)),
+                "glossy {glossy} / blur {blur} / shade {shade} debe rechazarse"
+            );
+        }
+        rechaza(true, 0.0, 0.6, "blur fuera de 0.02–0.2");
+        rechaza(true, 0.5, 0.6, "blur fuera de 0.02–0.2");
+        rechaza(true, 0.07, 1.0, "shade fuera de 0–0.9");
+        rechaza(true, 0.07, -0.1, "shade fuera de 0–0.9");
+        rechaza(false, 0.07, 0.6, "requiere glossy");
     }
 
     #[test]

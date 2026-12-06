@@ -426,6 +426,24 @@ mod tests {
             Some("variacion_5")
         );
 
+        // Solo Discografía Horizontal pide que la portada difuminada se vea
+        // como textura de fondo; las demás conservan su fondo actual.
+        for (id, expected) in [
+            ("DISCOGRAFIA_H", true),
+            ("DISCOGRAFIA_V", false),
+            ("DISCOGRAFIA_RETRATO", false),
+            ("EDITORIAL_H", false),
+            ("LYRICS_H_DER", false),
+        ] {
+            let template = embedded_template(id).expect("manifiesto válido");
+            assert_eq!(
+                template.ambient.is_some(),
+                expected,
+                "{id}: declaración de fondo ambiental inesperada"
+            );
+            template.validate().expect("el manifiesto debe validar");
+        }
+
         let template = embedded_template("DISCOGRAFIA_RETRATO").expect("manifiesto válido");
         assert_eq!(template.layout, TemplateLayout::SplitPlayer);
         template.validate().expect("Retrato debe validar");

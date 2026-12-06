@@ -357,5 +357,9 @@
       "lyric": "../EDITORIAL_BASE/fonts/Montserrat-Medium.ttf"
     }
   },
-  "glossy": true
+  "glossy": true,
+  "ambient": {
+    "blur": 0.05,
+    "shade": 0.52
+  }
 }

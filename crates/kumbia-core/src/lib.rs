@@ -22,8 +22,8 @@ pub mod timeline;
 pub use lyrics::{Cue, CueKind, LyricDoc, Stanza};
 pub use project::{AudioRef, Meta, PieceKind, Project, RenderSpec, TemplateRef, EXPORT_CRF};
 pub use template::{
-    ArtworkStyle, BackdropMode, FichaStyle, Format, ParamSpec, ProgressStyle, Region, SafeArea,
-    SkinSpec, Template, TemplateLayout, TextAlign,
+    AmbientBackdrop, ArtworkStyle, BackdropMode, FichaStyle, Format, ParamSpec, ProgressStyle,
+    Region, SafeArea, SkinSpec, Template, TemplateLayout, TextAlign,
 };
 
 /// Versión del esquema de proyecto que este código entiende.

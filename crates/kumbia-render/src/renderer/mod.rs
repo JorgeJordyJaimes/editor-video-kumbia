@@ -13,8 +13,8 @@ use std::sync::Arc;
 
 use kumbia_core::timeline::{active_line_progress, display_at, Display, OUTRO_MS};
 use kumbia_core::{
-    ArtworkStyle, BackdropMode, Cue, FichaStyle, LyricDoc, Meta, ProgressStyle, Region, RenderSpec,
-    Template, TemplateLayout, TextAlign,
+    AmbientBackdrop, ArtworkStyle, BackdropMode, Cue, FichaStyle, LyricDoc, Meta, ProgressStyle,
+    Region, RenderSpec, Template, TemplateLayout, TextAlign,
 };
 use kumbia_paint::{font_family, rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
 
@@ -243,6 +243,9 @@ pub struct Renderer {
     lyric_layout: LyricLayout,
     /// Reproductor glossy: fondo ambiental oscuro y barra de transporte.
     glossy: bool,
+    /// La portada difuminada se ve como textura del fondo en vez de fundirse
+    /// en un color plano. Solo lo declaran las plantillas que lo piden.
+    ambient: Option<AmbientBackdrop>,
     /// Composición general de la plantilla.
     layout: TemplateLayout,
     /// Cabecera del reproductor glossy.
@@ -420,6 +423,7 @@ impl Renderer {
             gradient: GradientStyle::default(),
             lyric_layout: LyricLayout::default(),
             glossy: template.glossy,
+            ambient: template.ambient,
             layout: template.layout,
             glossy_header: None,
             split_header: None,
@@ -2175,15 +2179,24 @@ impl Renderer {
         let glow_rgb = parse_hex_color(&glow).unwrap_or([0xE9, 0x71, 0x3D]);
         let ink = parse_hex_color(&self.editorial.glossy_ink()).unwrap_or([0xF4, 0xEF, 0xE2]);
 
-        let mut board = artwork
-            .and_then(|bytes| {
-                Raster::blurred_cover(bytes, self.spec.width, self.spec.height, 22.0).ok()
-            })
-            .unwrap_or_else(|| {
-                let mut raster = Raster::new(self.spec.width, self.spec.height);
-                raster.fill([base[0], base[1], base[2], 255]);
-                raster
-            });
+        // Con fondo ambiental la portada es la única fuente de color: se
+        // desenfoca sobre una miniatura mayor para que sus formas sobrevivan.
+        // Sin él, el desenfoque fuerte la reduce a un color plano.
+        let (width, height) = (self.spec.width, self.spec.height);
+        let blurred = match self.ambient {
+            Some(ambient) => artwork.and_then(|bytes| {
+                Raster::blurred_cover_sized(bytes, width, height, ambient.blur * height as f32, 640)
+                    .ok()
+            }),
+            None => {
+                artwork.and_then(|bytes| Raster::blurred_cover(bytes, width, height, 22.0).ok())
+            }
+        };
+        let mut board = blurred.unwrap_or_else(|| {
+            let mut raster = Raster::new(self.spec.width, self.spec.height);
+            raster.fill([base[0], base[1], base[2], 255]);
+            raster
+        });
 
         let (w, h) = (self.spec.width as f32, self.spec.height as f32);
         let bar_top = self.glossy_bar_top();
@@ -2198,6 +2211,14 @@ impl Renderer {
             .unwrap_or(0.42);
         let lyric_cx = ((self.lyric.x + self.lyric.w / 2.0) / w).clamp(0.0, 1.0);
         let lyric_cy = ((self.lyric.y + self.lyric.h / 2.0) / h).clamp(0.0, 1.0);
+        // El velo oscuro garantiza la lectura; su techo lo fija `shade`. El
+        // resplandor de acento solo existe cuando no hay textura que mostrar:
+        // encima de la portada difuminada tapa justo los colores que ella aporta.
+        let shade = match self.ambient {
+            Some(ambient) => ambient.shade.clamp(0.0, 0.9),
+            None => 0.68,
+        };
+        let glow_opacity = if self.ambient.is_some() { 0.0 } else { 0.14 };
         let mut shapes = String::new();
         shapes.push_str(&format!(
             r#"<rect x="0" y="{bar_top}" width="{w}" height="{bar_h}" fill="{darker}" opacity="0.94"/>
@@ -2213,9 +2234,9 @@ impl Renderer {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
   <defs>
     <linearGradient id="tint" x1="0" y1="0" x2="0.15" y2="1">
-      <stop offset="0" stop-color="#000000" stop-opacity="0.40"/>
-      <stop offset="0.48" stop-color="#000000" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#000000" stop-opacity="0.68"/>
+      <stop offset="0" stop-color="#000000" stop-opacity="{tint_top:.3}"/>
+      <stop offset="0.48" stop-color="#000000" stop-opacity="{tint_mid:.3}"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="{shade:.3}"/>
     </linearGradient>
     <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#000000" stop-opacity="0.30"/>
@@ -2227,8 +2248,8 @@ impl Renderer {
       <stop offset="1" stop-color="#000000" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="glow" cx="{cover_cx}" cy="{cover_cy}" r="0.62">
-      <stop offset="0" stop-color="{accent}" stop-opacity="0.14"/>
-      <stop offset="0.65" stop-color="{accent}" stop-opacity="0.03"/>
+      <stop offset="0" stop-color="{accent}" stop-opacity="{glow_opacity:.3}"/>
+      <stop offset="0.65" stop-color="{accent}" stop-opacity="{glow_faint:.3}"/>
       <stop offset="1" stop-color="{accent}" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="vignette" cx="0.5" cy="0.45" r="0.78">
@@ -2253,6 +2274,11 @@ impl Renderer {
             h = h,
             top_h = h * 0.22,
             accent = rgb_hex(glow_rgb),
+            glow_opacity = glow_opacity,
+            glow_faint = glow_opacity * 0.03 / 0.14,
+            tint_top = shade * 0.40 / 0.68,
+            tint_mid = shade * 0.55 / 0.68,
+            shade = shade,
             support = rgb_hex(support),
             cover_cx = cover_cx,
             cover_cy = cover_cy,
@@ -3676,6 +3702,10 @@ mod tests {
     }
 
     fn disco_h(meta: &Meta) -> Renderer {
+        disco_h_con_portada(meta, None)
+    }
+
+    fn disco_h_con_portada(meta: &Meta, artwork: Option<&[u8]>) -> Renderer {
         let raw = include_str!("../../../../templates/DISCOGRAFIA_H/manifest.json");
         let template: Template =
             serde_json::from_str(raw).expect("el manifiesto de Discografía debe ser válido");
@@ -3690,7 +3720,34 @@ mod tests {
             &skin,
         )
         .expect("el compositor debe construirse")
-        .with_media(meta, None, None)
+        .with_media(meta, artwork, None)
+    }
+
+    /// Portada de dos mitades: `left` a la izquierda, `right` a la derecha.
+    fn cover_halves(left: [u8; 3], right: [u8; 3]) -> Vec<u8> {
+        let mut cover = Raster::new(200, 200);
+        cover.fill_rect(0.0, 0.0, 100.0, 200.0, [left[0], left[1], left[2], 255]);
+        cover.fill_rect(
+            100.0,
+            0.0,
+            100.0,
+            200.0,
+            [right[0], right[1], right[2], 255],
+        );
+        cover
+            .encode_png()
+            .expect("la portada de prueba debe codificar")
+    }
+
+    const RED: [u8; 3] = [220, 40, 40];
+    const BLUE: [u8; 3] = [40, 60, 220];
+
+    fn board_rgb(renderer: &Renderer, fx: f32, fy: f32) -> [i32; 3] {
+        let x = (fx * renderer.spec.width as f32) as usize;
+        let y = (fy * renderer.spec.height as f32) as usize;
+        let i = (y * renderer.spec.width as usize + x) * 4;
+        let d = renderer.board.data();
+        [d[i] as i32, d[i + 1] as i32, d[i + 2] as i32]
     }
 
     fn retrato(meta: &Meta) -> Renderer {
@@ -3817,6 +3874,93 @@ mod tests {
         assert!(renderer.glossy);
         assert_eq!(renderer.layout, TemplateLayout::SplitPlayer);
         assert!(!renderer.draws_glossy_frame());
+    }
+
+    #[test]
+    fn el_fondo_de_discografia_horizontal_deja_ver_la_portada_difuminada() {
+        let renderer = disco_h_con_portada(&Meta::default(), Some(&cover_halves(RED, BLUE)));
+        assert!(
+            renderer.ambient.is_some(),
+            "Horizontal declara fondo ambiental"
+        );
+        let left = board_rgb(&renderer, 0.08, 0.5);
+        let right = board_rgb(&renderer, 0.92, 0.5);
+        assert!(
+            left[0] - left[2] > 25,
+            "la izquierda del fondo debe conservar el rojo de la portada, llegó {left:?}"
+        );
+        assert!(
+            right[2] - right[0] > 25,
+            "la derecha del fondo debe conservar el azul de la portada, llegó {right:?}"
+        );
+    }
+
+    #[test]
+    fn el_fondo_ambiental_se_regenera_con_cada_portada() {
+        let meta = Meta::default();
+        let roja_azul = disco_h_con_portada(&meta, Some(&cover_halves(RED, BLUE)));
+        let azul_roja = disco_h_con_portada(&meta, Some(&cover_halves(BLUE, RED)));
+        let izquierda = (0.08, 0.5);
+        let derecha = (0.92, 0.5);
+
+        let antes = board_rgb(&roja_azul, izquierda.0, izquierda.1);
+        let despues = board_rgb(&azul_roja, izquierda.0, izquierda.1);
+        assert!(
+            antes[0] - antes[2] > 25 && despues[2] - despues[0] > 25,
+            "la izquierda debe pasar de roja a azul con la portada nueva: {antes:?} → {despues:?}"
+        );
+        let antes = board_rgb(&roja_azul, derecha.0, derecha.1);
+        let despues = board_rgb(&azul_roja, derecha.0, derecha.1);
+        assert!(
+            antes[2] - antes[0] > 25 && despues[0] - despues[2] > 25,
+            "la derecha debe pasar de azul a roja: {antes:?} → {despues:?}"
+        );
+    }
+
+    #[test]
+    fn sin_portada_el_fondo_ambiental_no_muestra_imagen() {
+        let meta = Meta::default();
+        let con_portada = disco_h_con_portada(&meta, Some(&cover_halves(RED, BLUE)));
+        let sin_portada = disco_h(&meta);
+        // El respaldo es un color plano de la variación editorial: puede ser
+        // cálido, pero no debe repartir colores distintos a cada lado.
+        let bias = |renderer: &Renderer, fx: f32| {
+            let p = board_rgb(renderer, fx, 0.5);
+            p[0] - p[2]
+        };
+        let plano = (bias(&sin_portada, 0.08) - bias(&sin_portada, 0.92)).abs();
+        let textura = (bias(&con_portada, 0.08) - bias(&con_portada, 0.92)).abs();
+        assert!(
+            plano <= 8,
+            "sin portada el fondo debe ser plano, contraste {plano}"
+        );
+        assert!(
+            textura > 60,
+            "con portada el fondo debe mostrar su imagen, contraste {textura}"
+        );
+    }
+
+    #[test]
+    fn el_desenfoque_del_fondo_no_toca_la_portada_principal() {
+        let renderer = disco_h_con_portada(&Meta::default(), Some(&cover_halves(RED, BLUE)));
+        let (artwork, _) = renderer
+            .artwork
+            .as_ref()
+            .expect("la portada debe dibujarse");
+        let mut sharp = true;
+        for (fx, expected) in [(0.2, RED), (0.8, BLUE)] {
+            let x = (fx * artwork.width() as f32) as usize;
+            let y = artwork.height() as usize / 2;
+            let i = (y * artwork.width() as usize + x) * 4;
+            let d = artwork.data();
+            for c in 0..3 {
+                sharp &= (d[i + c] as i32 - expected[c] as i32).abs() <= 3;
+            }
+        }
+        assert!(
+            sharp,
+            "la portada principal debe conservar sus colores nítidos"
+        );
     }
 
     #[test]

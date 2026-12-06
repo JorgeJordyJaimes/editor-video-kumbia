@@ -256,6 +256,13 @@ impl Raster {
         self.pixmap.data()
     }
 
+    /// Codifica el búfer como PNG.
+    pub fn encode_png(&self) -> Result<Vec<u8>, PaintError> {
+        self.pixmap
+            .encode_png()
+            .map_err(|e| PaintError::Image(e.to_string()))
+    }
+
     /// Tamaño en bytes de un búfer de ese tamaño.
     pub fn byte_len(width: u32, height: u32) -> usize {
         (width as usize) * (height as usize) * 4
@@ -391,6 +398,36 @@ impl Raster {
         height: u32,
         sigma: f32,
     ) -> Result<Self, PaintError> {
+        Self::blurred_on_thumbnail(bytes, width, height, 240, sigma)
+    }
+
+    /// Como [`Raster::blurred_cover`], pero la intensidad `sigma` se mide en
+    /// píxeles del lienzo final y el desenfoque se calcula sobre una miniatura
+    /// mayor. Así el resultado es el mismo en la vista previa y en la exportación,
+    /// y la imagen conserva sus formas en lugar de fundirse en un color plano.
+    pub fn blurred_cover_sized(
+        bytes: &[u8],
+        width: u32,
+        height: u32,
+        sigma: f32,
+        thumb_w: u32,
+    ) -> Result<Self, PaintError> {
+        let thumb_w = thumb_w.max(16);
+        let thumb_h = (thumb_w as u64 * height.max(1) as u64 / width.max(1) as u64)
+            .clamp(1, 4 * thumb_w as u64) as u32;
+        let sigma_small = sigma * thumb_h as f32 / height.max(1) as f32;
+        Self::blurred_on_thumbnail(bytes, width, height, thumb_w, sigma_small.max(0.0))
+    }
+
+    /// Núcleo compartido: miniatura `thumb_w` de ancho con encuadre cover y
+    /// desenfoque de `sigma` **en píxeles de la miniatura**.
+    fn blurred_on_thumbnail(
+        bytes: &[u8],
+        width: u32,
+        height: u32,
+        thumb_w: u32,
+        sigma: f32,
+    ) -> Result<Self, PaintError> {
         let mut img = image::load_from_memory(bytes)
             .map_err(|e| PaintError::Image(e.to_string()))?
             .to_rgba8();
@@ -404,9 +441,9 @@ impl Raster {
         }
 
         // Miniatura con proporción de salida (encuadre cover).
-        let target_w = 240u32;
-        let target_h =
-            (target_w as u64 * height.max(1) as u64 / width.max(1) as u64).clamp(1, 480) as u32;
+        let target_w = thumb_w;
+        let target_h = (target_w as u64 * height.max(1) as u64 / width.max(1) as u64)
+            .clamp(1, 4 * target_w as u64) as u32;
         let scale = f32::max(target_w as f32 / iw as f32, target_h as f32 / ih as f32);
         let scaled_w = (iw as f32 * scale).ceil().max(target_w as f32) as u32;
         let scaled_h = (ih as f32 * scale).ceil().max(target_h as f32) as u32;
@@ -552,6 +589,7 @@ pub enum PaintError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::ImageEncoder;
 
     fn fonts() -> Fonts {
         Fonts::bundled()
@@ -666,5 +704,89 @@ mod tests {
         let alpha = |x: usize| dst.data()[x * 4 + 3];
         assert_eq!(alpha(10), 255, "la mitad izquierda debe estar pintada");
         assert_eq!(alpha(90), 0, "la mitad derecha debe quedar vacía");
+    }
+
+    /// Portada de prueba: mitad izquierda roja, mitad derecha azul.
+    fn two_tone_png() -> Vec<u8> {
+        let img = image::RgbaImage::from_fn(200, 200, |x, _| {
+            if x < 100 {
+                image::Rgba([220, 40, 40, 255])
+            } else {
+                image::Rgba([40, 60, 220, 255])
+            }
+        });
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image::codecs::png::PngEncoder::new(&mut bytes)
+            .write_image(img.as_raw(), 200, 200, image::ExtendedColorType::Rgba8)
+            .expect("el PNG de prueba debe codificar");
+        bytes.into_inner()
+    }
+
+    fn rgb(raster: &Raster, x: usize, y: usize) -> [i32; 3] {
+        let i = (y * raster.width() as usize + x) * 4;
+        let d = raster.data();
+        [d[i] as i32, d[i + 1] as i32, d[i + 2] as i32]
+    }
+
+    #[test]
+    fn el_desenfoque_ambiental_conserva_los_colores_de_la_portada() {
+        // Sigma de 75 px sobre un lienzo de 1080: la imagen sigue reconociéndose.
+        let board = Raster::blurred_cover_sized(&two_tone_png(), 1920, 1080, 75.0, 640)
+            .expect("desenfoque");
+        assert_eq!((board.width(), board.height()), (1920, 1080));
+        let left = rgb(&board, 96, 540);
+        let right = rgb(&board, 1824, 540);
+        assert!(
+            left[0] - left[2] > 60,
+            "la izquierda debe seguir roja, llegó {left:?}"
+        );
+        assert!(
+            right[2] - right[0] > 60,
+            "la derecha debe seguir azul, llegó {right:?}"
+        );
+    }
+
+    #[test]
+    fn el_desenfoque_ambiental_borra_los_bordes_duros() {
+        let board = Raster::blurred_cover_sized(&two_tone_png(), 1920, 1080, 75.0, 640)
+            .expect("desenfoque");
+        let mut max_step = 0;
+        for x in 1..board.width() as usize {
+            let a = rgb(&board, x - 1, 540);
+            let b = rgb(&board, x, 540);
+            for c in 0..3 {
+                max_step = max_step.max((a[c] - b[c]).unsigned_abs());
+            }
+        }
+        assert!(
+            max_step <= 12,
+            "no debe quedar borde duro entre columnas, salto máximo {max_step}"
+        );
+    }
+
+    #[test]
+    fn el_desenfoque_ambiental_no_depende_de_la_resolucion() {
+        let bytes = two_tone_png();
+        let full = Raster::blurred_cover_sized(&bytes, 1920, 1080, 75.0, 640).expect("desenfoque");
+        let half = Raster::blurred_cover_sized(&bytes, 960, 540, 37.5, 640).expect("desenfoque");
+        for (fx, fy) in [(0.05, 0.5), (0.3, 0.2), (0.95, 0.8)] {
+            let a = rgb(&full, (fx * 1920.0) as usize, (fy * 1080.0) as usize);
+            let b = rgb(&half, (fx * 960.0) as usize, (fy * 540.0) as usize);
+            for c in 0..3 {
+                assert!(
+                    (a[c] - b[c]).abs() <= 6,
+                    "en ({fx}, {fy}) el color cambia con la resolución: {a:?} vs {b:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn el_png_codificado_vuelve_a_decodificar_igual() {
+        let mut r = Raster::new(12, 8);
+        r.fill_rect(2.0, 1.0, 6.0, 4.0, [200, 30, 90, 255]);
+        let bytes = r.encode_png().expect("codifica");
+        let back = Raster::from_png(&bytes).expect("decodifica");
+        assert_eq!(back.data(), r.data());
     }
 }
