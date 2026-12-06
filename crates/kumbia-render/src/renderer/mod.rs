@@ -1202,7 +1202,8 @@ impl Renderer {
 
         if self.layout == TemplateLayout::SplitPlayer {
             self.draw_split_header();
-            self.draw_lyrics(display, t_ms);
+            self.draw_lyrics(display.clone(), t_ms);
+            self.draw_split_player(t_ms);
         } else if self.glossy {
             self.draw_glossy_header();
             self.draw_lyrics(display.clone(), t_ms);
@@ -2710,6 +2711,91 @@ impl Renderer {
         }
     }
 
+    /// Reproductor del panel derecho de Retrato: canción, tiempos, onda,
+    /// controles y volumen. Sin caja ni fondo propio.
+    fn draw_split_player(&mut self, t_ms: i64) {
+        let region = self.progress;
+        let accent_hex = self.editorial.glossy_accent();
+        let accent = parse_hex_color(&accent_hex).unwrap_or([0xD9, 0x3A, 0x6E]);
+        let ink_hex = "#F2F2F2";
+        let top_y = region.y + region.h * 0.06;
+
+        if let Some(now) = self
+            .split_header
+            .as_ref()
+            .and_then(|header| header.now_playing.clone())
+        {
+            self.canvas.draw(&now, region.x as i32, top_y as i32, 1.0);
+        }
+
+        let time = format!("{} / {}", clock(t_ms.max(0)), clock(self.duration_ms));
+        let time_size = (self.spec.height as f32 * 0.017).clamp(10.0, 22.0)
+            * self.editorial.timeline_scale.clamp(0.6, 1.6);
+        if let Some(art) = self.cached_editorial_text(
+            format!("retrato|time|{time}|{time_size:.1}"),
+            &time,
+            time_size,
+            500,
+            "#C8C8C8",
+            region.w * 0.4,
+        ) {
+            let x = region.x + region.w - art.width() as f32;
+            self.canvas.draw(&art, x as i32, top_y as i32, 0.9);
+        }
+
+        let wave_y = region.y + region.h * 0.32;
+        let wave_h = region.h * 0.20;
+        let p = self.progress_at(t_ms);
+        let unplayed = [0x3A, 0x3A, 0x3A, 255];
+        if self.waveform.is_empty() {
+            let thickness = (region.h * 0.012).max(1.0);
+            let line_y = wave_y + wave_h / 2.0;
+            self.canvas
+                .fill_rect(region.x, line_y, region.w, thickness, unplayed);
+            self.canvas.fill_rect(
+                region.x,
+                line_y,
+                region.w * p,
+                thickness,
+                [accent[0], accent[1], accent[2], 255],
+            );
+        } else {
+            let n = self.waveform.len();
+            let pitch = region.w / n as f32;
+            let bar_w = (pitch * 0.55).max(1.5);
+            for (index, peak) in self.waveform.iter().enumerate() {
+                let h = (peak.clamp(0.0, 1.0) * wave_h).max(1.0);
+                let x = region.x + index as f32 * pitch;
+                let y = wave_y + (wave_h - h) / 2.0;
+                let color = if index as f32 <= p * n as f32 {
+                    [accent[0], accent[1], accent[2], 255]
+                } else {
+                    unplayed
+                };
+                self.canvas.fill_rect(x, y, bar_w, h, color);
+            }
+        }
+        let playhead_x = region.x + region.w * p;
+        self.canvas
+            .fill_rect(playhead_x - 1.0, wave_y, 2.0, wave_h, [255, 255, 255, 180]);
+
+        let controls_y = region.y + region.h * 0.68;
+        let icon_size = (region.h * 0.11).clamp(12.0, 26.0);
+        let mut x = region.x;
+        for name in ["prev", "pause", "next"] {
+            if let Some(art) = self.cached_icon(name, ink_hex, icon_size) {
+                let y = controls_y - art.height() as f32 / 2.0;
+                self.canvas.draw(&art, x as i32, y as i32, 0.95);
+            }
+            x += icon_size * 1.8;
+        }
+        if let Some(art) = self.cached_icon("speaker", ink_hex, icon_size * 0.85) {
+            let x = region.x + region.w - art.width() as f32;
+            let y = controls_y - art.height() as f32 / 2.0;
+            self.canvas.draw(&art, x as i32, y as i32, 0.8);
+        }
+    }
+
     /// Barra de transporte del reproductor glossy: controles, pista, progreso
     /// y volumen. Son formas decorativas; el video no necesita interacción.
     fn draw_glossy_player(&mut self, t_ms: i64) {
@@ -3703,6 +3789,44 @@ mod tests {
         let renderer = retrato(&meta);
         let spec = renderer.split_header_spec(&meta);
         assert_eq!(spec.meta, vec![(SplitMetaPart::Artist, "Grupo".into())]);
+    }
+
+    #[test]
+    fn el_reproductor_retrato_compone_con_y_sin_onda() {
+        let meta = Meta {
+            title: Some("Canción".into()),
+            album: Some("Álbum".into()),
+            ..Meta::default()
+        };
+        for waveform in [vec![], vec![0.2, 0.8, 0.4, 0.9, 0.3, 0.7]] {
+            let mut renderer = retrato(&meta).with_waveform(waveform);
+            let region = renderer.progress;
+            let canvas = renderer.compose(2_000);
+            let mut bright = 0;
+            let width = canvas.width();
+            let height = canvas.height();
+            let start_x = region.x.max(0.0) as u32;
+            let end_x = (region.x + region.w).min(width as f32) as u32;
+            let start_y = region.y.max(0.0) as u32;
+            let end_y = (region.y + region.h).min(height as f32) as u32;
+            for y in start_y..end_y {
+                for x in start_x..end_x {
+                    let index = ((y * width + x) * 4) as usize;
+                    let data = canvas.data();
+                    if data[index] > 150
+                        && data[index + 1] > 150
+                        && data[index + 2] > 150
+                        && data[index + 3] > 180
+                    {
+                        bright += 1;
+                    }
+                }
+            }
+            assert!(
+                bright > 20,
+                "el reproductor debe dejar texto/onda visibles en su región"
+            );
+        }
     }
 
     #[test]
