@@ -730,9 +730,40 @@ function showPreviewBytes(bytes: ArrayBuffer | string) {
   el.empty.classList.add("hidden");
 }
 
+/** Área real que ocupa la imagen dentro del marco (`object-fit: contain`). */
+function previewContentRect(): {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+} {
+  const box = el.preview.getBoundingClientRect();
+  if (box.width === 0 || box.height === 0) {
+    return box;
+  }
+  const natural = el.preview.naturalWidth / el.preview.naturalHeight;
+  const vertical = el.pFormat.value === "vertical";
+  const aspect =
+    Number.isFinite(natural) && natural > 0 ? natural : vertical ? 9 / 16 : 16 / 9;
+  const boxAspect = box.width / box.height;
+  let width = box.width;
+  let height = box.height;
+  if (boxAspect > aspect) {
+    width = box.height * aspect;
+  } else {
+    height = box.width / aspect;
+  }
+  return {
+    left: box.left + (box.width - width) / 2,
+    top: box.top + (box.height - height) / 2,
+    width,
+    height,
+  };
+}
+
 /** Ajusta el contenedor de videos al área real de la imagen de preview. */
 function positionEndOverlay() {
-  const img = el.preview.getBoundingClientRect();
+  const img = previewContentRect();
   const frame = el.frame.getBoundingClientRect();
   if (img.width === 0 || img.height === 0) {
     el.endOverlay.classList.add("hidden");
@@ -2963,7 +2994,7 @@ function captureFormatProfiles(params: Params, fps: number): FormatProfiles {
 /** Coloca el recuadro arrastrable encima del logo, en píxeles de pantalla. */
 function placeHandle() {
   if (!logoHandle || !project) return;
-  const img = el.preview.getBoundingClientRect();
+  const img = previewContentRect();
   const frame = el.frame.getBoundingClientRect();
   if (img.width === 0) return;
   const box = project.wordmark;
@@ -3007,7 +3038,7 @@ logoHandle?.addEventListener("pointermove", (event) => {
   logoHandle.style.left = `${drag.left + event.clientX - drag.x}px`;
   logoHandle.style.top = `${drag.top + event.clientY - drag.y}px`;
   if (!project) return;
-  const img = el.preview.getBoundingClientRect();
+  const img = previewContentRect();
   const frame = el.frame.getBoundingClientRect();
   if (img.width === 0) return;
   const left = parseFloat(logoHandle.style.left || "0") - (img.left - frame.left);
@@ -3026,7 +3057,7 @@ logoHandle?.addEventListener("pointerup", async (event) => {
   logoHandle.releasePointerCapture(event.pointerId);
   drag = null;
 
-  const img = el.preview.getBoundingClientRect();
+  const img = previewContentRect();
   const frame = el.frame.getBoundingClientRect();
   const left = parseFloat(logoHandle.style.left || "0") - (img.left - frame.left);
   const top = parseFloat(logoHandle.style.top || "0") - (img.top - frame.top);

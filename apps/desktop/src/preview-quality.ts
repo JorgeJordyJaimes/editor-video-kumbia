@@ -16,7 +16,7 @@ type WidthInput = {
   dpr: number;
 };
 
-/** Ancho de la previsualización: el elegido en pausa, el fluido al reproducir. */
+/** Ancho de la previsualización: la calidad elegida manda también al reproducir. */
 export function previewWidthFor({
   quality,
   playing,
@@ -24,7 +24,7 @@ export function previewWidthFor({
   viewportWidth,
   dpr,
 }: WidthInput): number {
-  if (!playing && quality !== "auto") {
+  if (quality !== "auto") {
     const width = Math.round(nativeWidth * Number(quality));
     return Math.min(1920, Math.max(400, width));
   }
@@ -38,11 +38,11 @@ export function previewQualityNote(
   format: "landscape" | "vertical",
 ): string {
   if (quality === "auto") {
-    return "Automática: hasta 1600 px en pausa y 960 px al reproducir.";
+    return "Automática: hasta 1600 px en pausa y 960 px al reproducir. La imagen se amplía al marco.";
   }
   const native = format === "vertical" ? 1080 : 1920;
   const width = Math.round(native * Number(quality));
   const height = Math.round(format === "vertical" ? width * (16 / 9) : width * (9 / 16));
   const percent = Math.round(Number(quality) * 100);
-  return `${percent} %: ${width}×${height} en pausa; al reproducir se usa la resolución fluida.`;
+  return `${percent} %: ${width}×${height} en pausa y al reproducir. Si se entrecorta, bajá la calidad.`;
 }
