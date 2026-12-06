@@ -46,6 +46,29 @@ struct GlossyHeader {
     bars: Vec<(f32, f32, f32)>,
 }
 
+/// Parte de la línea de metadatos de Retrato.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SplitMetaPart {
+    Artist,
+    Year,
+    Label,
+}
+
+/// Reparto de datos del header de Retrato, antes de rasterizar.
+#[derive(Debug, PartialEq, Eq)]
+struct SplitHeaderSpec {
+    meta: Vec<(SplitMetaPart, String)>,
+    title: Option<String>,
+    now_playing: Option<String>,
+}
+
+/// Header de Retrato ya rasterizado.
+struct SplitHeader {
+    meta: Vec<(Arc<Raster>, f32, f32)>,
+    title: Option<(Arc<Raster>, f32, f32)>,
+    now_playing: Option<Arc<Raster>>,
+}
+
 /// Datos de un barrido de karaoke sobre una línea ya rasterizada.
 struct Wipe<'a> {
     art: &'a Raster,
@@ -224,6 +247,8 @@ pub struct Renderer {
     layout: TemplateLayout,
     /// Cabecera del reproductor glossy.
     glossy_header: Option<GlossyHeader>,
+    /// Cabecera de Retrato: metadatos, título y canción del reproductor.
+    split_header: Option<SplitHeader>,
     /// Estilo de marco para la portada.
     artwork_style: ArtworkStyle,
     /// Estilo de la ficha.
@@ -397,6 +422,7 @@ impl Renderer {
             glossy: template.glossy,
             layout: template.layout,
             glossy_header: None,
+            split_header: None,
             artwork_style: template.artwork_style,
             ficha_style: template.ficha_style,
             progress_style: template.progress_style,
@@ -596,6 +622,9 @@ impl Renderer {
         }
         if self.glossy && self.layout != TemplateLayout::SplitPlayer {
             self.glossy_header = self.build_glossy_header(meta);
+        }
+        if self.layout == TemplateLayout::SplitPlayer {
+            self.split_header = self.build_split_header(meta);
         }
         if let Some(region) = self.ficha_region {
             if self.glossy {
@@ -1172,6 +1201,7 @@ impl Renderer {
         let outro = matches!(&display, Display::Tail { outro: true, .. });
 
         if self.layout == TemplateLayout::SplitPlayer {
+            self.draw_split_header();
             self.draw_lyrics(display, t_ms);
         } else if self.glossy {
             self.draw_glossy_header();
@@ -2359,6 +2389,189 @@ impl Renderer {
         Some(art)
     }
 
+    /// Reparte los datos del header de Retrato sin cambiar la caja del texto.
+    fn split_header_spec(&self, meta: &Meta) -> SplitHeaderSpec {
+        let artist = clean(&meta.artist).map(str::to_string);
+        let year = meta.year.map(|value| value.to_string());
+        let label = clean(&meta.label)
+            .or_else(|| clean(&meta.catalog))
+            .map(str::to_string);
+        let mut parts = Vec::new();
+        if self.ficha_level != FichaLevel::Minimal && self.ficha_level != FichaLevel::Hidden {
+            if let Some(artist) = artist {
+                parts.push((SplitMetaPart::Artist, artist));
+            }
+            if let Some(year) = year {
+                parts.push((SplitMetaPart::Year, year));
+            }
+            if let Some(label) = label {
+                parts.push((SplitMetaPart::Label, label));
+            }
+        }
+        let album = clean(&meta.album).map(str::to_string);
+        let title = clean(&meta.title).map(str::to_string);
+        let visible = self.ficha_level != FichaLevel::Hidden;
+        let header_title = if visible {
+            album.clone().or_else(|| title.clone())
+        } else {
+            None
+        };
+        let now_playing = if !visible || album.is_some() {
+            title
+        } else {
+            None
+        };
+        SplitHeaderSpec {
+            meta: parts,
+            title: header_title,
+            now_playing,
+        }
+    }
+
+    /// Construye el header completo de Retrato.
+    fn build_split_header(&self, meta: &Meta) -> Option<SplitHeader> {
+        let spec = self.split_header_spec(meta);
+        let mut items = Vec::new();
+        let mut title = None;
+        let base = (self.spec.height as f32 * 0.016).clamp(12.0, 22.0);
+        let gap = base * 0.35;
+
+        if let Some(region) = self.ficha_region {
+            let region = self.meta_rect(region);
+            let parts: Vec<Arc<Raster>> = spec
+                .meta
+                .iter()
+                .filter_map(|(kind, text)| {
+                    let scale = match kind {
+                        SplitMetaPart::Artist => self.editorial.artist_scale,
+                        SplitMetaPart::Year => self.editorial.meta_scales[2],
+                        SplitMetaPart::Label => self.editorial.meta_scales[1],
+                    }
+                    .clamp(0.6, 1.6);
+                    let size = (base * scale).max(8.0);
+                    self.editorial_text_art(text, size, 500, "#A6A6A6", region.w)
+                        .map(Arc::new)
+                })
+                .collect();
+            let line_h = parts
+                .iter()
+                .map(|art| art.height() as f32)
+                .fold(base, f32::max);
+            let slash = self
+                .editorial_text_art("/", base, 500, "#A6A6A6", region.w)
+                .map(Arc::new);
+            let slash_w = slash
+                .as_ref()
+                .map(|art| art.width() as f32)
+                .unwrap_or(base * 0.5);
+            let mut x = region.x;
+            for (index, art) in parts.iter().enumerate() {
+                let y = region.y + (line_h - art.height() as f32) / 2.0;
+                items.push((art.clone(), x, y));
+                x += art.width() as f32;
+                if index + 1 < parts.len() {
+                    x += gap;
+                    if let Some(slash) = &slash {
+                        let sy = region.y + (line_h - slash.height() as f32) / 2.0;
+                        items.push((slash.clone(), x, sy));
+                        x += slash_w + gap;
+                    } else {
+                        x += gap;
+                    }
+                }
+            }
+
+            let title_top = region.y + line_h + base * 0.9;
+            let title_region = Pixels {
+                x: region.x,
+                y: title_top,
+                w: region.w,
+                h: (region.y + region.h - title_top).max(1.0),
+            };
+            title = spec
+                .title
+                .as_deref()
+                .and_then(|text| self.build_split_title(text, title_region))
+                .map(|art| (Arc::new(art), title_region.x, title_region.y));
+        }
+
+        let now_playing = spec.now_playing.as_deref().and_then(|text| {
+            let size = (self.spec.height as f32 * 0.018).clamp(12.0, 22.0)
+                * self.editorial.title_scale.clamp(0.6, 1.6);
+            self.editorial_text_art(text, size, 500, "#E8E8E8", self.progress.w * 0.62)
+                .map(Arc::new)
+        });
+
+        if items.is_empty() && title.is_none() && now_playing.is_none() {
+            return None;
+        }
+        Some(SplitHeader {
+            meta: items,
+            title,
+            now_playing,
+        })
+    }
+
+    /// Título grande de Retrato, en una o dos líneas.
+    fn build_split_title(&self, text: &str, region: Pixels) -> Option<Raster> {
+        let text = text.trim();
+        if text.is_empty() {
+            return None;
+        }
+        let size = (self.spec.height as f32 * 0.055).clamp(36.0, 72.0)
+            * self.editorial.meta_scales[0].clamp(0.6, 1.6);
+        let mut first = text.to_string();
+        let mut second = None;
+        let count = text.chars().count();
+        if count > 18 {
+            let chars: Vec<char> = text.chars().collect();
+            let mid = count / 2;
+            let mut at = None;
+            for offset in 0..mid {
+                let left = mid - offset;
+                if chars[left] == ' ' {
+                    at = Some(left);
+                    break;
+                }
+                let right = mid + offset;
+                if right < chars.len() && chars[right] == ' ' {
+                    at = Some(right);
+                    break;
+                }
+            }
+            if let Some(at) = at {
+                first = chars[..at].iter().collect::<String>().trim().to_string();
+                second = Some(chars[at..].iter().collect::<String>().trim().to_string());
+            }
+        }
+        let family = font_family(&self.lyric_font.family);
+        let line_step = size * 1.05 * self.lyric_layout.line_height.clamp(0.8, 1.4);
+        let height = if second.is_some() {
+            size * 1.45 + line_step
+        } else {
+            size * 1.45
+        };
+        let base1 = size * 1.05;
+        let base2 = base1 + line_step;
+        let second_svg = second
+            .as_deref()
+            .map(|line| {
+                format!(
+                    r##"<text x="0" y="{base2}" font-family="{family}" font-weight="700" font-size="{size}" fill="#F2F2F2">{line}</text>"##,
+                    line = escape_xml(line),
+                )
+            })
+            .unwrap_or_default();
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="{height}">
+  <text x="0" y="{base1}" font-family="{family}" font-weight="700" font-size="{size}" fill="#F2F2F2">{first}</text>
+  {second_svg}
+</svg>"##,
+            first = escape_xml(&first),
+        );
+        self.fit_art_with(&svg, region.w, Some(region.h))
+    }
+
     /// Datos de la cabecera glossy, en orden, con su tamaño y peso.
     ///
     /// El texto se conserva tal como viene del archivo: la plantilla no
@@ -2467,6 +2680,19 @@ impl Renderer {
         }
 
         Some(GlossyHeader { items, bars })
+    }
+
+    /// Dibuja los metadatos y el título grande de Retrato.
+    fn draw_split_header(&mut self) {
+        let Some(header) = self.split_header.as_ref() else {
+            return;
+        };
+        for (art, x, y) in &header.meta {
+            self.canvas.draw(art, *x as i32, *y as i32, 0.92);
+        }
+        if let Some((title, x, y)) = &header.title {
+            self.canvas.draw(title, *x as i32, *y as i32, 1.0);
+        }
     }
 
     fn draw_glossy_header(&mut self) {
@@ -3396,6 +3622,87 @@ mod tests {
         assert!(renderer.glossy);
         assert_eq!(renderer.layout, TemplateLayout::SplitPlayer);
         assert!(!renderer.draws_glossy_frame());
+    }
+
+    #[test]
+    fn el_retrato_pone_el_album_en_el_titulo_y_la_cancion_en_el_reproductor() {
+        let meta = Meta {
+            title: Some("canción en minúscula".into()),
+            artist: Some("Grupo Celeste".into()),
+            album: Some("Álbum exacto".into()),
+            label: Some("Infopesa".into()),
+            year: Some(1982),
+            ..Meta::default()
+        };
+        let renderer = retrato(&meta);
+        let spec = renderer.split_header_spec(&meta);
+        assert_eq!(spec.title.as_deref(), Some("Álbum exacto"));
+        assert_eq!(spec.now_playing.as_deref(), Some("canción en minúscula"));
+        assert_eq!(
+            spec.meta,
+            vec![
+                (SplitMetaPart::Artist, "Grupo Celeste".into()),
+                (SplitMetaPart::Year, "1982".into()),
+                (SplitMetaPart::Label, "Infopesa".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn sin_album_el_titulo_es_la_cancion_y_el_reproductor_no_la_repite() {
+        let meta = Meta {
+            title: Some("Solo canción".into()),
+            artist: Some("Grupo".into()),
+            ..Meta::default()
+        };
+        let renderer = retrato(&meta);
+        let spec = renderer.split_header_spec(&meta);
+        assert_eq!(spec.title.as_deref(), Some("Solo canción"));
+        assert_eq!(spec.now_playing, None);
+    }
+
+    #[test]
+    fn ficha_oculta_deja_la_cancion_en_el_reproductor() {
+        let meta = Meta {
+            title: Some("Solo canción".into()),
+            album: Some("Álbum".into()),
+            ..Meta::default()
+        };
+        let mut renderer = retrato(&meta);
+        renderer.ficha_level = FichaLevel::Hidden;
+        let spec = renderer.split_header_spec(&meta);
+        assert_eq!(spec.title, None);
+        assert!(spec.meta.is_empty());
+        assert_eq!(spec.now_playing.as_deref(), Some("Solo canción"));
+    }
+
+    #[test]
+    fn ficha_minimal_muestra_solo_el_titulo() {
+        let meta = Meta {
+            title: Some("Canción".into()),
+            artist: Some("Grupo".into()),
+            album: Some("Álbum".into()),
+            ..Meta::default()
+        };
+        let mut renderer = retrato(&meta);
+        renderer.ficha_level = FichaLevel::Minimal;
+        let spec = renderer.split_header_spec(&meta);
+        assert!(spec.meta.is_empty());
+        assert_eq!(spec.title.as_deref(), Some("Álbum"));
+        assert_eq!(spec.now_playing.as_deref(), Some("Canción"));
+    }
+
+    #[test]
+    fn el_retrato_omite_metadatos_vacios_sin_dejar_separadores() {
+        let meta = Meta {
+            title: Some("Canción".into()),
+            artist: Some("Grupo".into()),
+            album: Some("Álbum".into()),
+            ..Meta::default()
+        };
+        let renderer = retrato(&meta);
+        let spec = renderer.split_header_spec(&meta);
+        assert_eq!(spec.meta, vec![(SplitMetaPart::Artist, "Grupo".into())]);
     }
 
     #[test]
