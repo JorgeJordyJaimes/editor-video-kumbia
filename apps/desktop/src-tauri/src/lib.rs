@@ -1001,6 +1001,17 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
         );
     }
 
+    template.params.insert(
+        "meta_overrides".into(),
+        kumbia_core::ParamSpec {
+            kind: kumbia_core::template::ParamKind::Choice {
+                options: Vec::new(),
+            },
+            default: serde_json::json!(params.meta_overrides),
+            label: "Ajustes de metadatos".into(),
+        },
+    );
+
     let (focus_x, focus_y, zoom) = effective_framing(params);
     // Un logo de fábrica usa la posición calibrada en el manifiesto. Los
     // `editorial_logo_*` viejos del sidecar solo mandan cuando el usuario los
@@ -1626,6 +1637,7 @@ fn share_params(target: &mut Params, source: &Params) {
     target.lyric_line_height = source.lyric_line_height;
     target.lyric_gap = source.lyric_gap;
     target.lyric_tracking = source.lyric_tracking;
+    target.meta_overrides = source.meta_overrides.clone();
     target.family_profiles = source.family_profiles.clone();
 }
 
@@ -1781,6 +1793,7 @@ fn build_preview(
     .with_editorial_logo(logo)
     .with_lyric_layout(look.lyric_layout.clone())
     .with_meta_offset(look.meta_offset_x, look.meta_offset_y)
+    .with_meta_overrides(look.meta_overrides.clone())
     .with_media(meta, artwork, badge)
     .with_end_screen(
         look.end_screen.clone(),
@@ -3876,6 +3889,38 @@ mod tests {
             let look = kumbia_render::manifest_look(&template);
             assert_eq!(look.meta_offset_x, 0.25, "{}", item.id);
             assert_eq!(look.meta_offset_y, -0.2, "{}", item.id);
+        }
+    }
+
+    #[test]
+    fn los_ajustes_por_campo_llegan_al_look_en_todas_las_plantillas() {
+        let mut overrides = kumbia_render::MetaOverrides::new();
+        overrides.insert(
+            kumbia_render::MetaField::Album,
+            kumbia_render::MetaOverride {
+                x: 0.2,
+                y: -0.1,
+                color: Some("#FF0000".into()),
+            },
+        );
+        overrides.insert(
+            kumbia_render::MetaField::Year,
+            kumbia_render::MetaOverride {
+                x: -0.15,
+                y: 0.05,
+                color: Some("#00FF00".into()),
+            },
+        );
+        let params = Params {
+            meta_overrides: overrides.clone(),
+            ..Params::default()
+        };
+        for item in kumbia_render::template_catalog() {
+            let mut template = kumbia_render::embedded_template(&item.id)
+                .unwrap_or_else(|_| panic!("falta la plantilla {}", item.id));
+            apply_ui_params(&mut template, &params);
+            let look = kumbia_render::manifest_look(&template);
+            assert_eq!(look.meta_overrides, overrides, "{}", item.id);
         }
     }
 

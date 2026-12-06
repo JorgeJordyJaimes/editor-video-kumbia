@@ -14,7 +14,8 @@ const X264_PRESET: &str = "medium";
 
 use crate::renderer::{
     editorial_palette, ArtworkFit, EditorialStyle, EndScreenKind, EndScreenStyle, EndTransition,
-    FichaLevel, GradientDirection, GradientStyle, Look, LyricLayout, LyricWeight, Renderer,
+    FichaLevel, GradientDirection, GradientStyle, Look, LyricLayout, LyricWeight, MetaOverrides,
+    Renderer,
 };
 use crate::{RenderError, Skin};
 
@@ -90,6 +91,7 @@ pub struct ManifestLook {
     pub artwork_fit: ArtworkFit,
     pub gradient: GradientStyle,
     pub editorial: EditorialStyle,
+    pub meta_overrides: MetaOverrides,
     /// Desplazamiento del grupo de pista, en fracción del lienzo.
     pub meta_offset_x: f32,
     pub meta_offset_y: f32,
@@ -339,6 +341,10 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
             direction: GradientDirection::parse(&text("backdrop_direction", "diagonal")),
         },
         editorial,
+        meta_overrides: template
+            .param_default("meta_overrides")
+            .and_then(|value| serde_json::from_value(value.clone()).ok())
+            .unwrap_or_default(),
         meta_offset_x: number("meta_group_x", 0.0).clamp(-0.5, 0.5),
         meta_offset_y: number("meta_group_y", 0.0).clamp(-0.5, 0.5),
         lyric_layout,
@@ -411,6 +417,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     .with_editorial_logo(job.logo)
     .with_lyric_layout(look.lyric_layout.clone())
     .with_meta_offset(look.meta_offset_x, look.meta_offset_y)
+    .with_meta_overrides(look.meta_overrides.clone())
     .with_media(job.meta, job.artwork, job.badge)
     .with_end_screen(look.end_screen.clone(), end_start_ms);
 

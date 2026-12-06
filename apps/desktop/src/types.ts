@@ -28,6 +28,12 @@ export type TypeProfile = {
 
 export type FamilyTypeProfiles = Partial<Record<string, TypeProfile>>;
 
+export type MetaOverride = {
+  x: number;
+  y: number;
+  color: string | null;
+};
+
 export type Params = {
   ficha: string;
   format: string;
@@ -80,6 +86,7 @@ export type Params = {
   editorial_meta_v_year: number;
   meta_group_x: number;
   meta_group_y: number;
+  meta_overrides: Record<string, MetaOverride>;
   end_screen_enabled: boolean;
   end_screen_duration: number;
   tiktok_end_screen_enabled: boolean;

@@ -55,6 +55,17 @@ enum SplitMetaPart {
     Label,
 }
 
+impl SplitMetaPart {
+    fn field(self) -> MetaField {
+        match self {
+            Self::Artist => MetaField::Artist,
+            Self::Album => MetaField::Album,
+            Self::Year => MetaField::Year,
+            Self::Label => MetaField::Label,
+        }
+    }
+}
+
 /// Reparto de datos del header de Retrato, antes de rasterizar.
 #[derive(Debug, PartialEq, Eq)]
 struct SplitHeaderSpec {
@@ -218,6 +229,8 @@ pub struct Renderer {
     meta_offset_x: f32,
     /// Desplazamiento vertical del grupo de pista, en fracción del alto.
     meta_offset_y: f32,
+    /// Ajustes por campo de metadato.
+    meta_overrides: MetaOverrides,
     /// Región del disco/portada editorial.
     cover_region: Option<Pixels>,
     /// Región del logotipo superior editorial.
@@ -320,6 +333,28 @@ impl FichaRowKind {
     }
 }
 
+/// Segmento de una fila de ficha. Permite que Sello y Año compartan línea
+/// pero conserven color y desplazamiento propios.
+struct FichaSegment {
+    text: String,
+    color: &'static str,
+    field: MetaField,
+}
+
+struct FichaRow {
+    segments: Vec<FichaSegment>,
+    kind: FichaRowKind,
+}
+
+/// Tipografía con la que se pinta una fila de ficha.
+struct MetaTextStyle<'a> {
+    anchor: &'a str,
+    font: &'a str,
+    weight: u16,
+    size: f32,
+    spacing: f32,
+}
+
 impl FichaLevel {
     /// Interpreta el valor del parámetro de plantilla.
     pub fn parse(value: Option<&str>) -> Self {
@@ -413,6 +448,7 @@ impl Renderer {
             track_region,
             meta_offset_x: 0.0,
             meta_offset_y: 0.0,
+            meta_overrides: MetaOverrides::new(),
             cover_region,
             logo_region,
             waveform: Vec::new(),
@@ -705,6 +741,80 @@ impl Renderer {
             shift(region);
         }
         self
+    }
+
+    /// Ajustes de posición y color por campo de metadato.
+    pub fn with_meta_overrides(mut self, overrides: MetaOverrides) -> Self {
+        self.meta_overrides = overrides;
+        self
+    }
+
+    /// Color manual de un campo, si el usuario lo definió.
+    fn meta_color_override(&self, field: MetaField) -> Option<String> {
+        self.meta_overrides
+            .get(&field)
+            .and_then(|value| value.color.as_deref())
+            .and_then(normalize_hex)
+    }
+
+    /// Color efectivo de un campo: manual o el propio de la plantilla.
+    fn meta_color(&self, field: MetaField, default: &str) -> String {
+        self.meta_color_override(field)
+            .unwrap_or_else(|| default.to_string())
+    }
+
+    /// Desplazamiento del campo en píxeles, relativo a su región.
+    fn meta_offset(&self, field: MetaField, region: Pixels) -> (f32, f32) {
+        self.meta_overrides
+            .get(&field)
+            .map(|value| (value.x * region.w, value.y * region.h))
+            .unwrap_or((0.0, 0.0))
+    }
+
+    /// Convierte una fila de ficha en un `<text>` con un `<tspan>` por campo.
+    /// Así Sello y Año comparten línea pero cada uno puede moverse y cambiar
+    /// de color por separado.
+    fn meta_row_svg(
+        &self,
+        row: &FichaRow,
+        x: f32,
+        y: f32,
+        style: &MetaTextStyle<'_>,
+        region: Pixels,
+    ) -> String {
+        let separator_color = row
+            .segments
+            .first()
+            .map(|segment| segment.color)
+            .unwrap_or("#7E7A72");
+        let mut spans = String::new();
+        let mut cursor_x = 0.0f32;
+        let mut cursor_y = 0.0f32;
+        for (index, segment) in row.segments.iter().enumerate() {
+            if index > 0 {
+                spans.push_str(&format!(
+                    "<tspan fill=\"{separator_color}\" dx=\"{}\" dy=\"{}\"> · </tspan>",
+                    -cursor_x, -cursor_y
+                ));
+                cursor_x = 0.0;
+                cursor_y = 0.0;
+            }
+            let (dx, dy) = self.meta_offset(segment.field, region);
+            spans.push_str(&format!(
+                "<tspan fill=\"{}\" dx=\"{}\" dy=\"{}\">{}</tspan>",
+                self.meta_color(segment.field, segment.color),
+                dx - cursor_x,
+                dy - cursor_y,
+                escape_xml(&segment.text)
+            ));
+            cursor_x = dx;
+            cursor_y = dy;
+        }
+        format!(
+            "<text x=\"{x}\" y=\"{y}\" text-anchor=\"{}\" font-family=\"{}\" \
+             font-weight=\"{}\" font-size=\"{}\" letter-spacing=\"{}\">{spans}</text>\n",
+            style.anchor, style.font, style.weight, style.size, style.spacing
+        )
     }
 
     /// Aplica el desplazamiento del grupo a un rectángulo ya calculado.
@@ -1036,9 +1146,14 @@ impl Renderer {
         }
         let width = 4000.0;
         let height = size * 1.05 + small * 1.2 + size * 0.35;
+        let title_fill = self
+            .meta_color_override(MetaField::Title)
+            .unwrap_or_else(|| "url(#t)".to_string());
+        let artist_fill = self.meta_color(MetaField::Artist, "#C9C3B4");
 
-        let svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+        let build_svg = |title_transform: &str, artist_transform: &str| {
+            format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
   <defs>
     <linearGradient id="t" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="{a}"/>
@@ -1046,33 +1161,56 @@ impl Renderer {
       <stop offset="100%" stop-color="{c}"/>
     </linearGradient>
   </defs>
-  <text x="{cx}" y="{y1}" text-anchor="middle" font-family="Bungee" font-size="{size}"
-        fill="url(#t)" stroke="#08211F" stroke-width="{stroke}" stroke-linejoin="round"
-        paint-order="stroke">{title}</text>
-  <text x="{cx}" y="{y2}" text-anchor="middle" font-family="Sniglet" font-weight="800"
-        font-size="{small}" fill="#C9C3B4">{artist}</text>
+  <g transform="{title_transform}">
+    <text x="{cx}" y="{y1}" text-anchor="middle" font-family="Bungee" font-size="{size}"
+          fill="{title_fill}" stroke="#08211F" stroke-width="{stroke}" stroke-linejoin="round"
+          paint-order="stroke">{title}</text>
+  </g>
+  <g transform="{artist_transform}">
+    <text x="{cx}" y="{y2}" text-anchor="middle" font-family="Sniglet" font-weight="800"
+          font-size="{small}" fill="{artist_fill}">{artist}</text>
+  </g>
 </svg>"##,
-            cx = width / 2.0,
-            a = self.look.palette.a,
-            b = self.look.palette.b,
-            c = self.look.palette.c,
-            y1 = size * 1.05,
-            y2 = size * 1.05 + small * 1.2,
-            size = size,
-            small = small,
-            stroke = size * 0.09,
-            title = escape_xml(&title),
-            artist = escape_xml(artist),
-            width = width,
-            height = height,
+                cx = width / 2.0,
+                a = self.look.palette.a,
+                b = self.look.palette.b,
+                c = self.look.palette.c,
+                y1 = size * 1.05,
+                y2 = size * 1.05 + small * 1.2,
+                size = size,
+                small = small,
+                stroke = size * 0.09,
+                title = escape_xml(&title),
+                artist = escape_xml(artist),
+                width = width,
+                height = height,
+            )
+        };
+
+        let base_svg = build_svg("", "");
+        let first = rasterize(&self.fonts, &base_svg).ok()?;
+        let (bx, by, bw, _) = first.ink_bbox()?;
+        let scale = (region.w / bw as f32).min(1.0);
+        let inverse = if scale > 0.0 { 1.0 / scale } else { 1.0 };
+        let (title_dx, title_dy) = self.meta_offset(MetaField::Title, region);
+        let (artist_dx, artist_dy) = self.meta_offset(MetaField::Artist, region);
+        let svg = build_svg(
+            &format!("translate({}, {})", title_dx * inverse, title_dy * inverse),
+            &format!(
+                "translate({}, {})",
+                artist_dx * inverse,
+                artist_dy * inverse
+            ),
         );
-
-        self.fit_art(&svg, region.w)
-    }
-
-    /// Rasteriza un SVG y lo ajusta al ancho disponible.
-    fn fit_art(&self, svg: &str, max_w: f32) -> Option<Raster> {
-        self.fit_art_with(svg, max_w, None)
+        let full = rasterize_scaled(&self.fonts, &svg, scale).ok()?;
+        let mut out = Raster::new(
+            region.w.round().max(1.0) as u32,
+            region.h.round().max(1.0) as u32,
+        );
+        let x = (region.w - bw as f32 * scale) / 2.0 - bx as f32 * scale;
+        let y = -(by as f32) * scale;
+        out.draw(&full, x.round() as i32, y.round() as i32, 1.0);
+        Some(out)
     }
 
     /// Rasteriza un SVG y lo ajusta a la caja disponible.
@@ -1117,7 +1255,7 @@ impl Renderer {
         let base = (region.h / (rows.len() as f32 * 1.55 + 0.3)).clamp(8.0, 34.0);
         let mut sizes: Vec<f32> = rows
             .iter()
-            .map(|(_, _, kind)| base * kind.scale(&self.editorial))
+            .map(|row| base * row.kind.scale(&self.editorial))
             .collect();
         let total: f32 = sizes.iter().map(|size| size * 1.55).sum::<f32>() + base * 0.3;
         if total > region.h {
@@ -1133,12 +1271,20 @@ impl Renderer {
         };
         let mut body = String::new();
         let mut cursor = 0.0;
-        for ((line, color, _), size) in rows.iter().zip(sizes.iter()) {
+        for (row, size) in rows.iter().zip(sizes.iter()) {
             let y = cursor + size * 1.15;
-            body.push_str(&format!(
-                "<text x=\"{x}\" y=\"{y}\" text-anchor=\"{anchor}\" font-family=\"Sniglet\" font-weight=\"800\" \
-                 font-size=\"{size}\" letter-spacing=\"0.5\" fill=\"{color}\">{}</text>\n",
-                escape_xml(line)
+            body.push_str(&self.meta_row_svg(
+                row,
+                x,
+                y,
+                &MetaTextStyle {
+                    anchor,
+                    font: "Sniglet",
+                    weight: 800,
+                    size: *size,
+                    spacing: 0.5,
+                },
+                region,
             ));
             cursor += size * 1.55;
         }
@@ -1156,49 +1302,73 @@ impl Renderer {
         // familia display; álbum y sello/año, la de metadatos.
         let title_font = self.title_font.as_ref().unwrap_or(&self.lyric_font);
         let meta_font = self.meta_font.as_ref().unwrap_or(&self.lyric_font);
-        let mut rows: Vec<(String, &str, &crate::LyricFont, u16, FichaRowKind)> = Vec::new();
+        let mut rows: Vec<(FichaRow, &crate::LyricFont, u16)> = Vec::new();
         if let Some(artist) = clean(&meta.artist) {
             rows.push((
-                artist.to_uppercase(),
-                "#E9E4F5",
+                FichaRow {
+                    segments: vec![FichaSegment {
+                        text: artist.to_uppercase(),
+                        color: "#E9E4F5",
+                        field: MetaField::Artist,
+                    }],
+                    kind: FichaRowKind::Artist,
+                },
                 title_font,
                 700,
-                FichaRowKind::Artist,
             ));
         }
         if let Some(title) = clean(&meta.title) {
             rows.push((
-                title.to_uppercase(),
-                "#FFFFFF",
+                FichaRow {
+                    segments: vec![FichaSegment {
+                        text: title.to_uppercase(),
+                        color: "#FFFFFF",
+                        field: MetaField::Title,
+                    }],
+                    kind: FichaRowKind::Title,
+                },
                 title_font,
                 700,
-                FichaRowKind::Title,
             ));
         }
         if self.ficha_level == FichaLevel::Full {
             if let Some(album) = clean(&meta.album) {
                 rows.push((
-                    album.to_uppercase(),
-                    "#BDB6CC",
+                    FichaRow {
+                        segments: vec![FichaSegment {
+                            text: album.to_uppercase(),
+                            color: "#BDB6CC",
+                            field: MetaField::Album,
+                        }],
+                        kind: FichaRowKind::Album,
+                    },
                     meta_font,
                     600,
-                    FichaRowKind::Album,
                 ));
             }
             let mut bottom = Vec::new();
             if let Some(label) = clean(&meta.label) {
-                bottom.push(label.to_string());
+                bottom.push(FichaSegment {
+                    text: label.to_string(),
+                    color: "#8B849C",
+                    field: MetaField::Label,
+                });
             }
             if let Some(year) = meta.year {
-                bottom.push(year.to_string());
+                bottom.push(FichaSegment {
+                    text: year.to_string(),
+                    color: "#8B849C",
+                    field: MetaField::Year,
+                });
             }
             if !bottom.is_empty() {
                 rows.push((
-                    bottom.join(" · "),
-                    "#8B849C",
+                    FichaRow {
+                        segments: bottom,
+                        kind: FichaRowKind::Details,
+                    },
                     meta_font,
                     500,
-                    FichaRowKind::Details,
                 ));
             }
         }
@@ -1209,7 +1379,7 @@ impl Renderer {
         let base = (region.h / (rows.len() as f32 * 1.5 + 0.35)).clamp(10.0, 28.0);
         let mut sizes: Vec<f32> = rows
             .iter()
-            .map(|(_, _, _, _, kind)| base * kind.scale(&self.editorial))
+            .map(|(row, _, _)| base * row.kind.scale(&self.editorial))
             .collect();
         let total: f32 = sizes.iter().map(|size| size * 1.5).sum::<f32>() + base * 0.35;
         if total > region.h {
@@ -1220,13 +1390,21 @@ impl Renderer {
         }
         let mut body = String::new();
         let mut cursor = 0.0;
-        for ((line, color, font, weight, _), size) in rows.iter().zip(sizes.iter()) {
+        for ((row, font, weight), size) in rows.iter().zip(sizes.iter()) {
             let y = cursor + size * 1.15;
-            body.push_str(&format!(
-                "<text x=\"0\" y=\"{y}\" font-family=\"{}\" font-weight=\"{weight}\" font-size=\"{size}\" \
-                 letter-spacing=\"1.6\" fill=\"{color}\">{}</text>\n",
-                font_family(&font.family),
-                escape_xml(line),
+            let family = font_family(&font.family);
+            body.push_str(&self.meta_row_svg(
+                row,
+                0.0,
+                y,
+                &MetaTextStyle {
+                    anchor: "start",
+                    font: &family,
+                    weight: *weight,
+                    size: *size,
+                    spacing: 1.6,
+                },
+                region,
             ));
             cursor += size * 1.5;
         }
@@ -2427,11 +2605,14 @@ impl Renderer {
         };
         let base = (self.spec.height as f32 * 0.033).clamp(20.0, 52.0)
             * self.editorial.title_scale.clamp(0.6, 1.6);
+        let title_color = self.meta_color(MetaField::Title, &ink);
         let title = clean(&meta.title)
-            .and_then(|text| self.editorial_text_art(text, base, 800, &ink, region.w));
+            .and_then(|text| self.editorial_text_art(text, base, 800, &title_color, region.w));
         let artist_size = base * 0.52 * self.editorial.artist_scale.clamp(0.6, 1.6);
-        let artist = clean(&meta.artist)
-            .and_then(|text| self.editorial_text_art(text, artist_size, 600, &ink, region.w));
+        let artist_color = self.meta_color(MetaField::Artist, &ink);
+        let artist = clean(&meta.artist).and_then(|text| {
+            self.editorial_text_art(text, artist_size, 600, &artist_color, region.w)
+        });
         if title.is_none() && artist.is_none() {
             return None;
         }
@@ -2449,16 +2630,22 @@ impl Renderer {
         let gap = (track.region.h * 0.10).max(3.0);
         let mut bottom = track.region.y + track.region.h;
         if let Some(artist) = track.artist {
+            let (dx, dy) = self.meta_offset(MetaField::Artist, track.region);
             bottom -= artist.height() as f32;
-            self.canvas
-                .draw(&artist, track.region.x as i32, bottom as i32, 0.72);
+            self.canvas.draw(
+                &artist,
+                (track.region.x + dx) as i32,
+                (bottom + dy) as i32,
+                0.72,
+            );
             bottom -= gap;
         }
         if let Some(title) = track.title {
+            let (dx, dy) = self.meta_offset(MetaField::Title, track.region);
             bottom -= title.height() as f32;
             let y = bottom.max(track.region.y);
             self.canvas
-                .draw(&title, track.region.x as i32, y as i32, 1.0);
+                .draw(&title, (track.region.x + dx) as i32, (y + dy) as i32, 1.0);
         }
     }
 
@@ -2539,13 +2726,16 @@ impl Renderer {
                 .title
                 .as_deref()
                 .and_then(|text| self.build_split_title(text, title_region))
-                .map(|art| (Arc::new(art), title_region.x, title_region.y));
+                .map(|art| {
+                    let (dx, dy) = self.meta_offset(MetaField::Title, region);
+                    (Arc::new(art), title_region.x + dx, title_region.y + dy)
+                });
             let meta_top = title
                 .as_ref()
                 .map(|(art, _, y)| *y + art.height() as f32 + base * 0.6)
                 .unwrap_or(region.y);
 
-            let parts: Vec<Arc<Raster>> = spec
+            let parts: Vec<(Arc<Raster>, SplitMetaPart)> = spec
                 .meta
                 .iter()
                 .filter_map(|(kind, text)| {
@@ -2557,13 +2747,14 @@ impl Renderer {
                     }
                     .clamp(0.6, 1.6);
                     let size = (base * scale).max(8.0);
-                    self.editorial_text_art(text, size, 500, "#A6A6A6", region.w)
-                        .map(Arc::new)
+                    let color = self.meta_color(kind.field(), "#A6A6A6");
+                    self.editorial_text_art(text, size, 500, &color, region.w)
+                        .map(|art| (Arc::new(art), *kind))
                 })
                 .collect();
             let line_h = parts
                 .iter()
-                .map(|art| art.height() as f32)
+                .map(|(art, _)| art.height() as f32)
                 .fold(base, f32::max);
             let slash = self
                 .editorial_text_art("/", base, 500, "#A6A6A6", region.w)
@@ -2573,9 +2764,10 @@ impl Renderer {
                 .map(|art| art.width() as f32)
                 .unwrap_or(base * 0.5);
             let mut x = region.x;
-            for (index, art) in parts.iter().enumerate() {
-                let y = meta_top + (line_h - art.height() as f32) / 2.0;
-                items.push((art.clone(), x, y));
+            for (index, (art, kind)) in parts.iter().enumerate() {
+                let (dx, dy) = self.meta_offset(kind.field(), region);
+                let y = meta_top + (line_h - art.height() as f32) / 2.0 + dy;
+                items.push((art.clone(), x + dx, y));
                 x += art.width() as f32;
                 if index + 1 < parts.len() {
                     x += gap;
@@ -2589,10 +2781,7 @@ impl Renderer {
                 }
             }
 
-            let right = items
-                .iter()
-                .map(|(art, x, _)| *x + art.width() as f32)
-                .fold(region.x, f32::max);
+            let right = x;
             let used = (right - region.x).max(1.0);
             let scale = (region.w / used).min(1.0);
             if scale < 1.0 {
@@ -2609,7 +2798,8 @@ impl Renderer {
         let now_playing = spec.now_playing.as_deref().and_then(|text| {
             let size = (self.spec.height as f32 * 0.018).clamp(12.0, 22.0)
                 * self.editorial.title_scale.clamp(0.6, 1.6);
-            self.editorial_text_art(text, size, 500, "#E8E8E8", self.progress.w * 0.62)
+            let color = self.meta_color(MetaField::Title, "#E8E8E8");
+            self.editorial_text_art(text, size, 500, &color, self.progress.w * 0.62)
                 .map(Arc::new)
         });
 
@@ -2664,18 +2854,19 @@ impl Renderer {
         };
         let base1 = size * 1.05;
         let base2 = base1 + line_step;
+        let title_color = self.meta_color(MetaField::Title, "#F2F2F2");
         let second_svg = second
             .as_deref()
             .map(|line| {
                 format!(
-                    r##"<text x="0" y="{base2}" font-family="{family}" font-weight="700" font-size="{size}" fill="#F2F2F2">{line}</text>"##,
+                    r##"<text x="0" y="{base2}" font-family="{family}" font-weight="700" font-size="{size}" fill="{title_color}">{line}</text>"##,
                     line = escape_xml(line),
                 )
             })
             .unwrap_or_default();
         let svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="{height}">
-  <text x="0" y="{base1}" font-family="{family}" font-weight="700" font-size="{size}" fill="#F2F2F2">{first}</text>
+  <text x="0" y="{base1}" font-family="{family}" font-weight="700" font-size="{size}" fill="{title_color}">{first}</text>
   {second_svg}
 </svg>"##,
             first = escape_xml(&first),
@@ -2687,7 +2878,7 @@ impl Renderer {
     ///
     /// El texto se conserva tal como viene del archivo: la plantilla no
     /// cambia mayúsculas ni agrega separadores a los extremos.
-    fn glossy_header_fields(&self, meta: &Meta) -> Vec<(String, f32, u16)> {
+    fn glossy_header_fields(&self, meta: &Meta) -> Vec<(String, f32, u16, MetaField)> {
         let Some(region) = self.ficha_region else {
             return Vec::new();
         };
@@ -2695,28 +2886,28 @@ impl Renderer {
             return Vec::new();
         }
         let base_size = (region.h * 0.40).max(10.0);
-        let mut fields: Vec<(String, f32, u16)> = Vec::new();
+        let mut fields: Vec<(String, f32, u16, MetaField)> = Vec::new();
 
         if let Some(title) = clean(&meta.title) {
             let size = (base_size * self.editorial.title_scale.clamp(0.6, 1.6)).max(10.0);
-            fields.push((title.to_string(), size, 700));
+            fields.push((title.to_string(), size, 700, MetaField::Title));
         }
         if let Some(artist) = clean(&meta.artist) {
             let size = (base_size * self.editorial.artist_scale.clamp(0.6, 1.6)).max(8.0);
-            fields.push((artist.to_string(), size, 600));
+            fields.push((artist.to_string(), size, 600, MetaField::Artist));
         }
         if self.ficha_level == FichaLevel::Full {
             if let Some(album) = clean(&meta.album) {
                 let size = (base_size * self.editorial.meta_scales[0].clamp(0.6, 1.6)).max(8.0);
-                fields.push((album.to_string(), size, 600));
+                fields.push((album.to_string(), size, 600, MetaField::Album));
             }
             if let Some(label) = clean(&meta.label).or_else(|| clean(&meta.catalog)) {
                 let size = (base_size * self.editorial.meta_scales[1].clamp(0.6, 1.6)).max(8.0);
-                fields.push((label.to_string(), size, 500));
+                fields.push((label.to_string(), size, 500, MetaField::Label));
             }
             if let Some(year) = meta.year {
                 let size = (base_size * self.editorial.meta_scales[2].clamp(0.6, 1.6)).max(8.0);
-                fields.push((year.to_string(), size, 500));
+                fields.push((year.to_string(), size, 500, MetaField::Year));
             }
         }
         fields
@@ -2733,10 +2924,12 @@ impl Renderer {
             return None;
         }
 
-        let mut arts: Vec<Raster> = fields
+        let mut arts: Vec<(Raster, MetaField)> = fields
             .iter()
-            .filter_map(|(text, size, weight)| {
-                self.editorial_text_art(text, *size, *weight, &ink, region.w)
+            .filter_map(|(text, size, weight, field)| {
+                let color = self.meta_color(*field, &ink);
+                self.editorial_text_art(text, *size, *weight, &color, region.w)
+                    .map(|art| (art, *field))
             })
             .collect();
         if arts.is_empty() {
@@ -2748,7 +2941,7 @@ impl Renderer {
         let count = arts.len();
         let bars_count = count.saturating_sub(1);
         let gaps = bars_count * 2;
-        let sum = arts.iter().map(|a| a.width() as f32).sum::<f32>();
+        let sum = arts.iter().map(|(a, _)| a.width() as f32).sum::<f32>();
         let fixed = bars_count as f32 * bar_w + gaps as f32 * min_gap;
         let scale = if sum + fixed > region.w {
             ((region.w - fixed).max(1.0) / sum).min(1.0)
@@ -2756,20 +2949,20 @@ impl Renderer {
             1.0
         };
         if scale < 1.0 {
-            for art in &mut arts {
+            for (art, _) in &mut arts {
                 let w = (art.width() as f32 * scale).round().max(1.0) as u32;
                 let h = (art.height() as f32 * scale).round().max(1.0) as u32;
                 *art = art.resized(w, h);
             }
         }
-        let sum_scaled = arts.iter().map(|a| a.width() as f32).sum::<f32>();
+        let sum_scaled = arts.iter().map(|(a, _)| a.width() as f32).sum::<f32>();
         let gap = if gaps > 0 {
             ((region.w - sum_scaled - bars_count as f32 * bar_w) / gaps as f32).max(min_gap)
         } else {
             0.0
         };
 
-        let max_h = arts.iter().map(|a| a.height()).max().unwrap_or(1) as f32;
+        let max_h = arts.iter().map(|(a, _)| a.height()).max().unwrap_or(1) as f32;
         let row_h = (max_h * 1.15).max(base_size);
         let row_top = region.y + (region.h - row_h) / 2.0;
         let bar_h = (row_h * 0.72).max(8.0);
@@ -2778,10 +2971,11 @@ impl Renderer {
         let mut items = Vec::new();
         let mut bars = Vec::new();
         let mut x = region.x;
-        for (index, art) in arts.into_iter().enumerate() {
+        for (index, (art, field)) in arts.into_iter().enumerate() {
+            let (dx, dy) = self.meta_offset(field, region);
             let top = row_top + (row_h - art.height() as f32) / 2.0;
             let width = art.width() as f32;
-            items.push((Arc::new(art), x, top, 0.78));
+            items.push((Arc::new(art), x + dx, top + dy, 0.78));
             x += width;
             if index + 1 < count {
                 x += gap;
@@ -2835,7 +3029,10 @@ impl Renderer {
             .as_ref()
             .and_then(|header| header.now_playing.clone())
         {
-            self.canvas.draw(&now, region.x as i32, top_y as i32, 1.0);
+            let reference = self.ficha_region.unwrap_or(region);
+            let (dx, dy) = self.meta_offset(MetaField::Title, reference);
+            self.canvas
+                .draw(&now, (region.x + dx) as i32, (top_y + dy) as i32, 1.0);
         }
 
         let time = format!("{} / {}", clock(t_ms.max(0)), clock(self.duration_ms));
@@ -3120,6 +3317,7 @@ impl Renderer {
         };
         let panel = self.editorial_panel();
         let max_w = (panel.w - region.x * 2.0).max(region.w);
+        let color = self.meta_color(MetaField::Artist, &color);
         let art = self.editorial_text_art(&text, size, 900, &color, max_w)?;
         let horizontal = self.spec.width >= self.spec.height;
         let x = region.x + self.editorial.photo_text_offset_x.clamp(-1.0, 1.0) * region.w;
@@ -3131,9 +3329,10 @@ impl Renderer {
             (panel.h - art.height() as f32 - height * 0.008).max(height * 0.01)
         };
         let y = base_y + self.editorial.photo_text_offset_y.clamp(-1.0, 1.0) * region.h;
+        let (mx, my) = self.meta_offset(MetaField::Artist, region);
         let rect = self.meta_rect(Pixels {
-            x,
-            y,
+            x: x + mx,
+            y: y + my,
             w: art.width() as f32,
             h: art.height() as f32,
         });
@@ -3179,29 +3378,31 @@ impl Renderer {
         let color = self.editorial.ink_on_background();
         let accent = self.editorial.accent_rgba();
         let base_size = (region.h * 0.52).clamp(8.0, 24.0);
-        let mut arts: Vec<Raster> = items
+        let mut arts: Vec<(Raster, MetaField)> = items
             .iter()
-            .filter_map(|(item, weight, index)| {
+            .filter_map(|(item, weight, index, field)| {
                 let size = (base_size * self.editorial.meta_scales[*index].clamp(0.6, 1.6))
                     .clamp(6.0, 40.0);
+                let color = self.meta_color(*field, &color);
                 self.editorial_text_art(item, size, *weight, &color, region.w * 0.9)
+                    .map(|art| (art, *field))
             })
             .collect();
         if arts.is_empty() {
             return None;
         }
         let gap = (base_size * 1.1).max(8.0);
-        let original: f32 =
-            arts.iter().map(|a| a.width() as f32).sum::<f32>() + gap * (arts.len() as f32 - 1.0);
+        let original: f32 = arts.iter().map(|(art, _)| art.width() as f32).sum::<f32>()
+            + gap * (arts.len() as f32 - 1.0);
         let scale = (region.w / original).min(1.0);
         if scale < 1.0 {
-            for art in &mut arts {
+            for (art, _) in &mut arts {
                 let w = (art.width() as f32 * scale).round().max(1.0) as u32;
                 let h = (art.height() as f32 * scale).round().max(1.0) as u32;
                 *art = art.resized(w, h);
             }
         }
-        let sum: f32 = arts.iter().map(|a| a.width() as f32).sum();
+        let sum: f32 = arts.iter().map(|(art, _)| art.width() as f32).sum();
         let gap = if arts.len() > 1 {
             (region.w - sum) / (arts.len() as f32 - 1.0)
         } else {
@@ -3215,9 +3416,10 @@ impl Renderer {
         let mut out = Raster::new(region.w.max(1.0) as u32, region.h.max(1.0) as u32);
         let dot = (base_size * 0.14).max(2.0);
         let mut x = start;
-        for (index, art) in arts.iter().enumerate() {
+        for (index, (art, field)) in arts.iter().enumerate() {
+            let (dx, dy) = self.meta_offset(*field, region);
             let y = (region.h - art.height() as f32) / 2.0;
-            out.draw(art, x as i32, y as i32, 1.0);
+            out.draw(art, (x + dx) as i32, (y + dy) as i32, 1.0);
             x += art.width() as f32;
             if index + 1 < arts.len() {
                 out.fill_rect(
@@ -3667,58 +3869,90 @@ pub(super) fn escape_xml(text: &str) -> String {
 /// Nunca deja un rótulo vacío: si no queda nada, devuelve una lista vacía y la
 /// plantilla no dibuja la ficha.
 /// Paletas manuales del fondo degradado.
-fn editorial_metadata(meta: &Meta, level: FichaLevel) -> Vec<(String, u16, usize)> {
+fn editorial_metadata(meta: &Meta, level: FichaLevel) -> Vec<(String, u16, usize, MetaField)> {
     if level == FichaLevel::Hidden {
         return Vec::new();
     }
     let mut items = Vec::new();
     if level == FichaLevel::Full {
         if let Some(album) = clean(&meta.album) {
-            items.push((album.to_uppercase(), 600, 0));
+            items.push((album.to_uppercase(), 600, 0, MetaField::Album));
         }
         if let Some(label) = clean(&meta.label) {
-            items.push((label.to_uppercase(), 500, 1));
+            items.push((label.to_uppercase(), 500, 1, MetaField::Label));
         }
     }
     if let Some(year) = meta.year {
-        items.push((year.to_string(), 500, 2));
+        items.push((year.to_string(), 500, 2, MetaField::Year));
     }
     if let Some(artist) = clean(&meta.artist) {
         let artist = artist.to_uppercase();
-        items.retain(|(item, _, _)| !item.eq_ignore_ascii_case(&artist));
+        items.retain(|(item, _, _, _)| !item.eq_ignore_ascii_case(&artist));
     }
     items
 }
 
-fn ficha_rows(meta: &Meta, level: FichaLevel) -> Vec<(String, &'static str, FichaRowKind)> {
+fn ficha_rows(meta: &Meta, level: FichaLevel) -> Vec<FichaRow> {
     if level == FichaLevel::Hidden {
         return Vec::new();
     }
 
-    let mut rows: Vec<(String, &'static str, FichaRowKind)> = Vec::new();
+    let mut rows: Vec<FichaRow> = Vec::new();
 
     // Jerarquía: artista y título mandan; el resto acompaña.
     if let Some(artist) = clean(&meta.artist) {
-        rows.push((artist.to_uppercase(), "#C6F24B", FichaRowKind::Artist));
+        rows.push(FichaRow {
+            segments: vec![FichaSegment {
+                text: artist.to_uppercase(),
+                color: "#C6F24B",
+                field: MetaField::Artist,
+            }],
+            kind: FichaRowKind::Artist,
+        });
     }
     if let Some(title) = clean(&meta.title) {
-        rows.push((title.to_uppercase(), "#F4EFE2", FichaRowKind::Title));
+        rows.push(FichaRow {
+            segments: vec![FichaSegment {
+                text: title.to_uppercase(),
+                color: "#F4EFE2",
+                field: MetaField::Title,
+            }],
+            kind: FichaRowKind::Title,
+        });
     }
 
     if level == FichaLevel::Full {
         if let Some(album) = clean(&meta.album) {
-            rows.push((album.to_uppercase(), "#B8B2A4", FichaRowKind::Album));
+            rows.push(FichaRow {
+                segments: vec![FichaSegment {
+                    text: album.to_uppercase(),
+                    color: "#B8B2A4",
+                    field: MetaField::Album,
+                }],
+                kind: FichaRowKind::Album,
+            });
         }
 
         let mut bottom = Vec::new();
         if let Some(label) = clean(&meta.label) {
-            bottom.push(label.to_string());
+            bottom.push(FichaSegment {
+                text: label.to_string(),
+                color: "#7E7A72",
+                field: MetaField::Label,
+            });
         }
         if let Some(year) = meta.year {
-            bottom.push(year.to_string());
+            bottom.push(FichaSegment {
+                text: year.to_string(),
+                color: "#7E7A72",
+                field: MetaField::Year,
+            });
         }
         if !bottom.is_empty() {
-            rows.push((bottom.join(" · "), "#7E7A72", FichaRowKind::Details));
+            rows.push(FichaRow {
+                segments: bottom,
+                kind: FichaRowKind::Details,
+            });
         }
     }
 
@@ -4368,7 +4602,7 @@ mod tests {
         let renderer = disco_h(&meta);
 
         let fields = renderer.glossy_header_fields(&meta);
-        let texts: Vec<&str> = fields.iter().map(|(text, _, _)| text.as_str()).collect();
+        let texts: Vec<&str> = fields.iter().map(|(text, _, _, _)| text.as_str()).collect();
         assert_eq!(
             texts,
             vec![
@@ -4417,7 +4651,7 @@ mod tests {
         let renderer = disco_h(&meta);
 
         let fields = renderer.glossy_header_fields(&meta);
-        let texts: Vec<&str> = fields.iter().map(|(text, _, _)| text.as_str()).collect();
+        let texts: Vec<&str> = fields.iter().map(|(text, _, _, _)| text.as_str()).collect();
         assert_eq!(texts, vec!["Solo un título", "Un álbum"]);
 
         let header = renderer
@@ -4653,13 +4887,13 @@ mod tests {
         assert_eq!(
             items,
             vec![
-                ("SENTIMIENTOS".to_string(), 600, 0),
-                ("INFOPESA".to_string(), 500, 1),
-                ("1982".to_string(), 500, 2)
+                ("SENTIMIENTOS".to_string(), 600, 0, MetaField::Album),
+                ("INFOPESA".to_string(), 500, 1, MetaField::Label),
+                ("1982".to_string(), 500, 2, MetaField::Year)
             ]
         );
-        assert!(!items.iter().any(|(item, _, _)| item == "GRUPO CELESTE"));
-        assert!(!items.iter().any(|(item, _, _)| item == "LOS OBREROS"));
+        assert!(!items.iter().any(|(item, _, _, _)| item == "GRUPO CELESTE"));
+        assert!(!items.iter().any(|(item, _, _, _)| item == "LOS OBREROS"));
     }
 
     #[test]
@@ -4913,18 +5147,24 @@ mod tests {
     fn la_ficha_completa_lleva_cuatro_filas() {
         let rows = ficha_rows(&meta_completa(), FichaLevel::Full);
         assert_eq!(rows.len(), 4);
-        assert_eq!(rows[0].0, "GRUPO CELESTE");
-        assert_eq!(rows[1].0, "LOS OBREROS");
-        assert_eq!(rows[2].0, "SENTIMIENTOS");
-        assert_eq!(rows[3].0, "Infopesa · 1982");
+        assert_eq!(rows[0].segments[0].text, "GRUPO CELESTE");
+        assert_eq!(rows[1].segments[0].text, "LOS OBREROS");
+        assert_eq!(rows[2].segments[0].text, "SENTIMIENTOS");
+        let details = rows[3]
+            .segments
+            .iter()
+            .map(|segment| segment.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        assert_eq!(details, "Infopesa · 1982");
     }
 
     #[test]
     fn la_ficha_minimal_solo_lleva_artista_y_titulo() {
         let rows = ficha_rows(&meta_completa(), FichaLevel::Minimal);
         assert_eq!(rows.len(), 2);
-        assert_eq!(rows[0].0, "GRUPO CELESTE");
-        assert_eq!(rows[1].0, "LOS OBREROS");
+        assert_eq!(rows[0].segments[0].text, "GRUPO CELESTE");
+        assert_eq!(rows[1].segments[0].text, "LOS OBREROS");
     }
 
     #[test]
@@ -4946,7 +5186,162 @@ mod tests {
         };
         let rows = ficha_rows(&meta, FichaLevel::Full);
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].0, "SOLISTA");
+        assert_eq!(rows[0].segments[0].text, "SOLISTA");
+    }
+
+    fn renderer_con_ajustes(overrides: MetaOverrides) -> Renderer {
+        let skin = Skin::embedded_for("T1");
+        let doc = lrc::parse("[00:01.00] Uno\n");
+        Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template(),
+            &doc,
+            10_000,
+            &skin,
+        )
+        .expect("el compositor debe construirse")
+        .with_meta_overrides(overrides)
+    }
+
+    #[test]
+    fn el_color_y_la_posicion_por_campo_se_aplican_a_la_ficha() {
+        let mut overrides = MetaOverrides::new();
+        overrides.insert(
+            MetaField::Album,
+            MetaOverride {
+                x: 0.25,
+                y: -0.1,
+                color: Some("#FF0000".into()),
+            },
+        );
+        let renderer = renderer_con_ajustes(overrides);
+        let row = FichaRow {
+            segments: vec![FichaSegment {
+                text: "ÁLBUM".into(),
+                color: "#B8B2A4",
+                field: MetaField::Album,
+            }],
+            kind: FichaRowKind::Album,
+        };
+        let region = Pixels {
+            x: 0.0,
+            y: 0.0,
+            w: 400.0,
+            h: 100.0,
+        };
+        let svg = renderer.meta_row_svg(
+            &row,
+            0.0,
+            20.0,
+            &MetaTextStyle {
+                anchor: "start",
+                font: "Sniglet",
+                weight: 800,
+                size: 20.0,
+                spacing: 0.5,
+            },
+            region,
+        );
+        assert!(svg.contains("fill=\"#FF0000\""), "{svg}");
+        assert!(svg.contains("dx=\"100\""), "{svg}");
+        assert!(svg.contains("dy=\"-10\""), "{svg}");
+    }
+
+    #[test]
+    fn sello_y_anio_conservan_color_y_posicion_independientes() {
+        let mut overrides = MetaOverrides::new();
+        overrides.insert(
+            MetaField::Label,
+            MetaOverride {
+                x: 0.1,
+                y: 0.0,
+                color: Some("#00FF00".into()),
+            },
+        );
+        overrides.insert(
+            MetaField::Year,
+            MetaOverride {
+                x: -0.1,
+                y: 0.0,
+                color: Some("#0000FF".into()),
+            },
+        );
+        let renderer = renderer_con_ajustes(overrides);
+        let row = FichaRow {
+            segments: vec![
+                FichaSegment {
+                    text: "SELLO".into(),
+                    color: "#7E7A72",
+                    field: MetaField::Label,
+                },
+                FichaSegment {
+                    text: "1982".into(),
+                    color: "#7E7A72",
+                    field: MetaField::Year,
+                },
+            ],
+            kind: FichaRowKind::Details,
+        };
+        let region = Pixels {
+            x: 0.0,
+            y: 0.0,
+            w: 400.0,
+            h: 100.0,
+        };
+        let svg = renderer.meta_row_svg(
+            &row,
+            0.0,
+            20.0,
+            &MetaTextStyle {
+                anchor: "start",
+                font: "Sniglet",
+                weight: 800,
+                size: 20.0,
+                spacing: 0.5,
+            },
+            region,
+        );
+        assert!(svg.contains("fill=\"#00FF00\""), "{svg}");
+        assert!(svg.contains("fill=\"#0000FF\""), "{svg}");
+        assert!(svg.contains("dx=\"40\""), "{svg}");
+        assert!(svg.contains("dx=\"-40\""), "{svg}");
+        assert!(svg.contains("> · </tspan>"), "{svg}");
+    }
+
+    #[test]
+    fn sin_ajustes_la_ficha_usa_el_color_de_la_plantilla() {
+        let renderer = renderer_con_ajustes(MetaOverrides::new());
+        let row = FichaRow {
+            segments: vec![FichaSegment {
+                text: "ÁLBUM".into(),
+                color: "#B8B2A4",
+                field: MetaField::Album,
+            }],
+            kind: FichaRowKind::Album,
+        };
+        let region = Pixels {
+            x: 0.0,
+            y: 0.0,
+            w: 400.0,
+            h: 100.0,
+        };
+        let svg = renderer.meta_row_svg(
+            &row,
+            0.0,
+            20.0,
+            &MetaTextStyle {
+                anchor: "start",
+                font: "Sniglet",
+                weight: 800,
+                size: 20.0,
+                spacing: 0.5,
+            },
+            region,
+        );
+        assert!(svg.contains("fill=\"#B8B2A4\""), "{svg}");
+        assert!(svg.contains("dx=\"0\""), "{svg}");
+        assert!(svg.contains("dy=\"0\""), "{svg}");
     }
 
     #[test]

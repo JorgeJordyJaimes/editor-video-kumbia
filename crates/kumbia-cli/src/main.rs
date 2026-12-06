@@ -469,6 +469,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
         .with_editorial_logo(None)
         .with_lyric_layout(look.lyric_layout.clone())
         .with_meta_offset(look.meta_offset_x, look.meta_offset_y)
+        .with_meta_overrides(look.meta_overrides.clone())
         .with_media(&meta, info.artwork.as_deref(), info.artwork.as_deref())
         .with_end_screen(
             look.end_screen.clone(),

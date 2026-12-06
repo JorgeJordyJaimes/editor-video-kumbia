@@ -472,6 +472,12 @@ input[type="range"]:disabled {
   border-top: 1px solid var(--line);
 }
 
+#meta-adjust {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
 .note.warn {
   color: #e6b566;
 }

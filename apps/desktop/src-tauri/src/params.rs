@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use kumbia_render::MetaOverrides;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -176,6 +177,9 @@ pub(crate) struct Params {
     pub(crate) meta_group_x: f32,
     #[serde(default)]
     pub(crate) meta_group_y: f32,
+    /// Ajustes de posición y color por campo de metadato.
+    #[serde(default)]
+    pub(crate) meta_overrides: MetaOverrides,
     /// Pantalla final compartida por todas las plantillas.
     #[serde(default)]
     pub(crate) end_screen_enabled: bool,
@@ -456,6 +460,7 @@ impl Default for Params {
             editorial_meta_v_year: default_one(),
             meta_group_x: 0.0,
             meta_group_y: 0.0,
+            meta_overrides: MetaOverrides::new(),
             end_screen_enabled: false,
             end_screen_duration: default_end_duration(),
             tiktok_end_screen_enabled: false,

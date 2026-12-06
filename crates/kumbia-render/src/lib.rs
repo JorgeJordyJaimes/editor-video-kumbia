@@ -36,6 +36,7 @@ pub use renderer::{
 };
 pub use renderer::{GradientDirection, GradientStyle, LyricLayout, LyricWeight};
 pub use renderer::{Look, LyricStyle, Palette, Underline, PALETTES};
+pub use renderer::{MetaField, MetaOverride, MetaOverrides};
 pub use skin::Skin;
 pub use templates::{embedded_template, template_catalog, TemplateOption};
 

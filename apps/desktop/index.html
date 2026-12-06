@@ -82,6 +82,29 @@
                 <option value="hidden">Oculta</option>
               </select>
             </label>
+            <div id="meta-adjust">
+              <span class="field-label">Ajustes de metadatos</span>
+              <label>
+                Metadato
+                <select id="meta-adjust-field">
+                  <option value="artist">Artista</option>
+                  <option value="title">Título</option>
+                  <option value="album">Álbum</option>
+                  <option value="label">Sello</option>
+                  <option value="year">Año</option>
+                </select>
+              </label>
+              <label>Posición X <input id="meta-adjust-x" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
+              <label>Posición Y <input id="meta-adjust-y" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
+              <div class="row">
+                <label>Color <input id="meta-adjust-color" type="color" value="#F4EFE2" /></label>
+                <label class="inline">
+                  <input id="meta-adjust-auto" type="checkbox" checked />
+                  Auto
+                </label>
+              </div>
+              <button id="meta-adjust-reset" class="secondary wide">Restablecer metadatos</button>
+            </div>
             <div id="editorial-artist-field" class="hidden">
               <label class="inline">
                 <input id="p-editorial-artist" type="checkbox" checked />

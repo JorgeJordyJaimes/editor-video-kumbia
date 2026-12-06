@@ -1,7 +1,9 @@
 //! Tipos de presentación y estilos del motor.
 
+use std::collections::BTreeMap;
+
 use kumbia_core::TextAlign;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::color::{luminance, mix_rgb, parse_hex_color, rgb_hex};
 
@@ -222,6 +224,42 @@ impl ArtworkFit {
         }
     }
 }
+
+/// Campo de metadato que el usuario puede mover o recolorear.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MetaField {
+    Artist,
+    Title,
+    Album,
+    Year,
+    Label,
+}
+
+impl MetaField {
+    pub const ALL: [MetaField; 5] = [
+        Self::Artist,
+        Self::Title,
+        Self::Album,
+        Self::Year,
+        Self::Label,
+    ];
+}
+
+/// Desplazamiento relativo a la región del campo y color manual opcional.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MetaOverride {
+    #[serde(default)]
+    pub x: f32,
+    #[serde(default)]
+    pub y: f32,
+    /// `None` usa el color propio de la plantilla.
+    #[serde(default)]
+    pub color: Option<String>,
+}
+
+/// Ajustes por campo de metadato.
+pub type MetaOverrides = BTreeMap<MetaField, MetaOverride>;
 
 /// Grosor visual de la letra.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
