@@ -14,7 +14,7 @@ use std::sync::Arc;
 use kumbia_core::timeline::{active_line_progress, display_at, Display, OUTRO_MS};
 use kumbia_core::{
     ArtworkStyle, BackdropMode, Cue, FichaStyle, LyricDoc, Meta, ProgressStyle, Region, RenderSpec,
-    Template, TextAlign,
+    Template, TemplateLayout, TextAlign,
 };
 use kumbia_paint::{font_family, rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
 
@@ -220,6 +220,8 @@ pub struct Renderer {
     lyric_layout: LyricLayout,
     /// Reproductor glossy: fondo ambiental oscuro y barra de transporte.
     glossy: bool,
+    /// Composición general de la plantilla.
+    layout: TemplateLayout,
     /// Cabecera del reproductor glossy.
     glossy_header: Option<GlossyHeader>,
     /// Estilo de marco para la portada.
@@ -393,6 +395,7 @@ impl Renderer {
             gradient: GradientStyle::default(),
             lyric_layout: LyricLayout::default(),
             glossy: template.glossy,
+            layout: template.layout,
             glossy_header: None,
             artwork_style: template.artwork_style,
             ficha_style: template.ficha_style,
@@ -501,7 +504,7 @@ impl Renderer {
     /// Ambos son opcionales y se resuelven una sola vez: la ficha se reacomoda
     /// según los datos que existan y la portada se encuadra a su región.
     pub fn with_media(mut self, meta: &Meta, artwork: Option<&[u8]>, badge: Option<&[u8]>) -> Self {
-        if self.glossy {
+        if self.glossy && self.layout != TemplateLayout::SplitPlayer {
             // La cabecera y el desplazamiento del grupo pueden mover la ficha
             // sobre la lista: la lista se acota al hueco real entre ambas.
             let h = self.spec.height as f32;
@@ -512,14 +515,19 @@ impl Renderer {
             let max = (self.glossy_bar_top() - h * 0.01 - self.lyric.h).max(min);
             self.lyric.y = self.lyric.y.clamp(min, max);
         }
-        if self.backdrop == BackdropMode::Gradient {
-            self.board = self.build_gradient_board(artwork);
-        }
-        if self.backdrop == BackdropMode::Editorial {
-            self.board = self.build_editorial_board();
-        }
-        if self.glossy {
-            self.board = self.build_glossy_board(artwork);
+        if self.layout == TemplateLayout::SplitPlayer {
+            self.board = self.build_split_board(artwork);
+            self.clamp_split_lyric();
+        } else {
+            if self.backdrop == BackdropMode::Gradient {
+                self.board = self.build_gradient_board(artwork);
+            }
+            if self.backdrop == BackdropMode::Editorial {
+                self.board = self.build_editorial_board();
+            }
+            if self.glossy {
+                self.board = self.build_glossy_board(artwork);
+            }
         }
         if self.backdrop == BackdropMode::AmbientArtwork {
             if let Some(bytes) = artwork {
@@ -586,7 +594,7 @@ impl Renderer {
                 self.track = self.build_editorial_track(meta, region);
             }
         }
-        if self.glossy {
+        if self.glossy && self.layout != TemplateLayout::SplitPlayer {
             self.glossy_header = self.build_glossy_header(meta);
         }
         if let Some(region) = self.ficha_region {
@@ -810,6 +818,22 @@ impl Renderer {
         self.ficha_level = ficha;
         self.breathe = breathe;
         self
+    }
+
+    /// Indica si la composición clásica debe dibujar el marco glossy.
+    fn draws_glossy_frame(&self) -> bool {
+        self.glossy && self.layout != TemplateLayout::SplitPlayer
+    }
+
+    /// Acota la letra entre el header y el techo del reproductor.
+    fn clamp_split_lyric(&mut self) {
+        let h = self.spec.height as f32;
+        let min = self
+            .ficha_region
+            .map(|region| region.y + region.h + h * 0.01)
+            .unwrap_or(0.0);
+        let max = (self.progress.y - h * 0.01 - self.lyric.h).max(min);
+        self.lyric.y = self.lyric.y.clamp(min, max);
     }
 
     /// Adjunta los picos de la onda, en 0..1.
@@ -1147,7 +1171,9 @@ impl Renderer {
         let display = display_at(&self.doc, self.duration_ms, t_ms);
         let outro = matches!(&display, Display::Tail { outro: true, .. });
 
-        if self.glossy {
+        if self.layout == TemplateLayout::SplitPlayer {
+            self.draw_lyrics(display, t_ms);
+        } else if self.glossy {
             self.draw_glossy_header();
             self.draw_lyrics(display.clone(), t_ms);
             self.draw_glossy_player(t_ms);
@@ -1322,7 +1348,7 @@ impl Renderer {
                 ArtworkStyle::Cinematic => {}
             }
 
-            if self.glossy {
+            if self.draws_glossy_frame() {
                 let ink =
                     parse_hex_color(&self.editorial.glossy_ink()).unwrap_or([0xF4, 0xEF, 0xE2]);
                 let min = self.spec.width.min(self.spec.height) as f32;
@@ -2040,6 +2066,61 @@ impl Renderer {
                 board
             }
         }
+    }
+
+    /// Fondo de Retrato: panel izquierdo para la portada y panel derecho casi
+    /// negro con un resplandor del acento de la imagen.
+    fn build_split_board(&self, artwork: Option<&[u8]>) -> Raster {
+        let accent_hex = artwork
+            .and_then(|bytes| Raster::from_image_bytes(bytes).ok())
+            .and_then(|image| dominant_palette(&image))
+            .map(|(primary, secondary)| accent_colors(primary, secondary).0)
+            .unwrap_or_else(|| self.editorial.glossy_accent());
+        let (w, h) = (self.spec.width as f32, self.spec.height as f32);
+        let split = w * 0.5;
+        let panel_w = w - split;
+        let content_x = self.progress.x;
+        let content_w = self.progress.w;
+        let header_line = h * 0.29;
+        let player_line = self.progress.y - h * 0.012;
+        let mut board = Raster::new(self.spec.width, self.spec.height);
+        board.fill([8, 8, 10, 255]);
+
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#121216"/>
+      <stop offset="1" stop-color="#070709"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.52" cy="0.32" r="0.58">
+      <stop offset="0" stop-color="{accent}" stop-opacity="0.18"/>
+      <stop offset="0.6" stop-color="{accent}" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="{accent}" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="{split}" y="0" width="{panel_w}" height="{h}" fill="url(#panel)"/>
+  <rect x="{split}" y="0" width="{panel_w}" height="{h}" fill="url(#glow)"/>
+  <rect x="{split}" y="0" width="1" height="{h}" fill="#FFFFFF" opacity="0.05"/>
+  <rect x="{content_x}" y="{header_line}" width="{content_w}" height="1" fill="#FFFFFF" opacity="0.06"/>
+  <rect x="{content_x}" y="{player_line}" width="{content_w}" height="1" fill="#FFFFFF" opacity="0.08"/>
+</svg>"##,
+            w = w,
+            h = h,
+            split = split,
+            panel_w = panel_w,
+            content_x = content_x,
+            content_w = content_w,
+            header_line = header_line,
+            player_line = player_line,
+            accent = escape_xml(&accent_hex),
+        );
+        if let Ok(overlay) = rasterize_sized(&self.fonts, &svg, self.spec.width, self.spec.height) {
+            board.draw(&overlay, 0, 0, 1.0);
+        } else {
+            self.warn("el tablero de Retrato no se pudo rasterizar");
+        }
+        board
     }
 
     /// Fondo del reproductor glossy: portada difuminada, vidrio oscuro y barra
@@ -3275,6 +3356,46 @@ mod tests {
         )
         .expect("el compositor debe construirse")
         .with_media(meta, None, None)
+    }
+
+    fn retrato(meta: &Meta) -> Renderer {
+        let raw = include_str!("../../../../templates/DISCOGRAFIA_RETRATO/manifest.json");
+        let template: Template =
+            serde_json::from_str(raw).expect("el manifiesto de Retrato debe ser válido");
+        let skin = Skin::embedded_for("DISCOGRAFIA_RETRATO");
+        let doc = lrc::parse("[00:01.00] Uno\n[00:03.00] Dos\n");
+        Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc,
+            10_000,
+            &skin,
+        )
+        .expect("el compositor debe construirse")
+        .with_media(meta, None, None)
+    }
+
+    #[test]
+    fn el_retrato_usa_el_layout_split_player() {
+        let renderer = retrato(&Meta::default());
+        assert_eq!(renderer.layout, TemplateLayout::SplitPlayer);
+    }
+
+    #[test]
+    fn la_letra_del_retrato_no_invade_el_reproductor() {
+        let mut renderer = retrato(&Meta::default());
+        renderer.lyric.y = renderer.progress.y - 20.0;
+        renderer.clamp_split_lyric();
+        assert!(renderer.lyric.y + renderer.lyric.h <= renderer.progress.y);
+    }
+
+    #[test]
+    fn el_retrato_no_dibuja_el_marco_glossy() {
+        let renderer = retrato(&Meta::default());
+        assert!(renderer.glossy);
+        assert_eq!(renderer.layout, TemplateLayout::SplitPlayer);
+        assert!(!renderer.draws_glossy_frame());
     }
 
     #[test]
