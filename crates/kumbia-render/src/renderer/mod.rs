@@ -2417,7 +2417,11 @@ impl Renderer {
         } else {
             None
         };
-        let now_playing = if !visible || album.is_some() {
+        let same_as_title = match (&album, &title) {
+            (Some(album), Some(title)) => album.trim().eq_ignore_ascii_case(title.trim()),
+            _ => false,
+        };
+        let now_playing = if !visible || (album.is_some() && !same_as_title) {
             title
         } else {
             None
@@ -2438,7 +2442,6 @@ impl Renderer {
         let gap = base * 0.35;
 
         if let Some(region) = self.ficha_region {
-            let region = self.meta_rect(region);
             let parts: Vec<Arc<Raster>> = spec
                 .meta
                 .iter()
@@ -2454,7 +2457,7 @@ impl Renderer {
                         .map(Arc::new)
                 })
                 .collect();
-            let line_h = parts
+            let mut line_h = parts
                 .iter()
                 .map(|art| art.height() as f32)
                 .fold(base, f32::max);
@@ -2480,6 +2483,23 @@ impl Renderer {
                         x += gap;
                     }
                 }
+            }
+
+            let right = items
+                .iter()
+                .map(|(art, x, _)| *x + art.width() as f32)
+                .fold(region.x, f32::max);
+            let used = (right - region.x).max(1.0);
+            let scale = (region.w / used).min(1.0);
+            if scale < 1.0 {
+                for (art, x, y) in &mut items {
+                    let width = (art.width() as f32 * scale).round().max(1.0) as u32;
+                    let height = (art.height() as f32 * scale).round().max(1.0) as u32;
+                    *art = Arc::new(art.resized(width, height));
+                    *x = region.x + (*x - region.x) * scale;
+                    *y = region.y + (*y - region.y) * scale;
+                }
+                line_h *= scale;
             }
 
             let title_top = region.y + line_h + base * 0.9;
@@ -3671,6 +3691,10 @@ mod tests {
     }
 
     fn retrato(meta: &Meta) -> Renderer {
+        retrato_con_offset(meta, 0.0, 0.0)
+    }
+
+    fn retrato_con_offset(meta: &Meta, x: f32, y: f32) -> Renderer {
         let raw = include_str!("../../../../templates/DISCOGRAFIA_RETRATO/manifest.json");
         let template: Template =
             serde_json::from_str(raw).expect("el manifiesto de Retrato debe ser válido");
@@ -3685,6 +3709,7 @@ mod tests {
             &skin,
         )
         .expect("el compositor debe construirse")
+        .with_meta_offset(x, y)
         .with_media(meta, None, None)
     }
 
@@ -3692,6 +3717,69 @@ mod tests {
     fn el_retrato_usa_el_layout_split_player() {
         let renderer = retrato(&Meta::default());
         assert_eq!(renderer.layout, TemplateLayout::SplitPlayer);
+    }
+
+    #[test]
+    fn el_header_retrato_respeta_el_desplazamiento_una_sola_vez() {
+        let meta = Meta {
+            artist: Some("Grupo".into()),
+            year: Some(1980),
+            album: Some("Álbum".into()),
+            ..Meta::default()
+        };
+        let renderer = retrato_con_offset(&meta, 0.1, 0.1);
+        let region = renderer.ficha_region.expect("ficha");
+        let (_, x, _) = renderer
+            .split_header
+            .as_ref()
+            .and_then(|header| header.meta.first())
+            .expect("metadatos del header");
+        assert!(
+            (*x - region.x).abs() < 0.5,
+            "el header debe empezar en la ficha ya desplazada: {x} vs {}",
+            region.x
+        );
+    }
+
+    #[test]
+    fn los_metadatos_largos_del_retrato_no_invaden_el_logo() {
+        let meta = Meta {
+            artist: Some("Orquesta Internacional de la Costa".into()),
+            year: Some(1980),
+            label: Some("Discográfica Independiente del Pacífico".into()),
+            album: Some("Álbum".into()),
+            ..Meta::default()
+        };
+        let renderer = retrato(&meta);
+        let region = renderer.ficha_region.expect("ficha");
+        let right = renderer
+            .split_header
+            .as_ref()
+            .map(|header| {
+                header
+                    .meta
+                    .iter()
+                    .map(|(art, x, _)| *x + art.width() as f32)
+                    .fold(region.x, f32::max)
+            })
+            .unwrap_or(region.x);
+        assert!(
+            right <= region.x + region.w + 0.5,
+            "la línea de metadatos no debe salir de la ficha: {right} vs {}",
+            region.x + region.w
+        );
+    }
+
+    #[test]
+    fn album_igual_al_titulo_no_repite_la_cancion() {
+        let meta = Meta {
+            title: Some("Recuerdos".into()),
+            album: Some("Recuerdos".into()),
+            ..Meta::default()
+        };
+        let spec = retrato(&meta).split_header_spec(&meta);
+        assert_eq!(spec.title.as_deref(), Some("Recuerdos"));
+        assert_eq!(spec.now_playing, None);
     }
 
     #[test]
@@ -3837,14 +3925,39 @@ mod tests {
             album: Some("Álbum".into()),
             ..Meta::default()
         };
+        let mut inks = Vec::new();
         for lines in 1..=3 {
             let mut renderer = retrato(&meta).with_lyric_layout(LyricLayout {
                 lines,
                 ..LyricLayout::default()
             });
-            let canvas = renderer.compose(2_000);
-            assert!(canvas.ink_bbox().is_some(), "modo {lines} sin tinta");
+            let region = renderer.lyric;
+            let canvas = renderer.compose(4_000);
+            let mut ink = 0u64;
+            let width = canvas.width();
+            let start_x = region.x.max(0.0) as u32;
+            let end_x = (region.x + region.w).min(width as f32) as u32;
+            let start_y = region.y.max(0.0) as u32;
+            let end_y = (region.y + region.h).min(canvas.height() as f32) as u32;
+            for y in start_y..end_y {
+                for x in start_x..end_x {
+                    let index = ((y * width + x) * 4) as usize;
+                    let data = canvas.data();
+                    let value =
+                        data[index] as u64 + data[index + 1] as u64 + data[index + 2] as u64;
+                    if value > 90 {
+                        ink += value;
+                    }
+                }
+            }
+            assert!(ink > 0, "modo {lines} sin letra visible");
+            inks.push(ink);
         }
+        assert!(
+            inks[2] > inks[0],
+            "el modo de tres líneas debe añadir contexto: {:?}",
+            inks
+        );
     }
 
     #[test]

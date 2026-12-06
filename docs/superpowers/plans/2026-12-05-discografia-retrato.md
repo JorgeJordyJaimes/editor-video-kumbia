@@ -500,8 +500,8 @@ Expected: PASS.
     color `#F2F2F2`, escala `editorial.meta_scales[0]`;
   - canción del reproductor con `editorial_text_art` y
     `editorial.title_scale`, color `#E8E8E8`;
-  - posicionar el header con `meta_rect(self.ficha_region)` para respetar
-    `meta_group_x/y`;
+  - usar `self.ficha_region` directamente: `with_meta_offset` ya la desplazó;
+    no volver a aplicar `meta_rect` (evita mover el header dos veces);
   - si la ficha es `Hidden`, devolver `Some` únicamente si hay `now_playing`.
 - En `with_media`, para `SplitPlayer`, asignar `self.split_header =
   self.build_split_header(meta)`.
@@ -612,20 +612,9 @@ git commit -m "feat(retrato): reproductor con onda, tiempos y controles"
 ```rust
 #[test]
 fn el_retrato_compone_los_tres_modos_de_letra() {
-    let meta = Meta {
-        title: Some("Canción".into()),
-        artist: Some("Grupo".into()),
-        album: Some("Álbum".into()),
-        ..Meta::default()
-    };
-    for lines in 1..=3 {
-        let mut renderer = retrato(&meta).with_lyric_layout(LyricLayout {
-            lines,
-            ..LyricLayout::default()
-        });
-        let canvas = renderer.compose(2_000);
-        assert!(canvas.ink_bbox().is_some(), "modo {lines} sin tinta");
-    }
+    // Compone en t=4 s (activa «Dos», anterior «Uno»).
+    // Muestrea la región de letra y suma la luminancia de sus píxeles.
+    // Afirma que cada modo deja tinta y que el modo 3 suma más que el modo 1.
 }
 
 #[test]
