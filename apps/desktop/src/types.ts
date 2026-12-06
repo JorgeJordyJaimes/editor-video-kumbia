@@ -29,8 +29,6 @@ export type TypeProfile = {
 export type FamilyTypeProfiles = Partial<Record<string, TypeProfile>>;
 
 export type MetaOverride = {
-  x: number;
-  y: number;
   color: string | null;
 };
 

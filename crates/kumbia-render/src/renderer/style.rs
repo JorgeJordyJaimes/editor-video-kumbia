@@ -225,7 +225,7 @@ impl ArtworkFit {
     }
 }
 
-/// Campo de metadato que el usuario puede mover o recolorear.
+/// Campo de metadato cuyo color puede cambiarse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MetaField {
@@ -246,13 +246,9 @@ impl MetaField {
     ];
 }
 
-/// Desplazamiento relativo a la región del campo y color manual opcional.
+/// Color manual opcional de un campo. La posición se mueve siempre en grupo.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MetaOverride {
-    #[serde(default)]
-    pub x: f32,
-    #[serde(default)]
-    pub y: f32,
     /// `None` usa el color propio de la plantilla.
     #[serde(default)]
     pub color: Option<String>,

@@ -85,7 +85,7 @@
             <div id="meta-adjust">
               <span class="field-label">Ajustes de metadatos</span>
               <label>
-                Metadato
+                Metadato (color)
                 <select id="meta-adjust-field">
                   <option value="artist">Artista</option>
                   <option value="title">Título</option>
@@ -94,8 +94,6 @@
                   <option value="year">Año</option>
                 </select>
               </label>
-              <label>Posición X <input id="meta-adjust-x" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
-              <label>Posición Y <input id="meta-adjust-y" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
               <div class="row">
                 <label>Color <input id="meta-adjust-color" type="color" value="#F4EFE2" /></label>
                 <label class="inline">
@@ -103,6 +101,10 @@
                   Auto
                 </label>
               </div>
+              <span class="field-label">Posición del grupo</span>
+              <p class="note">Mueve todos los metadatos juntos.</p>
+              <label>Posición X del grupo <input id="p-meta-group-x" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
+              <label>Posición Y del grupo <input id="p-meta-group-y" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
               <button id="meta-adjust-reset" class="secondary wide">Restablecer metadatos</button>
             </div>
             <div id="editorial-artist-field" class="hidden">
@@ -216,12 +218,9 @@
               Tamaño del título, del artista, de la línea de tiempo y de cada
               metadato. En Editorial mueve sus capas propias; en las demás
               familias escala las filas de la ficha y los tiempos, y guarda un
-              ajuste propio para horizontal y otro para vertical. Las dos
-              posiciones mueven la ficha y la pista en todas las plantillas; la
-              línea de tiempo conserva su posición y solo cambia de tamaño.
+              ajuste propio para horizontal y otro para vertical. La posición
+              del grupo está en Canción → Ajustes de metadatos.
             </p>
-            <label>Posición horizontal del grupo <input id="p-meta-group-x" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
-            <label>Posición vertical del grupo <input id="p-meta-group-y" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
             <label>Título de la canción <input id="p-editorial-title-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
             <label>Nombre del artista <input id="p-editorial-artist-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
             <label>Línea de tiempo <input id="p-editorial-timeline-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>

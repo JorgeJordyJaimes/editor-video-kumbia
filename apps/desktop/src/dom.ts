@@ -154,8 +154,6 @@ export const el = {
   artworkFitField: $<HTMLElement>("artwork-fit-field"),
   pArtworkFit: $<HTMLSelectElement>("p-artwork-fit"),
   metaAdjustField: $<HTMLSelectElement>("meta-adjust-field"),
-  metaAdjustX: $<HTMLInputElement>("meta-adjust-x"),
-  metaAdjustY: $<HTMLInputElement>("meta-adjust-y"),
   metaAdjustColor: $<HTMLInputElement>("meta-adjust-color"),
   metaAdjustAuto: $<HTMLInputElement>("meta-adjust-auto"),
   metaAdjustReset: $<HTMLButtonElement>("meta-adjust-reset"),

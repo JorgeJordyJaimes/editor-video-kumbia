@@ -251,29 +251,25 @@ function familyMenus(family: FamilyKey): {
 }
 
 function metaOverrideFor(field: string): MetaOverride {
-  return metaOverrides[field] ?? { x: 0, y: 0, color: null };
+  return metaOverrides[field] ?? { color: null };
 }
 
 function syncMetaAdjust() {
   const field = el.metaAdjustField.value;
   const value = metaOverrideFor(field);
-  el.metaAdjustX.value = String(value.x);
-  el.metaAdjustY.value = String(value.y);
   el.metaAdjustAuto.checked = value.color === null;
   el.metaAdjustColor.value = value.color ?? "#F4EFE2";
-  syncRangeReadouts();
 }
 
 function setMetaOverride(patch: Partial<MetaOverride>) {
   const field = el.metaAdjustField.value;
   const current = metaOverrideFor(field);
   const next = { ...current, ...patch };
-  if (next.x === 0 && next.y === 0 && next.color === null) {
+  if (next.color === null) {
     delete metaOverrides[field];
   } else {
     metaOverrides[field] = next;
   }
-  syncRangeReadouts();
   scheduleSave(120);
 }
 
@@ -434,8 +430,6 @@ const RANGE_IDS = [
   "p-meta-album",
   "p-meta-label",
   "p-meta-year",
-  "meta-adjust-x",
-  "meta-adjust-y",
   "p-lyric-size",
   "p-backdrop-intensity",
 ] as const;
@@ -1278,12 +1272,11 @@ function fillParams(params: Params, fps: number) {
   el.pBackdropDirection.value = params.backdrop_direction;
   el.pUnderline.value = params.underline;
   el.pArtworkFit.value = params.artwork_fit ?? "cover";
-  metaOverrides = Object.fromEntries(
-    Object.entries(params.meta_overrides ?? {}).map(([field, value]) => [
-      field,
-      { x: value.x ?? 0, y: value.y ?? 0, color: value.color ?? null },
-    ]),
-  );
+  const normalized: Record<string, MetaOverride> = {};
+  for (const [field, value] of Object.entries(params.meta_overrides ?? {})) {
+    if (value.color !== null) normalized[field] = { color: value.color };
+  }
+  metaOverrides = normalized;
   syncMetaAdjust();
   el.pFps.value = String(fps);
   const durationS = (project?.duration_ms ?? 0) / 1000;
@@ -1797,12 +1790,6 @@ el.scrub.addEventListener("input", () => {
 ].forEach((input) => input.addEventListener("change", () => scheduleSave()));
 
 el.metaAdjustField.addEventListener("change", syncMetaAdjust);
-el.metaAdjustX.addEventListener("input", () =>
-  setMetaOverride({ x: Number(el.metaAdjustX.value) }),
-);
-el.metaAdjustY.addEventListener("input", () =>
-  setMetaOverride({ y: Number(el.metaAdjustY.value) }),
-);
 el.metaAdjustColor.addEventListener("input", () => {
   el.metaAdjustAuto.checked = false;
   setMetaOverride({ color: el.metaAdjustColor.value });
@@ -1814,7 +1801,10 @@ el.metaAdjustAuto.addEventListener("change", () => {
 });
 el.metaAdjustReset.addEventListener("click", () => {
   metaOverrides = {};
+  el.pMetaGroupX.value = "0";
+  el.pMetaGroupY.value = "0";
   syncMetaAdjust();
+  syncRangeReadouts();
   scheduleSave();
 });
 syncMetaAdjust();

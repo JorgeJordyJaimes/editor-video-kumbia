@@ -763,52 +763,24 @@ impl Renderer {
             .unwrap_or_else(|| default.to_string())
     }
 
-    /// Desplazamiento del campo en píxeles, relativo a su región.
-    fn meta_offset(&self, field: MetaField, region: Pixels) -> (f32, f32) {
-        self.meta_overrides
-            .get(&field)
-            .map(|value| (value.x * region.w, value.y * region.h))
-            .unwrap_or((0.0, 0.0))
-    }
-
     /// Convierte una fila de ficha en un `<text>` con un `<tspan>` por campo.
-    /// Así Sello y Año comparten línea pero cada uno puede moverse y cambiar
-    /// de color por separado.
-    fn meta_row_svg(
-        &self,
-        row: &FichaRow,
-        x: f32,
-        y: f32,
-        style: &MetaTextStyle<'_>,
-        region: Pixels,
-    ) -> String {
+    /// Así Sello y Año comparten línea pero cada uno conserva su color.
+    fn meta_row_svg(&self, row: &FichaRow, x: f32, y: f32, style: &MetaTextStyle<'_>) -> String {
         let separator_color = row
             .segments
             .first()
             .map(|segment| segment.color)
             .unwrap_or("#7E7A72");
         let mut spans = String::new();
-        let mut cursor_x = 0.0f32;
-        let mut cursor_y = 0.0f32;
         for (index, segment) in row.segments.iter().enumerate() {
             if index > 0 {
-                spans.push_str(&format!(
-                    "<tspan fill=\"{separator_color}\" dx=\"{}\" dy=\"{}\"> · </tspan>",
-                    -cursor_x, -cursor_y
-                ));
-                cursor_x = 0.0;
-                cursor_y = 0.0;
+                spans.push_str(&format!("<tspan fill=\"{separator_color}\"> · </tspan>"));
             }
-            let (dx, dy) = self.meta_offset(segment.field, region);
             spans.push_str(&format!(
-                "<tspan fill=\"{}\" dx=\"{}\" dy=\"{}\">{}</tspan>",
+                "<tspan fill=\"{}\">{}</tspan>",
                 self.meta_color(segment.field, segment.color),
-                dx - cursor_x,
-                dy - cursor_y,
                 escape_xml(&segment.text)
             ));
-            cursor_x = dx;
-            cursor_y = dy;
         }
         format!(
             "<text x=\"{x}\" y=\"{y}\" text-anchor=\"{}\" font-family=\"{}\" \
@@ -1151,9 +1123,8 @@ impl Renderer {
             .unwrap_or_else(|| "url(#t)".to_string());
         let artist_fill = self.meta_color(MetaField::Artist, "#C9C3B4");
 
-        let build_svg = |title_transform: &str, artist_transform: &str| {
-            format!(
-                r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">
   <defs>
     <linearGradient id="t" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="{a}"/>
@@ -1161,48 +1132,35 @@ impl Renderer {
       <stop offset="100%" stop-color="{c}"/>
     </linearGradient>
   </defs>
-  <g transform="{title_transform}">
-    <text x="{cx}" y="{y1}" text-anchor="middle" font-family="Bungee" font-size="{size}"
-          fill="{title_fill}" stroke="#08211F" stroke-width="{stroke}" stroke-linejoin="round"
-          paint-order="stroke">{title}</text>
-  </g>
-  <g transform="{artist_transform}">
-    <text x="{cx}" y="{y2}" text-anchor="middle" font-family="Sniglet" font-weight="800"
-          font-size="{small}" fill="{artist_fill}">{artist}</text>
-  </g>
+  <text x="{cx}" y="{y1}" text-anchor="middle" font-family="Bungee" font-size="{size}"
+        fill="{title_fill}" stroke="#08211F" stroke-width="{stroke}" stroke-linejoin="round"
+        paint-order="stroke">{title}</text>
+  <text x="{cx}" y="{y2}" text-anchor="middle" font-family="Sniglet" font-weight="800"
+        font-size="{small}" fill="{artist_fill}">{artist}</text>
 </svg>"##,
-                cx = width / 2.0,
-                a = self.look.palette.a,
-                b = self.look.palette.b,
-                c = self.look.palette.c,
-                y1 = size * 1.05,
-                y2 = size * 1.05 + small * 1.2,
-                size = size,
-                small = small,
-                stroke = size * 0.09,
-                title = escape_xml(&title),
-                artist = escape_xml(artist),
-                width = width,
-                height = height,
-            )
-        };
+            cx = width / 2.0,
+            a = self.look.palette.a,
+            b = self.look.palette.b,
+            c = self.look.palette.c,
+            y1 = size * 1.05,
+            y2 = size * 1.05 + small * 1.2,
+            size = size,
+            small = small,
+            stroke = size * 0.09,
+            title = escape_xml(&title),
+            artist = escape_xml(artist),
+            width = width,
+            height = height,
+        );
 
-        let base_svg = build_svg("", "");
-        let first = rasterize(&self.fonts, &base_svg).ok()?;
+        let first = rasterize(&self.fonts, &svg).ok()?;
         let (bx, by, bw, _) = first.ink_bbox()?;
         let scale = (region.w / bw as f32).min(1.0);
-        let inverse = if scale > 0.0 { 1.0 / scale } else { 1.0 };
-        let (title_dx, title_dy) = self.meta_offset(MetaField::Title, region);
-        let (artist_dx, artist_dy) = self.meta_offset(MetaField::Artist, region);
-        let svg = build_svg(
-            &format!("translate({}, {})", title_dx * inverse, title_dy * inverse),
-            &format!(
-                "translate({}, {})",
-                artist_dx * inverse,
-                artist_dy * inverse
-            ),
-        );
-        let full = rasterize_scaled(&self.fonts, &svg, scale).ok()?;
+        let full = if (scale - 1.0).abs() > f32::EPSILON {
+            rasterize_scaled(&self.fonts, &svg, scale).ok()?
+        } else {
+            first
+        };
         let mut out = Raster::new(
             region.w.round().max(1.0) as u32,
             region.h.round().max(1.0) as u32,
@@ -1284,7 +1242,6 @@ impl Renderer {
                     size: *size,
                     spacing: 0.5,
                 },
-                region,
             ));
             cursor += size * 1.55;
         }
@@ -1404,7 +1361,6 @@ impl Renderer {
                     size: *size,
                     spacing: 1.6,
                 },
-                region,
             ));
             cursor += size * 1.5;
         }
@@ -2630,22 +2586,16 @@ impl Renderer {
         let gap = (track.region.h * 0.10).max(3.0);
         let mut bottom = track.region.y + track.region.h;
         if let Some(artist) = track.artist {
-            let (dx, dy) = self.meta_offset(MetaField::Artist, track.region);
             bottom -= artist.height() as f32;
-            self.canvas.draw(
-                &artist,
-                (track.region.x + dx) as i32,
-                (bottom + dy) as i32,
-                0.72,
-            );
+            self.canvas
+                .draw(&artist, track.region.x as i32, bottom as i32, 0.72);
             bottom -= gap;
         }
         if let Some(title) = track.title {
-            let (dx, dy) = self.meta_offset(MetaField::Title, track.region);
             bottom -= title.height() as f32;
             let y = bottom.max(track.region.y);
             self.canvas
-                .draw(&title, (track.region.x + dx) as i32, (y + dy) as i32, 1.0);
+                .draw(&title, track.region.x as i32, y as i32, 1.0);
         }
     }
 
@@ -2726,16 +2676,13 @@ impl Renderer {
                 .title
                 .as_deref()
                 .and_then(|text| self.build_split_title(text, title_region))
-                .map(|art| {
-                    let (dx, dy) = self.meta_offset(MetaField::Title, region);
-                    (Arc::new(art), title_region.x + dx, title_region.y + dy)
-                });
+                .map(|art| (Arc::new(art), title_region.x, title_region.y));
             let meta_top = title
                 .as_ref()
                 .map(|(art, _, y)| *y + art.height() as f32 + base * 0.6)
                 .unwrap_or(region.y);
 
-            let parts: Vec<(Arc<Raster>, SplitMetaPart)> = spec
+            let parts: Vec<Arc<Raster>> = spec
                 .meta
                 .iter()
                 .filter_map(|(kind, text)| {
@@ -2749,12 +2696,12 @@ impl Renderer {
                     let size = (base * scale).max(8.0);
                     let color = self.meta_color(kind.field(), "#A6A6A6");
                     self.editorial_text_art(text, size, 500, &color, region.w)
-                        .map(|art| (Arc::new(art), *kind))
+                        .map(Arc::new)
                 })
                 .collect();
             let line_h = parts
                 .iter()
-                .map(|(art, _)| art.height() as f32)
+                .map(|art| art.height() as f32)
                 .fold(base, f32::max);
             let slash = self
                 .editorial_text_art("/", base, 500, "#A6A6A6", region.w)
@@ -2764,10 +2711,9 @@ impl Renderer {
                 .map(|art| art.width() as f32)
                 .unwrap_or(base * 0.5);
             let mut x = region.x;
-            for (index, (art, kind)) in parts.iter().enumerate() {
-                let (dx, dy) = self.meta_offset(kind.field(), region);
-                let y = meta_top + (line_h - art.height() as f32) / 2.0 + dy;
-                items.push((art.clone(), x + dx, y));
+            for (index, art) in parts.iter().enumerate() {
+                let y = meta_top + (line_h - art.height() as f32) / 2.0;
+                items.push((art.clone(), x, y));
                 x += art.width() as f32;
                 if index + 1 < parts.len() {
                     x += gap;
@@ -2924,12 +2870,11 @@ impl Renderer {
             return None;
         }
 
-        let mut arts: Vec<(Raster, MetaField)> = fields
+        let mut arts: Vec<Raster> = fields
             .iter()
             .filter_map(|(text, size, weight, field)| {
                 let color = self.meta_color(*field, &ink);
                 self.editorial_text_art(text, *size, *weight, &color, region.w)
-                    .map(|art| (art, *field))
             })
             .collect();
         if arts.is_empty() {
@@ -2941,7 +2886,7 @@ impl Renderer {
         let count = arts.len();
         let bars_count = count.saturating_sub(1);
         let gaps = bars_count * 2;
-        let sum = arts.iter().map(|(a, _)| a.width() as f32).sum::<f32>();
+        let sum = arts.iter().map(|a| a.width() as f32).sum::<f32>();
         let fixed = bars_count as f32 * bar_w + gaps as f32 * min_gap;
         let scale = if sum + fixed > region.w {
             ((region.w - fixed).max(1.0) / sum).min(1.0)
@@ -2949,20 +2894,20 @@ impl Renderer {
             1.0
         };
         if scale < 1.0 {
-            for (art, _) in &mut arts {
+            for art in &mut arts {
                 let w = (art.width() as f32 * scale).round().max(1.0) as u32;
                 let h = (art.height() as f32 * scale).round().max(1.0) as u32;
                 *art = art.resized(w, h);
             }
         }
-        let sum_scaled = arts.iter().map(|(a, _)| a.width() as f32).sum::<f32>();
+        let sum_scaled = arts.iter().map(|a| a.width() as f32).sum::<f32>();
         let gap = if gaps > 0 {
             ((region.w - sum_scaled - bars_count as f32 * bar_w) / gaps as f32).max(min_gap)
         } else {
             0.0
         };
 
-        let max_h = arts.iter().map(|(a, _)| a.height()).max().unwrap_or(1) as f32;
+        let max_h = arts.iter().map(|a| a.height()).max().unwrap_or(1) as f32;
         let row_h = (max_h * 1.15).max(base_size);
         let row_top = region.y + (region.h - row_h) / 2.0;
         let bar_h = (row_h * 0.72).max(8.0);
@@ -2971,11 +2916,10 @@ impl Renderer {
         let mut items = Vec::new();
         let mut bars = Vec::new();
         let mut x = region.x;
-        for (index, (art, field)) in arts.into_iter().enumerate() {
-            let (dx, dy) = self.meta_offset(field, region);
+        for (index, art) in arts.into_iter().enumerate() {
             let top = row_top + (row_h - art.height() as f32) / 2.0;
             let width = art.width() as f32;
-            items.push((Arc::new(art), x + dx, top + dy, 0.78));
+            items.push((Arc::new(art), x, top, 0.78));
             x += width;
             if index + 1 < count {
                 x += gap;
@@ -3029,10 +2973,7 @@ impl Renderer {
             .as_ref()
             .and_then(|header| header.now_playing.clone())
         {
-            let reference = self.ficha_region.unwrap_or(region);
-            let (dx, dy) = self.meta_offset(MetaField::Title, reference);
-            self.canvas
-                .draw(&now, (region.x + dx) as i32, (top_y + dy) as i32, 1.0);
+            self.canvas.draw(&now, region.x as i32, top_y as i32, 1.0);
         }
 
         let time = format!("{} / {}", clock(t_ms.max(0)), clock(self.duration_ms));
@@ -3329,10 +3270,9 @@ impl Renderer {
             (panel.h - art.height() as f32 - height * 0.008).max(height * 0.01)
         };
         let y = base_y + self.editorial.photo_text_offset_y.clamp(-1.0, 1.0) * region.h;
-        let (mx, my) = self.meta_offset(MetaField::Artist, region);
         let rect = self.meta_rect(Pixels {
-            x: x + mx,
-            y: y + my,
+            x,
+            y,
             w: art.width() as f32,
             h: art.height() as f32,
         });
@@ -3378,31 +3318,30 @@ impl Renderer {
         let color = self.editorial.ink_on_background();
         let accent = self.editorial.accent_rgba();
         let base_size = (region.h * 0.52).clamp(8.0, 24.0);
-        let mut arts: Vec<(Raster, MetaField)> = items
+        let mut arts: Vec<Raster> = items
             .iter()
             .filter_map(|(item, weight, index, field)| {
                 let size = (base_size * self.editorial.meta_scales[*index].clamp(0.6, 1.6))
                     .clamp(6.0, 40.0);
                 let color = self.meta_color(*field, &color);
                 self.editorial_text_art(item, size, *weight, &color, region.w * 0.9)
-                    .map(|art| (art, *field))
             })
             .collect();
         if arts.is_empty() {
             return None;
         }
         let gap = (base_size * 1.1).max(8.0);
-        let original: f32 = arts.iter().map(|(art, _)| art.width() as f32).sum::<f32>()
+        let original: f32 = arts.iter().map(|art| art.width() as f32).sum::<f32>()
             + gap * (arts.len() as f32 - 1.0);
         let scale = (region.w / original).min(1.0);
         if scale < 1.0 {
-            for (art, _) in &mut arts {
+            for art in &mut arts {
                 let w = (art.width() as f32 * scale).round().max(1.0) as u32;
                 let h = (art.height() as f32 * scale).round().max(1.0) as u32;
                 *art = art.resized(w, h);
             }
         }
-        let sum: f32 = arts.iter().map(|(art, _)| art.width() as f32).sum();
+        let sum: f32 = arts.iter().map(|art| art.width() as f32).sum();
         let gap = if arts.len() > 1 {
             (region.w - sum) / (arts.len() as f32 - 1.0)
         } else {
@@ -3416,10 +3355,9 @@ impl Renderer {
         let mut out = Raster::new(region.w.max(1.0) as u32, region.h.max(1.0) as u32);
         let dot = (base_size * 0.14).max(2.0);
         let mut x = start;
-        for (index, (art, field)) in arts.iter().enumerate() {
-            let (dx, dy) = self.meta_offset(*field, region);
+        for (index, art) in arts.iter().enumerate() {
             let y = (region.h - art.height() as f32) / 2.0;
-            out.draw(art, (x + dx) as i32, (y + dy) as i32, 1.0);
+            out.draw(art, x as i32, y as i32, 1.0);
             x += art.width() as f32;
             if index + 1 < arts.len() {
                 out.fill_rect(
@@ -5205,13 +5143,11 @@ mod tests {
     }
 
     #[test]
-    fn el_color_y_la_posicion_por_campo_se_aplican_a_la_ficha() {
+    fn el_color_por_campo_se_aplica_a_la_ficha() {
         let mut overrides = MetaOverrides::new();
         overrides.insert(
             MetaField::Album,
             MetaOverride {
-                x: 0.25,
-                y: -0.1,
                 color: Some("#FF0000".into()),
             },
         );
@@ -5224,12 +5160,6 @@ mod tests {
             }],
             kind: FichaRowKind::Album,
         };
-        let region = Pixels {
-            x: 0.0,
-            y: 0.0,
-            w: 400.0,
-            h: 100.0,
-        };
         let svg = renderer.meta_row_svg(
             &row,
             0.0,
@@ -5241,29 +5171,24 @@ mod tests {
                 size: 20.0,
                 spacing: 0.5,
             },
-            region,
         );
         assert!(svg.contains("fill=\"#FF0000\""), "{svg}");
-        assert!(svg.contains("dx=\"100\""), "{svg}");
-        assert!(svg.contains("dy=\"-10\""), "{svg}");
+        assert!(!svg.contains("dx="), "{svg}");
+        assert!(!svg.contains("dy="), "{svg}");
     }
 
     #[test]
-    fn sello_y_anio_conservan_color_y_posicion_independientes() {
+    fn sello_y_anio_conservan_colores_independientes() {
         let mut overrides = MetaOverrides::new();
         overrides.insert(
             MetaField::Label,
             MetaOverride {
-                x: 0.1,
-                y: 0.0,
                 color: Some("#00FF00".into()),
             },
         );
         overrides.insert(
             MetaField::Year,
             MetaOverride {
-                x: -0.1,
-                y: 0.0,
                 color: Some("#0000FF".into()),
             },
         );
@@ -5283,12 +5208,6 @@ mod tests {
             ],
             kind: FichaRowKind::Details,
         };
-        let region = Pixels {
-            x: 0.0,
-            y: 0.0,
-            w: 400.0,
-            h: 100.0,
-        };
         let svg = renderer.meta_row_svg(
             &row,
             0.0,
@@ -5300,12 +5219,9 @@ mod tests {
                 size: 20.0,
                 spacing: 0.5,
             },
-            region,
         );
         assert!(svg.contains("fill=\"#00FF00\""), "{svg}");
         assert!(svg.contains("fill=\"#0000FF\""), "{svg}");
-        assert!(svg.contains("dx=\"40\""), "{svg}");
-        assert!(svg.contains("dx=\"-40\""), "{svg}");
         assert!(svg.contains("> · </tspan>"), "{svg}");
     }
 
@@ -5320,12 +5236,6 @@ mod tests {
             }],
             kind: FichaRowKind::Album,
         };
-        let region = Pixels {
-            x: 0.0,
-            y: 0.0,
-            w: 400.0,
-            h: 100.0,
-        };
         let svg = renderer.meta_row_svg(
             &row,
             0.0,
@@ -5337,11 +5247,10 @@ mod tests {
                 size: 20.0,
                 spacing: 0.5,
             },
-            region,
         );
         assert!(svg.contains("fill=\"#B8B2A4\""), "{svg}");
-        assert!(svg.contains("dx=\"0\""), "{svg}");
-        assert!(svg.contains("dy=\"0\""), "{svg}");
+        assert!(!svg.contains("dx="), "{svg}");
+        assert!(!svg.contains("dy="), "{svg}");
     }
 
     #[test]

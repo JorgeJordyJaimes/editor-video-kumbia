@@ -3898,16 +3898,12 @@ mod tests {
         overrides.insert(
             kumbia_render::MetaField::Album,
             kumbia_render::MetaOverride {
-                x: 0.2,
-                y: -0.1,
                 color: Some("#FF0000".into()),
             },
         );
         overrides.insert(
             kumbia_render::MetaField::Year,
             kumbia_render::MetaOverride {
-                x: -0.15,
-                y: 0.05,
                 color: Some("#00FF00".into()),
             },
         );
