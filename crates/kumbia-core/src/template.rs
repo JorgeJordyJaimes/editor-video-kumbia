@@ -211,6 +211,17 @@ fn default_true() -> bool {
     true
 }
 
+/// Composición general de la plantilla.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TemplateLayout {
+    /// Composición clásica: portada y ficha sobre el fondo de la familia.
+    #[default]
+    Classic,
+    /// Dos paneles: portada a sangre y reproductor editorial a la derecha.
+    SplitPlayer,
+}
+
 /// Manifiesto completo de una plantilla.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Template {
@@ -266,6 +277,9 @@ pub struct Template {
     /// Superficies oscuras y brillantes, con la portada difuminada de fondo.
     #[serde(default)]
     pub glossy: bool,
+    /// Composición general de la plantilla.
+    #[serde(default)]
+    pub layout: TemplateLayout,
     /// La posición del logo se fijó a mano: se saltan solape y zona segura.
     #[serde(skip)]
     pub manual_wordmark: bool,
@@ -422,8 +436,25 @@ mod tests {
             sticker: true,
             note: true,
             glossy: false,
+            layout: TemplateLayout::Classic,
             manual_wordmark: false,
         }
+    }
+
+    #[test]
+    fn layout_ausente_cae_en_classic() {
+        let mut value = serde_json::to_value(manifest()).unwrap();
+        value.as_object_mut().unwrap().remove("layout");
+        let parsed: Template = serde_json::from_value(value).unwrap();
+        assert_eq!(parsed.layout, TemplateLayout::Classic);
+    }
+
+    #[test]
+    fn layout_split_player_se_lee() {
+        let mut value = serde_json::to_value(manifest()).unwrap();
+        value["layout"] = json!("split_player");
+        let parsed: Template = serde_json::from_value(value).unwrap();
+        assert_eq!(parsed.layout, TemplateLayout::SplitPlayer);
     }
 
     #[test]
