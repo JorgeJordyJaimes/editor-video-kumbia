@@ -177,7 +177,8 @@ pub struct FontPreset {
     pub families: &'static [&'static str],
 }
 
-/// Colección completa de fuentes recomendadas para chicha, cartel y lectura.
+/// Colección de fuentes recomendadas. Cada preset declara en qué familias se
+/// ofrece; una lista vacía la deja disponible para todas.
 pub const LYRIC_FONTS: &[FontPreset] = &[
     FontPreset {
         id: "montserrat",
