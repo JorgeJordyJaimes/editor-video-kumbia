@@ -83,8 +83,8 @@ C. Reutilizar la composición glossy actual con regiones retorcidas. Es frágil,
 ## Composición
 
 - Lienzo 16:9 a sangre. División vertical 50/50.
-- **Izquierda:** portada con encuadre cover, llenando el panel. Sin marco ni
-  sombra.
+- **Izquierda:** portada con encuadre cover base, llenando el panel. Sin zoom,
+  sin punto focal, sin animación de respiración y sin marco ni sombra.
 - **Derecha:** fondo casi negro con un resplandor suave del acento de la
   portada, una línea vertical sutil en el borde de la imagen y una línea
   horizontal sutil sobre el reproductor.
@@ -165,7 +165,8 @@ solo lo necesario. Se fijan explícitamente, sin confiar en defaults que
 ensuciarían el cuadro:
 
 - `ficha_style: editorial`, `progress_style: editorial`, `ficha_align: left`,
-  `framing: true`.
+  `framing: false` (el encuadre de la portada es cover base, sin zoom ni punto
+  focal; el control de encuadre no se muestra en Retrato).
 - `sticker: false`, `note: false`.
 - `skin` copiado de `DISCOGRAFIA_H` (tablero y fuentes de `EDITORIAL_BASE`) y
   `fonts: ["display", "lyric"]`.

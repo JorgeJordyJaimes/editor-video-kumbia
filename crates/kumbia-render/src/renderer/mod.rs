@@ -900,7 +900,10 @@ impl Renderer {
         // cuando la proporción original no coincide con la región. En
         // horizontal solo se aplican si la plantilla lo permite.
         let vertical = self.spec.height > self.spec.width;
-        let apply_framing = vertical || self.framing;
+        // Retrato no admite zoom ni punto focal: la portada llena el panel
+        // con el encuadre cover base.
+        let apply_framing =
+            self.layout != TemplateLayout::SplitPlayer && (vertical || self.framing);
         let focus_x = if apply_framing {
             self.artwork_focus_x
         } else {
@@ -1416,7 +1419,7 @@ impl Renderer {
                     .fill_rect(rect.x + rect.w, rect.y, edge, rect.h, border);
             }
 
-            if self.breathe {
+            if self.breathe && self.layout != TemplateLayout::SplitPlayer {
                 // Zoom lentísimo dentro de la región: el encuadre se recompone
                 // en el búfer reutilizable para no invadir el borde ni asignar por frame.
                 let p = self.progress_at(t_ms);
@@ -3713,6 +3716,24 @@ mod tests {
         .with_media(meta, None, None)
     }
 
+    fn retrato_con_portada(meta: &Meta) -> Renderer {
+        let raw = include_str!("../../../../templates/DISCOGRAFIA_RETRATO/manifest.json");
+        let template: Template =
+            serde_json::from_str(raw).expect("el manifiesto de Retrato debe ser válido");
+        let skin = Skin::embedded_for("DISCOGRAFIA_RETRATO");
+        let doc = lrc::parse("[00:01.00] Uno\n[00:03.00] Dos\n");
+        Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc,
+            10_000,
+            &skin,
+        )
+        .expect("el compositor debe construirse")
+        .with_media(meta, Some(crate::end_screen_assets::LOGO_PNG), None)
+    }
+
     #[test]
     fn el_retrato_usa_el_layout_split_player() {
         let renderer = retrato(&Meta::default());
@@ -3796,6 +3817,66 @@ mod tests {
         assert!(renderer.glossy);
         assert_eq!(renderer.layout, TemplateLayout::SplitPlayer);
         assert!(!renderer.draws_glossy_frame());
+    }
+
+    #[test]
+    fn el_retrato_ignora_zoom_y_encuadre_de_la_portada() {
+        let meta = Meta::default();
+        let mut zoomed_renderer = retrato(&meta);
+        let region = zoomed_renderer.artwork_region.expect("región de portada");
+        zoomed_renderer.framing = true;
+        zoomed_renderer.artwork_zoom = 2.0;
+        zoomed_renderer.artwork_focus_x = 0.1;
+        zoomed_renderer.artwork_focus_y = 0.9;
+        let zoomed = zoomed_renderer
+            .build_artwork(Some(crate::end_screen_assets::LOGO_PNG), region)
+            .expect("portada con zoom");
+
+        let mut base_renderer = retrato(&meta);
+        base_renderer.framing = true;
+        base_renderer.artwork_zoom = 1.0;
+        base_renderer.artwork_focus_x = 0.5;
+        base_renderer.artwork_focus_y = 0.5;
+        let base = base_renderer
+            .build_artwork(Some(crate::end_screen_assets::LOGO_PNG), region)
+            .expect("portada base");
+
+        assert_eq!(
+            zoomed.data(),
+            base.data(),
+            "Retrato no debe aplicar zoom ni punto focal a la portada"
+        );
+    }
+
+    #[test]
+    fn el_retrato_no_hace_breathe_de_portada() {
+        let meta = Meta::default();
+        let mut renderer = retrato_con_portada(&meta);
+        renderer.breathe = true;
+        let region = renderer.artwork_region.expect("región de portada");
+        let crop = |canvas: &Raster| {
+            canvas
+                .crop(
+                    region.x as i32,
+                    region.y as i32,
+                    region.w as u32,
+                    region.h as u32,
+                )
+                .expect("recorte de portada")
+        };
+        let first = {
+            let canvas = renderer.compose(0);
+            crop(canvas)
+        };
+        let second = {
+            let canvas = renderer.compose(5_000);
+            crop(canvas)
+        };
+        assert_eq!(
+            first.data(),
+            second.data(),
+            "la portada de Retrato no debe animarse con zoom"
+        );
     }
 
     #[test]

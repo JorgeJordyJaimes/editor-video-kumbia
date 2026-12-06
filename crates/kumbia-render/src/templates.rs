@@ -417,6 +417,7 @@ mod tests {
         assert!(retrato.has_logo);
         assert!(!retrato.has_cover);
         assert!(!retrato.has_wordmark);
+        assert!(!retrato.framing, "Retrato no debe ofrecer zoom de portada");
         assert_eq!(retrato.default_font.as_deref(), Some("inter"));
         assert_eq!(retrato.default_lyric_lines, Some(3));
         assert_eq!(retrato.default_highlight.as_deref(), Some("full"));

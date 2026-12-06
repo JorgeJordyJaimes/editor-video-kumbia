@@ -17,7 +17,7 @@
   "artwork_style": "bleed",
   "ficha_style": "editorial",
   "progress_style": "editorial",
-  "framing": true,
+  "framing": false,
   "ficha_align": "left",
   "sticker": false,
   "note": false,

@@ -138,7 +138,7 @@ Copiar `templates/DISCOGRAFIA_H/manifest.json` a `templates/DISCOGRAFIA_RETRATO/
 | `artwork_style` | `"bleed"` |
 | `ficha_style` | `"editorial"` |
 | `progress_style` | `"editorial"` |
-| `framing` | `true` |
+| `framing` | `false` (portada cover base, sin zoom ni punto focal) |
 | `ficha_align` | `"left"` |
 | `sticker` | `false` |
 | `note` | `false` |
@@ -301,6 +301,11 @@ fn el_retrato_no_dibuja_el_marco_glossy() {
 
 Run: `cargo test -p kumbia-render retrato`
 Expected: FAIL porque `layout`, `clamp_split_lyric` y el tablero no existen.
+
+Nota de ajuste posterior: Retrato ignora `artwork_zoom`, el punto focal y el
+`breathe` de la portada. Se cubre con
+`el_retrato_ignora_zoom_y_encuadre_de_la_portada` y
+`el_retrato_no_hace_breathe_de_portada`.
 
 - [ ] **Step 3: Agregar el campo `layout` y pasar la prueba de layout**
 
