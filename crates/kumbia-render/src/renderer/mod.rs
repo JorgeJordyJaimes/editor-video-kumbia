@@ -16,7 +16,7 @@ use kumbia_core::{
     ArtworkStyle, BackdropMode, Cue, FichaStyle, LyricDoc, Meta, ProgressStyle, Region, RenderSpec,
     Template, TextAlign,
 };
-use kumbia_paint::{rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
+use kumbia_paint::{font_family, rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
 
 mod color;
 mod style;
@@ -1127,7 +1127,7 @@ impl Renderer {
             body.push_str(&format!(
                 "<text x=\"0\" y=\"{y}\" font-family=\"{}\" font-weight=\"{weight}\" font-size=\"{size}\" \
                  letter-spacing=\"1.6\" fill=\"{color}\">{}</text>\n",
-                escape_xml(&font.family),
+                font_family(&font.family),
                 escape_xml(line),
             ));
             cursor += size * 1.5;
@@ -1560,7 +1560,7 @@ impl Renderer {
             let svg = format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="600" height="80"><text x="2" y="{}" font-family="{}" font-weight="{}" font-size="{size}" letter-spacing="1.5" fill="#D8D2E8">{}</text></svg>"##,
                 size * 1.25,
-                escape_xml(&family),
+                font_family(&family),
                 weight,
                 escape_xml(text)
             );
@@ -2055,7 +2055,6 @@ impl Renderer {
             .map(|(primary, secondary)| accent_colors(primary, secondary))
             .unwrap_or_else(|| (editorial_bg_hex.clone(), self.editorial.glossy_accent()));
         let top_rgb = parse_hex_color(&top).unwrap_or(editorial_bg);
-        let dark = rgb_hex(mix_rgb(top_rgb, [0, 0, 0], 0.55));
         let darker = rgb_hex(mix_rgb(top_rgb, [0, 0, 0], 0.76));
         let base = mix_rgb(top_rgb, [0, 0, 0], 0.82);
         let glow_rgb = parse_hex_color(&glow).unwrap_or([0xE9, 0x71, 0x3D]);
@@ -2063,7 +2062,7 @@ impl Renderer {
 
         let mut board = artwork
             .and_then(|bytes| {
-                Raster::blurred_cover(bytes, self.spec.width, self.spec.height, 26.0).ok()
+                Raster::blurred_cover(bytes, self.spec.width, self.spec.height, 22.0).ok()
             })
             .unwrap_or_else(|| {
                 let mut raster = Raster::new(self.spec.width, self.spec.height);
@@ -2082,6 +2081,8 @@ impl Renderer {
             .artwork_region
             .map(|r| ((r.y + r.h / 2.0) / h).clamp(0.0, 1.0))
             .unwrap_or(0.42);
+        let lyric_cx = ((self.lyric.x + self.lyric.w / 2.0) / w).clamp(0.0, 1.0);
+        let lyric_cy = ((self.lyric.y + self.lyric.h / 2.0) / h).clamp(0.0, 1.0);
         let mut shapes = String::new();
         shapes.push_str(&format!(
             r#"<rect x="0" y="{bar_top}" width="{w}" height="{bar_h}" fill="{darker}" opacity="0.94"/>
@@ -2097,35 +2098,51 @@ impl Renderer {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
   <defs>
     <linearGradient id="tint" x1="0" y1="0" x2="0.15" y2="1">
-      <stop offset="0" stop-color="{bg}" stop-opacity="0.32"/>
-      <stop offset="0.48" stop-color="{dark}" stop-opacity="0.76"/>
-      <stop offset="1" stop-color="{darker}" stop-opacity="0.96"/>
+      <stop offset="0" stop-color="#000000" stop-opacity="0.40"/>
+      <stop offset="0.48" stop-color="#000000" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.68"/>
     </linearGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="lyric" cx="{lyric_cx}" cy="{lyric_cy}" r="0.62">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.28"/>
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
     <radialGradient id="glow" cx="{cover_cx}" cy="{cover_cy}" r="0.62">
-      <stop offset="0" stop-color="{accent}" stop-opacity="0.16"/>
-      <stop offset="0.65" stop-color="{accent}" stop-opacity="0.04"/>
+      <stop offset="0" stop-color="{accent}" stop-opacity="0.14"/>
+      <stop offset="0.65" stop-color="{accent}" stop-opacity="0.03"/>
       <stop offset="1" stop-color="{accent}" stop-opacity="0"/>
     </radialGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.45" r="0.78">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.42"/>
+    </radialGradient>
     <linearGradient id="sheen" x1="0" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="{support}" stop-opacity="0.10"/>
+      <stop offset="0" stop-color="{support}" stop-opacity="0.08"/>
       <stop offset="0.45" stop-color="{support}" stop-opacity="0.02"/>
       <stop offset="1" stop-color="{support}" stop-opacity="0"/>
     </linearGradient>
   </defs>
   <rect width="{w}" height="{h}" fill="url(#tint)"/>
+  <rect width="{w}" height="{top_h}" fill="url(#top)"/>
+  <rect width="{w}" height="{h}" fill="url(#lyric)"/>
   <rect width="{w}" height="{h}" fill="url(#glow)"/>
+  <rect width="{w}" height="{h}" fill="url(#vignette)"/>
   <rect width="{w}" height="{h}" fill="url(#sheen)"/>
   {shapes}
 </svg>"##,
             w = w,
             h = h,
-            bg = top,
-            dark = dark,
-            darker = darker,
+            top_h = h * 0.22,
             accent = rgb_hex(glow_rgb),
             support = rgb_hex(support),
             cover_cx = cover_cx,
             cover_cy = cover_cy,
+            lyric_cx = lyric_cx,
+            lyric_cy = lyric_cy,
             shapes = shapes,
         );
         if let Ok(overlay) = rasterize_sized(&self.fonts, &svg, self.spec.width, self.spec.height) {
@@ -2170,7 +2187,7 @@ impl Renderer {
         if text.is_empty() || max_w <= 1.0 || size <= 0.0 {
             return None;
         }
-        let family = escape_xml(&self.lyric_font.family);
+        let family = font_family(&self.lyric_font.family);
         let width = ((text.chars().count() as f32 + 4.0) * size).max(600.0);
         let height = (size * 2.0).max(20.0);
         let svg = format!(
@@ -2261,16 +2278,18 @@ impl Renderer {
         Some(art)
     }
 
-    /// Cabecera del reproductor glossy: todos los datos en una sola fila,
-    /// separados por barras verticales y al mismo tamaño por defecto.
-    fn build_glossy_header(&self, meta: &Meta) -> Option<GlossyHeader> {
-        let region = self.ficha_region?;
+    /// Datos de la cabecera glossy, en orden, con su tamaño y peso.
+    ///
+    /// El texto se conserva tal como viene del archivo: la plantilla no
+    /// cambia mayúsculas ni agrega separadores a los extremos.
+    fn glossy_header_fields(&self, meta: &Meta) -> Vec<(String, f32, u16)> {
+        let Some(region) = self.ficha_region else {
+            return Vec::new();
+        };
         if self.ficha_level == FichaLevel::Hidden {
-            return None;
+            return Vec::new();
         }
-        let ink = self.editorial.glossy_ink();
-        let base = region.h;
-        let base_size = (base * 0.40).max(10.0);
+        let base_size = (region.h * 0.40).max(10.0);
         let mut fields: Vec<(String, f32, u16)> = Vec::new();
 
         if let Some(title) = clean(&meta.title) {
@@ -2279,7 +2298,7 @@ impl Renderer {
         }
         if let Some(artist) = clean(&meta.artist) {
             let size = (base_size * self.editorial.artist_scale.clamp(0.6, 1.6)).max(8.0);
-            fields.push((artist.to_uppercase(), size, 600));
+            fields.push((artist.to_string(), size, 600));
         }
         if self.ficha_level == FichaLevel::Full {
             if let Some(album) = clean(&meta.album) {
@@ -2295,6 +2314,16 @@ impl Renderer {
                 fields.push((year.to_string(), size, 500));
             }
         }
+        fields
+    }
+
+    /// Cabecera del reproductor glossy: todos los datos en una sola fila,
+    /// separados por barras verticales y al mismo tamaño por defecto.
+    fn build_glossy_header(&self, meta: &Meta) -> Option<GlossyHeader> {
+        let region = self.ficha_region?;
+        let ink = self.editorial.glossy_ink();
+        let base_size = (region.h * 0.40).max(10.0);
+        let fields = self.glossy_header_fields(meta);
         if fields.is_empty() {
             return None;
         }
@@ -2312,9 +2341,10 @@ impl Renderer {
         let bar_w = (self.spec.width as f32 * 0.0012).max(1.5);
         let min_gap = (base_size * 0.35).max(8.0);
         let count = arts.len();
-        let gaps = count.saturating_mul(2).saturating_sub(1);
+        let bars_count = count.saturating_sub(1);
+        let gaps = bars_count * 2;
         let sum = arts.iter().map(|a| a.width() as f32).sum::<f32>();
-        let fixed = count as f32 * bar_w + gaps as f32 * min_gap;
+        let fixed = bars_count as f32 * bar_w + gaps as f32 * min_gap;
         let scale = if sum + fixed > region.w {
             ((region.w - fixed).max(1.0) / sum).min(1.0)
         } else {
@@ -2329,7 +2359,7 @@ impl Renderer {
         }
         let sum_scaled = arts.iter().map(|a| a.width() as f32).sum::<f32>();
         let gap = if gaps > 0 {
-            ((region.w - sum_scaled - count as f32 * bar_w) / gaps as f32).max(min_gap)
+            ((region.w - sum_scaled - bars_count as f32 * bar_w) / gaps as f32).max(min_gap)
         } else {
             0.0
         };
@@ -2343,13 +2373,16 @@ impl Renderer {
         let mut items = Vec::new();
         let mut bars = Vec::new();
         let mut x = region.x;
-        for art in arts {
-            bars.push((x, bar_y, bar_h));
-            x += bar_w + gap;
+        for (index, art) in arts.into_iter().enumerate() {
             let top = row_top + (row_h - art.height() as f32) / 2.0;
             let width = art.width() as f32;
             items.push((Arc::new(art), x, top, 0.78));
-            x += width + gap;
+            x += width;
+            if index + 1 < count {
+                x += gap;
+                bars.push((x, bar_y, bar_h));
+                x += bar_w + gap;
+            }
         }
 
         Some(GlossyHeader { items, bars })
@@ -2567,8 +2600,12 @@ impl Renderer {
             .as_deref()
             .map(str::trim)
             .filter(|value| !value.is_empty())
-            .or_else(|| clean(&meta.artist))?
-            .to_uppercase();
+            .or_else(|| clean(&meta.artist))?;
+        let text = if self.glossy {
+            text.to_string()
+        } else {
+            text.to_uppercase()
+        };
         let height = self.spec.height as f32;
         let size = (height * 0.030).clamp(16.0, 44.0);
         let color = if self.glossy {
@@ -3222,22 +3259,13 @@ mod tests {
         serde_json::from_str(raw).expect("el manifiesto T1 debe ser válido")
     }
 
-    #[test]
-    fn la_cabecera_glossy_muestra_la_ficha_del_archivo() {
+    fn disco_h(meta: &Meta) -> Renderer {
         let raw = include_str!("../../../../templates/DISCOGRAFIA_H/manifest.json");
         let template: Template =
             serde_json::from_str(raw).expect("el manifiesto de Discografía debe ser válido");
         let skin = Skin::embedded_for("DISCOGRAFIA_H");
         let doc = lrc::parse("[00:01.00] Uno\n[00:03.00] Dos\n");
-        let meta = Meta {
-            title: Some("Habla barrio".into()),
-            artist: Some("Grupo Celeste".into()),
-            album: Some("Sentimientos".into()),
-            label: Some("Infopesa".into()),
-            year: Some(1982),
-            ..Meta::default()
-        };
-        let renderer = Renderer::new(
+        Renderer::new(
             skin.fonts(),
             RenderSpec::default(),
             &template,
@@ -3246,21 +3274,83 @@ mod tests {
             &skin,
         )
         .expect("el compositor debe construirse")
-        .with_media(&meta, None, None);
+        .with_media(meta, None, None)
+    }
+
+    #[test]
+    fn la_cabecera_glossy_conserva_el_texto_y_solo_separa_entre_datos() {
+        let meta = Meta {
+            title: Some("canción en minúscula".into()),
+            artist: Some("Grupo Celeste".into()),
+            album: Some("Sentimientos".into()),
+            label: Some("Infopesa".into()),
+            year: Some(1982),
+            ..Meta::default()
+        };
+        let renderer = disco_h(&meta);
+
+        let fields = renderer.glossy_header_fields(&meta);
+        let texts: Vec<&str> = fields.iter().map(|(text, _, _)| text.as_str()).collect();
+        assert_eq!(
+            texts,
+            vec![
+                "canción en minúscula",
+                "Grupo Celeste",
+                "Sentimientos",
+                "Infopesa",
+                "1982"
+            ],
+            "la cabecera no debe cambiar mayúsculas ni el orden"
+        );
 
         let header = renderer
             .glossy_header
             .expect("la cabecera debe construirse");
-        // Artista, canción, álbum, sello y año, con dos separadores.
-        assert!(
-            header.items.len() >= 5,
-            "faltan datos en la cabecera: {} piezas",
-            header.items.len()
+        assert_eq!(header.items.len(), 5);
+        assert_eq!(
+            header.bars.len(),
+            header.items.len() - 1,
+            "debe haber una barra entre cada par de datos"
         );
+
+        let first = &header.items[0];
+        let first_end = first.1 + first.0.width() as f32;
         assert!(
-            header.bars.len() >= 2,
-            "faltan los separadores de metadatos"
+            header.bars[0].0 > first_end,
+            "no debe haber una barra antes del primer dato"
         );
+        let last = header.items.last().expect("último dato");
+        assert!(
+            header.bars.last().expect("última barra").0 < last.1,
+            "no debe haber una barra después del último dato"
+        );
+    }
+
+    #[test]
+    fn la_cabecera_glossy_omite_vacios_y_no_deja_barras_en_los_extremos() {
+        let meta = Meta {
+            title: Some("Solo un título".into()),
+            artist: None,
+            album: Some("Un álbum".into()),
+            label: None,
+            year: None,
+            ..Meta::default()
+        };
+        let renderer = disco_h(&meta);
+
+        let fields = renderer.glossy_header_fields(&meta);
+        let texts: Vec<&str> = fields.iter().map(|(text, _, _)| text.as_str()).collect();
+        assert_eq!(texts, vec!["Solo un título", "Un álbum"]);
+
+        let header = renderer
+            .glossy_header
+            .expect("la cabecera debe construirse");
+        assert_eq!(header.items.len(), 2);
+        assert_eq!(header.bars.len(), 1);
+        let first = &header.items[0];
+        let last = &header.items[1];
+        assert!(header.bars[0].0 > first.1 + first.0.width() as f32);
+        assert!(header.bars[0].0 < last.1);
     }
 
     #[test]

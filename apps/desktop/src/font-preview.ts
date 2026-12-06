@@ -30,6 +30,18 @@ const PREVIEW_FACES: Record<string, string> = {
     "../../../templates/LYRICS_BASE/fonts/DMSans-Regular.ttf",
     import.meta.url,
   ).href,
+  inter: new URL(
+    "../../../assets/fonts/Inter-Regular.ttf",
+    import.meta.url,
+  ).href,
+  roboto: new URL(
+    "../../../assets/fonts/Roboto-Regular.ttf",
+    import.meta.url,
+  ).href,
+  source_sans_3: new URL(
+    "../../../assets/fonts/SourceSans3-Regular.ttf",
+    import.meta.url,
+  ).href,
 };
 
 const CSS_FAMILIES: Record<string, string> = {
@@ -40,6 +52,9 @@ const CSS_FAMILIES: Record<string, string> = {
   manrope: "KumbiaPreview-Manrope",
   space_grotesk: "KumbiaPreview-SpaceGrotesk",
   dmsans: "KumbiaPreview-DMSans",
+  inter: "KumbiaPreview-Inter",
+  roboto: "KumbiaPreview-Roboto",
+  source_sans_3: "KumbiaPreview-SourceSans3",
 };
 
 export function installFontPreviews() {
@@ -58,5 +73,10 @@ export function installFontPreviews() {
 
 /** Familia CSS para la muestra; `null` si la fuente no tiene archivo de vista previa. */
 export function fontPreviewFamily(id: string): string | null {
+  if (id === "system:Helvetica Neue") {
+    // Si Windows no la tiene, la muestra usa Inter, igual que el motor.
+    return `"Helvetica Neue", "KumbiaPreview-Inter", sans-serif`;
+  }
+  if (id.startsWith("system:")) return `"${id.slice(7)}", sans-serif`;
   return CSS_FAMILIES[id] ? `"${CSS_FAMILIES[id]}"` : null;
 }

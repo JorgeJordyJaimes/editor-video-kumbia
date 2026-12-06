@@ -1,6 +1,7 @@
 //! Construcción del SVG de las líneas de letra.
 
 use kumbia_core::TextAlign;
+use kumbia_paint::font_family;
 
 use super::color::{mix_rgb, parse_hex_color, rgb_hex};
 use super::style::{Look, LyricStyle};
@@ -131,7 +132,7 @@ pub(super) fn active_row(
             stroke = size * 0.125 * style.stroke_scale,
             size = size,
             spans = spans,
-            family = escape_xml(style.family),
+            family = font_family(style.family),
             weight_num = style.weight,
             ink = ink,
             shadow = c,
@@ -153,7 +154,7 @@ pub(super) fn active_row(
             stroke = size * 0.10 * style.stroke_scale,
             size = size,
             spans = spans,
-            family = escape_xml(style.family),
+            family = font_family(style.family),
             weight_num = style.weight,
             fill = b,
             ink = ink,
@@ -180,7 +181,7 @@ pub(super) fn active_row(
             halo = size * 0.20,
             size = size,
             spans = spans,
-            family = escape_xml(style.family),
+            family = font_family(style.family),
             weight_num = style.weight,
             fill = a,
             glow = b,
@@ -207,7 +208,7 @@ pub(super) fn active_row(
             stroke = size * 0.055 * style.stroke_scale,
             size = size,
             spans = spans,
-            family = escape_xml(style.family),
+            family = font_family(style.family),
             weight_num = style.weight,
             fill = b,
             ink = ink,
@@ -283,7 +284,7 @@ pub(super) fn line_svg_wrapped(
                 second = escape_xml(second),
                 width = width,
                 height = height,
-                family = escape_xml(style.family),
+                family = font_family(style.family),
                 weight_num = style.weight,
                 fill = fill,
                 ink = NEXT_INK,
@@ -353,7 +354,7 @@ pub(super) fn line_svg(text: &str, size: f32, variant: Variant, style: &LineStyl
                 text = escaped,
                 width = width,
                 height = height,
-                family = escape_xml(style.family),
+                family = font_family(style.family),
                 weight_num = style.weight,
                 fill = fill,
                 ink = NEXT_INK,

@@ -384,7 +384,14 @@ mod tests {
         assert!(discografia.has_logo);
         assert_eq!(
             discografia.fonts,
-            vec!["montserrat", "archivo_black", "sora", "league_spartan"]
+            vec![
+                "montserrat",
+                "system:Helvetica Neue",
+                "inter",
+                "roboto",
+                "source_sans_3",
+                "manrope"
+            ]
         );
         assert_eq!(
             discografia.default_editorial_palette.as_deref(),

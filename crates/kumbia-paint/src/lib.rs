@@ -93,6 +93,17 @@ impl Fonts {
         Self { db: Arc::new(db) }
     }
 
+    /// Indica si una familia está instalada en el sistema, sin distinguir
+    /// mayúsculas. Se usa para no caer en una fuente de relleno cuando una
+    /// opción del selector no existe en esta máquina.
+    pub fn system_has_family(family: &str) -> bool {
+        cached_system_db().faces().any(|face| {
+            face.families
+                .iter()
+                .any(|(name, _)| name.eq_ignore_ascii_case(family.trim()))
+        })
+    }
+
     /// Lista ordenada y sin duplicados de las familias tipográficas instaladas en el sistema.
     pub fn system_families() -> Vec<String> {
         let mut names = BTreeSet::new();
@@ -135,6 +146,22 @@ impl Fonts {
             ..usvg::Options::default()
         }
     }
+}
+
+/// Familia tipográfica lista para un atributo `font-family="..."`.
+///
+/// usvg interpreta la lista de familias y un nombre que termina en dígito
+/// —como «Source Sans 3»— se corta en «Source Sans». Entrecomillar el nombre
+/// mantiene la familia completa y no altera las que ya funcionaban.
+pub fn font_family(family: &str) -> String {
+    let escaped = family
+        .replace('\\', "\\\\")
+        .replace('\'', "\\'")
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;");
+    format!("'{escaped}'")
 }
 
 /// Búfer RGBA de 8 bits por canal, fila a fila, sin padding.

@@ -2511,6 +2511,7 @@ function populateFonts(selected?: string | null) {
   const current = selected ?? el.pFont.value;
   const template = templates.find((t) => t.id === el.pTemplate.value);
   const allowed = template && template.fonts.length > 0 ? template.fonts : null;
+  const family = familyOf(template);
 
   el.pFont.innerHTML = "";
   const recGroup = document.createElement("optgroup");
@@ -2521,7 +2522,9 @@ function populateFonts(selected?: string | null) {
     ? allowed
         .map((id) => fontCatalog.bundled.find((font) => font.id === id))
         .filter((font): font is FontOption => !!font)
-    : fontCatalog.bundled;
+    : fontCatalog.bundled.filter(
+        (font) => font.families.length === 0 || font.families.includes(family),
+      );
   for (const f of bundled) {
     const opt = document.createElement("option");
     opt.value = f.id;
@@ -2534,6 +2537,7 @@ function populateFonts(selected?: string | null) {
 
   // Las fuentes del sistema siguen disponibles en chicha; en las familias
   // cerradas (Gradiente/Editorial) romperían la identidad determinista.
+  const systemAllowed = allowed?.filter((id) => id.startsWith("system:")) ?? [];
   if (!allowed && fontCatalog.system.length > 0) {
     const sysGroup = document.createElement("optgroup");
     sysGroup.label = "Fuentes de Windows";
@@ -2541,6 +2545,18 @@ function populateFonts(selected?: string | null) {
       const opt = document.createElement("option");
       opt.value = `system:${family}`;
       opt.textContent = family;
+      sysGroup.appendChild(opt);
+    }
+    el.pFont.appendChild(sysGroup);
+  } else if (systemAllowed.length > 0) {
+    const sysGroup = document.createElement("optgroup");
+    sysGroup.label = "Fuentes del sistema";
+    for (const id of systemAllowed) {
+      const family = id.slice(7);
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = `${family} (sistema)`;
+      opt.style.fontFamily = `"${family}", sans-serif`;
       sysGroup.appendChild(opt);
     }
     el.pFont.appendChild(sysGroup);

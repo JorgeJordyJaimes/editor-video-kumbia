@@ -158,7 +158,14 @@ mod tests {
         assert!(d.underlines.is_empty());
         assert_eq!(
             d.fonts,
-            vec!["montserrat", "archivo_black", "sora", "league_spartan"]
+            vec![
+                "montserrat",
+                "system:Helvetica Neue",
+                "inter",
+                "roboto",
+                "source_sans_3",
+                "manrope"
+            ]
         );
     }
 

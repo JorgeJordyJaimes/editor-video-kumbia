@@ -130,6 +130,41 @@ const LEAGUE_SPARTAN_FACES: &[&[u8]] = &[
     LEAGUE_SPARTAN_BLACK,
 ];
 
+const INTER_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
+const INTER_MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/Inter-Medium.ttf");
+const INTER_SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf");
+const INTER_BOLD: &[u8] = include_bytes!("../../../assets/fonts/Inter-Bold.ttf");
+const INTER_EXTRABOLD: &[u8] = include_bytes!("../../../assets/fonts/Inter-ExtraBold.ttf");
+const INTER_BLACK: &[u8] = include_bytes!("../../../assets/fonts/Inter-Black.ttf");
+const INTER_FACES: &[&[u8]] = &[
+    INTER_REGULAR,
+    INTER_MEDIUM,
+    INTER_SEMIBOLD,
+    INTER_BOLD,
+    INTER_EXTRABOLD,
+    INTER_BLACK,
+];
+
+const ROBOTO_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Roboto-Regular.ttf");
+const ROBOTO_MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/Roboto-Medium.ttf");
+const ROBOTO_BOLD: &[u8] = include_bytes!("../../../assets/fonts/Roboto-Bold.ttf");
+const ROBOTO_BLACK: &[u8] = include_bytes!("../../../assets/fonts/Roboto-Black.ttf");
+const ROBOTO_FACES: &[&[u8]] = &[ROBOTO_REGULAR, ROBOTO_MEDIUM, ROBOTO_BOLD, ROBOTO_BLACK];
+
+const SOURCE_SANS_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/SourceSans3-Regular.ttf");
+const SOURCE_SANS_MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/SourceSans3-Medium.ttf");
+const SOURCE_SANS_SEMIBOLD: &[u8] =
+    include_bytes!("../../../assets/fonts/SourceSans3-Semibold.ttf");
+const SOURCE_SANS_BOLD: &[u8] = include_bytes!("../../../assets/fonts/SourceSans3-Bold.ttf");
+const SOURCE_SANS_BLACK: &[u8] = include_bytes!("../../../assets/fonts/SourceSans3-Black.ttf");
+const SOURCE_SANS_FACES: &[&[u8]] = &[
+    SOURCE_SANS_REGULAR,
+    SOURCE_SANS_MEDIUM,
+    SOURCE_SANS_SEMIBOLD,
+    SOURCE_SANS_BOLD,
+    SOURCE_SANS_BLACK,
+];
+
 /// Fuente recomendada empaquetada con el motor.
 pub struct FontPreset {
     pub id: &'static str,
@@ -138,6 +173,8 @@ pub struct FontPreset {
     pub data: &'static [u8],
     /// Caras adicionales para familias con pesos reales. Vacío = una sola cara.
     pub faces: &'static [&'static [u8]],
+    /// Familias que pueden ofrecer esta fuente. Vacío = todas.
+    pub families: &'static [&'static str],
 }
 
 /// Colección completa de fuentes recomendadas para chicha, cartel y lectura.
@@ -147,120 +184,161 @@ pub const LYRIC_FONTS: &[FontPreset] = &[
         label: "Montserrat — geométrica editorial",
         data: MONTSERRAT_MEDIUM,
         faces: MONTSERRAT_FACES,
+        families: &[],
     },
     FontPreset {
         id: "lilita_one",
         label: "Lilita One — cartel con fuerza",
         data: LILITA_ONE,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "shrikhand",
         label: "Shrikhand — chicha retro",
         data: SHRIKHAND,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "chicle",
         label: "Chicle — condensada latina",
         data: CHICLE,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "titan_one",
         label: "Titan One — cartel grueso",
         data: TITAN_ONE,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "luckiest_guy",
         label: "Luckiest Guy — afiche callejero",
         data: LUCKIEST_GUY,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "bangers",
         label: "Bangers — rótulo expresivo",
         data: BANGERS,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "knewave",
         label: "Knewave — pincel rotulado",
         data: KNEWAVE,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "permanent_marker",
         label: "Permanent Marker — marcador",
         data: PERMANENT_MARKER,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "paytone_one",
         label: "Paytone One — redonda firme",
         data: PAYTONE_ONE,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "righteous",
         label: "Righteous — geométrica retro",
         data: RIGHTEOUS,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "archivo_black",
         label: "Archivo Black — display sólida",
         data: ARCHIVO_BLACK,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "league_spartan",
         label: "League Spartan — geométrica compacta",
         data: LEAGUE_SPARTAN_REGULAR,
         faces: LEAGUE_SPARTAN_FACES,
+        families: &[],
     },
     FontPreset {
         id: "anton",
         label: "Anton — condensada alta",
         data: ANTON,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "bungee",
         label: "Bungee — display cuadrada",
         data: BUNGEE,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "sniglet",
         label: "Sniglet — redonda original",
         data: SNIGLET,
         faces: &[],
+        families: &[],
     },
     FontPreset {
         id: "sora",
         label: "Sora — geométrica cinematográfica",
         data: SORA_SEMIBOLD,
         faces: SORA_FACES,
+        families: &[],
     },
     FontPreset {
         id: "space_grotesk",
         label: "Space Grotesk — display moderna",
         data: SPACE_GROTESK_BOLD,
         faces: SPACE_GROTESK_FACES,
+        families: &[],
     },
     FontPreset {
         id: "manrope",
         label: "Manrope — metadatos legibles",
         data: MANROPE_MEDIUM,
         faces: MANROPE_FACES,
+        families: &[],
+    },
+    FontPreset {
+        id: "inter",
+        label: "Inter — sans contemporánea",
+        data: INTER_REGULAR,
+        faces: INTER_FACES,
+        families: &["discografia"],
+    },
+    FontPreset {
+        id: "roboto",
+        label: "Roboto — geométrica neutra",
+        data: ROBOTO_REGULAR,
+        faces: ROBOTO_FACES,
+        families: &["discografia"],
+    },
+    FontPreset {
+        id: "source_sans_3",
+        label: "Source Sans 3 — humanista",
+        data: SOURCE_SANS_REGULAR,
+        faces: SOURCE_SANS_FACES,
+        families: &["discografia"],
     },
     FontPreset {
         id: "dmsans",
         label: "DM Sans — interfaz y detalle",
         data: DM_SANS_MEDIUM,
         faces: DM_SANS_FACES,
+        families: &[],
     },
 ];
 
@@ -299,6 +377,8 @@ pub struct FontOption {
     pub base_weight: u16,
     /// Pesos reales disponibles, ordenados de menor a mayor.
     pub weights: Vec<u16>,
+    /// Familias que pueden mostrar esta fuente. Vacío = todas.
+    pub families: Vec<String>,
 }
 
 /// Catálogo completo de fuentes disponibles para la interfaz.
@@ -317,6 +397,11 @@ pub fn resolve_lyric_font(spec: Option<&str>) -> LyricFont {
     if let Some(family) = raw.strip_prefix("system:") {
         let family = family.trim();
         if !family.is_empty() {
+            // Helvetica Neue no viaja con Windows. Si la máquina no la tiene,
+            // Inter conserva el aire grotesco en vez de caer en una serif.
+            if family.eq_ignore_ascii_case("Helvetica Neue") && !Fonts::system_has_family(family) {
+                return resolve_lyric_font(Some("inter"));
+            }
             return LyricFont {
                 family: family.to_string(),
                 weight: 700,
@@ -371,6 +456,7 @@ pub fn font_catalog() -> FontCatalog {
                 label: p.label.to_string(),
                 base_weight: resolved.weight,
                 weights,
+                families: p.families.iter().map(|name| name.to_string()).collect(),
             }
         })
         .collect();
@@ -381,7 +467,7 @@ pub fn font_catalog() -> FontCatalog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kumbia_paint::rasterize;
+    use kumbia_paint::{font_family, rasterize};
 
     #[test]
     fn todas_las_fuentes_empaquetadas_se_inspeccionan_y_rasterizan() {
@@ -397,7 +483,8 @@ mod tests {
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200">
   <text x="20" y="140" font-family="{}" font-weight="{}" font-size="90" fill="#F4EFE2">Kumbia ñá¡!</text>
 </svg>"##,
-                resolved.family, resolved.weight
+                font_family(&resolved.family),
+                resolved.weight
             );
             let raster = rasterize(&fonts, &svg).expect("debe rasterizar");
             assert!(
@@ -417,6 +504,18 @@ mod tests {
     }
 
     #[test]
+    fn helvetica_neue_cae_en_inter_cuando_no_esta_instalada() {
+        let f = resolve_lyric_font(Some("system:Helvetica Neue"));
+        if Fonts::system_has_family("Helvetica Neue") {
+            assert_eq!(f.family, "Helvetica Neue");
+            assert!(f.use_system);
+        } else {
+            assert_eq!(f.family, "Inter");
+            assert!(!f.use_system);
+        }
+    }
+
+    #[test]
     fn montserrat_tiene_los_seis_pesos_y_se_rasterizan_distintos() {
         let resolved = resolve_lyric_font(Some("montserrat"));
         assert_eq!(resolved.family, "Montserrat");
@@ -431,7 +530,7 @@ mod tests {
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="400">
   <text x="20" y="300" font-family="{}" font-weight="{weight}" font-size="200" fill="#FFFFFF">ATRÉVETE</text>
 </svg>"##,
-                resolved.family
+                font_family(&resolved.family)
             );
             let raster = rasterize(&fonts, &svg).expect("debe rasterizar");
             let (_, _, width, _) = raster.ink_bbox().expect("debe tener tinta");
@@ -478,8 +577,9 @@ mod tests {
                 let fonts = Fonts::from_data(&[face]);
                 let svg = format!(
                     r##"<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200">
-  <text x="20" y="140" font-family="{family}" font-weight="{weight}" font-size="90" fill="#F4EFE2">Kumbia ñá¡!</text>
-</svg>"##
+  <text x="20" y="140" font-family="{}" font-weight="{weight}" font-size="90" fill="#F4EFE2">Kumbia ñá¡!</text>
+</svg>"##,
+                    font_family(&family)
                 );
                 let raster = rasterize(&fonts, &svg).expect("debe rasterizar");
                 assert!(
@@ -513,6 +613,28 @@ mod tests {
     }
 
     #[test]
+    fn las_fuentes_nuevas_quedan_scopeadas_a_discografia() {
+        let catalog = font_catalog();
+        for id in ["inter", "roboto", "source_sans_3"] {
+            let option = catalog
+                .bundled
+                .iter()
+                .find(|font| font.id == id)
+                .unwrap_or_else(|| panic!("falta {id} en el catálogo"));
+            assert_eq!(option.families, vec!["discografia"]);
+        }
+        let manrope = catalog
+            .bundled
+            .iter()
+            .find(|font| font.id == "manrope")
+            .expect("falta manrope");
+        assert!(
+            manrope.families.is_empty(),
+            "Manrope ya existía para todas las familias"
+        );
+    }
+
+    #[test]
     fn cinematic_tiene_las_caras_y_los_pesos_de_su_jerarquia() {
         for (id, family, weights) in [
             ("sora", "Sora", &[400, 500, 600, 700, 800][..]),
@@ -541,7 +663,7 @@ mod tests {
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="400">
   <text x="20" y="300" font-family="{}" font-weight="{weight}" font-size="200" fill="#FFFFFF">ATRÉVETE</text>
 </svg>"##,
-                resolved.family
+                font_family(&resolved.family)
             );
             let raster = rasterize(&fonts, &svg).expect("debe rasterizar");
             let (_, _, width, _) = raster.ink_bbox().expect("debe tener tinta");

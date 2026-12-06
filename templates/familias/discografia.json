@@ -3,8 +3,15 @@
   "id": "discografia",
   "label": "Discografía",
   "desc": "portada del disco y la letra como lista de temas",
-  "font_note": "La fuente elegida viste la lista, el título, el artista y los metadatos; el peso de cada rol es fijo.",
-  "fonts": ["montserrat", "archivo_black", "sora", "league_spartan"],
+  "font_note": "La fuente elegida viste la canción, el grupo, la ficha y la letra; el peso de cada rol es fijo. Helvetica Neue usa la copia instalada en el sistema; si falta, se muestra con Inter.",
+  "fonts": [
+    "montserrat",
+    "system:Helvetica Neue",
+    "inter",
+    "roboto",
+    "source_sans_3",
+    "manrope"
+  ],
   "lyric_styles": [],
   "palettes": [],
   "underlines": []

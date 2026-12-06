@@ -71,9 +71,11 @@
         "type": "choice",
         "options": [
           "montserrat",
-          "archivo_black",
-          "sora",
-          "league_spartan"
+          "system:Helvetica Neue",
+          "inter",
+          "roboto",
+          "source_sans_3",
+          "manrope"
         ]
       },
       "default": "montserrat",

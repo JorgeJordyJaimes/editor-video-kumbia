@@ -166,7 +166,13 @@ export type EditorialPalette = {
   accent: string;
 };
 
-export type FontOption = { id: string; label: string; base_weight: number; weights: number[] };
+export type FontOption = {
+  id: string;
+  label: string;
+  base_weight: number;
+  weights: number[];
+  families: string[];
+};
 export type FontCatalog = { bundled: FontOption[]; system: string[] };
 
 export type RegionBox = { x: number; y: number; w: number; h: number };
