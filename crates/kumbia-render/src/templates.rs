@@ -430,7 +430,10 @@ mod tests {
         template.validate().expect("Retrato debe validar");
         let ficha = template.region("ficha").expect("falta ficha");
         let logo = template.region("logo").expect("falta logo");
-        assert!(ficha.x + ficha.w <= logo.x, "el header no debe invadir el logo");
+        assert!(
+            ficha.x + ficha.w <= logo.x,
+            "el header no debe invadir el logo"
+        );
 
         // Capacidades de medios: el panel oculta lo que la plantilla no usa.
         let t1 = catalog

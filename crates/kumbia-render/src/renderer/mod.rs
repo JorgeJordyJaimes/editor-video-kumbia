@@ -3830,6 +3830,32 @@ mod tests {
     }
 
     #[test]
+    fn el_retrato_compone_los_tres_modos_de_letra() {
+        let meta = Meta {
+            title: Some("Canción".into()),
+            artist: Some("Grupo".into()),
+            album: Some("Álbum".into()),
+            ..Meta::default()
+        };
+        for lines in 1..=3 {
+            let mut renderer = retrato(&meta).with_lyric_layout(LyricLayout {
+                lines,
+                ..LyricLayout::default()
+            });
+            let canvas = renderer.compose(2_000);
+            assert!(canvas.ink_bbox().is_some(), "modo {lines} sin tinta");
+        }
+    }
+
+    #[test]
+    fn las_plantillas_clasicas_siguen_en_classic() {
+        for id in ["DISCOGRAFIA_H", "DISCOGRAFIA_V"] {
+            let template = crate::embedded_template(id).expect("plantilla clásica");
+            assert_eq!(template.layout, TemplateLayout::Classic);
+        }
+    }
+
+    #[test]
     fn la_cabecera_glossy_conserva_el_texto_y_solo_separa_entre_datos() {
         let meta = Meta {
             title: Some("canción en minúscula".into()),
