@@ -917,7 +917,14 @@ impl Renderer {
         // con el encuadre cover base.
         let apply_framing =
             self.layout != TemplateLayout::SplitPlayer && (vertical || self.framing);
-        let (scale, center_x, center_y) = match self.artwork_fit {
+        // El ajuste cover/contain es exclusivo de Retrato. En las plantillas
+        // clásicas se ignora aunque el proyecto guarde el valor.
+        let fit = if self.layout == TemplateLayout::SplitPlayer {
+            self.artwork_fit
+        } else {
+            ArtworkFit::Cover
+        };
+        let (scale, center_x, center_y) = match fit {
             ArtworkFit::Contain => (
                 artwork_scale(
                     image.width() as f32,
@@ -4052,6 +4059,36 @@ mod tests {
             zoomed.data(),
             base.data(),
             "Retrato no debe aplicar zoom ni punto focal a la portada"
+        );
+    }
+
+    #[test]
+    fn el_ajuste_de_portada_no_cambia_las_plantillas_clasicas() {
+        let raw = include_str!("../../../../templates/DISCOGRAFIA_H/manifest.json");
+        let template: Template = serde_json::from_str(raw).expect("manifiesto clásico");
+        let skin = Skin::embedded_for("DISCOGRAFIA_H");
+        let doc = lrc::parse("[00:01.00] Uno\n[00:03.00] Dos\n");
+        let make = |fit: ArtworkFit| {
+            let mut renderer = Renderer::new(
+                skin.fonts(),
+                RenderSpec::default(),
+                &template,
+                &doc,
+                10_000,
+                &skin,
+            )
+            .expect("compositor clásico")
+            .with_media(&Meta::default(), None, None);
+            renderer.artwork_fit = fit;
+            let region = renderer.artwork_region.expect("región de portada");
+            renderer
+                .build_artwork(Some(crate::end_screen_assets::LOGO_PNG), region)
+                .expect("portada")
+        };
+        assert_eq!(
+            make(ArtworkFit::Cover).data(),
+            make(ArtworkFit::Contain).data(),
+            "el ajuste de Retrato no debe alterar las plantillas clásicas"
         );
     }
 
