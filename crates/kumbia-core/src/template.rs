@@ -296,6 +296,10 @@ pub struct Template {
     /// Composición general de la plantilla.
     #[serde(default)]
     pub layout: TemplateLayout,
+    /// La plantilla usa el degradado de fondo configurable también en su
+    /// panel propio (Retrato), aunque su `backdrop` sea editorial.
+    #[serde(default)]
+    pub panel_gradient: bool,
     /// La posición del logo se fijó a mano: se saltan solape y zona segura.
     #[serde(skip)]
     pub manual_wordmark: bool,
@@ -470,6 +474,7 @@ mod tests {
             glossy: false,
             ambient: None,
             layout: TemplateLayout::Classic,
+            panel_gradient: false,
             manual_wordmark: false,
         }
     }

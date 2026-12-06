@@ -151,6 +151,8 @@ export const el = {
   pArtworkX: $<HTMLInputElement>("p-artwork-x"),
   pArtworkY: $<HTMLInputElement>("p-artwork-y"),
   pArtworkZoom: $<HTMLInputElement>("p-artwork-zoom"),
+  artworkFitField: $<HTMLElement>("artwork-fit-field"),
+  pArtworkFit: $<HTMLSelectElement>("p-artwork-fit"),
   artworkStatus: $<HTMLParagraphElement>("artwork-status"),
   artworkFraming: $<HTMLDivElement>("artwork-framing"),
   pickArtwork: $<HTMLButtonElement>("pick-artwork"),

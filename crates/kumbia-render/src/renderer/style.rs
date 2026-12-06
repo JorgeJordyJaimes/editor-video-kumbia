@@ -204,6 +204,25 @@ impl Default for GradientStyle {
     }
 }
 
+/// Cómo ocupa la portada su región.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ArtworkFit {
+    /// Llena la región y recorta el excedente.
+    #[default]
+    Cover,
+    /// Muestra la imagen completa y deja aire a los lados.
+    Contain,
+}
+
+impl ArtworkFit {
+    pub fn parse(value: Option<&str>) -> Self {
+        match value {
+            Some("contain") => Self::Contain,
+            _ => Self::Cover,
+        }
+    }
+}
+
 /// Grosor visual de la letra.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LyricWeight {

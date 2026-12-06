@@ -931,10 +931,13 @@ function syncFormatUi() {
   const family = familyOf(active);
   const info = familyInfo(family);
   const gradient = !!active?.gradient;
+  const panelGradient = !!active?.panel_gradient;
+  const showGradient = gradient || panelGradient;
   const editorial = !!active?.editorial;
   const glossy = !!active?.glossy;
   const lyricFamily = gradient || editorial;
   const hasArtwork = !!active?.has_artwork;
+  const hasArtworkFit = !!active?.has_artwork_fit;
   const hasLogo = !!active?.has_logo;
 
   // Identidad: la familia se entiende sin leer el nombre del diseño.
@@ -956,6 +959,8 @@ function syncFormatUi() {
 
   // Imagen: portada solo si la plantilla la usa; insignia y disco en Editorial.
   el.artworkGroup.classList.toggle("hidden", !hasArtwork);
+  el.artworkFitField.classList.toggle("hidden", !hasArtworkFit);
+  el.pArtworkFit.disabled = !hasArtworkFit;
   el.editorialMedia.classList.toggle("hidden", !editorial || !active?.has_cover);
   el.imageNote.classList.toggle("hidden", hasArtwork || editorial || hasLogo);
   el.imageSection.classList.toggle("hidden", !hasArtwork && !editorial && !hasLogo);
@@ -977,13 +982,13 @@ function syncFormatUi() {
     : "";
   el.typeLegacy.classList.toggle("hidden", !fontLegacy);
 
-  // Color y fondo: un solo sistema por familia.
-  el.backdropControls.classList.toggle("hidden", !gradient);
-  el.pBackdrop.disabled = !gradient;
-  el.pBackdropDirection.disabled = !gradient;
-  el.pBackdropIntensity.disabled = !gradient;
-  el.pBackdropColor.disabled = !gradient;
-  el.pBackdropGlow.disabled = !gradient;
+  // Color y fondo: Gradiente lo usa de fondo completo; Retrato, en su panel.
+  el.backdropControls.classList.toggle("hidden", !showGradient);
+  el.pBackdrop.disabled = !showGradient;
+  el.pBackdropDirection.disabled = !showGradient;
+  el.pBackdropIntensity.disabled = !showGradient;
+  el.pBackdropColor.disabled = !showGradient;
+  el.pBackdropGlow.disabled = !showGradient;
 
   // Color y fondo: un solo sistema por familia, leído de sus menús. Los tres
   // menús vacíos = la familia no usa el sistema de color de letra.
@@ -1210,6 +1215,7 @@ function fillParams(params: Params, fps: number) {
   el.pBackdropIntensity.value = String(params.backdrop_intensity);
   el.pBackdropDirection.value = params.backdrop_direction;
   el.pUnderline.value = params.underline;
+  el.pArtworkFit.value = params.artwork_fit ?? "cover";
   el.pFps.value = String(fps);
   const durationS = (project?.duration_ms ?? 0) / 1000;
   el.from.value = (params.clip_from ?? 0).toFixed(1);
@@ -1707,6 +1713,7 @@ el.scrub.addEventListener("input", () => {
   el.mYear,
   el.mLabel,
   el.pFicha,
+  el.pArtworkFit,
   el.pFps,
   el.pFont,
   el.pStyle,
@@ -2833,6 +2840,7 @@ function currentParams(override?: { format?: string; template?: string | null })
     highlight: el.pHighlight.value,
     artwork_path: stored?.artwork_path ?? null,
     artwork_none: stored?.artwork_none ?? false,
+    artwork_fit: el.pArtworkFit.value,
     // El formato visible manda: el otro conserva lo que ya tenía guardado.
     artwork_focus_x: vertical ? fx : (stored?.artwork_focus_x ?? 0.5),
     artwork_focus_y: vertical ? fy : (stored?.artwork_focus_y ?? 0.5),

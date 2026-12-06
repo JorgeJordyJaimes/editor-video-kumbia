@@ -155,6 +155,10 @@ pub struct TemplateOption {
     pub has_logo: bool,
     /// La plantilla usa superficies glossy y la portada como fondo.
     pub glossy: bool,
+    /// La plantilla muestra los controles de degradado para su panel propio.
+    pub panel_gradient: bool,
+    /// La plantilla permite elegir entre cubrir y contener la portada.
+    pub has_artwork_fit: bool,
     /// Sigue embebida para proyectos viejos, pero no se ofrece en el selector.
     pub hidden: bool,
     /// Permite encuadre manual de la portada también en horizontal.
@@ -216,6 +220,8 @@ pub fn template_catalog() -> Vec<TemplateOption> {
                 has_cover: t.region("cover").is_some(),
                 has_logo: t.region("logo").is_some() || t.region("wordmark").is_some(),
                 glossy: t.glossy,
+                panel_gradient: t.panel_gradient,
+                has_artwork_fit: t.param_default("artwork_fit").is_some(),
                 hidden: HIDDEN.contains(&entry.id),
                 framing: t.framing,
                 fonts: match t.params.get("font").map(|spec| &spec.kind) {
@@ -412,6 +418,8 @@ mod tests {
         assert_eq!(retrato.family, "discografia");
         assert!(retrato.glossy);
         assert!(retrato.editorial);
+        assert!(retrato.panel_gradient);
+        assert!(retrato.has_artwork_fit);
         assert!(retrato.has_artwork);
         assert!(retrato.has_ficha);
         assert!(retrato.has_logo);

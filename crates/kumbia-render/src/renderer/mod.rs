@@ -277,6 +277,8 @@ pub struct Renderer {
     artwork_focus_y: f32,
     /// Zoom de la portada sobre el encuadre base.
     artwork_zoom: f32,
+    /// Cubrir o contener la portada dentro de su región.
+    artwork_fit: ArtworkFit,
     /// Degradaciones silenciosas detectadas al componer (máximo 8, sin repetir).
     ///
     /// El contrato del producto es «lo que ves es lo que sale»: si una capa no
@@ -440,6 +442,7 @@ impl Renderer {
             artwork_focus_x: 0.5,
             artwork_focus_y: 0.5,
             artwork_zoom: 1.0,
+            artwork_fit: ArtworkFit::Cover,
             warnings: RefCell::new(Vec::new()),
         };
         renderer.board = renderer.build_board(skin);
@@ -779,6 +782,12 @@ impl Renderer {
         self
     }
 
+    /// Elige si la portada cubre o contiene su región.
+    pub fn with_artwork_fit(mut self, fit: ArtworkFit) -> Self {
+        self.artwork_fit = fit;
+        self
+    }
+
     /// Mueve el logo en memoria para la previsualización del arrastre.
     ///
     /// No toca el manifiesto ni el sidecar: el ajuste se guarda al soltar.
@@ -908,29 +917,50 @@ impl Renderer {
         // con el encuadre cover base.
         let apply_framing =
             self.layout != TemplateLayout::SplitPlayer && (vertical || self.framing);
-        let focus_x = if apply_framing {
-            self.artwork_focus_x
-        } else {
-            0.5
+        let (scale, center_x, center_y) = match self.artwork_fit {
+            ArtworkFit::Contain => (
+                artwork_scale(
+                    image.width() as f32,
+                    image.height() as f32,
+                    region.w,
+                    region.h,
+                    ArtworkFit::Contain,
+                ),
+                region.w / 2.0,
+                region.h / 2.0,
+            ),
+            ArtworkFit::Cover => {
+                let focus_x = if apply_framing {
+                    self.artwork_focus_x
+                } else {
+                    0.5
+                };
+                let focus_y = if apply_framing {
+                    self.artwork_focus_y
+                } else {
+                    0.5
+                };
+                let zoom = if apply_framing {
+                    self.artwork_zoom
+                } else {
+                    1.0
+                };
+                let scale = artwork_scale(
+                    image.width() as f32,
+                    image.height() as f32,
+                    region.w,
+                    region.h,
+                    ArtworkFit::Cover,
+                ) * zoom;
+                let drawn_w = image.width() as f32 * scale;
+                let drawn_h = image.height() as f32 * scale;
+                (
+                    scale,
+                    region.w / 2.0 + (0.5 - focus_x) * drawn_w,
+                    region.h / 2.0 + (0.5 - focus_y) * drawn_h,
+                )
+            }
         };
-        let focus_y = if apply_framing {
-            self.artwork_focus_y
-        } else {
-            0.5
-        };
-        let zoom = if apply_framing {
-            self.artwork_zoom
-        } else {
-            1.0
-        };
-        let scale = f32::max(
-            region.w / image.width() as f32,
-            region.h / image.height() as f32,
-        ) * zoom;
-        let drawn_w = image.width() as f32 * scale;
-        let drawn_h = image.height() as f32 * scale;
-        let center_x = region.w / 2.0 + (0.5 - focus_x) * drawn_w;
-        let center_y = region.h / 2.0 + (0.5 - focus_y) * drawn_h;
         layer.draw_centered(&image, center_x, center_y, scale, 1.0);
         if self.artwork_style == ArtworkStyle::Cinematic {
             self.apply_cinematic_mask(&mut layer, region);
@@ -2106,14 +2136,18 @@ impl Renderer {
         }
     }
 
-    /// Fondo de Retrato: panel izquierdo para la portada y panel derecho casi
-    /// negro con un resplandor del acento de la imagen.
+    /// Fondo de Retrato: panel izquierdo para la portada y panel derecho con
+    /// el degradado configurable de la familia.
     fn build_split_board(&self, artwork: Option<&[u8]>) -> Raster {
-        let accent_hex = artwork
-            .and_then(|bytes| Raster::from_image_bytes(bytes).ok())
-            .and_then(|image| dominant_palette(&image))
-            .map(|(primary, secondary)| accent_colors(primary, secondary).0)
-            .unwrap_or_else(|| self.editorial.glossy_accent());
+        let (top, glow) = gradient_colors(&self.gradient, artwork);
+        let top_rgb = parse_hex_color(&top).unwrap_or([8, 8, 10]);
+        let darkest = rgb_hex(mix_rgb(top_rgb, [0, 0, 0], 0.82));
+        let left_base = mix_rgb(top_rgb, [0, 0, 0], 0.86);
+        let (x1, y1, x2, y2) = self.gradient.direction.vector();
+        let intensity = self.gradient.intensity.clamp(0.15, 1.0);
+        let top_alpha = 0.55 + intensity * 0.35;
+        let glow_alpha = 0.16 + intensity * 0.28;
+        let glow_mid = glow_alpha * 0.30;
         let (w, h) = (self.spec.width as f32, self.spec.height as f32);
         let split = w * 0.5;
         let panel_w = w - split;
@@ -2122,23 +2156,30 @@ impl Renderer {
         let header_line = h * 0.29;
         let player_line = self.progress.y - h * 0.012;
         let mut board = Raster::new(self.spec.width, self.spec.height);
-        board.fill([8, 8, 10, 255]);
+        board.fill([left_base[0], left_base[1], left_base[2], 255]);
 
         let svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
   <defs>
-    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#121216"/>
-      <stop offset="1" stop-color="#070709"/>
+    <linearGradient id="panel" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">
+      <stop offset="0" stop-color="{glow}" stop-opacity="{top_alpha:.2}"/>
+      <stop offset="0.45" stop-color="{top}" stop-opacity="1"/>
+      <stop offset="1" stop-color="{darkest}" stop-opacity="1"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.52" cy="0.32" r="0.58">
-      <stop offset="0" stop-color="{accent}" stop-opacity="0.18"/>
-      <stop offset="0.6" stop-color="{accent}" stop-opacity="0.04"/>
-      <stop offset="1" stop-color="{accent}" stop-opacity="0"/>
+    <radialGradient id="glow" cx="0.52" cy="0.32" r="0.62">
+      <stop offset="0" stop-color="{glow}" stop-opacity="{glow_alpha:.2}"/>
+      <stop offset="0.6" stop-color="{glow}" stop-opacity="{glow_mid:.2}"/>
+      <stop offset="1" stop-color="{glow}" stop-opacity="0"/>
     </radialGradient>
+    <linearGradient id="scrim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.10"/>
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.30"/>
+    </linearGradient>
   </defs>
   <rect x="{split}" y="0" width="{panel_w}" height="{h}" fill="url(#panel)"/>
   <rect x="{split}" y="0" width="{panel_w}" height="{h}" fill="url(#glow)"/>
+  <rect x="{split}" y="0" width="{panel_w}" height="{h}" fill="url(#scrim)"/>
   <rect x="{split}" y="0" width="1" height="{h}" fill="#FFFFFF" opacity="0.05"/>
   <rect x="{content_x}" y="{header_line}" width="{content_w}" height="1" fill="#FFFFFF" opacity="0.06"/>
   <rect x="{content_x}" y="{player_line}" width="{content_w}" height="1" fill="#FFFFFF" opacity="0.08"/>
@@ -2151,7 +2192,16 @@ impl Renderer {
             content_w = content_w,
             header_line = header_line,
             player_line = player_line,
-            accent = escape_xml(&accent_hex),
+            x1 = x1,
+            y1 = y1,
+            x2 = x2,
+            y2 = y2,
+            top_alpha = top_alpha,
+            glow_alpha = glow_alpha,
+            glow_mid = glow_mid,
+            top = escape_xml(&top),
+            glow = escape_xml(&glow),
+            darkest = darkest,
         );
         if let Ok(overlay) = rasterize_sized(&self.fonts, &svg, self.spec.width, self.spec.height) {
             board.draw(&overlay, 0, 0, 1.0);
@@ -3580,6 +3630,19 @@ impl Renderer {
     }
 }
 
+/// Escala de una imagen para cubrir o contener una región.
+fn artwork_scale(image_w: f32, image_h: f32, region_w: f32, region_h: f32, fit: ArtworkFit) -> f32 {
+    if image_w <= 0.0 || image_h <= 0.0 {
+        return 1.0;
+    }
+    let x = region_w / image_w;
+    let y = region_h / image_h;
+    match fit {
+        ArtworkFit::Cover => x.max(y),
+        ArtworkFit::Contain => x.min(y),
+    }
+}
+
 pub(super) fn escape_xml(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -3989,6 +4052,55 @@ mod tests {
             zoomed.data(),
             base.data(),
             "Retrato no debe aplicar zoom ni punto focal a la portada"
+        );
+    }
+
+    #[test]
+    fn la_portada_contiene_la_imagen_sin_recortarla() {
+        assert_eq!(
+            artwork_scale(100.0, 100.0, 200.0, 100.0, ArtworkFit::Cover),
+            2.0
+        );
+        assert_eq!(
+            artwork_scale(100.0, 100.0, 200.0, 100.0, ArtworkFit::Contain),
+            1.0
+        );
+    }
+
+    #[test]
+    fn el_panel_derecho_usa_el_degradado_configurable() {
+        let meta = Meta::default();
+        let mut red = retrato(&meta);
+        red.gradient = GradientStyle {
+            palette: "manual".into(),
+            color: Some("#FF0000".into()),
+            glow: Some("#FF8800".into()),
+            intensity: 1.0,
+            direction: GradientDirection::Horizontal,
+        };
+        red.board = red.build_split_board(None);
+
+        let mut blue = retrato(&meta);
+        blue.gradient = GradientStyle {
+            palette: "manual".into(),
+            color: Some("#0000FF".into()),
+            glow: Some("#0088FF".into()),
+            intensity: 1.0,
+            direction: GradientDirection::Horizontal,
+        };
+        blue.board = blue.build_split_board(None);
+
+        let sample = |raster: &Raster| {
+            let x = raster.width() as usize * 3 / 4;
+            let y = raster.height() as usize / 2;
+            let index = (y * raster.width() as usize + x) * 4;
+            let data = raster.data();
+            [data[index], data[index + 1], data[index + 2]]
+        };
+        assert_ne!(
+            sample(&red.board),
+            sample(&blue.board),
+            "el panel derecho debe seguir el color del degradado"
         );
     }
 

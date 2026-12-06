@@ -905,6 +905,12 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             &["full", "minimal", "hidden"][..],
         ),
         (
+            "artwork_fit",
+            params.artwork_fit.as_str(),
+            "Ajuste de portada",
+            &["cover", "contain"][..],
+        ),
+        (
             "lyric_style",
             params.lyric_style.as_str(),
             "Estilo de letra",
@@ -1523,6 +1529,9 @@ fn default_params_for(template: &Template, format: &str) -> Params {
     if let Some(value) = text("lyric_align") {
         params.lyric_align = value;
     }
+    if let Some(value) = text("artwork_fit") {
+        params.artwork_fit = value;
+    }
 
     let number = |key: &str| {
         template
@@ -1603,6 +1612,7 @@ fn reset_removed_lyric_params(params: &mut Params, template: &Template) {
 fn share_params(target: &mut Params, source: &Params) {
     target.artwork_path = source.artwork_path.clone();
     target.artwork_none = source.artwork_none;
+    target.artwork_fit = source.artwork_fit.clone();
     target.badge_path = source.badge_path.clone();
     target.editorial_logo_path = source.editorial_logo_path.clone();
     target.font = source.font.clone();
@@ -1760,6 +1770,7 @@ fn build_preview(
     .with_options(look.ficha, look.breathe)
     .with_look(look.look)
     .with_wipe(look.wipe)
+    .with_artwork_fit(look.artwork_fit)
     .with_artwork_framing(
         look.artwork_focus_x,
         look.artwork_focus_y,
@@ -3127,6 +3138,34 @@ mod tests {
         let params = default_params_for(&vertical, "vertical");
         assert_eq!(params.format, "vertical");
         assert_eq!(params.template.as_deref(), Some("T3"));
+    }
+
+    #[test]
+    fn retrato_lee_el_ajuste_de_portada_y_su_degradado() {
+        let template = kumbia_render::embedded_template("DISCOGRAFIA_RETRATO").unwrap();
+        let params = default_params_for(&template, "landscape");
+        assert_eq!(params.artwork_fit, "cover");
+        assert_eq!(params.backdrop_palette, "auto");
+
+        let mut target = template.clone();
+        let custom = Params {
+            artwork_fit: "contain".into(),
+            backdrop_palette: "violeta".into(),
+            ..Params::default()
+        };
+        apply_ui_params(&mut target, &custom);
+        assert_eq!(
+            target
+                .param_default("artwork_fit")
+                .and_then(serde_json::Value::as_str),
+            Some("contain")
+        );
+        assert_eq!(
+            target
+                .param_default("backdrop_palette")
+                .and_then(serde_json::Value::as_str),
+            Some("violeta")
+        );
     }
 
     #[test]

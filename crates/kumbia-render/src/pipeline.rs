@@ -13,8 +13,8 @@ use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
 const X264_PRESET: &str = "medium";
 
 use crate::renderer::{
-    editorial_palette, EditorialStyle, EndScreenKind, EndScreenStyle, EndTransition, FichaLevel,
-    GradientDirection, GradientStyle, Look, LyricLayout, LyricWeight, Renderer,
+    editorial_palette, ArtworkFit, EditorialStyle, EndScreenKind, EndScreenStyle, EndTransition,
+    FichaLevel, GradientDirection, GradientStyle, Look, LyricLayout, LyricWeight, Renderer,
 };
 use crate::{RenderError, Skin};
 
@@ -87,6 +87,7 @@ pub struct ManifestLook {
     pub artwork_focus_x: f32,
     pub artwork_focus_y: f32,
     pub artwork_zoom: f32,
+    pub artwork_fit: ArtworkFit,
     pub gradient: GradientStyle,
     pub editorial: EditorialStyle,
     /// Desplazamiento del grupo de pista, en fracción del lienzo.
@@ -325,6 +326,11 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
         artwork_focus_x: number("artwork_focus_x", 0.5).clamp(0.0, 1.0),
         artwork_focus_y: number("artwork_focus_y", 0.5).clamp(0.0, 1.0),
         artwork_zoom: number("artwork_zoom", 1.0).clamp(1.0, 3.0),
+        artwork_fit: ArtworkFit::parse(
+            template
+                .param_default("artwork_fit")
+                .and_then(|v| v.as_str()),
+        ),
         gradient: GradientStyle {
             palette: text("backdrop_palette", "auto"),
             color: color("backdrop_color"),
@@ -394,6 +400,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     .with_options(look.ficha, look.breathe)
     .with_look(look.look)
     .with_wipe(look.wipe)
+    .with_artwork_fit(look.artwork_fit)
     .with_artwork_framing(
         look.artwork_focus_x,
         look.artwork_focus_y,

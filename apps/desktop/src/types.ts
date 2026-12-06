@@ -42,6 +42,7 @@ export type Params = {
   artwork_focus_x: number;
   artwork_focus_y: number;
   artwork_zoom: number;
+  artwork_fit: string;
   backdrop_palette: string;
   backdrop_color: string;
   backdrop_glow: string;
@@ -134,6 +135,8 @@ export type TemplateOption = {
   has_cover: boolean;
   has_logo: boolean;
   glossy: boolean;
+  panel_gradient: boolean;
+  has_artwork_fit: boolean;
   hidden: boolean;
   framing: boolean;
   fonts: string[];

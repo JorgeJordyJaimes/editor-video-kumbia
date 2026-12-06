@@ -338,6 +338,71 @@
       },
       "default": 0.06,
       "label": "Posición vertical del logo"
+    },
+    "artwork_fit": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "cover",
+          "contain"
+        ]
+      },
+      "default": "cover",
+      "label": "Ajuste de portada"
+    },
+    "backdrop_palette": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "auto",
+          "violeta",
+          "azul",
+          "rojo",
+          "naranja",
+          "verde",
+          "neutro"
+        ]
+      },
+      "default": "auto",
+      "label": "Fondo"
+    },
+    "backdrop_color": {
+      "kind": {
+        "type": "choice",
+        "options": []
+      },
+      "default": "auto",
+      "label": "Color del fondo"
+    },
+    "backdrop_glow": {
+      "kind": {
+        "type": "choice",
+        "options": []
+      },
+      "default": "auto",
+      "label": "Color del resplandor"
+    },
+    "backdrop_intensity": {
+      "kind": {
+        "type": "number",
+        "min": 0.15,
+        "max": 1
+      },
+      "default": 0.6,
+      "label": "Intensidad del fondo"
+    },
+    "backdrop_direction": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "diagonal",
+          "vertical",
+          "horizontal",
+          "diagonal_inv"
+        ]
+      },
+      "default": "diagonal",
+      "label": "Dirección del fondo"
     }
   },
   "safe_area": {
@@ -358,5 +423,6 @@
     }
   },
   "glossy": true,
-  "layout": "split_player"
+  "layout": "split_player",
+  "panel_gradient": true
 }

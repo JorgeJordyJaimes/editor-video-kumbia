@@ -83,11 +83,14 @@ C. Reutilizar la composición glossy actual con regiones retorcidas. Es frágil,
 ## Composición
 
 - Lienzo 16:9 a sangre. División vertical 50/50.
-- **Izquierda:** portada con encuadre cover base, llenando el panel. Sin zoom,
-  sin punto focal, sin animación de respiración y sin marco ni sombra.
-- **Derecha:** fondo casi negro con un resplandor suave del acento de la
-  portada, una línea vertical sutil en el borde de la imagen y una línea
-  horizontal sutil sobre el reproductor.
+- **Izquierda:** portada con encuadre cover base, llenando el panel, o
+  encuadre contain si el usuario elige «Contener». Sin zoom, sin punto focal,
+  sin animación de respiración y sin marco ni sombra. En contain, las franjas
+  muestran un tinte oscuro derivado del degradado, no negro plano.
+- **Derecha:** degradado configurable (paleta, color, resplandor, intensidad y
+  dirección) como el de la plantilla Gradiente Horizontal, una línea vertical
+  sutil en el borde de la imagen y una línea horizontal sutil sobre el
+  reproductor. Nunca un negro plano fijo.
 - **Logo:** arriba a la derecha del panel derecho, pequeño. La portada queda
   limpia.
 - **Header:** línea de metadatos pequeña, título grande a dos líneas como
@@ -131,7 +134,16 @@ invade la caja del logo.
 - `glossy`: `true`
 - `layout`: `split_player`
 - `backdrop`: `editorial`
+- `panel_gradient`: `true` (muestra los controles de degradado y los usa en el
+  panel derecho)
 - `artwork_style`: `bleed`
+- `artwork_fit`: `cover` (`cover` = cubrir; `contain` = ver la portada completa)
+- `backdrop_palette`: `auto` (opciones: auto, violeta, azul, rojo, naranja,
+  verde, neutro, manual)
+- `backdrop_color`: `auto`
+- `backdrop_glow`: `auto`
+- `backdrop_intensity`: `0.6`
+- `backdrop_direction`: `diagonal`
 - `font`: `inter` (la familia sigue ofreciendo Montserrat, Helvetica Neue,
   Inter, Roboto, Source Sans 3 y Manrope).
 - `lyric_style`: `solid`
@@ -218,8 +230,12 @@ ensuciarían el cuadro:
   - no dibujar la cabecera glossy clásica, la barra glossy clásica, la barra de
     progreso genérica ni el sticker.
 - Funciones nuevas:
-  - `build_split_board(artwork)`: fondo negro/gris, resplandor del acento,
+  - `build_split_board(artwork)`: degradado configurable (`GradientStyle`) en
+    el panel derecho, tinte oscuro derivado del degradado en el izquierdo,
     divisores sutiles. La portada real se dibuja aparte con `draw_media`.
+  - `ArtworkFit` (`Cover`/`Contain`) en `build_artwork`: contain usa
+    `min(escala)` y centra la imagen; cover usa `max(escala)`. En Retrato no
+    se aplica zoom, foco ni `breathe`.
   - `build_split_header(meta)`: línea de metadatos y título grande.
   - `draw_split_header()`: compone lo anterior en su región.
   - `draw_split_player(t_ms)`: canción, tiempos, onda, controles y volumen.
@@ -233,6 +249,11 @@ ensuciarían el cuadro:
 - Incluir el id en el grupo de piel editorial de `Skin::embedded_for`.
 - El selector de plantillas y el cambio de formato no necesitan controles
   nuevos.
+- La sección Imagen muestra «Ajuste de portada» (Cubrir / Contener) solo en
+  plantillas con `artwork_fit`.
+- Los controles de degradado (Fondo, Dirección, Intensidad, Color 1 y Color 2)
+  se muestran también en Retrato gracias a `panel_gradient`, aunque su
+  `backdrop` siga siendo editorial.
 - El tercer modo de letra conserva la etiqueta que ya usan las plantillas
   glossy, tal como pidió el usuario.
 

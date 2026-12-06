@@ -458,6 +458,7 @@ fn cmd_preview(args: &[String]) -> ExitCode {
         .with_options(look.ficha, look.breathe)
         .with_look(look.look)
         .with_wipe(look.wipe)
+        .with_artwork_fit(look.artwork_fit)
         .with_artwork_framing(
             look.artwork_focus_x,
             look.artwork_focus_y,

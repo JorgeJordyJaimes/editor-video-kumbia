@@ -75,6 +75,9 @@ pub(crate) struct Params {
     /// Zoom de la portada; 1.0 cubre la región.
     #[serde(default = "default_one")]
     pub(crate) artwork_zoom: f32,
+    /// Encuadre de la portada: `cover` (llenar) o `contain` (ver completa).
+    #[serde(default = "default_cover")]
+    pub(crate) artwork_fit: String,
     /// Paleta del fondo degradado: `auto`, un preset o `manual`.
     #[serde(default = "default_auto")]
     pub(crate) backdrop_palette: String,
@@ -301,6 +304,10 @@ pub(crate) fn default_one() -> f32 {
     1.0
 }
 
+pub(crate) fn default_cover() -> String {
+    "cover".into()
+}
+
 pub(crate) fn default_lyric_offset() -> f32 {
     0.0
 }
@@ -411,6 +418,7 @@ impl Default for Params {
             artwork_focus_x: default_half(),
             artwork_focus_y: default_half(),
             artwork_zoom: default_one(),
+            artwork_fit: default_cover(),
             backdrop_palette: default_auto(),
             backdrop_color: default_auto(),
             backdrop_glow: default_auto(),

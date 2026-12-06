@@ -666,3 +666,25 @@ git add crates/kumbia-render/src/renderer/mod.rs docs/superpowers/specs/2026-12-
 git commit -m "test(retrato): tres modos de letra y verificación visual"
 git push origin main
 ```
+
+---
+
+### Ajuste posterior: contener portada y degradado del panel
+
+- Nuevo parámetro `artwork_fit` (`cover`/`contain`) en el manifiesto de Retrato,
+  selector «Ajuste de portada» en la sección Imagen y `ArtworkFit` en el
+  renderer. `contain` usa la escala menor y centra la imagen; `cover` mantiene
+  el encuadre base.
+- Retrato ignora `artwork_zoom`, el punto focal y el `breathe`; el encuadre
+  manual no se muestra.
+- `panel_gradient: true` y los parámetros `backdrop_palette`, `backdrop_color`,
+  `backdrop_glow`, `backdrop_intensity` y `backdrop_direction` se copian del
+  manifiesto de Gradiente Horizontal.
+- `build_split_board` usa `GradientStyle`/`gradient_colors`: el panel derecho
+  deja de ser negro plano y el izquierdo usa un tinte oscuro derivado del
+  degradado para las franjas de `contain`.
+- Pruebas: `la_portada_contiene_la_imagen_sin_recortarla`,
+  `el_panel_derecho_usa_el_degradado_configurable`,
+  `retrato_lee_el_ajuste_de_portada_y_su_degradado`.
+- Verificación visual con `contain` + paleta violeta y con `cover` + paleta
+  automática; `./scripts/check.ps1` verde.
