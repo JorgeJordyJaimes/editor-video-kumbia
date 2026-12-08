@@ -813,15 +813,7 @@ function syncEndScreenPreview(tMs: number) {
     0,
     (tiktok ? params.tiktok_end_screen_duration : params.end_screen_duration) * 1000,
   );
-  const toMs = project
-    ? Math.max(
-        0,
-        Math.min(
-          project.duration_ms,
-          Math.round(Number(el.to.value) * 1000) || project.duration_ms,
-        ),
-      )
-    : 0;
+  const toMs = clipEndMs();
   const start = vertical ? toMs + 1000 : toMs - duration;
   const active = duration > 0 && tMs >= start && tMs < start + duration;
   const relative = (tMs - start) / 1000;
@@ -885,15 +877,7 @@ async function requestFrame(t: number, force = false) {
   const token = ++frameRequest;
   try {
     // Llegan bytes PNG crudos, no una URL base64: menos peso por fotograma.
-    const endMs = project
-      ? Math.max(
-          0,
-          Math.min(
-            project.duration_ms,
-            Math.round(Number(el.to.value) * 1000) || project.duration_ms,
-          ),
-        )
-      : 0;
+    const endMs = clipEndMs();
     const bytes = await invoke<ArrayBuffer>("preview_frame", {
       tMs: Math.round(t),
       width: previewWidth(),
@@ -1588,9 +1572,66 @@ function currentTimeMs(): number {
   return clockBaseMs + (performance.now() - clockStart);
 }
 
+/** Fin efectivo del clip: en vertical manda `to`; en horizontal, todo el audio.
+ * Ignorar `to` en horizontal evita que un `clip_to` viejo, guardado por un
+ * perfil vertical, silencie la canción al entrar en el fundido del cierre. */
+function clipEndMs(): number {
+  if (!project) return 0;
+  if (el.pFormat.value !== "vertical") return project.duration_ms;
+  const seconds = Number(el.to.value);
+  if (!Number.isFinite(seconds) || seconds <= 0) return project.duration_ms;
+  return Math.max(1, Math.min(project.duration_ms, Math.round(seconds * 1000)));
+}
+
+/** Rango del clip que se está previsualizando, en milisegundos. */
+function clipRangeMs(): { start: number; end: number } {
+  if (!project) return { start: 0, end: 0 };
+  const vertical = el.pFormat.value === "vertical";
+  const fromS = vertical ? Number(el.from.value) : 0;
+  const start = Number.isFinite(fromS) ? Math.max(0, fromS * 1000) : 0;
+  const end = clipEndMs();
+  return { start, end: end > start ? end : project.duration_ms };
+}
+
+/** Recarga el audio desde el archivo del proyecto y espera a que esté listo. */
+async function reloadAudioSource(positionMs: number): Promise<boolean> {
+  if (!project) return false;
+  audio.pause();
+  audio.src = convertFileSrc(project.path);
+  audio.load();
+  const ready = await new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      audio.removeEventListener("loadedmetadata", onReady);
+      audio.removeEventListener("error", onError);
+      window.clearTimeout(timer);
+      resolve(ok);
+    };
+    const onReady = () => finish(true);
+    const onError = () => finish(false);
+    const timer = window.setTimeout(
+      () => finish(!audio.error && audio.readyState >= 1),
+      4000,
+    );
+    audio.addEventListener("loadedmetadata", onReady);
+    audio.addEventListener("error", onError);
+  });
+  if (!ready) return false;
+  try {
+    audio.currentTime = Math.max(0, positionMs) / 1000;
+  } catch {
+    // Algunos webviews todavía no aceptan currentTime sin metadata completa.
+  }
+  audio.volume = effectiveVolume(positionMs);
+  return true;
+}
+
 function stopPlayback() {
   playing = false;
   audio.pause();
+  audio.volume = volumeLevel;
   el.play.textContent = "▶";
   el.play.title = "Reproducir (espacio)";
   // Al pausar se recupera la resolución completa. `force` es obligatorio:
@@ -1609,19 +1650,45 @@ window.addEventListener("pointerup", () => {
 
 function startPlayback() {
   if (!project) return;
-  if (Number(el.scrub.value) >= project.duration_ms - 100) {
-    el.scrub.value = "0";
+  const range = clipRangeMs();
+  const current = Number(el.scrub.value);
+  if (current >= range.end - 100 || current < range.start) {
+    el.scrub.value = String(Math.round(range.start));
+  }
+  if (volumeLevel === 0) {
+    setStatus(
+      "El audio está silenciado. Pulsa el icono del altavoz para escucharlo.",
+      "info",
+    );
   }
 
   clockBaseMs = Number(el.scrub.value);
   clockStart = performance.now();
-  audio.currentTime = clockBaseMs / 1000;
+  // Si una escritura de tags dejó el elemento sin fuente, se recupera antes
+  // de arrancar. Así el reloj de respaldo no tapa un audio roto.
+  if (!audio.src || audio.error || audio.readyState === 0) {
+    audio.src = convertFileSrc(project.path);
+    audio.load();
+  }
+  try {
+    audio.currentTime = clockBaseMs / 1000;
+  } catch {
+    // La fuente recién cargada puede rechazar currentTime hasta tener metadata.
+  }
+  audio.volume = effectiveVolume(clockBaseMs);
   playing = true;
   el.play.textContent = "❚❚";
   el.play.title = "Pausar (espacio)";
 
-  audio.play().catch(() => {
-    // Sin audio disponible, el reloj de respaldo mantiene la animación.
+  audio.play().catch((e: DOMException) => {
+    // Sin audio disponible, el reloj de respaldo mantiene la animación; pero
+    // el usuario merece saber que no hay sonido.
+    if (e?.name !== "AbortError") {
+      setStatus(
+        "No se pudo reproducir el audio. Vuelve a abrir la canción o prueba otra vez.",
+        "error",
+      );
+    }
   });
 
   const loop = () => {
@@ -2754,13 +2821,8 @@ function endScreenFadeAt(tMs: number): number {
   if (!project || !params?.end_screen_audio_fade) return 1;
   const active = params.end_screen_enabled || (el.pFormat.value === "vertical" && params.tiktok_end_screen_enabled);
   if (!active) return 1;
-  const end = Math.max(
-    1,
-    Math.min(
-      project.duration_ms,
-      Math.round(Number(el.to.value) * 1000) || project.duration_ms,
-    ),
-  );
+  const end = clipEndMs();
+  if (end <= 0) return 1;
   if (el.pFormat.value === "vertical") {
     if (tMs < end) return 1;
     return Math.max(0, 1 - (tMs - end) / 1000);
@@ -4065,7 +4127,6 @@ el.lyricsToAudio.addEventListener("click", async () => {
   if (!confirmed) return;
 
   const position = Number(el.scrub.value);
-  const source = convertFileSrc(project.path);
   stopPlayback();
   // Liberar el archivo para que Windows permita reescribir los tags.
   audio.removeAttribute("src");
@@ -4075,16 +4136,21 @@ el.lyricsToAudio.addEventListener("click", async () => {
   try {
     const result = await invoke<TagSaveResult>("write_audio_tags");
     applyLyricsState(result.state);
-    audio.src = source;
-    audio.currentTime = position / 1000;
-    await requestFrame(position, true);
-    setLyricsStatus(
-      `Letra guardada en el audio. Respaldo: ${result.backup}`,
-      "ok",
-    );
+    if (await reloadAudioSource(position)) {
+      await requestFrame(position, true);
+      setLyricsStatus(
+        `Letra guardada en el audio. Respaldo: ${result.backup}`,
+        "ok",
+      );
+    } else {
+      const message =
+        `Se escribieron los tags, pero el audio no se pudo recargar. ` +
+        `Cierra y vuelve a abrir la canción. Respaldo: ${result.backup}`;
+      setLyricsStatus(message, "error");
+      setStatus(message, "error");
+    }
   } catch (e) {
-    audio.src = source;
-    audio.currentTime = position / 1000;
+    await reloadAudioSource(position);
     setLyricsStatus(`No se pudo escribir en el audio: ${e}`, "error");
   }
 });
@@ -4113,7 +4179,6 @@ el.lyricsClearTimes.addEventListener("click", async () => {
   if (needsLyricsSave()) return;
 
   const position = Number(el.scrub.value);
-  const source = convertFileSrc(project.path);
   stopPlayback();
   // Liberar el archivo para que Windows permita reescribir los tags.
   audio.removeAttribute("src");
@@ -4123,18 +4188,23 @@ el.lyricsClearTimes.addEventListener("click", async () => {
   try {
     const result = await invoke<TagSaveResult>("clear_lyrics_timestamps");
     applyLyricsState(result.state);
-    audio.src = source;
-    audio.currentTime = position / 1000;
-    await requestFrame(position, true);
-    setLyricsStatus(
-      result.audio_cleared
-        ? `Tiempos borrados de la letra y del audio. Respaldo: ${result.backup}`
-        : "Tiempos de la letra borrados. El audio no tenía tiempos.",
-      "ok",
-    );
+    if (await reloadAudioSource(position)) {
+      await requestFrame(position, true);
+      setLyricsStatus(
+        result.audio_cleared
+          ? `Tiempos borrados de la letra y del audio. Respaldo: ${result.backup}`
+          : "Tiempos de la letra borrados. El audio no tenía tiempos.",
+        "ok",
+      );
+    } else {
+      const message =
+        `Se borraron los tiempos, pero el audio no se pudo recargar. ` +
+        `Cierra y vuelve a abrir la canción. Respaldo: ${result.backup}`;
+      setLyricsStatus(message, "error");
+      setStatus(message, "error");
+    }
   } catch (e) {
-    audio.src = source;
-    audio.currentTime = position / 1000;
+    await reloadAudioSource(position);
     setLyricsStatus(`No se pudieron borrar los tiempos: ${e}`, "error");
   }
 });
