@@ -112,7 +112,9 @@ struct Session {
 }
 
 /// Versión del archivo de proyecto que escribe esta app.
-const PROJECT_FILE_SCHEMA: u32 = 3;
+const PROJECT_FILE_SCHEMA: u32 = 4;
+/// Primera versión que guarda 60 fps por defecto.
+const FPS_60_SCHEMA: u32 = 4;
 
 /// Archivo de proyecto que se guarda junto al audio.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -413,7 +415,21 @@ fn load_project(audio: &str, info: &AudioInfo) -> (ProjectFile, Option<String>) 
         return (fallback, None);
     };
     match serde_json::from_str::<ProjectFile>(&raw) {
-        Ok(file) if (1..=PROJECT_FILE_SCHEMA).contains(&file.schema) => (file, None),
+        Ok(mut file) if (1..=PROJECT_FILE_SCHEMA).contains(&file.schema) => {
+            // Los proyectos viejos se guardaron con 30 fps por defecto. Al
+            // abrirlos se migran a 60, pero un 60 explícito se conserva.
+            if file.schema < FPS_60_SCHEMA {
+                if file.fps == 30 {
+                    file.fps = 60;
+                }
+                for profile in file.format_profiles.values_mut() {
+                    if profile.fps == 30 {
+                        profile.fps = 60;
+                    }
+                }
+            }
+            (file, None)
+        }
         Ok(_) => {
             let _ = std::fs::copy(&path, path.with_extension("bak"));
             let bak = path.with_extension("bak").display().to_string();
@@ -3673,8 +3689,44 @@ mod tests {
         let (file, warning) = load_project(audio_str, &info);
         assert!(warning.is_none());
         assert_eq!(file.schema, 1);
+        assert_eq!(file.fps, 60);
         assert!(file.manual_lyrics.is_none());
         assert_eq!(file.lyrics_source, LyricsSource::Tag);
+
+        let _ = std::fs::remove_file(sidecar);
+    }
+
+    #[test]
+    fn un_proyecto_nuevo_con_30_fps_se_respeta() {
+        let audio = std::env::temp_dir().join(format!("kumbia-fps30-{}.mp3", std::process::id()));
+        let audio_str = audio.to_str().unwrap();
+        let sidecar = project_path(audio_str);
+        let raw = serde_json::json!({
+            "schema": PROJECT_FILE_SCHEMA,
+            "meta": Meta::default(),
+            "params": Params::default(),
+            "fps": 30,
+        })
+        .to_string();
+        std::fs::write(&sidecar, raw).unwrap();
+
+        let info = AudioInfo {
+            lrc: None,
+            sync_json: None,
+            container: kumbia_tags::Container::Mp3,
+            duration_ms: 120_000,
+            bpm: None,
+            album: None,
+            year: None,
+            label: None,
+            catalog: None,
+            artwork: None,
+            title: Some("A 30".into()),
+            artist: None,
+        };
+        let (file, warning) = load_project(audio_str, &info);
+        assert!(warning.is_none());
+        assert_eq!(file.fps, 30);
 
         let _ = std::fs::remove_file(sidecar);
     }
