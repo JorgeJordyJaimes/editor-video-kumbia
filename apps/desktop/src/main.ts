@@ -574,7 +574,7 @@ function editorialPaletteById(): EditorialPalette | null {
 function controlDefault(c: PanelControl): string | null {
   if (c instanceof HTMLSelectElement) {
     // Fábricas fijas: no dependen de la plantilla ni del proyecto.
-    if (c.id === "p-fps") return "30";
+    if (c.id === "p-fps") return "60";
     if (c.id === "p-backdrop-direction") return "diagonal";
     if (c.id === "p-end-transition") return "fade";
     const field = SELECT_DEFAULT_FIELDS[c.id];

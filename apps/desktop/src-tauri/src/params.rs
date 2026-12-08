@@ -277,7 +277,7 @@ pub(crate) struct FormatSnapshot {
 pub(crate) type FormatProfiles = BTreeMap<String, FormatSnapshot>;
 
 pub(crate) fn default_fps() -> u32 {
-    30
+    60
 }
 
 pub(crate) fn default_format() -> String {

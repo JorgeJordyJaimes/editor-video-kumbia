@@ -402,7 +402,7 @@ fn load_project(audio: &str, info: &AudioInfo) -> (ProjectFile, Option<String>) 
         schema: PROJECT_FILE_SCHEMA,
         meta: info.meta(),
         params: Params::default(),
-        fps: 30,
+        fps: 60,
         format_profiles: FormatProfiles::new(),
         manual_lyrics: None,
         manual_lines: None,
@@ -2539,7 +2539,7 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
         session.logo = logo;
         session.params = params.clone();
         session.meta = meta.clone();
-        session.fps = 30;
+        session.fps = 60;
         session.format_profiles = format_profiles.clone();
         session.preview = build_preview(
             &session.doc,
@@ -2567,7 +2567,7 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
         Ok(ResetResult {
             meta,
             params,
-            fps: 30,
+            fps: 60,
             format_profiles,
             has_cover: session.artwork.is_some(),
             has_badge: session.badge.is_some(),
@@ -3426,7 +3426,7 @@ mod tests {
         assert_eq!(horizontal.params.lyric_tracking, -2.0);
         assert_eq!(vertical.params.lyric_tracking, -2.0);
         assert_eq!(horizontal.fps, 60);
-        assert_eq!(vertical.fps, 30);
+        assert_eq!(vertical.fps, 60);
     }
 
     #[test]
@@ -3503,7 +3503,7 @@ mod tests {
             -0.06
         );
         assert_eq!(back.format_profiles["landscape"].fps, 60);
-        assert_eq!(back.format_profiles["vertical"].fps, 30);
+        assert_eq!(back.format_profiles["vertical"].fps, 60);
     }
 
     #[test]
@@ -3744,7 +3744,7 @@ mod tests {
         };
         let (loaded, warning) = load_project("no-existe-este-archivo.mp3", &info);
         assert_eq!(loaded.meta.title.as_deref(), Some("Los obreros"));
-        assert_eq!(loaded.fps, 30);
+        assert_eq!(loaded.fps, 60);
         assert!(warning.is_none());
     }
 
