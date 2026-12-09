@@ -193,6 +193,12 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
     else {
         // Hueco inicial (intro). Decisión de diseño: el raíl automático no entra
         // aquí. Una marca explícita sí se mostrará cuando empiece su timestamp.
+        if outro_now {
+            return Display::Tail {
+                since_ms: 0,
+                outro: true,
+            };
+        }
         return Display::Gap {
             since_ms: 0,
             until_ms: cues[0].start_ms.unwrap_or(0),
@@ -472,6 +478,15 @@ mod tests {
         let d = lrc::parse("[00:10.00] Uno\n[00:20.00] ♪\n");
         assert!(matches!(
             display_at(&d, 60_000, 55_000),
+            Display::Tail { outro: true, .. }
+        ));
+    }
+
+    #[test]
+    fn el_outro_gana_sobre_la_intro_sin_versos_previos() {
+        let d = lrc::parse("[00:55.00] Última\n");
+        assert!(matches!(
+            display_at(&d, 60_000, 53_000),
             Display::Tail { outro: true, .. }
         ));
     }
