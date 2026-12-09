@@ -264,7 +264,6 @@ pub struct Renderer {
     /// Composición general de la plantilla.
     layout: TemplateLayout,
     /// Familia visual del raíl instrumental.
-    #[allow(dead_code)] // lo consume el dibujo del raíl en la tarea de integración
     instrumental_style: InstrumentalStyle,
     /// Cabecera del reproductor glossy.
     glossy_header: Option<GlossyHeader>,
@@ -1442,46 +1441,149 @@ impl Renderer {
                     }
                 }
             }
-            Display::Instrumental { .. } => {
-                // El raíl se integra en la tarea de render.
+            Display::Instrumental { since_ms, until_ms } => {
+                self.draw_instrumental_rail(t_ms, since_ms, until_ms);
             }
             Display::Gap {
                 since_ms,
+                until_ms,
                 show_rail,
-                ..
             } => {
-                let prev = self.doc.active_at(t_ms).cloned();
-                // Solo la opción de tres bloques conserva la anterior. Con
-                // «activa y siguiente» el hueco muestra la próxima, nunca la
-                // que ya se cantó.
-                if self.lyric_layout.lines >= 3 {
-                    self.draw_prev(prev);
-                }
-                if self.lyric_layout.lines >= 2 {
-                    if let Some(next) = self.doc.next_after(t_ms.saturating_sub(1)) {
-                        let next = next.clone();
-                        self.draw_next(&next.text, 0);
-                    }
-                }
                 if show_rail {
-                    self.draw_note(t_ms - since_ms);
+                    self.draw_instrumental_rail(t_ms, since_ms, Some(until_ms));
+                } else {
+                    let prev = self.doc.active_at(t_ms).cloned();
+                    // Solo la opción de tres bloques conserva la anterior. Con
+                    // «activa y siguiente» el hueco muestra la próxima, nunca la
+                    // que ya se cantó.
+                    if self.lyric_layout.lines >= 3 {
+                        self.draw_prev(prev);
+                    }
+                    if self.lyric_layout.lines >= 2 {
+                        if let Some(next) = self.doc.next_after(t_ms.saturating_sub(1)) {
+                            let next = next.clone();
+                            self.draw_next(&next.text, 0);
+                        }
+                    }
                 }
             }
             Display::Tail { since_ms, outro } => {
-                let prev = self.doc.active_at(t_ms).cloned();
                 if outro {
+                    let prev = self.doc.active_at(t_ms).cloned();
                     let p = ((t_ms - (self.duration_ms - OUTRO_MS)) as f32 / 400.0).clamp(0.0, 1.0);
                     if self.lyric_layout.lines >= 3 {
                         self.draw_prev_faded(prev, 1.0 - p);
                     }
                     self.draw_outro(t_ms);
                 } else {
-                    if self.lyric_layout.lines >= 3 {
-                        self.draw_prev(prev);
-                    }
-                    self.draw_note(t_ms - since_ms);
+                    self.draw_instrumental_rail(t_ms, since_ms, None);
                 }
             }
+        }
+    }
+
+    /// Dibuja el raíl de tiempo de un pasaje instrumental.
+    fn draw_instrumental_rail(&mut self, t_ms: i64, since_ms: i64, until_ms: Option<i64>) {
+        let style = self.instrumental_style;
+        let colors = self.instrumental_colors(style);
+        let (text, font, size, color) = self.instrumental_label(style);
+        let key = format!(
+            "rail|{style:?}|{text}|{size:.1}|{color}|{}|{}",
+            font.family, font.weight
+        );
+        if !self.cache.contains_key(&key) {
+            if let Some(art) =
+                instrumental::render_rail_label(&self.fonts, &font, size, &color, &text)
+            {
+                self.cache.insert(key.clone(), Arc::new(art));
+            }
+        }
+        let label = self.cache.get(&key).cloned();
+        let total = until_ms.map(|until| until - since_ms);
+        let spec = instrumental::RailSpec {
+            style,
+            region: self.lyric,
+            elapsed_ms: (t_ms - since_ms).max(0),
+            total_ms: total.filter(|total| *total > 0),
+            bpm: self.bpm,
+            label: label.as_deref(),
+        };
+        instrumental::draw_rail(&mut self.canvas, &spec, &colors);
+    }
+
+    fn instrumental_colors(&self, style: InstrumentalStyle) -> instrumental::RailColors {
+        let color = |hex: &str, alpha: u8| {
+            let [r, g, b] = parse_hex_color(hex).unwrap_or([244, 239, 226]);
+            [r, g, b, alpha]
+        };
+        match style {
+            InstrumentalStyle::Chicha => instrumental::RailColors {
+                track: color(self.look.palette.ink, 55),
+                fill: color(self.look.palette.c, 255),
+                glow: color(self.look.palette.b, 70),
+                ink: color(self.look.palette.a, 255),
+            },
+            InstrumentalStyle::Cinematic => instrumental::RailColors {
+                track: [255, 255, 255, 28],
+                fill: color(self.look.palette.c, 255),
+                glow: color(self.look.palette.b, 55),
+                ink: [255, 255, 255, 255],
+            },
+            InstrumentalStyle::Editorial => {
+                let ink = self.editorial.ink_on_background();
+                instrumental::RailColors {
+                    track: color(&ink, 38),
+                    fill: color(&self.editorial.accent, 255),
+                    glow: color(&self.editorial.accent, 40),
+                    ink: color(&ink, 255),
+                }
+            }
+            InstrumentalStyle::Glossy => {
+                let ink = self.editorial.glossy_ink();
+                instrumental::RailColors {
+                    track: [255, 255, 255, 24],
+                    fill: color(&self.editorial.glossy_accent(), 255),
+                    glow: color(&self.editorial.glossy_accent(), 45),
+                    ink: color(&ink, 255),
+                }
+            }
+        }
+    }
+
+    fn instrumental_label(
+        &self,
+        style: InstrumentalStyle,
+    ) -> (String, crate::LyricFont, f32, String) {
+        let size = (self.lyric.h * 0.055).clamp(11.0, 30.0);
+        let ui = self
+            .ui_font
+            .clone()
+            .unwrap_or_else(|| self.lyric_font.clone());
+        match style {
+            InstrumentalStyle::Chicha => (
+                "INTERLUDIO".to_string(),
+                self.lyric_font.clone(),
+                (self.lyric.h * 0.060).clamp(12.0, 32.0),
+                self.look.palette.a.to_string(),
+            ),
+            InstrumentalStyle::Cinematic => (
+                "PASAJE INSTRUMENTAL".to_string(),
+                ui,
+                size,
+                "#F2F2F2".to_string(),
+            ),
+            InstrumentalStyle::Editorial => (
+                "PASAJE INSTRUMENTAL".to_string(),
+                ui,
+                size,
+                self.editorial.ink_on_background(),
+            ),
+            InstrumentalStyle::Glossy => (
+                "PASAJE INSTRUMENTAL".to_string(),
+                ui,
+                size,
+                self.editorial.glossy_ink(),
+            ),
         }
     }
 
@@ -2018,33 +2120,6 @@ impl Renderer {
             }
             self.canvas.draw(&art, x, y, opacity);
         }
-    }
-
-    /// Nota musical con latido al BPM.
-    fn draw_note(&mut self, elapsed_ms: i64) {
-        let Some(note) = self.note.clone() else {
-            return;
-        };
-
-        let entry = (elapsed_ms as f32 / 300.0).clamp(0.0, 1.0);
-        let eased = 1.0 - (1.0 - entry).powi(2);
-
-        // Período del pulso: un latido por negra.
-        let period = 60_000.0 / self.bpm.unwrap_or(15) as f32; // 15 BPM ≈ 4 s
-        let phase = (elapsed_ms as f32 % period) / period * std::f32::consts::TAU;
-        let pulse = if entry >= 1.0 {
-            0.06 * phase.sin().max(0.0)
-        } else {
-            0.0
-        };
-
-        let base = self.lyric.h * 0.42;
-        let fit = base / note.height() as f32;
-        let scale = fit * (0.85 + 0.15 * eased) * (1.0 + pulse);
-
-        let cx = self.lyric.x + self.lyric.w / 2.0;
-        let cy = self.lyric.y + self.lyric.h * 0.42;
-        self.canvas.draw_centered(&note, cx, cy, scale, eased);
     }
 
     /// Cierre del canal: el wordmark entra mientras la nota se va.
@@ -4547,6 +4622,88 @@ mod tests {
             let template = crate::embedded_template(&item.id).expect(&item.id);
             let _ = InstrumentalStyle::for_template(&template);
         }
+    }
+
+    #[test]
+    fn el_rail_se_dibuja_en_las_catorce_plantillas() {
+        for item in crate::template_catalog() {
+            let template = crate::embedded_template(&item.id).expect(&item.id);
+            let skin = Skin::embedded_for(&item.id);
+            let doc = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:26.00] Dos\n");
+            let spec = if item.format == "vertical" {
+                RenderSpec::vertical()
+            } else {
+                RenderSpec::default()
+            };
+            let mut r = Renderer::new(skin.fonts(), spec, &template, &doc, 60_000, &skin)
+                .expect("compositor")
+                .with_media(&meta_completa(), None, None);
+            r.canvas.copy_from(&r.board);
+            let before = r.canvas.data().to_vec();
+            r.draw_instrumental_rail(15_000, 13_500, Some(26_000));
+            assert_ne!(before, r.canvas.data(), "{} no dibujó el raíl", item.id);
+        }
+    }
+
+    #[test]
+    fn editorial_y_discografia_dibujan_sin_nota_de_piel() {
+        for id in [
+            "EDITORIAL_H",
+            "EDITORIAL_V",
+            "DISCOGRAFIA_H",
+            "DISCOGRAFIA_V",
+        ] {
+            let template = crate::embedded_template(id).expect(id);
+            let skin = Skin::embedded_for(id);
+            assert!(
+                skin.note_svg.is_none(),
+                "{id} ya no debería necesitar note.svg"
+            );
+            let doc = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:26.00] Dos\n");
+            let mut r = Renderer::new(
+                skin.fonts(),
+                RenderSpec::default(),
+                &template,
+                &doc,
+                60_000,
+                &skin,
+            )
+            .expect("compositor")
+            .with_media(&meta_completa(), None, None);
+            r.canvas.copy_from(&r.board);
+            let before = r.canvas.data().to_vec();
+            r.draw_instrumental_rail(15_000, 13_500, Some(26_000));
+            assert_ne!(before, r.canvas.data(), "{id} no dibujó el raíl");
+        }
+    }
+
+    #[test]
+    fn el_interludio_no_dibuja_la_siguiente_linea() {
+        let template = crate::embedded_template("T1").unwrap();
+        let skin = Skin::embedded_for("T1");
+        let doc = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:26.00] Dos\n");
+        let mut r = Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc,
+            60_000,
+            &skin,
+        )
+        .expect("compositor")
+        .with_media(&meta_completa(), None, None);
+        r.canvas.copy_from(&r.board);
+        r.draw_lyrics(
+            Display::Instrumental {
+                since_ms: 13_500,
+                until_ms: Some(26_000),
+            },
+            15_000,
+        );
+        let only_rail = r.canvas.data().to_vec();
+        r.canvas.copy_from(&r.board);
+        r.draw_instrumental_rail(15_000, 13_500, Some(26_000));
+        assert_eq!(only_rail, r.canvas.data());
     }
 
     #[test]

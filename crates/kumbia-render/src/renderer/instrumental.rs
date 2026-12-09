@@ -4,8 +4,6 @@
 //! marcador y el rótulo con las formas y colores de la familia. Así ninguna
 //! plantilla queda en blanco por no traer `note.svg`.
 
-#![allow(dead_code)] // se consume en la integración de `draw_lyrics`
-
 use kumbia_paint::{font_family, rasterize, Fonts, Raster};
 
 use crate::LyricFont;
