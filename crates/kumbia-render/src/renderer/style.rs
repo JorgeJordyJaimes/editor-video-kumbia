@@ -257,6 +257,29 @@ pub struct MetaOverride {
 /// Ajustes por campo de metadato.
 pub type MetaOverrides = BTreeMap<MetaField, MetaOverride>;
 
+/// Familia visual del raíl instrumental.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstrumentalStyle {
+    Chicha,
+    Cinematic,
+    Editorial,
+    Glossy,
+}
+
+impl InstrumentalStyle {
+    /// Deriva la variante del contrato de familia, con fallback por fondo.
+    pub fn for_template(template: &kumbia_core::Template) -> Self {
+        match template.family.as_str() {
+            "lyrics" => Self::Cinematic,
+            "editorial" => Self::Editorial,
+            "discografia" => Self::Glossy,
+            _ if template.glossy => Self::Glossy,
+            _ if template.backdrop == kumbia_core::BackdropMode::Editorial => Self::Editorial,
+            _ => Self::Chicha,
+        }
+    }
+}
+
 /// Grosor visual de la letra.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LyricWeight {

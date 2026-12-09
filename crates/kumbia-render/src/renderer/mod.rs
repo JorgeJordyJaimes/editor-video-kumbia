@@ -262,6 +262,9 @@ pub struct Renderer {
     ambient: Option<AmbientBackdrop>,
     /// Composición general de la plantilla.
     layout: TemplateLayout,
+    /// Familia visual del raíl instrumental.
+    #[allow(dead_code)] // lo consume el dibujo del raíl en la tarea de integración
+    instrumental_style: InstrumentalStyle,
     /// Cabecera del reproductor glossy.
     glossy_header: Option<GlossyHeader>,
     /// Cabecera de Retrato: metadatos, título y canción del reproductor.
@@ -464,6 +467,7 @@ impl Renderer {
             glossy: template.glossy,
             ambient: template.ambient,
             layout: template.layout,
+            instrumental_style: InstrumentalStyle::for_template(template),
             glossy_header: None,
             split_header: None,
             artwork_style: template.artwork_style,
@@ -4520,6 +4524,28 @@ mod tests {
             "el modo de tres líneas debe añadir contexto: {:?}",
             inks
         );
+    }
+
+    #[test]
+    fn el_estilo_instrumental_se_resuelve_por_familia() {
+        let cases = [
+            ("T1", InstrumentalStyle::Chicha),
+            ("LYRICS_H_DER", InstrumentalStyle::Cinematic),
+            ("EDITORIAL_H", InstrumentalStyle::Editorial),
+            ("DISCOGRAFIA_H", InstrumentalStyle::Glossy),
+        ];
+        for (id, expected) in cases {
+            let template = crate::embedded_template(id).expect(id);
+            assert_eq!(InstrumentalStyle::for_template(&template), expected, "{id}");
+        }
+    }
+
+    #[test]
+    fn todas_las_plantillas_resuelven_un_estilo_instrumental() {
+        for item in crate::template_catalog() {
+            let template = crate::embedded_template(&item.id).expect(&item.id);
+            let _ = InstrumentalStyle::for_template(&template);
+        }
     }
 
     #[test]
