@@ -810,7 +810,7 @@ impl Renderer {
         let dy = editorial.lyric_offset.clamp(-0.4, 0.4) * self.spec.height as f32;
         self.lyric.y =
             (self.lyric.y + dy).clamp(0.0, (self.spec.height as f32 - self.lyric.h).max(0.0));
-        if self.glossy {
+        if self.glossy && self.layout != TemplateLayout::SplitPlayer {
             // La lista no puede invadir la cabecera: el desplazamiento de la
             // letra se acota al espacio que queda debajo.
             if let Some(header) = self.ficha_region {
@@ -958,10 +958,19 @@ impl Renderer {
     /// Acota la letra entre el header y el techo del reproductor.
     fn clamp_split_lyric(&mut self) {
         let h = self.spec.height as f32;
+        // El techo no se mide por el borde de la región sino por la línea más
+        // alta que realmente se dibuja: la anterior en 3 líneas, la activa en
+        // 1–2. Así el usuario puede subir el bloque sin invadir la cabecera.
+        let top_fraction = if self.lyric_layout.lines >= 3 {
+            0.12
+        } else {
+            0.34
+        };
         let min = self
             .ficha_region
-            .map(|region| region.y + region.h + h * 0.01)
-            .unwrap_or(0.0);
+            .map(|region| region.y + region.h + h * 0.01 - self.lyric.h * top_fraction)
+            .unwrap_or(0.0)
+            .max(0.0);
         let max = (self.progress.y - h * 0.01 - self.lyric.h).max(min);
         self.lyric.y = self.lyric.y.clamp(min, max);
     }
@@ -4210,6 +4219,41 @@ mod tests {
         renderer.lyric.y = renderer.progress.y - 20.0;
         renderer.clamp_split_lyric();
         assert!(renderer.lyric.y + renderer.lyric.h <= renderer.progress.y);
+    }
+
+    #[test]
+    fn el_retrato_permite_subir_la_letra_sin_invadir_la_cabecera() {
+        let template = crate::embedded_template("DISCOGRAFIA_RETRATO").unwrap();
+        let skin = Skin::embedded_for("DISCOGRAFIA_RETRATO");
+        let doc = lrc::parse("[00:01.00] Uno\n");
+        let r = Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc,
+            10_000,
+            &skin,
+        )
+        .expect("compositor")
+        .with_editorial(EditorialStyle {
+            lyric_offset: -0.4,
+            ..EditorialStyle::default()
+        })
+        .with_lyric_layout(LyricLayout {
+            lines: 2,
+            ..LyricLayout::default()
+        })
+        .with_media(&Meta::default(), None, None);
+        let header = r.ficha_region.expect("Retrato tiene cabecera");
+        let header_bottom = header.y + header.h;
+        assert!(
+            r.lyric.y < header_bottom,
+            "la región debe poder subir por encima del viejo tope"
+        );
+        assert!(
+            r.lyric.y + r.lyric.h * 0.34 >= header_bottom,
+            "la línea activa no debe invadir la cabecera"
+        );
     }
 
     #[test]
