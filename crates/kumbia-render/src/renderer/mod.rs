@@ -1437,9 +1437,12 @@ impl Renderer {
                     }
                 }
             }
+            Display::Instrumental { .. } => {
+                // El raíl se integra en la tarea de render.
+            }
             Display::Gap {
                 since_ms,
-                show_note,
+                show_rail,
                 ..
             } => {
                 let prev = self.doc.active_at(t_ms).cloned();
@@ -1455,7 +1458,7 @@ impl Renderer {
                         self.draw_next(&next.text, 0);
                     }
                 }
-                if show_note {
+                if show_rail {
                     self.draw_note(t_ms - since_ms);
                 }
             }

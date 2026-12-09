@@ -41,12 +41,17 @@ pub enum Display {
     Idle,
     /// Se está cantando este verso.
     Active(Cue),
+    /// Pasaje instrumental explícito, con inicio y fin conocidos o pendientes.
+    Instrumental {
+        since_ms: i64,
+        until_ms: Option<i64>,
+    },
     /// No hay verso, pero la música sigue.
     Gap {
         since_ms: i64,
         until_ms: i64,
-        /// Si el hueco supera el umbral, corresponde la nota.
-        show_note: bool,
+        /// Si el hueco supera el umbral, corresponde el raíl instrumental.
+        show_rail: bool,
     },
     /// La letra terminó.
     Tail {
@@ -57,10 +62,11 @@ pub enum Display {
 }
 
 impl Display {
-    /// Indica si en este estado la nota musical debe estar en pantalla.
-    pub fn shows_note(&self) -> bool {
+    /// Indica si en este estado debe dibujarse el raíl instrumental.
+    pub fn shows_rail(&self) -> bool {
         match self {
-            Self::Gap { show_note, .. } => *show_note,
+            Self::Instrumental { .. } => true,
+            Self::Gap { show_rail, .. } => *show_rail,
             Self::Tail { outro, .. } => !*outro,
             _ => false,
         }
@@ -135,6 +141,32 @@ pub fn cue_end_ms(doc: &LyricDoc, cue: &Cue) -> i64 {
     cue.end_ms.filter(|&end| end > start).unwrap_or(estimated)
 }
 
+/// Inicio del siguiente verso cantado, salteando marcas instrumentales.
+fn next_lyric_start(cues: &[&Cue], from: usize) -> Option<i64> {
+    cues.iter()
+        .skip(from)
+        .find(|cue| cue.kind == CueKind::Lyric)
+        .and_then(|cue| cue.start_ms)
+}
+
+/// Primera marca del tramo consecutivo de interludios que contiene `index`.
+fn instrumental_run_start(cues: &[&Cue], index: usize) -> usize {
+    let mut start = index;
+    while start > 0 && cues[start - 1].kind == CueKind::Instrumental {
+        start -= 1;
+    }
+    start
+}
+
+/// Fin efectivo del verso cantado inmediatamente anterior al tramo.
+fn previous_lyric_end(doc: &LyricDoc, cues: &[&Cue], run_start: usize) -> Option<i64> {
+    cues[..run_start]
+        .iter()
+        .rev()
+        .find(|cue| cue.kind == CueKind::Lyric)
+        .map(|cue| cue_end_ms(doc, cue))
+}
+
 /// Decide qué se muestra en `t_ms`.
 pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
     let mut cues: Vec<&Cue> = doc
@@ -149,38 +181,61 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
     }
     cues.sort_by_key(|c| c.start_ms.unwrap_or(0));
 
+    // El cierre gana sobre un hueco o un interludio, pero nunca sobre un verso
+    // que todavía se está cantando. Si la última frase entra en los últimos
+    // segundos, se respeta completa; el outro empieza al terminar.
+    let outro_now = duration_ms > OUTRO_MS && t_ms >= duration_ms - OUTRO_MS;
+
     let limit = t_ms.saturating_add(LyricDoc::ANTICIPATION_MS);
     let Some(index) = cues
         .iter()
         .rposition(|c| c.start_ms.unwrap_or(i64::MAX) <= limit)
     else {
-        // Hueco inicial (intro). Decisión de diseño: la nota no entra aquí.
-        // Antes del primer verso la pantalla es de la ficha y la portada; una
-        // nota a los pocos segundos de arrancar competiría con la apertura.
+        // Hueco inicial (intro). Decisión de diseño: el raíl automático no entra
+        // aquí. Una marca explícita sí se mostrará cuando empiece su timestamp.
         return Display::Gap {
             since_ms: 0,
             until_ms: cues[0].start_ms.unwrap_or(0),
-            show_note: false,
+            show_rail: false,
         };
     };
 
     let cue = cues[index];
     let start = cue.start_ms.unwrap_or(0);
-    let next = cues.get(index + 1).map(|c| c.start_ms.unwrap_or(0));
     let threshold = note_threshold_ms(doc);
 
-    // Una marca instrumental explícita (`♪`) nunca se muestra como verso.
-    if cue.kind == CueKind::Instrumental {
-        return match next {
-            Some(next_start) => Display::Gap {
-                since_ms: start,
-                until_ms: next_start,
-                show_note: next_start - start >= NOTE_MIN_GAP_MS,
-            },
-            None => Display::Tail {
-                since_ms: start,
-                outro: duration_ms > 0 && t_ms >= duration_ms - OUTRO_MS,
-            },
+    // Un interludio explícito, o el tramo de hueco que lo precede, es un solo
+    // pasaje. La marca nunca se dibuja como verso.
+    let passage = if cue.kind == CueKind::Instrumental {
+        Some(index)
+    } else {
+        let end = cue_end_ms(doc, cue);
+        if t_ms >= end
+            && cues
+                .get(index + 1)
+                .is_some_and(|next| next.kind == CueKind::Instrumental)
+        {
+            Some(index + 1)
+        } else {
+            None
+        }
+    };
+
+    if let Some(marker_index) = passage {
+        let run_start = instrumental_run_start(&cues, marker_index);
+        let run_start_ms = cues[run_start].start_ms.unwrap_or(start);
+        let since = previous_lyric_end(doc, &cues, run_start)
+            .unwrap_or(run_start_ms)
+            .min(run_start_ms);
+        if outro_now {
+            return Display::Tail {
+                since_ms: since,
+                outro: true,
+            };
+        }
+        return Display::Instrumental {
+            since_ms: since,
+            until_ms: next_lyric_start(&cues, run_start).filter(|until| *until > since),
         };
     }
 
@@ -190,19 +245,26 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
         return Display::Active(cue.clone());
     }
 
-    match next {
-        Some(next_start) => Display::Gap {
+    match cues.get(index + 1) {
+        Some(next) if next.kind == CueKind::Lyric => {
+            let next_start = next.start_ms.unwrap_or(end);
+            if outro_now {
+                return Display::Tail {
+                    since_ms: end,
+                    outro: true,
+                };
+            }
+            Display::Gap {
+                since_ms: end,
+                until_ms: next_start,
+                show_rail: next_start - end >= threshold,
+            }
+        }
+        // Un interludio después de este verso ya se resolvió arriba. Si por una
+        // marca sin tiempo no hay siguiente, queda la cola.
+        _ => Display::Tail {
             since_ms: end,
-            until_ms: next_start,
-            // El hueco es lo que queda *después* del verso, no el intervalo
-            // entre inicios: medir entre inicios hacía que una frase larga con
-            // hueco real de un segundo encendiera la nota un instante y la
-            // apagara al vuelo - el parpadeo que esta constante quiere evitar.
-            show_note: next_start - end >= threshold,
-        },
-        None => Display::Tail {
-            since_ms: end,
-            outro: duration_ms > 0 && t_ms >= duration_ms - OUTRO_MS,
+            outro: outro_now,
         },
     }
 }
@@ -262,16 +324,16 @@ mod tests {
     }
 
     #[test]
-    fn hueco_largo_pide_nota() {
+    fn hueco_largo_pide_rail() {
         let d = doc();
         // "Tres" empieza en 12 s y "Cuatro" en 30 s: hueco de 18 s.
         match display_at(&d, 60_000, 15_000) {
             Display::Gap {
-                show_note,
+                show_rail,
                 since_ms,
                 ..
             } => {
-                assert!(show_note);
+                assert!(show_rail);
                 assert_eq!(since_ms, 13_000);
             }
             other => panic!("esperaba hueco, llegó {other:?}"),
@@ -279,16 +341,16 @@ mod tests {
     }
 
     #[test]
-    fn hueco_corto_no_pide_nota() {
-        // Mediana de 1 s; el último intervalo es de 5 s: hay hueco, pero sin nota.
+    fn hueco_corto_no_pide_rail() {
+        // Mediana de 1 s; el último intervalo es de 5 s: hay hueco, pero sin rail.
         let d = lrc::parse("[00:10.00] Uno\n[00:11.00] Dos\n[00:12.00] Tres\n[00:17.00] Cuatro\n");
         match display_at(&d, 60_000, 14_000) {
             Display::Gap {
-                show_note,
+                show_rail,
                 since_ms,
                 until_ms,
             } => {
-                assert!(!show_note);
+                assert!(!show_rail);
                 assert_eq!((since_ms, until_ms), (13_000, 17_000));
             }
             other => panic!("esperaba hueco, llegó {other:?}"),
@@ -324,16 +386,16 @@ mod tests {
         assert!(matches!(display_at(&d, 60_000, 12_000), Display::Active(_)));
         // A los 18 s ya terminó y empieza el hueco.
         match display_at(&d, 60_000, 18_000) {
-            Display::Gap { show_note, .. } => assert!(show_note),
+            Display::Gap { show_rail, .. } => assert!(show_rail),
             other => panic!("esperaba hueco, llegó {other:?}"),
         }
     }
 
     #[test]
-    fn la_nota_no_aparece_durante_el_cierre() {
+    fn el_rail_no_aparece_durante_el_cierre() {
         let d = doc();
-        assert!(display_at(&d, 60_000, 40_000).shows_note());
-        assert!(!display_at(&d, 60_000, 55_000).shows_note());
+        assert!(display_at(&d, 60_000, 40_000).shows_rail());
+        assert!(!display_at(&d, 60_000, 55_000).shows_rail());
     }
 
     #[test]
@@ -346,19 +408,85 @@ mod tests {
     }
 
     #[test]
-    fn la_marca_instrumental_no_se_canta_como_verso() {
+    fn la_marca_instrumental_produce_el_estado_instrumental() {
         let d = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:26.00] Dos\n");
         match display_at(&d, 60_000, 15_000) {
-            Display::Gap {
-                show_note,
-                since_ms,
-                until_ms,
-            } => {
-                assert!(show_note);
-                assert_eq!((since_ms, until_ms), (14_000, 26_000));
+            Display::Instrumental { since_ms, until_ms } => {
+                assert_eq!(since_ms, 13_500);
+                assert_eq!(until_ms, Some(26_000));
             }
-            other => panic!("esperaba hueco instrumental, llegó {other:?}"),
+            other => panic!("esperaba instrumental, llegó {other:?}"),
         }
+    }
+
+    #[test]
+    fn el_hueco_previo_a_la_marca_pertenece_al_interludio() {
+        let d = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:26.00] Dos\n");
+        match display_at(&d, 60_000, 13_700) {
+            Display::Instrumental { since_ms, until_ms } => {
+                assert_eq!(since_ms, 13_500);
+                assert_eq!(until_ms, Some(26_000));
+            }
+            other => panic!("esperaba instrumental, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn una_marca_corta_se_muestra_igual() {
+        let d = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:19.00] Dos\n");
+        assert!(matches!(
+            display_at(&d, 60_000, 16_000),
+            Display::Instrumental {
+                until_ms: Some(19_000),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn dos_marcas_consecutivas_forman_un_solo_pasaje() {
+        let d = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:18.00] ♪\n[00:24.00] Dos\n");
+        match display_at(&d, 60_000, 19_000) {
+            Display::Instrumental { since_ms, until_ms } => {
+                assert_eq!(since_ms, 13_500);
+                assert_eq!(until_ms, Some(24_000));
+            }
+            other => panic!("esperaba instrumental, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn la_marca_sin_siguiente_verso_es_indeterminada() {
+        let d = lrc::parse("[00:10.00] Uno\n[00:20.00] ♪\n");
+        match display_at(&d, 60_000, 25_000) {
+            Display::Instrumental { since_ms, until_ms } => {
+                assert_eq!(since_ms, 19_500);
+                assert_eq!(until_ms, None);
+            }
+            other => panic!("esperaba instrumental, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn el_outro_gana_sobre_el_interludio() {
+        let d = lrc::parse("[00:10.00] Uno\n[00:20.00] ♪\n");
+        assert!(matches!(
+            display_at(&d, 60_000, 55_000),
+            Display::Tail { outro: true, .. }
+        ));
+    }
+
+    #[test]
+    fn la_intro_con_marca_empieza_en_la_marca() {
+        let d = lrc::parse("[00:05.00] ♪\n[00:12.00] Uno\n");
+        assert!(!display_at(&d, 60_000, 2_000).shows_rail());
+        assert!(matches!(
+            display_at(&d, 60_000, 6_000),
+            Display::Instrumental {
+                since_ms: 5_000,
+                until_ms: Some(12_000)
+            }
+        ));
     }
 
     #[test]
@@ -371,7 +499,7 @@ mod tests {
         let lrc = format!("[00:00.00] a\n[00:01.00] b\n[00:02.00] {frase}\n[00:11.00] d\n");
         let d = lrc::parse(&lrc);
         match display_at(&d, 60_000, 9_800) {
-            Display::Gap { show_note, .. } => assert!(!show_note),
+            Display::Gap { show_rail, .. } => assert!(!show_rail),
             other => panic!("esperaba hueco, llegó {other:?}"),
         }
     }
@@ -383,11 +511,11 @@ mod tests {
         let d = lrc::parse("[01:00.00] Primera\n");
         match display_at(&d, 70_000, 30_000) {
             Display::Gap {
-                show_note,
+                show_rail,
                 since_ms,
                 until_ms,
             } => {
-                assert!(!show_note);
+                assert!(!show_rail);
                 assert_eq!((since_ms, until_ms), (0, 60_000));
             }
             other => panic!("esperaba hueco inicial, llegó {other:?}"),
@@ -403,10 +531,10 @@ mod tests {
             Display::Gap {
                 since_ms,
                 until_ms,
-                show_note,
+                show_rail,
             } => {
                 assert_eq!((since_ms, until_ms), (10_600, 11_000));
-                assert!(!show_note);
+                assert!(!show_rail);
             }
             other => panic!("esperaba hueco, llegó {other:?}"),
         }
