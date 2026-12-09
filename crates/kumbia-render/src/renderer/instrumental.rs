@@ -50,12 +50,9 @@ pub(super) fn bar_count(width: f32) -> usize {
     ((width.max(1.0) / 14.0).floor() as usize).clamp(MIN_BARS, MAX_BARS)
 }
 
-/// Cuántas barras quedan "llenadas" por el progreso.
-pub(super) fn filled_bars(progress: f32, count: usize) -> usize {
-    if count == 0 {
-        return 0;
-    }
-    (progress.clamp(0.0, 1.0) * count as f32).round() as usize
+/// Ancho del barrido continuo del ecualizador.
+pub(super) fn sweep_width(progress: f32, width: f32) -> f32 {
+    width.max(0.0) * progress.clamp(0.0, 1.0)
 }
 
 /// Altura de una barra en un instante. El pulso es determinista y usa el BPM.
@@ -105,7 +102,7 @@ pub(super) fn draw_equalizer(
     } else {
         entry_exit_alpha(spec.elapsed_ms, total)
     };
-    let filled = filled_bars(progress, count);
+    let sweep = sweep_width(progress, inner_w);
 
     // Línea base discreta: el ecualizador manda, pero la duración sigue siendo
     // legible de un vistazo.
@@ -125,15 +122,9 @@ pub(super) fn draw_equalizer(
         };
         let x = x0 + index as f32 * slot + gap / 2.0;
         let y = baseline_y - height;
-        let is_filled = total.is_none() || index < filled;
-        let color = if total.is_none() {
-            // Sin duración conocida no hay relleno: una onda recorre las barras.
-            let travel = (spec.elapsed_ms as f32 / 900.0 - index as f32 * 0.22).sin();
-            with_alpha(colors.fill, alpha * (0.35 + 0.35 * travel.max(0.0)))
-        } else if is_filled {
-            with_alpha(colors.fill, alpha)
-        } else {
-            with_alpha(colors.track, alpha)
+        let draw_w = match spec.style {
+            InstrumentalStyle::Cinematic | InstrumentalStyle::Editorial => bar_w * 0.55,
+            _ => bar_w,
         };
 
         match spec.style {
@@ -146,31 +137,59 @@ pub(super) fn draw_equalizer(
                     height,
                     with_alpha(colors.glow, alpha * 0.20),
                 );
-                canvas.fill_rect(x, y, bar_w * 0.55, height, color);
-            }
-            InstrumentalStyle::Editorial => {
-                canvas.fill_rect(x, y, bar_w * 0.55, height, color);
             }
             InstrumentalStyle::Glossy => {
-                canvas.fill_rect(x, y, bar_w, height, color);
+                canvas.fill_rect(
+                    x,
+                    y - bar_w * 0.02,
+                    bar_w,
+                    height,
+                    with_alpha([0xFF, 0xFF, 0xFF, 14], alpha),
+                );
+            }
+            _ => {}
+        }
+
+        // La pista pulsa siempre; el relleno es un barrido continuo que corta
+        // las barras a mitad, sin depender del resaltado de la letra.
+        canvas.fill_rect(x, y, draw_w, height, with_alpha(colors.track, alpha));
+        if total.is_none() {
+            let travel = (spec.elapsed_ms as f32 / 900.0 - index as f32 * 0.22).sin();
+            canvas.fill_rect(
+                x,
+                y,
+                draw_w,
+                height,
+                with_alpha(colors.fill, alpha * (0.35 + 0.35 * travel.max(0.0))),
+            );
+            continue;
+        }
+
+        let visible = (sweep - (x - x0)).clamp(0.0, draw_w);
+        if visible <= 0.0 {
+            continue;
+        }
+        canvas.fill_rect(x, y, visible, height, with_alpha(colors.fill, alpha));
+        match spec.style {
+            InstrumentalStyle::Glossy => {
                 canvas.fill_rect(
                     x,
                     y,
-                    bar_w,
+                    visible,
                     (height * 0.18).max(1.0),
                     with_alpha(colors.glow, alpha * 0.55),
                 );
             }
             InstrumentalStyle::Chicha => {
-                canvas.fill_rect(x, y, bar_w, height, color);
                 canvas.fill_rect(
                     x,
                     y,
-                    bar_w,
+                    visible,
                     (base_h * 0.035).max(2.0),
                     with_alpha(colors.ink, alpha * 0.75),
                 );
             }
+            _ => {}
         }
     }
 
@@ -292,11 +311,11 @@ mod tests {
     }
 
     #[test]
-    fn el_relleno_avanza_por_barras() {
-        assert_eq!(filled_bars(0.0, 20), 0);
-        assert_eq!(filled_bars(0.5, 20), 10);
-        assert_eq!(filled_bars(1.0, 20), 20);
-        assert_eq!(filled_bars(0.5, 0), 0);
+    fn el_barrido_avanza_de_forma_continua() {
+        assert_eq!(sweep_width(0.0, 100.0), 0.0);
+        assert_eq!(sweep_width(0.5, 100.0), 50.0);
+        assert_eq!(sweep_width(1.0, 100.0), 100.0);
+        assert_eq!(sweep_width(2.0, 100.0), 100.0);
     }
 
     #[test]

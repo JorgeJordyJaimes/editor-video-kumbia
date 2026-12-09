@@ -1526,7 +1526,7 @@ impl Renderer {
         };
         match style {
             InstrumentalStyle::Chicha => instrumental::EqualizerColors {
-                track: color(self.look.palette.ink, 55),
+                track: color(self.look.palette.a, 45),
                 fill: color(self.look.palette.c, 255),
                 glow: color(self.look.palette.b, 70),
                 ink: color(self.look.palette.a, 255),
@@ -4724,6 +4724,28 @@ mod tests {
         r.canvas.copy_from(&r.board);
         r.draw_instrumental(15_000, 13_500, Some(26_000));
         assert_eq!(only_rail, r.canvas.data());
+    }
+
+    #[test]
+    fn el_barrido_del_ecualizador_no_depende_del_resaltado() {
+        let render = |wipe: bool| {
+            let template = crate::embedded_template("T1").expect("T1");
+            let skin = Skin::embedded_for("T1");
+            let doc = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:26.00] Dos\n");
+            let mut r = Renderer::new(
+                skin.fonts(),
+                RenderSpec::default(),
+                &template,
+                &doc,
+                60_000,
+                &skin,
+            )
+            .expect("compositor")
+            .with_wipe(wipe)
+            .with_media(&meta_completa(), None, None);
+            r.compose(20_000).data().to_vec()
+        };
+        assert_eq!(render(true), render(false));
     }
 
     #[test]
