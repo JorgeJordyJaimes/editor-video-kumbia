@@ -2391,8 +2391,32 @@ impl Renderer {
         let glow_alpha = 0.16 + intensity * 0.28;
         let glow_mid = glow_alpha * 0.30;
         let (w, h) = (self.spec.width as f32, self.spec.height as f32);
-        let split = w * 0.5;
-        let panel_w = w - split;
+        // En horizontal el panel derecho ocupa la mitad del ancho; en vertical
+        // la portada va arriba y el panel de datos ocupa la mitad inferior.
+        let vertical = h > w;
+        let split = if vertical { h * 0.5 } else { w * 0.5 };
+        let panel_x = if vertical { 0.0 } else { split };
+        let panel_y = if vertical { split } else { 0.0 };
+        let panel_w = if vertical { w } else { w - split };
+        let panel_h = if vertical { h - split } else { h };
+        let glow_cy = if vertical {
+            (split + panel_h * 0.32) / h
+        } else {
+            0.32
+        };
+        let divider = if vertical {
+            format!(
+                r##"<rect x="0" y="{split}" width="{w}" height="1" fill="#FFFFFF" opacity="0.05"/>"##,
+                split = split,
+                w = w,
+            )
+        } else {
+            format!(
+                r##"<rect x="{split}" y="0" width="1" height="{h}" fill="#FFFFFF" opacity="0.05"/>"##,
+                split = split,
+                h = h,
+            )
+        };
         let content_x = self.progress.x;
         let content_w = self.progress.w;
         let header_line = self
@@ -2411,7 +2435,7 @@ impl Renderer {
       <stop offset="0.45" stop-color="{top}" stop-opacity="1"/>
       <stop offset="1" stop-color="{darkest}" stop-opacity="1"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.52" cy="0.32" r="0.62">
+    <radialGradient id="glow" cx="0.52" cy="{glow_cy}" r="0.62">
       <stop offset="0" stop-color="{glow}" stop-opacity="{glow_alpha:.2}"/>
       <stop offset="0.6" stop-color="{glow}" stop-opacity="{glow_mid:.2}"/>
       <stop offset="1" stop-color="{glow}" stop-opacity="0"/>
@@ -2422,17 +2446,21 @@ impl Renderer {
       <stop offset="1" stop-color="#000000" stop-opacity="0.30"/>
     </linearGradient>
   </defs>
-  <rect x="{split}" y="0" width="{panel_w}" height="{h}" fill="url(#panel)"/>
-  <rect x="{split}" y="0" width="{panel_w}" height="{h}" fill="url(#glow)"/>
-  <rect x="{split}" y="0" width="{panel_w}" height="{h}" fill="url(#scrim)"/>
-  <rect x="{split}" y="0" width="1" height="{h}" fill="#FFFFFF" opacity="0.05"/>
+  <rect x="{panel_x}" y="{panel_y}" width="{panel_w}" height="{panel_h}" fill="url(#panel)"/>
+  <rect x="{panel_x}" y="{panel_y}" width="{panel_w}" height="{panel_h}" fill="url(#glow)"/>
+  <rect x="{panel_x}" y="{panel_y}" width="{panel_w}" height="{panel_h}" fill="url(#scrim)"/>
+  {divider}
   <rect x="{content_x}" y="{header_line}" width="{content_w}" height="1" fill="#FFFFFF" opacity="0.06"/>
   <rect x="{content_x}" y="{player_line}" width="{content_w}" height="1" fill="#FFFFFF" opacity="0.08"/>
 </svg>"##,
             w = w,
             h = h,
-            split = split,
+            panel_x = panel_x,
+            panel_y = panel_y,
             panel_w = panel_w,
+            panel_h = panel_h,
+            glow_cy = glow_cy,
+            divider = divider,
             content_x = content_x,
             content_w = content_w,
             header_line = header_line,
@@ -4137,10 +4165,120 @@ mod tests {
         .with_media(meta, Some(crate::end_screen_assets::LOGO_PNG), None)
     }
 
+    fn retrato_vertical(meta: &Meta) -> Renderer {
+        retrato_vertical_con(meta, None)
+    }
+
+    fn retrato_vertical_con_portada(meta: &Meta) -> Renderer {
+        retrato_vertical_con(meta, Some(crate::end_screen_assets::LOGO_PNG))
+    }
+
+    fn retrato_vertical_con(meta: &Meta, artwork: Option<&[u8]>) -> Renderer {
+        let raw = include_str!("../../../../templates/DISCOGRAFIA_RETRATO_V/manifest.json");
+        let template: Template =
+            serde_json::from_str(raw).expect("el manifiesto de Retrato vertical debe ser válido");
+        let skin = Skin::embedded_for("DISCOGRAFIA_RETRATO_V");
+        let doc = lrc::parse("[00:01.00] Uno\n[00:03.00] Dos\n");
+        Renderer::new(
+            skin.fonts(),
+            RenderSpec::vertical(),
+            &template,
+            &doc,
+            10_000,
+            &skin,
+        )
+        .expect("el compositor debe construirse")
+        .with_media(meta, artwork, None)
+    }
+
     #[test]
     fn el_retrato_usa_el_layout_split_player() {
         let renderer = retrato(&Meta::default());
         assert_eq!(renderer.layout, TemplateLayout::SplitPlayer);
+    }
+
+    #[test]
+    fn el_retrato_vertical_apila_portada_y_panel() {
+        let renderer = retrato_vertical(&Meta::default());
+        assert_eq!(renderer.layout, TemplateLayout::SplitPlayer);
+        let height = renderer.spec.height as f32;
+        let artwork = renderer.artwork_region.expect("región de portada");
+        assert!(
+            artwork.y + artwork.h <= height * 0.5 + 0.5,
+            "la portada debe quedar en la mitad superior"
+        );
+        let ficha = renderer.ficha_region.expect("Retrato vertical tiene ficha");
+        assert!(
+            ficha.y >= artwork.y + artwork.h,
+            "la ficha debe empezar debajo de la portada"
+        );
+        assert!(renderer.lyric.y + renderer.lyric.h <= renderer.progress.y);
+        assert!(
+            renderer.progress.y + renderer.progress.h <= height * 0.85 + 0.5,
+            "el reproductor debe respetar la zona segura de Shorts"
+        );
+    }
+
+    #[test]
+    fn la_portada_del_retrato_vertical_ocupa_la_mitad_superior() {
+        let mut renderer = retrato_vertical_con_portada(&Meta::default());
+        let region = renderer.artwork_region.expect("región de portada");
+        assert!(
+            (region.w - renderer.spec.width as f32).abs() < 0.5,
+            "la portada vertical debe ocupar todo el ancho"
+        );
+        let canvas = renderer.compose(0).clone();
+        let crop = |raster: &Raster| {
+            raster
+                .crop(
+                    region.x as i32,
+                    region.y as i32,
+                    region.w as u32,
+                    region.h as u32,
+                )
+                .expect("recorte de portada")
+        };
+        assert_ne!(
+            crop(&canvas).data(),
+            crop(&renderer.board).data(),
+            "la portada debe quedar dibujada sobre el panel superior"
+        );
+    }
+
+    #[test]
+    fn el_tablero_vertical_pinta_el_panel_abajo_y_no_a_la_derecha() {
+        let meta = Meta::default();
+        let gradient = GradientStyle {
+            palette: "manual".into(),
+            color: Some("#FF0000".into()),
+            glow: Some("#FF8800".into()),
+            intensity: 1.0,
+            direction: GradientDirection::Vertical,
+        };
+        let mut horizontal = retrato(&meta);
+        horizontal.gradient = gradient.clone();
+        horizontal.board = horizontal.build_split_board(None);
+        let mut vertical = retrato_vertical(&meta);
+        vertical.gradient = gradient;
+        vertical.board = vertical.build_split_board(None);
+
+        let sample = |raster: &Raster, fx: f32, fy: f32| {
+            let x = (fx * raster.width() as f32) as usize;
+            let y = (fy * raster.height() as f32) as usize;
+            let index = (y * raster.width() as usize + x) * 4;
+            let data = raster.data();
+            [data[index], data[index + 1], data[index + 2]]
+        };
+        assert_ne!(
+            sample(&horizontal.board, 0.95, 0.05),
+            sample(&vertical.board, 0.95, 0.05),
+            "en vertical la esquina superior derecha es portada, no panel"
+        );
+        assert_ne!(
+            sample(&vertical.board, 0.95, 0.05),
+            sample(&vertical.board, 0.5, 0.75),
+            "el panel inferior debe llevar su propio degradado"
+        );
     }
 
     #[test]

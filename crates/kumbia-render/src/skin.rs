@@ -83,6 +83,7 @@ impl Skin {
                 | "DISCOGRAFIA_H"
                 | "DISCOGRAFIA_V"
                 | "DISCOGRAFIA_RETRATO"
+                | "DISCOGRAFIA_RETRATO_V"
         ) {
             let mut skin = Self::embedded();
             skin.board_svg = EDITORIAL_BOARD.to_string();

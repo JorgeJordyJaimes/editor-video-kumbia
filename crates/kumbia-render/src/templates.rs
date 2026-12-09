@@ -126,8 +126,14 @@ const CATALOG: &[TemplateEntry] = &[
     TemplateEntry {
         id: "DISCOGRAFIA_RETRATO",
         format: "landscape",
-        counterpart: "DISCOGRAFIA_V",
+        counterpart: "DISCOGRAFIA_RETRATO_V",
         manifest: include_str!("../../../templates/DISCOGRAFIA_RETRATO/manifest.json"),
+    },
+    TemplateEntry {
+        id: "DISCOGRAFIA_RETRATO_V",
+        format: "vertical",
+        counterpart: "DISCOGRAFIA_RETRATO",
+        manifest: include_str!("../../../templates/DISCOGRAFIA_RETRATO_V/manifest.json"),
     },
 ];
 
@@ -330,7 +336,7 @@ mod tests {
     #[test]
     fn todas_las_plantillas_del_catalogo_son_validas_y_tienen_piel() {
         let catalog = template_catalog();
-        assert_eq!(catalog.len(), 17);
+        assert_eq!(catalog.len(), 18);
         let hidden: Vec<&str> = catalog
             .iter()
             .filter(|item| item.hidden)
@@ -434,12 +440,35 @@ mod tests {
             Some("variacion_5")
         );
 
+        let retrato_v = catalog
+            .iter()
+            .find(|t| t.id == "DISCOGRAFIA_RETRATO_V")
+            .expect("Retrato vertical debe existir");
+        assert_eq!(retrato_v.format, "vertical");
+        assert_eq!(retrato_v.family, "discografia");
+        assert!(retrato_v.glossy);
+        assert!(retrato_v.editorial);
+        assert!(retrato_v.panel_gradient);
+        assert!(retrato_v.has_artwork_fit);
+        assert!(retrato_v.has_artwork);
+        assert!(retrato_v.has_ficha);
+        assert!(retrato_v.has_logo);
+        assert!(!retrato_v.has_cover);
+        assert!(!retrato_v.has_wordmark);
+        assert!(
+            !retrato_v.framing,
+            "Retrato no debe ofrecer zoom de portada"
+        );
+        assert_eq!(retrato_v.counterpart, "DISCOGRAFIA_RETRATO");
+        assert_eq!(retrato_v.default_lyric_lines, Some(3));
+
         // Solo Discografía Horizontal pide que la portada difuminada se vea
         // como textura de fondo; las demás conservan su fondo actual.
         for (id, expected) in [
             ("DISCOGRAFIA_H", true),
             ("DISCOGRAFIA_V", false),
             ("DISCOGRAFIA_RETRATO", false),
+            ("DISCOGRAFIA_RETRATO_V", false),
             ("EDITORIAL_H", false),
             ("LYRICS_H_DER", false),
         ] {
@@ -460,6 +489,27 @@ mod tests {
         assert!(
             ficha.x + ficha.w <= logo.x,
             "el header no debe invadir el logo"
+        );
+
+        let vertical = embedded_template("DISCOGRAFIA_RETRATO_V").expect("manifiesto válido");
+        assert_eq!(vertical.layout, TemplateLayout::SplitPlayer);
+        vertical.validate().expect("Retrato vertical debe validar");
+        let artwork = vertical.region("artwork").expect("falta artwork");
+        let ficha = vertical.region("ficha").expect("falta ficha");
+        let lyric = vertical.region("lyric").expect("falta lyric");
+        let progress = vertical.region("progress").expect("falta progress");
+        assert!(
+            artwork.y + artwork.h <= ficha.y,
+            "la portada invade la ficha"
+        );
+        assert!(ficha.y + ficha.h <= lyric.y, "la ficha invade la letra");
+        assert!(
+            lyric.y + lyric.h <= progress.y,
+            "la letra invade el reproductor"
+        );
+        assert!(
+            progress.y + progress.h <= 1.0 - vertical.safe_area.bottom,
+            "el reproductor debe respetar la zona segura vertical"
         );
 
         // Capacidades de medios: el panel oculta lo que la plantilla no usa.
