@@ -1499,6 +1499,14 @@ impl Renderer {
             }
         }
         let label = self.cache.get(&key).cloned();
+        let ornament = if matches!(
+            style,
+            InstrumentalStyle::Chicha | InstrumentalStyle::Cinematic
+        ) {
+            self.note.clone()
+        } else {
+            None
+        };
         let total = until_ms.map(|until| until - since_ms);
         let spec = instrumental::RailSpec {
             style,
@@ -1507,6 +1515,7 @@ impl Renderer {
             total_ms: total.filter(|total| *total > 0),
             bpm: self.bpm,
             label: label.as_deref(),
+            ornament: ornament.as_deref(),
         };
         instrumental::draw_rail(&mut self.canvas, &spec, &colors);
     }

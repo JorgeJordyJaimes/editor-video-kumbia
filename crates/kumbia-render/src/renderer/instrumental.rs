@@ -39,6 +39,7 @@ pub(super) struct RailSpec<'a> {
     pub total_ms: Option<i64>,
     pub bpm: Option<u32>,
     pub label: Option<&'a Raster>,
+    pub ornament: Option<&'a Raster>,
 }
 
 /// Ancho del relleno para un progreso de 0 a 1.
@@ -113,10 +114,24 @@ pub(super) fn draw_rail(canvas: &mut Raster, spec: &RailSpec<'_>, colors: &RailC
         draw_playhead(canvas, x0, marker_x, track_y, rail_h, colors, alpha);
     }
 
+    let label_y = track_y - label_h - rail_h * 1.4;
+    let label_x = spec
+        .label
+        .map(|label| spec.region.x + (spec.region.w - label.width() as f32) / 2.0)
+        .unwrap_or(spec.region.x + spec.region.w / 2.0);
+    if let Some(ornament) = spec.ornament {
+        let oh = (label_h.max(rail_h * 3.0) * 0.9).clamp(12.0, 72.0);
+        let scale = oh / ornament.height() as f32;
+        let ow = ornament.width() as f32 * scale;
+        let gap = (rail_h * 1.2).max(6.0);
+        let ox = label_x - ow - gap;
+        if ox >= spec.region.x {
+            let oy = label_y + (label_h - oh) / 2.0;
+            canvas.draw_centered(ornament, ox + ow / 2.0, oy + oh / 2.0, scale, alpha);
+        }
+    }
     if let Some(label) = spec.label {
-        let x = spec.region.x + (spec.region.w - label.width() as f32) / 2.0;
-        let y = track_y - label_h - rail_h * 1.4;
-        canvas.draw(label, x.round() as i32, y.round() as i32, alpha);
+        canvas.draw(label, label_x.round() as i32, label_y.round() as i32, alpha);
     }
 
     // El BPM solo modula un brillo tenue en las familias expresivas. No cambia
@@ -313,6 +328,7 @@ mod tests {
             total_ms,
             bpm: Some(100),
             label: None,
+            ornament: None,
         }
     }
 
@@ -360,6 +376,22 @@ mod tests {
             &RailColors::default(),
         );
         assert!(canvas.ink_bbox().is_some());
+    }
+
+    #[test]
+    fn el_ornamento_se_dibuja_cuando_hay_espacio() {
+        let mut note = Raster::new(40, 40);
+        note.fill([255, 0, 0, 255]);
+        let plain = spec(InstrumentalStyle::Chicha, Some(10_000));
+        let mut without = Raster::new(400, 120);
+        draw_rail(&mut without, &plain, &RailColors::default());
+        let with_ornament = RailSpec {
+            ornament: Some(&note),
+            ..spec(InstrumentalStyle::Chicha, Some(10_000))
+        };
+        let mut with = Raster::new(400, 120);
+        draw_rail(&mut with, &with_ornament, &RailColors::default());
+        assert_ne!(without.data(), with.data());
     }
 
     #[test]
