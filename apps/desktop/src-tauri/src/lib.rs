@@ -481,10 +481,31 @@ fn select_lyrics(
     (preferred, String::new())
 }
 
+/// Indica si el texto arranca con una línea en blanco.
+///
+/// Esa primera línea es un separador que el usuario puede convertir en nota
+/// instrumental (por ejemplo, una intro). [`lrc::parse`] la descarta como
+/// frontera de estrofa sin estrofa previa, así que hay que mirar el texto
+/// original para no perderla.
+fn starts_with_blank_line(text: &str) -> bool {
+    text.lines()
+        .next()
+        .is_some_and(|line| line.trim_start_matches('\u{FEFF}').trim().is_empty())
+}
+
 /// Convierte un LRC (o texto plano) a líneas del editor.
 fn lines_from_lrc(text: &str) -> Vec<EditorLine> {
     let doc = lrc::parse(text);
     let mut lines = Vec::new();
+    if starts_with_blank_line(text) {
+        lines.push(EditorLine {
+            text: String::new(),
+            start_ms: None,
+            end_ms: None,
+            effective_end_ms: None,
+            blank: true,
+        });
+    }
     for (index, stanza) in doc.stanzas.iter().enumerate() {
         if index > 0 {
             lines.push(EditorLine {
@@ -567,7 +588,9 @@ fn lrc_from_lines(lines: &[EditorLine]) -> String {
                 };
                 rows.push(row);
             }
-            if rows.last().is_some_and(|row| !row.is_empty()) {
+            // Un separador inicial no tiene fila previa: se conserva igual para
+            // que el round-trip no borre la fila que habilita la nota de intro.
+            if rows.is_empty() || rows.last().is_some_and(|row| !row.is_empty()) {
                 rows.push(String::new());
             }
             continue;
@@ -3579,6 +3602,67 @@ mod tests {
         assert!(back[2].blank);
         assert_eq!(back[3].text, "Tres");
         assert_eq!(back[3].start_ms, None);
+    }
+
+    #[test]
+    fn un_salto_inicial_se_convierte_en_separador() {
+        let lines = lines_from_lrc("\nUno\nDos\n");
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].blank);
+        assert_eq!(lines[0].text, "");
+        assert_eq!(lines[1].text, "Uno");
+        assert_eq!(lines[2].text, "Dos");
+    }
+
+    #[test]
+    fn el_bom_no_tapa_el_salto_inicial() {
+        let lines = lines_from_lrc("\u{FEFF}\nUno\n");
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].blank);
+        assert_eq!(lines[1].text, "Uno");
+    }
+
+    #[test]
+    fn un_texto_sin_salto_inicial_no_gana_separador() {
+        let lines = lines_from_lrc("Uno\nDos\n");
+        assert_eq!(lines.len(), 2);
+        assert!(!lines[0].blank);
+        assert_eq!(lines[0].text, "Uno");
+    }
+
+    #[test]
+    fn el_separador_inicial_sobrevive_la_ida_y_vuelta() {
+        let lines = vec![
+            separator(),
+            note_separator(Some(1_000), None),
+            text_line("Uno", Some(3_000), None),
+        ];
+        let lrc = lrc_from_lines(&lines);
+        assert!(
+            lrc.starts_with('\n'),
+            "el separador inicial debe quedar: {lrc:?}"
+        );
+        let back = lines_from_lrc(&lrc);
+        assert_eq!(back.len(), 3);
+        assert!(back[0].blank);
+        assert_eq!(back[0].text, "");
+        assert!(back[1].blank);
+        assert_eq!(back[1].text, "♪");
+        assert_eq!(back[1].start_ms, Some(1_000));
+        assert_eq!(back[2].text, "Uno");
+        assert_eq!(back[2].start_ms, Some(3_000));
+    }
+
+    #[test]
+    fn el_separador_inicial_ante_letra_sobrevive_la_ida_y_vuelta() {
+        let lines = vec![separator(), text_line("Uno", Some(1_000), None)];
+        let lrc = lrc_from_lines(&lines);
+        let back = lines_from_lrc(&lrc);
+        assert_eq!(back.len(), 2);
+        assert!(back[0].blank);
+        assert_eq!(back[0].text, "");
+        assert_eq!(back[1].text, "Uno");
+        assert_eq!(back[1].start_ms, Some(1_000));
     }
 
     #[test]
