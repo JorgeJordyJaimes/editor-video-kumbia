@@ -1,5 +1,12 @@
 # Raíl instrumental universal — diseño
 
+> **Revisión 2 (2026-12-09):** la capa visual elegida pasó del raíl a un
+> **ecualizador vivo**. La mecánica de `Display::Instrumental`, los timestamps,
+> el cierre, la compatibilidad y las pruebas se mantienen. Donde este documento
+> diga «raíl», léase «ecualizador»: barras que pulsan con el BPM y se llenan con
+> el progreso del interludio, con una línea base y un playhead para conservar la
+> lectura de duración. Las variantes por familia se aplican a esas barras.
+
 Fecha: 2026-12-09
 Estado: propuesto, pendiente de aprobación
 Dueño del tema: motor de render (`kumbia-render`) y máquina de estados (`kumbia-core`)

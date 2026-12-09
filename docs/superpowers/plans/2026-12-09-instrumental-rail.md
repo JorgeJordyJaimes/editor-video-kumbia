@@ -1,5 +1,10 @@
 # Raíl Instrumental Universal Implementation Plan
 
+> **Revisión 2 (2026-12-09):** la capa visual se reemplazó por un ecualizador
+> vivo. Las tareas de tiempo, estilo por familia, integración y pruebas siguen
+> vigentes; donde el plan diga `draw_rail`/`RailSpec`/`RailColors`, el código
+> actual usa `draw_equalizer`/`EqualizerSpec`/`EqualizerColors`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Reemplazar la nota estática por un raíl de tiempo universal que represente cada pasaje instrumental durante todo su intervalo, en las 14 plantillas.

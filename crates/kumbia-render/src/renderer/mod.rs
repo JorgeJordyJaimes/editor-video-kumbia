@@ -493,7 +493,8 @@ impl Renderer {
             None
         };
         if template.note && renderer.note.is_none() {
-            renderer.warn("la piel no tiene nota utilizable; los huecos quedan sin ella");
+            renderer
+                .warn("la piel no tiene nota utilizable; el cierre y el ornamento quedan sin nota");
         }
         if renderer.show_sticker {
             renderer.sticker = renderer.build_sticker(skin);
@@ -1442,7 +1443,7 @@ impl Renderer {
                 }
             }
             Display::Instrumental { since_ms, until_ms } => {
-                self.draw_instrumental_rail(t_ms, since_ms, until_ms);
+                self.draw_instrumental(t_ms, since_ms, until_ms);
             }
             Display::Gap {
                 since_ms,
@@ -1450,7 +1451,7 @@ impl Renderer {
                 show_rail,
             } => {
                 if show_rail {
-                    self.draw_instrumental_rail(t_ms, since_ms, Some(until_ms));
+                    self.draw_instrumental(t_ms, since_ms, Some(until_ms));
                 } else {
                     let prev = self.doc.active_at(t_ms).cloned();
                     // Solo la opción de tres bloques conserva la anterior. Con
@@ -1476,14 +1477,14 @@ impl Renderer {
                     }
                     self.draw_outro(t_ms);
                 } else {
-                    self.draw_instrumental_rail(t_ms, since_ms, None);
+                    self.draw_instrumental(t_ms, since_ms, None);
                 }
             }
         }
     }
 
     /// Dibuja el raíl de tiempo de un pasaje instrumental.
-    fn draw_instrumental_rail(&mut self, t_ms: i64, since_ms: i64, until_ms: Option<i64>) {
+    fn draw_instrumental(&mut self, t_ms: i64, since_ms: i64, until_ms: Option<i64>) {
         let style = self.instrumental_style;
         let colors = self.instrumental_colors(style);
         let (text, font, size, color) = self.instrumental_label(style);
@@ -1492,9 +1493,7 @@ impl Renderer {
             font.family, font.weight
         );
         if !self.cache.contains_key(&key) {
-            if let Some(art) =
-                instrumental::render_rail_label(&self.fonts, &font, size, &color, &text)
-            {
+            if let Some(art) = instrumental::render_label(&self.fonts, &font, size, &color, &text) {
                 self.cache.insert(key.clone(), Arc::new(art));
             }
         }
@@ -1508,7 +1507,7 @@ impl Renderer {
             None
         };
         let total = until_ms.map(|until| until - since_ms);
-        let spec = instrumental::RailSpec {
+        let spec = instrumental::EqualizerSpec {
             style,
             region: self.lyric,
             elapsed_ms: (t_ms - since_ms).max(0),
@@ -1517,30 +1516,30 @@ impl Renderer {
             label: label.as_deref(),
             ornament: ornament.as_deref(),
         };
-        instrumental::draw_rail(&mut self.canvas, &spec, &colors);
+        instrumental::draw_equalizer(&mut self.canvas, &spec, &colors);
     }
 
-    fn instrumental_colors(&self, style: InstrumentalStyle) -> instrumental::RailColors {
+    fn instrumental_colors(&self, style: InstrumentalStyle) -> instrumental::EqualizerColors {
         let color = |hex: &str, alpha: u8| {
             let [r, g, b] = parse_hex_color(hex).unwrap_or([244, 239, 226]);
             [r, g, b, alpha]
         };
         match style {
-            InstrumentalStyle::Chicha => instrumental::RailColors {
+            InstrumentalStyle::Chicha => instrumental::EqualizerColors {
                 track: color(self.look.palette.ink, 55),
                 fill: color(self.look.palette.c, 255),
                 glow: color(self.look.palette.b, 70),
                 ink: color(self.look.palette.a, 255),
             },
-            InstrumentalStyle::Cinematic => instrumental::RailColors {
-                track: [255, 255, 255, 28],
+            InstrumentalStyle::Cinematic => instrumental::EqualizerColors {
+                track: color(self.look.palette.a, 30),
                 fill: color(self.look.palette.c, 255),
                 glow: color(self.look.palette.b, 55),
-                ink: [255, 255, 255, 255],
+                ink: color(self.look.palette.a, 255),
             },
             InstrumentalStyle::Editorial => {
                 let ink = self.editorial.ink_on_background();
-                instrumental::RailColors {
+                instrumental::EqualizerColors {
                     track: color(&ink, 38),
                     fill: color(&self.editorial.accent, 255),
                     glow: color(&self.editorial.accent, 40),
@@ -1549,7 +1548,7 @@ impl Renderer {
             }
             InstrumentalStyle::Glossy => {
                 let ink = self.editorial.glossy_ink();
-                instrumental::RailColors {
+                instrumental::EqualizerColors {
                     track: [255, 255, 255, 24],
                     fill: color(&self.editorial.glossy_accent(), 255),
                     glow: color(&self.editorial.glossy_accent(), 45),
@@ -1579,7 +1578,7 @@ impl Renderer {
                 "PASAJE INSTRUMENTAL".to_string(),
                 ui,
                 size,
-                "#F2F2F2".to_string(),
+                self.look.palette.a.to_string(),
             ),
             InstrumentalStyle::Editorial => (
                 "PASAJE INSTRUMENTAL".to_string(),
@@ -4629,7 +4628,19 @@ mod tests {
     fn todas_las_plantillas_resuelven_un_estilo_instrumental() {
         for item in crate::template_catalog() {
             let template = crate::embedded_template(&item.id).expect(&item.id);
-            let _ = InstrumentalStyle::for_template(&template);
+            let family = crate::templates::resolve_family(&template);
+            let expected = match family.as_str() {
+                "lyrics" => InstrumentalStyle::Cinematic,
+                "editorial" => InstrumentalStyle::Editorial,
+                "discografia" => InstrumentalStyle::Glossy,
+                _ => InstrumentalStyle::Chicha,
+            };
+            assert_eq!(
+                InstrumentalStyle::for_template(&template),
+                expected,
+                "{}",
+                item.id
+            );
         }
     }
 
@@ -4649,7 +4660,7 @@ mod tests {
                 .with_media(&meta_completa(), None, None);
             r.canvas.copy_from(&r.board);
             let before = r.canvas.data().to_vec();
-            r.draw_instrumental_rail(15_000, 13_500, Some(26_000));
+            r.draw_instrumental(15_000, 13_500, Some(26_000));
             assert_ne!(before, r.canvas.data(), "{} no dibujó el raíl", item.id);
         }
     }
@@ -4681,7 +4692,7 @@ mod tests {
             .with_media(&meta_completa(), None, None);
             r.canvas.copy_from(&r.board);
             let before = r.canvas.data().to_vec();
-            r.draw_instrumental_rail(15_000, 13_500, Some(26_000));
+            r.draw_instrumental(15_000, 13_500, Some(26_000));
             assert_ne!(before, r.canvas.data(), "{id} no dibujó el raíl");
         }
     }
@@ -4711,8 +4722,72 @@ mod tests {
         );
         let only_rail = r.canvas.data().to_vec();
         r.canvas.copy_from(&r.board);
-        r.draw_instrumental_rail(15_000, 13_500, Some(26_000));
+        r.draw_instrumental(15_000, 13_500, Some(26_000));
         assert_eq!(only_rail, r.canvas.data());
+    }
+
+    #[test]
+    fn el_estilo_instrumental_usa_la_familia_resuelta() {
+        let mut template = crate::embedded_template("LYRICS_H_DER").expect("lyrics");
+        template.family.clear();
+        template.backdrop = kumbia_core::BackdropMode::Gradient;
+        assert_eq!(
+            InstrumentalStyle::for_template(&template),
+            InstrumentalStyle::Cinematic
+        );
+    }
+
+    #[test]
+    fn el_ecualizador_cinematico_usa_la_tinta_viva() {
+        let template = crate::embedded_template("LYRICS_H_DER").expect("lyrics");
+        let skin = Skin::embedded_for("LYRICS_H_DER");
+        let doc = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:26.00] Dos\n");
+        let renderer = Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc,
+            60_000,
+            &skin,
+        )
+        .expect("compositor");
+        let colors = renderer.instrumental_colors(InstrumentalStyle::Cinematic);
+        let live = parse_hex_color(renderer.look.palette.a).expect("paleta");
+        assert_eq!(&colors.ink[..3], &live);
+        assert_eq!(colors.ink[3], 255);
+    }
+
+    #[test]
+    fn el_ecualizador_no_dibuja_contexto_en_tres_lineas() {
+        let template = crate::embedded_template("T1").unwrap();
+        let skin = Skin::embedded_for("T1");
+        let doc = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:26.00] Dos\n");
+        let mut r = Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc,
+            60_000,
+            &skin,
+        )
+        .expect("compositor")
+        .with_lyric_layout(LyricLayout {
+            lines: 3,
+            ..LyricLayout::default()
+        })
+        .with_media(&meta_completa(), None, None);
+        r.canvas.copy_from(&r.board);
+        r.draw_lyrics(
+            Display::Instrumental {
+                since_ms: 13_500,
+                until_ms: Some(26_000),
+            },
+            15_000,
+        );
+        let only_equalizer = r.canvas.data().to_vec();
+        r.canvas.copy_from(&r.board);
+        r.draw_instrumental(15_000, 13_500, Some(26_000));
+        assert_eq!(only_equalizer, r.canvas.data());
     }
 
     #[test]

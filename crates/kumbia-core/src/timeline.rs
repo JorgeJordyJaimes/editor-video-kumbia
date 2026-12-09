@@ -3,12 +3,14 @@
 //! Responde una sola pregunta: **en el instante `t`, qué se muestra**. No sabe
 //! dibujar; devuelve una decisión y el renderizador la obedece.
 //!
-//! Los tres estados salen de datos que ya existen (inicios de verso y duración),
+//! Los estados salen de datos que ya existen (inicios de verso y duración),
 //! nunca de marcas inventadas:
 //!
 //! - **Activo**: hay un verso cantándose.
-//! - **Hueco**: la música sigue y no hay verso. Si el hueco es largo, entra la
-//!   nota.
+//! - **Instrumental**: pasaje explícito (`♪`) con inicio y fin conocidos o
+//!   pendientes; el render dibuja su ecualizador.
+//! - **Hueco**: la música sigue y no hay verso. Si el hueco es largo, entra el
+//!   ecualizador.
 //! - **Cola**: la letra terminó y queda música. En los últimos segundos entra el
 //!   cierre del canal.
 //!
@@ -18,7 +20,7 @@
 
 use crate::lyrics::{Cue, CueKind, LyricDoc};
 
-/// Un hueco más corto que esto nunca muestra la nota: parpadearía.
+/// Un hueco más corto que esto no enciende el ecualizador automático: parpadearía.
 pub const NOTE_MIN_GAP_MS: i64 = 8_000;
 
 /// Cuánto dura el cierre del canal al final del tema.
@@ -95,7 +97,7 @@ pub fn median_interval_ms(doc: &LyricDoc) -> Option<i64> {
     })
 }
 
-/// Umbral a partir del cual un hueco merece nota.
+/// Umbral a partir del cual un hueco automático merece ecualizador.
 pub fn note_threshold_ms(doc: &LyricDoc) -> i64 {
     let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS) as f64;
     NOTE_MIN_GAP_MS.max((median * GAP_FACTOR) as i64)
@@ -109,8 +111,8 @@ pub fn note_threshold_ms(doc: &LyricDoc) -> i64 {
 /// - el largo del texto, porque una frase de 40 caracteres no se canta en el
 ///   mismo tiempo que una de cuatro.
 ///
-/// Se recorta contra el verso siguiente con medio segundo de margen: la nota
-/// debe entrar **después** de que la frase termina, nunca antes.
+/// Se recorta contra el verso siguiente con medio segundo de margen: el
+/// ecualizador debe entrar **después** de que la frase termina, nunca antes.
 fn estimated_end(start_ms: i64, next_start_ms: Option<i64>, median_ms: i64, chars: usize) -> i64 {
     let by_text = (chars as i64 * 170).max(800);
     let len = median_ms.max(by_text);

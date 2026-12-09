@@ -269,7 +269,7 @@ pub enum InstrumentalStyle {
 impl InstrumentalStyle {
     /// Deriva la variante del contrato de familia, con fallback por fondo.
     pub fn for_template(template: &kumbia_core::Template) -> Self {
-        match template.family.as_str() {
+        match crate::templates::resolve_family(template).as_str() {
             "lyrics" => Self::Cinematic,
             "editorial" => Self::Editorial,
             "discografia" => Self::Glossy,
