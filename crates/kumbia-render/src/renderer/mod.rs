@@ -19,6 +19,7 @@ use kumbia_core::{
 use kumbia_paint::{font_family, rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
 
 mod color;
+mod instrumental;
 mod style;
 
 use color::*;
