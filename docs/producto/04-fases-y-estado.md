@@ -28,16 +28,15 @@ La **letra manual** (RF-44) se incorporó después del cierre de la fase: resuel
 | 6 · Proyecto y preview | autoguardado, reproducción, exportación | ✅ hecho |
 | 7 · T3 vertical | regiones 9:16, título, zona segura | ✅ hecho |
 | 8 · Cierre | instalador NSIS, errores, guía | ✅ hecho en código |
-| 8 · Aceptación | probar en EQ-L01/EQ-C01 y medir EQ-C01 | ⏳ **pendiente** |
+| 8 · Aceptación | probar en EQ-L01 | ⏳ **pendiente** |
 
-El criterio de cierre de la fase —**dos videos publicables, renderizados en las tres máquinas, con el mismo resultado visual**— todavía no se cumple: falta la aceptación humana y las dos máquinas.
+El criterio de cierre de la fase —**dos videos publicables, renderizados en EQ-D01/EQ-L01, con el mismo resultado visual**— todavía no se cumple: falta la aceptación humana y la prueba en EQ-L01. (EQ-C01 se descartó como equipo objetivo el 2026-12-10, [D-P18](../historial/50-decisiones-de-producto.md#d-p18).)
 
 ## Lo que queda abierto en la fase 1
 
 1. **Aprobación visual en televisor.** La legibilidad ya se midió (124 px de emé en la línea activa); falta la mirada a 3 m.
-2. **Instalar y probar en EQ-L01 y EQ-C01.** Requiere acceso a esas máquinas.
-3. **Medir el render en EQ-C01** para cerrar NFR-03.
-4. **Decisión de composición vertical:** varias plantillas 9:16 dejan la mitad inferior vacía porque la letra se ancla arriba. Es criterio de diseño, no código (ver [05 · Deuda](05-deuda-tecnica.md)).
+2. **Instalar y probar en EQ-L01.** Requiere acceso a esa máquina.
+3. **Decisión de composición vertical:** varias plantillas 9:16 dejan la mitad inferior vacía porque la letra se ancla arriba. Es criterio de diseño, no código (ver [05 · Deuda](05-deuda-tecnica.md)).
 
 ## Después de la fase 1
 

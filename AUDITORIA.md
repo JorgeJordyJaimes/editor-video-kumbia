@@ -15,7 +15,7 @@ Aplicación de escritorio para **Windows 11 x64** que convierte **una canción c
 
 **Fase 1 cerrada en código:** núcleo LRC/tags, motor de letra, piel chicha, 18 plantillas en catálogo (11 horizontales y 7 verticales; 15 visibles), app con reproducción y exportación, instalador NSIS de 2,90 MB.
 
-**Pendiente de aceptación:** aprobación visual en televisor, prueba en EQ-L01/EQ-C01 y medición de EQ-C01 para cerrar NFR-03. Ver [04 · Fases](docs/producto/04-fases-y-estado.md).
+**Pendiente de aceptación:** aprobación visual en televisor y prueba en EQ-L01. (EQ-C01 y NFR-03 se descartaron el 2026-12-10, [D-P18](docs/historial/50-decisiones-de-producto.md#d-p18).) Ver [04 · Fases](docs/producto/04-fases-y-estado.md).
 
 ## Lectura recomendada
 
@@ -69,8 +69,8 @@ ffprobe -v error -show_entries format=duration -of csv=p=0 out/audit.mp4
 
 El look —estilo, paleta, subrayado y resaltado— ya se exporta en las 18 plantillas, y la tipografía por defecto coincide entre app y CLI ([D-T20](docs/historial/51-decisiones-tecnicas.md#d-t20), [D-T21](docs/historial/51-decisiones-tecnicas.md#d-t21)). Lo que sigue abierto:
 
-- **EQ-C01 sin medir**; NFR-03 se extrapola. [41](docs/operacion/41-rendimiento.md).
-- **Sin caché de onda/capas** (NFR-05) y **sin paralelismo** (decisión medida). [05 §19](docs/producto/05-deuda-tecnica.md).
+- **EQ-C01 y NFR-03 descartados (2026-12-10, D-P18)**; las cifras vigentes son EQ-D01/EQ-LAP. [41](docs/operacion/41-rendimiento.md).
+- **Caché de líneas acotada (LRU 128 MiB)**; NFR-05 sigue sin carpeta de caché en disco y **sin paralelismo** (decisión medida). [05 §19](docs/producto/05-deuda-tecnica.md).
 - **En las horizontales chicha el encuadre de portada es automático**; las Lyrics permiten punto focal y zoom. [05 §10](docs/producto/05-deuda-tecnica.md).
 
 ## Regla para el auditor

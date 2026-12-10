@@ -60,7 +60,7 @@ Fusión de las referencias de tornamesa y rejilla.
 - Índice, pasarela y arco como capas nuevas, con región propia.
 - Caché de portadas y de ondas (NFR-05), hoy inexistente.
 - Render múltiple para A/B de los tres layouts.
-- Medición real en EQ-C01 para cerrar NFR-03.
+- Medición en EQ-D01/EQ-LAP como referencia (EQ-C01 y NFR-03 descartados el 2026-12-10, D-P18).
 
 ## Pendientes de diseño
 

@@ -181,7 +181,7 @@ cargo run -p kumbia-cli -- preview "fixtures/cancion.mp3" --t 42 --template "tem
 | Los fines por línea se conservan | sidecar v3 + comentario `KUMBIA_EDITOR:` |
 | El render es determinista | `framemd5` de dos renders |
 | La geometría se cumple | test del catálogo + PNG reales |
-| El render cabe en el presupuesto | [41](../operacion/41-rendimiento.md) en EQ-D01; **EQ-C01 pendiente** |
+| El render rinde en los equipos vigentes | [41](../operacion/41-rendimiento.md) en EQ-D01/EQ-LAP (EQ-C01 y NFR-03 descartados el 2026-12-10, D-P18) |
 | La app no escribe tags por defecto | revisar que solo `write_audio_tags` escriba, con confirmación y respaldo |
 
 ## Lo que el auditor no debería asumir

@@ -43,8 +43,8 @@
 
 ## Medición
 
-24. **EQ-C01 sin medir.** Es la única máquina que define el presupuesto de NFR-03 y no tiene un solo dato.
-25. **NFR-03 se extrapola, no se mide.** La rockola de 45 min no existe todavía; las cifras salen de multiplicar un render de 1080p por 81.000 fotogramas (ver [41 · Rendimiento](../operacion/41-rendimiento.md)).
+24. **EQ-C01 descartado (2026-12-10).** Por decisión del propietario ([D-P18](../historial/50-decisiones-de-producto.md#d-p18)) ya no es equipo objetivo: no se medirá y NFR-03 dejó de ser criterio de aceptación. Las mediciones vigentes son EQ-D01/EQ-LAP.
+25. **La rockola de 45 min no existe todavía.** Las cifras de extrapolación en [41 · Rendimiento](../operacion/41-rendimiento.md) son referencia de orden de magnitud, sin presupuesto normativo vigente (NFR-03 descartado, D-P18).
 
 ## Relacionado
 

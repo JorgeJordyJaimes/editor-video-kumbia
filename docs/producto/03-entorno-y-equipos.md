@@ -38,19 +38,19 @@ cargo test --workspace
 
 ## Equipos objetivo
 
-| | **EQ-D01** escritorio | **EQ-L01** laptop | **EQ-C01** colaborador |
+| | **EQ-D01** escritorio | **EQ-L01** laptop | **EQ-C01** colaborador (descartado) |
 |---|---|---|---|
 | CPU | Ryzen 5 5600X (6C/12T) | Ryzen 5 7520U (4C/8T, 15 W) | Ryzen 5 2600 (6C/12T Zen+) |
 | GPU | RTX 3070 8 GB | Radeon 610M (2 CU) | RX 6500XT 4 GB |
 | RAM | 32 GB DDR4 | 16 GB LPDDR5 (~13,8 GB útiles) | 12 GB DDR4 |
 | Pantalla | 2560×1440 @ 100 % | 1920×1080 @ 125 % → **1536×864 lógicos** | — |
 | SO | Windows 11 Pro x64 | Windows 11 Pro x64 | Windows (asumido) |
-| Estado de medición | medido | medido | **sin medir** |
+| Estado de medición | medido | medido | **descartado (2026-12-10)** |
 
-**El techo de hardware es EQ-C01**: es la máquina más débil y la que define el presupuesto real de memoria y CPU. NFR-03 no se cierra hasta medir ahí (ver [41 · Rendimiento](../operacion/41-rendimiento.md)).
+**EQ-C01 se descartó como equipo objetivo el 2026-12-10 ([D-P18](../historial/50-decisiones-de-producto.md#d-p18))**: no se medirá ni define presupuestos. El techo de hardware vigente pasa a ser EQ-L01 (ver [41 · Rendimiento](../operacion/41-rendimiento.md)).
 
 - **Biblioteca (DSK-01):** HDD externo 2,5" 5400 RPM por USB 3.0, 1 TB. Solo guarda originales; la lectura aleatoria de video no va ahí.
-- **Equipo de desarrollo actual (EQ-LAP):** Lenovo 82YU, Ryzen 5 7520U, 13,8 GB útiles, Radeon 610M, SSD. Sus cifras son una **cota inferior**, no una validación de NFR-03.
+- **Equipo de desarrollo actual (EQ-LAP):** Lenovo 82YU, Ryzen 5 7520U, 13,8 GB útiles, Radeon 610M, SSD. Sus cifras son una **cota inferior**, no una validación de presupuestos (NFR-03 descartado, D-P18).
 
 ## Relacionado
 

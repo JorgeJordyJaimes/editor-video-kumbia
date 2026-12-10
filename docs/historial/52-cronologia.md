@@ -413,6 +413,11 @@
 - **Partición mecánica:** `lib.rs` de la app de ~4.460 a ~3.090 líneas (nuevos `lyrics_editor` y `params_apply`); renderer con `boards_glossy`/`boards_split` separados; `main.ts` con `lyrics-text.ts` extraído y testeado. Sin cambios de comportamiento visual ni del resultado de los videos.
 - Verificación: `./scripts/check.ps1` completo en verde tras cada extracción; render real medido antes/después (93 → 95,5 fps) con verificación de duración por ffprobe.
 
+## 2026-12-10 - EQ-C01 y NFR-03 descartados por completo
+
+- Por decisión del propietario, EQ-C01 deja de ser equipo objetivo y NFR-03 deja de ser requisito vigente: no se medirá ese equipo ni se persigue cerrar ese presupuesto. Se retiran de pendientes en [11](../especificacion/11-requerimientos-no-funcionales.md) (NFR-03 y NFR-14 marcados como descartados), [03](../producto/03-entorno-y-equipos.md) (sin techo en EQ-C01), [04](../producto/04-fases-y-estado.md) (aceptación solo en EQ-L01), [05](../producto/05-deuda-tecnica.md) §24-25, [41](../operacion/41-rendimiento.md), [34](../identidad/34-rockola.md), la guía de auditoría y la puerta `AUDITORIA.md`. Detalle y por qué en [D-P18](50-decisiones-de-producto.md#d-p18).
+- Con esto, la medición en EQ-C01 deja de ser partida abierta: el presupuesto de rendimiento vigente es el que miden EQ-D01/EQ-LAP en 41, sin carácter normativo de aceptación.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

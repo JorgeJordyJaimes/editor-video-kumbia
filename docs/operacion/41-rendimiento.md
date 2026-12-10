@@ -1,7 +1,7 @@
 # 41 · Rendimiento
 
 > Documento de mediciones. Responde **cuánto tarda, en qué equipo y qué se puede concluir**.
-> El presupuesto normativo es NFR-03 en [11](../especificacion/11-requerimientos-no-funcionales.md). La prueba que validó el pipeline está en [53 · Spike 0](../historial/53-spike-0.md).
+> El presupuesto histórico era NFR-03 en [11](../especificacion/11-requerimientos-no-funcionales.md), **descartado el 2026-12-10** ([D-P18](../historial/50-decisiones-de-producto.md#d-p18)): hoy este documento es la referencia de cifras vigente sin carácter normativo de aceptación. La prueba que validó el pipeline está en [53 · Spike 0](../historial/53-spike-0.md).
 
 ## Regla de lectura
 
@@ -11,7 +11,7 @@
 |---|---|---|---|
 | **EQ-D01** | Ryzen 5 5600X | 32 GB | referencia de escritorio |
 | **EQ-L01** | Ryzen 5 7520U | ~13,8 GB | laptop: previsualiza y renderiza piezas cortas |
-| **EQ-C01** | Ryzen 5 2600 | 12 GB | techo de hardware; **sin medir** |
+| **EQ-C01** | Ryzen 5 2600 | 12 GB | **descartado el 2026-12-10 (D-P18)**; no es equipo objetivo ni se mide |
 | **EQ-LAP** | Ryzen 5 7520U (Lenovo 82YU) | ~13,8 GB | equipo de desarrollo; cota inferior |
 
 ## Spike 0 — EQ-D01
@@ -81,7 +81,7 @@ El CLI imprime «listo: N fotogramas en X s (Y fps)». Reglas:
 
 ## Lo que no se puede concluir
 
-- **NFR-03 no está cerrado.** La rockola no existe y EQ-C01 no se midió.
+- **NFR-03 fue descartado el 2026-12-10 (D-P18)** y ya no se persigue su cierre; la rockola no existe y EQ-C01 no es equipo objetivo.
 - Las cifras de 45 min son extrapolaciones de un render de 1080p, no de una secuencia de 15 temas con portadas, índice y pasarela.
 - La memoria no se midió (NFR-07); el pico con portadas grandes y caché de líneas no está instrumentado.
 
@@ -89,5 +89,5 @@ El CLI imprime «listo: N fotogramas en X s (Y fps)». Reglas:
 
 - [11 · No funcionales](../especificacion/11-requerimientos-no-funcionales.md) — el presupuesto.
 - [53 · Spike 0](../historial/53-spike-0.md) — la prueba original.
-- [05 · Deuda](../producto/05-deuda-tecnica.md) — EQ-C01 y la caché.
+- [05 · Deuda](../producto/05-deuda-tecnica.md) - lo que sigue abierto.
 - [40 · Uso](40-uso.md) — tiempos en lenguaje llano.

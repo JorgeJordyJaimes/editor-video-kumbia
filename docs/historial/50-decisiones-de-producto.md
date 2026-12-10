@@ -216,6 +216,17 @@
 
 ---
 
+<a id="d-p18"></a>
+## D-P18 · EQ-C01 y NFR-03 se descartan como objetivo y criterio de aceptación
+
+**Decisión:** EQ-C01 (Ryzen 5 2600, 12 GB) deja de ser equipo objetivo y NFR-03 deja de ser un requisito vigente. No se medirá ese equipo ni se persigue cerrar NFR-03; las cifras de rendimiento vigentes son las de EQ-D01/EQ-LAP en [41 · Rendimiento](../operacion/41-rendimiento.md).
+
+**Por qué:** el propietario descarta por completo ese equipo como destino. Mantenerlo como «techo de hardware» pendiente condicionaba presupuestos y aceptación a una máquina que nunca será objetivo real; es preferible cerrar la partida que arrastrarla como deuda permanente.
+
+**Dónde se refleja:** [11 · NFR-03/NFR-14 marcados como descartados](../especificacion/11-requerimientos-no-funcionales.md), [03 · Entorno y equipos sin techo en EQ-C01](../producto/03-entorno-y-equipos.md), [04 · Aceptación sin EQ-C01](../producto/04-fases-y-estado.md) y [41 · Rendimiento sin presupuesto normativo](../operacion/41-rendimiento.md).
+
+---
+
 ## Relacionado
 
 - [51 · Decisiones técnicas](51-decisiones-tecnicas.md) — bugs y correcciones.
