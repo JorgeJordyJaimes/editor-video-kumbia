@@ -186,6 +186,33 @@ impl std::fmt::Debug for Raster {
 /// `image` devuelve RGBA con alfa recto; `Pixmap` espera alfa premultiplicado.
 /// Sin esta conversión, un PNG recortado con fondo transparente blanco se
 /// convierte en un rectángulo blanco opaco al escalarlo.
+/// Decodifica una imagen acotando dimensiones y píxeles totales antes de
+/// entregar un búfer a rasterizar: los bytes suelen venir de archivos ajenos
+/// (portada embebida, sidecar) y una imagen descomunal no debe agotar la memoria.
+fn decode_bounded(bytes: &[u8]) -> Result<image::RgbaImage, PaintError> {
+    const MAX_DIMENSION: u32 = 8192;
+    const MAX_PIXELS: u64 = 64_000_000;
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| PaintError::Image(e.to_string()))?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_DIMENSION);
+    limits.max_image_height = Some(MAX_DIMENSION);
+    limits.max_alloc = Some(256 * 1024 * 1024);
+    reader.limits(limits);
+    let img = reader
+        .decode()
+        .map_err(|e| PaintError::Image(e.to_string()))?
+        .to_rgba8();
+    let (w, h) = img.dimensions();
+    if w as u64 * h as u64 > MAX_PIXELS {
+        return Err(PaintError::Image(format!(
+            "imagen demasiado grande: {w}x{h}"
+        )));
+    }
+    Ok(img)
+}
+
 fn premultiply(img: &mut image::RgbaImage) {
     for px in img.pixels_mut() {
         let a = px[3] as u32;
@@ -379,10 +406,11 @@ impl Raster {
     ///
     /// Es lo que permite usar la portada embebida en el audio sin convertirla
     /// antes a un formato intermedio.
+    ///
+    /// Los bytes pueden venir de un tag o de un sidecar ajeno: la
+    /// decodificación va acotada en dimensiones y píxeles totales.
     pub fn from_image_bytes(bytes: &[u8]) -> Result<Self, PaintError> {
-        let mut img = image::load_from_memory(bytes)
-            .map_err(|e| PaintError::Image(e.to_string()))?
-            .to_rgba8();
+        let mut img = decode_bounded(bytes)?;
         premultiply(&mut img);
         let (w, h) = img.dimensions();
         let mut raster = Raster::new(w, h);
@@ -428,9 +456,7 @@ impl Raster {
         thumb_w: u32,
         sigma: f32,
     ) -> Result<Self, PaintError> {
-        let mut img = image::load_from_memory(bytes)
-            .map_err(|e| PaintError::Image(e.to_string()))?
-            .to_rgba8();
+        let mut img = decode_bounded(bytes)?;
         // El búfer de tiny-skia guarda alfa premultiplicado. Si la imagen trae
         // píxeles transparentes con RGB claro, copiarlos tal cual produce un
         // velo blanco al escalar o desenfocar.

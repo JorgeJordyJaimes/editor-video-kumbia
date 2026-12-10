@@ -15,35 +15,45 @@ pub const SUBSCRIBE_WEBM: &[u8] =
 /// Cierre vertical de TikTok renderizado con HyperFrames.
 pub const TIKTOK_MP4: &[u8] = include_bytes!("../../../assets/end-screen/tiktok-end.mp4");
 
-const SUBSCRIBE_NAME: &str = "subscribe.webm";
-const TIKTOK_NAME: &str = "tiktok-end.mp4";
-
 fn dir() -> PathBuf {
     std::env::temp_dir()
         .join("EditorVideoKumbia")
         .join("end-screen")
 }
 
-fn materialize(name: &str, bytes: &[u8]) -> Result<PathBuf, std::io::Error> {
-    let target = dir().join(name);
+/// Huella FNV-1a del contenido: estable entre ejecuciones y procesos, a
+/// diferencia del `DefaultHasher` (claves aleatorias por proceso). El
+/// nombre con huella reemplaza a la validación «solo por longitud»: un
+/// asset distinto con el mismo tamaño ya no se confunde con el embebido.
+fn content_hash(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &byte in bytes {
+        hash ^= byte as u64;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+fn materialize(stem: &str, ext: &str, bytes: &[u8]) -> Result<PathBuf, std::io::Error> {
+    let target = dir().join(format!("{stem}-{:016x}.{ext}", content_hash(bytes)));
     if std::fs::metadata(&target).map(|m| m.len()).ok() == Some(bytes.len() as u64) {
         return Ok(target);
     }
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(&target, bytes)?;
+    crate::atomic_write::atomic_write(&target, bytes)?;
     Ok(target)
 }
 
 /// Ruta temporal del WebM de suscripción, listo para FFmpeg.
 pub fn subscribe_path() -> Result<PathBuf, std::io::Error> {
-    materialize(SUBSCRIBE_NAME, SUBSCRIBE_WEBM)
+    materialize("subscribe", "webm", SUBSCRIBE_WEBM)
 }
 
 /// Ruta temporal del cierre TikTok, listo para FFmpeg.
 pub fn tiktok_path() -> Result<PathBuf, std::io::Error> {
-    materialize(TIKTOK_NAME, TIKTOK_MP4)
+    materialize("tiktok-end", "mp4", TIKTOK_MP4)
 }
 
 #[cfg(test)]

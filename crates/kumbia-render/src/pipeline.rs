@@ -571,7 +571,11 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
             .iter()
             .map(|value| value.to_string()),
     );
-    args.push(job.out.display().to_string());
+    // FFmpeg escribe a un temporal hermano y solo al terminar bien se
+    // renombra sobre el destino: cancelar o fallar no destruye un MP4
+    // bueno que ya existiera en esa ruta (antes, `-y` lo truncaba al abrir).
+    let tmp_out = crate::atomic_write::unique_temp_path(job.out);
+    args.push(tmp_out.display().to_string());
 
     let mut child = Command::new("ffmpeg")
         .args(args)
@@ -637,17 +641,26 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         .unwrap_or_default();
 
     if cancelled {
-        remove_partial(job.out);
+        remove_partial(&tmp_out);
         return Err(RenderError::Cancelled);
     }
 
     if !output.status.success() {
         // Un MP4 a medias que no se reproduce es peor que ningún archivo:
-        // en todo camino de error se limpia el destino.
-        remove_partial(job.out);
+        // en todo camino de error se limpia el temporal (el destino, si
+        // tenía un video bueno previo, queda intacto).
+        remove_partial(&tmp_out);
         return Err(RenderError::FfmpegFailed(
             String::from_utf8_lossy(&stderr).trim().to_string(),
         ));
+    }
+
+    if let Err(e) = std::fs::rename(&tmp_out, job.out) {
+        remove_partial(&tmp_out);
+        return Err(RenderError::Asset(format!(
+            "no se pudo guardar el video en {}: {e}",
+            job.out.display()
+        )));
     }
 
     if let Some(report) = job.progress {

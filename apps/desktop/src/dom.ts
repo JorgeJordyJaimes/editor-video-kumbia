@@ -38,6 +38,7 @@ export const el = {
   lyricsUnsavedDiscard: $<HTMLButtonElement>("lyrics-unsaved-discard"),
   lyricsUnsavedSave: $<HTMLButtonElement>("lyrics-unsaved-save"),
   lyricsClearTimes: $<HTMLButtonElement>("lyrics-clear-times"),
+  lyricsRestoreBackup: $<HTMLButtonElement>("lyrics-restore-backup"),
   lyricsToAudio: $<HTMLButtonElement>("lyrics-to-audio"),
   lyricsSave: $<HTMLButtonElement>("lyrics-save"),
   lyricsStatus: $<HTMLParagraphElement>("lyrics-status"),

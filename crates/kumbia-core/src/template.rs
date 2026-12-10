@@ -8,8 +8,8 @@
 //!
 //! - **Parámetros cerrados.** Solo se puede tocar lo que el manifiesto declara.
 //!   Lo demás es identidad y no se negocia por video.
-//! - **Plantillas de solo lectura.** Su `checksum` permite detectar ediciones: el
-//!   colaborador no puede romper la identidad del canal sin que se note.
+//! - **Plantillas de solo lectura.** Viajan compiladas en el binario: el
+//!   colaborador no puede romper la identidad del canal sin recompilar.
 
 use std::collections::BTreeMap;
 
@@ -242,9 +242,6 @@ pub struct Template {
     pub id: String,
     pub name: String,
     pub version: String,
-    /// Huella del contenido del paquete. Vacío durante el desarrollo.
-    #[serde(default)]
-    pub checksum: String,
     /// Familia declarada en `templates/familias/<id>.json`. Vacía = se deriva
     /// por `backdrop` (compatibilidad con manifiestos externos).
     #[serde(default)]
@@ -257,9 +254,6 @@ pub struct Template {
     pub params: BTreeMap<String, ParamSpec>,
     #[serde(default)]
     pub safe_area: SafeArea,
-    /// Familias tipográficas empaquetadas, nunca del sistema.
-    #[serde(default)]
-    pub fonts: Vec<String>,
     /// Capas que forman la piel de esta plantilla.
     #[serde(default)]
     pub skin: SkinSpec,
@@ -451,7 +445,6 @@ mod tests {
             id: "T1".into(),
             name: "Reproductor 16:9".into(),
             version: "0.1.0".into(),
-            checksum: String::new(),
             family: String::new(),
             format: Format {
                 width: 1920,
@@ -461,7 +454,6 @@ mod tests {
             regions,
             params: BTreeMap::new(),
             safe_area: SafeArea::tv(),
-            fonts: vec!["display".into(), "lyric".into()],
             skin: SkinSpec::default(),
             backdrop: BackdropMode::Solid,
             artwork_style: ArtworkStyle::Framed,

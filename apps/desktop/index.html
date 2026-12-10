@@ -586,8 +586,9 @@
         </div>
 
         <footer class="modal-foot">
-          <span id="lyrics-status" class="status"></span>
+          <span id="lyrics-status" class="status" role="status" aria-live="polite"></span>
           <button id="lyrics-clear-times" class="secondary" disabled title="Borra los tiempos de la letra activa y del audio">Borrar tiempos…</button>
+          <button id="lyrics-restore-backup" class="secondary" disabled title="Vuelve el audio al respaldo .kumbia-bak guardado antes de la última escritura de letra">Restaurar respaldo…</button>
           <button id="lyrics-to-audio" class="secondary" disabled>Guardar en el audio…</button>
           <button id="lyrics-save" class="primary" disabled>Guardar</button>
         </footer>
@@ -651,7 +652,7 @@
       <div class="bar"><div id="progress"></div></div>
       <span id="progress-pct" class="progress-pct">0 %</span>
       <span id="progress-eta" class="progress-eta"></span>
-      <span id="status" class="status"></span>
+      <span id="status" class="status" role="status" aria-live="polite"></span>
     </footer>
 
     <script type="module" src="/src/main.ts"></script>

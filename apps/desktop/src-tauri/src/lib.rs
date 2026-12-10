@@ -29,12 +29,26 @@ struct AppState {
     session: Arc<Mutex<Option<Session>>>,
     cancel: Arc<AtomicBool>,
     exporting: Arc<AtomicBool>,
+    /// Hay una escritura de tags en curso (bajo el lock de sesión). El
+    /// exportador lo consulta con el lock tomado antes de soltarlo: así la
+    /// decisión de exportar y la de escribir el audio se serializan entre sí
+    /// y FFmpeg nunca lee un audio que se está reescribiendo.
+    writing_audio: Arc<AtomicBool>,
 }
 
 /// Restaura la bandera de exportación aunque la función salga por error.
 struct ExportGuard(Arc<AtomicBool>);
 
 impl Drop for ExportGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// Marca la escritura de audio en curso y la limpia al salir, por cualquier camino.
+struct WritingGuard(Arc<AtomicBool>);
+
+impl Drop for WritingGuard {
     fn drop(&mut self) {
         self.0.store(false, Ordering::Release);
     }
@@ -399,7 +413,14 @@ fn project_path(audio: &str) -> std::path::PathBuf {
 /// Un sidecar dañado **no** se silencia: se avisa y se respalda antes de que
 /// el próximo autoguardado lo pise, porque pisarlo destruiría lo único
 /// recuperable que queda.
-fn load_project(audio: &str, info: &AudioInfo) -> (ProjectFile, Option<String>) {
+/// Tamaño máximo del sidecar que se lee entero a memoria. Un proyecto real
+/// pesa decenas de KB; más allá de esto hay algo raro (o un archivo ajeno).
+const MAX_SIDECAR_BYTES: u64 = 16 * 1024 * 1024;
+
+/// Tamaño máximo de una imagen elegida que se lee entera a memoria.
+const MAX_IMAGE_BYTES: u64 = 32 * 1024 * 1024;
+
+fn load_project(audio: &str, info: &AudioInfo) -> Result<(ProjectFile, Option<String>), String> {
     let fallback = ProjectFile {
         schema: PROJECT_FILE_SCHEMA,
         meta: info.meta(),
@@ -411,9 +432,39 @@ fn load_project(audio: &str, info: &AudioInfo) -> (ProjectFile, Option<String>) 
         lyrics_source: LyricsSource::Tag,
     };
     let path = project_path(audio);
-    let Ok(raw) = std::fs::read_to_string(&path) else {
-        return (fallback, None);
+    // Sin sidecar no hay nada que recuperar: sesión nueva desde los tags.
+    let Ok(meta) = std::fs::metadata(&path) else {
+        return Ok((fallback, None));
     };
+    // Existe pero no se puede leer: error duro antes que degradar en silencio
+    // (la próxima escritura pisaría un proyecto que solo estaba bloqueado).
+    let raw = if meta.len() > MAX_SIDECAR_BYTES {
+        let aviso = corrupt_sidecar_warning(&path, "es demasiado grande");
+        return Ok((fallback, Some(aviso)));
+    } else {
+        match std::fs::read_to_string(&path) {
+            Ok(raw) => raw,
+            Err(e) => {
+                return Err(format!(
+                    "No se pudo leer el proyecto guardado junto al audio ({e}). \
+                     Ciérralo si otra aplicación lo está usando y vuelve a abrir la canción."
+                ));
+            }
+        }
+    };
+    // Una versión futura no se degrada a defaults: el autoguardado pisaría
+    // el archivo nuevo con valores viejos. Se rechaza con error legible y el
+    // archivo queda intacto en su sitio.
+    if let Ok(probe) = serde_json::from_str::<ProjectFile>(&raw) {
+        if probe.schema > PROJECT_FILE_SCHEMA {
+            return Err(format!(
+                "El proyecto guardado junto al audio es de una versión más nueva \
+                 (schema {}) que esta aplicación no conoce (schema {PROJECT_FILE_SCHEMA}). \
+                 Actualiza la aplicación o abre el proyecto con ella; el archivo no se tocó.",
+                probe.schema
+            ));
+        }
+    }
     match serde_json::from_str::<ProjectFile>(&raw) {
         Ok(mut file) if (1..=PROJECT_FILE_SCHEMA).contains(&file.schema) => {
             // Los proyectos viejos se guardaron con 30 fps por defecto. Al
@@ -428,31 +479,63 @@ fn load_project(audio: &str, info: &AudioInfo) -> (ProjectFile, Option<String>) 
                     }
                 }
             }
-            (file, None)
+            Ok((file, None))
         }
-        Ok(_) => {
-            let _ = std::fs::copy(&path, path.with_extension("bak"));
-            let bak = path.with_extension("bak").display().to_string();
-            (
-                fallback,
-                Some(format!(
-                    "El proyecto guardado junto al audio es de una versión que esta \
-                     app no conoce; se usaron los tags. Hay una copia en {bak}."
-                )),
-            )
-        }
-        Err(_) => {
-            let _ = std::fs::copy(&path, path.with_extension("bak"));
-            let bak = path.with_extension("bak").display().to_string();
-            (
-                fallback,
-                Some(format!(
-                    "El proyecto guardado junto al audio está dañado; se usaron los \
-                     tags. Hay una copia en {bak}."
-                )),
-            )
-        }
+        Ok(_) => Ok((
+            fallback,
+            Some(corrupt_sidecar_warning(
+                &path,
+                "es de una versión que esta app no reconoce",
+            )),
+        )),
+        Err(_) => Ok((
+            fallback,
+            Some(corrupt_sidecar_warning(&path, "está dañado")),
+        )),
     }
+}
+
+/// Preserva el sidecar corrupto en un respaldo y arma el aviso honesto: la
+/// copia lleva el resultado real (antes se afirmaba una copia que podía no
+/// haberse hecho) y nunca pisa un respaldo anterior.
+fn corrupt_sidecar_warning(path: &std::path::Path, motivo: &str) -> String {
+    match preserve_sidecar_copy(path) {
+        Some(backup) => format!(
+            "El proyecto guardado junto al audio {motivo}; se usaron los tags. \
+             Hay una copia en {}. Si el problema era temporal, ciérralo y vuelve a abrir.",
+            backup.display()
+        ),
+        None => format!(
+            "El proyecto guardado junto al audio {motivo}; se usaron los tags. \
+             No se pudo guardar una copia de respaldo: revisa los permisos de la carpeta."
+        ),
+    }
+}
+
+fn preserve_sidecar_copy(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let first = path.with_extension("bak");
+    if !first.exists() {
+        return std::fs::copy(path, &first).ok().map(|_| first);
+    }
+    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let backup =
+        std::path::PathBuf::from(format!("{}-{}-{n}", first.display(), std::process::id()));
+    std::fs::copy(path, &backup).ok().map(|_| backup)
+}
+
+/// Lee una imagen elegida (del sidecar o del diálogo) con cota de tamaño:
+/// las rutas del sidecar pueden ser ajenas y un archivo descomunal no debe
+/// entrar entero a memoria.
+fn read_image_bounded(path: &str) -> Result<Vec<u8>, String> {
+    let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    if meta.len() > MAX_IMAGE_BYTES {
+        return Err(format!(
+            "la imagen supera los {} MiB permitidos",
+            MAX_IMAGE_BYTES / (1024 * 1024)
+        ));
+    }
+    std::fs::read(path).map_err(|e| e.to_string())
 }
 
 fn has_text(value: &Option<String>) -> bool {
@@ -783,7 +866,7 @@ fn resolve_artwork(
     let Some(path) = path.map(str::trim).filter(|p| !p.is_empty()) else {
         return (embedded.map(|b| b.to_vec()), None);
     };
-    match std::fs::read(path) {
+    match read_image_bounded(path) {
         Ok(bytes) if !bytes.is_empty() => (Some(bytes), None),
         Ok(_) => (
             embedded.map(|b| b.to_vec()),
@@ -820,7 +903,7 @@ fn resolve_editorial_logo(path: Option<&str>) -> (Option<Vec<u8>>, Option<String
     let Some(path) = path.map(str::trim).filter(|p| !p.is_empty()) else {
         return (None, None);
     };
-    match std::fs::read(path) {
+    match read_image_bounded(path) {
         Ok(bytes) if !bytes.is_empty() => (Some(bytes), None),
         Ok(_) => (
             None,
@@ -869,11 +952,7 @@ fn parse_template(params: &Params) -> Result<Template, String> {
 /// Solo se usa al restablecer el logo: el ajuste nuevo vive en el proyecto.
 #[tauri::command]
 fn clear_wordmark(template: String) -> Result<(), String> {
-    let mut map = overrides::load();
-    if map.remove(&template).is_some() {
-        overrides::save(&map).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    overrides::update(|map| map.remove(&template).is_some()).map_err(|e| e.to_string())
 }
 
 /// Resolución de trabajo según el formato.
@@ -1782,9 +1861,9 @@ fn write_project(
     };
     let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
     let target = project_path(audio);
-    let tmp = target.with_extension("json.tmp");
-    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, &target).map_err(|e| e.to_string())
+    // Temporal único por escritura + fsync + rename: dos instancias no se
+    // pisan el temporal y un corte de energía no deja un sidecar a medias.
+    kumbia_render::atomic_write(&target, json.as_bytes()).map_err(|e| e.to_string())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1877,7 +1956,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             .read(std::path::Path::new(&path))
             .map_err(|e| e.to_string())?;
 
-        let (mut saved, mut sidecar_warning) = load_project(&path, &info);
+        let (mut saved, mut sidecar_warning) = load_project(&path, &info)?;
         let tag_lrc = info.lrc.clone().filter(|text| !text.trim().is_empty());
         let tag_lines = info
             .sync_json
@@ -2283,7 +2362,7 @@ async fn export_lrc(path: String, state: State<'_, AppState>) -> Result<(), Stri
         if session.lyrics_text.trim().is_empty() {
             return Err("no hay letra para exportar".into());
         }
-        std::fs::write(&path, &session.lyrics_text)
+        kumbia_render::atomic_write(std::path::Path::new(&path), session.lyrics_text.as_bytes())
             .map_err(|e| format!("no se pudo escribir «{path}»: {e}"))
     })
     .await
@@ -2297,9 +2376,22 @@ async fn write_audio_tags(state: State<'_, AppState>) -> Result<TagSaveResult, S
         return Err("no se puede escribir el audio mientras se exporta".into());
     }
     let session_lock = Arc::clone(&state.session);
+    let writing_audio = Arc::clone(&state.writing_audio);
+    let exporting_flag = Arc::clone(&state.exporting);
     tauri::async_runtime::spawn_blocking(move || -> Result<TagSaveResult, String> {
         let mut slot = lock_session(&session_lock)?;
         let session = slot.as_mut().ok_or("no hay canción abierta")?;
+        // Con el lock tomado: si un export arrancó tras el primer chequeo,
+        // la exportación ya fijó su bandera y aquí no se escribe. La marca
+        // `writing_audio` le dice a export_clip, bajo el mismo lock, que no
+        // empiece mientras esta escritura está en curso.
+        if writing_audio.swap(true, Ordering::AcqRel) {
+            return Err("ya hay una escritura del audio en curso".into());
+        }
+        let _writing_guard = WritingGuard(Arc::clone(&writing_audio));
+        if exporting_flag.load(Ordering::Acquire) {
+            return Err("no se puede escribir el audio mientras se exporta".into());
+        }
 
         if !has_lines(&session.lyrics_lines) {
             return Err("no hay letra para escribir".into());
@@ -2357,9 +2449,18 @@ async fn clear_lyrics_timestamps(state: State<'_, AppState>) -> Result<TagSaveRe
         return Err("no se puede escribir el audio mientras se exporta".into());
     }
     let session_lock = Arc::clone(&state.session);
+    let writing_audio = Arc::clone(&state.writing_audio);
+    let exporting_flag = Arc::clone(&state.exporting);
     tauri::async_runtime::spawn_blocking(move || -> Result<TagSaveResult, String> {
         let mut slot = lock_session(&session_lock)?;
         let session = slot.as_mut().ok_or("no hay canción abierta")?;
+        if writing_audio.swap(true, Ordering::AcqRel) {
+            return Err("ya hay una escritura del audio en curso".into());
+        }
+        let _writing_guard = WritingGuard(Arc::clone(&writing_audio));
+        if exporting_flag.load(Ordering::Acquire) {
+            return Err("no se puede escribir el audio mientras se exporta".into());
+        }
 
         let (backup, audio_cleared) = match kumbia_tags::FileStore
             .clear_editor_timestamps(std::path::Path::new(&session.audio))
@@ -2565,10 +2666,8 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
 
         // El logo movido es global por plantilla: se borra solo el de esta, para
         // que el reinicio de una canción no altere diseños que no se están viendo.
-        let mut saved_positions = overrides::load();
-        if saved_positions.remove(&template_id).is_some() {
-            overrides::save(&saved_positions)
-                .map_err(|e| format!("no se pudo restablecer el logo: {e}"))?;
+        if let Err(e) = overrides::update(|map| map.remove(&template_id).is_some()) {
+            return Err(format!("no se pudo restablecer el logo: {e}"));
         }
 
         let params = default_params_for(&session.template, &format);
@@ -2651,6 +2750,36 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
     .map_err(|e| format!("no se pudieron restablecer los valores: {e}"))?
 }
 
+/// Restaura la canción abierta desde su respaldo `<audio>.kumbia-bak`.
+///
+/// La sesión no se toca aquí: el frontend vuelve a abrir el archivo con el
+/// flujo normal, que reconstruye todo desde el audio restaurado.
+#[tauri::command]
+async fn restore_audio_backup(state: State<'_, AppState>) -> Result<(), String> {
+    if state.exporting.load(Ordering::Acquire) {
+        return Err("no se puede restaurar el respaldo mientras se exporta".into());
+    }
+    let session_lock = Arc::clone(&state.session);
+    let writing_audio = Arc::clone(&state.writing_audio);
+    let exporting_flag = Arc::clone(&state.exporting);
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let slot = lock_session(&session_lock)?;
+        let session = slot.as_ref().ok_or("no hay canción abierta")?;
+        if writing_audio.swap(true, Ordering::AcqRel) {
+            return Err("ya hay una escritura del audio en curso".into());
+        }
+        let _writing_guard = WritingGuard(Arc::clone(&writing_audio));
+        if exporting_flag.load(Ordering::Acquire) {
+            return Err("no se puede restaurar el respaldo mientras se exporta".into());
+        }
+        kumbia_tags::FileStore
+            .restore_backup(std::path::Path::new(&session.audio))
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("no se pudo restaurar el respaldo: {e}"))?
+}
+
 #[tauri::command]
 async fn export_clip(
     app: tauri::AppHandle,
@@ -2675,6 +2804,11 @@ async fn export_clip(
     let (audio, doc, mut template, info, meta, params, fps, artwork, badge, logo) = {
         let slot = lock_session(&state.session)?;
         let s = slot.as_ref().ok_or("no hay canción abierta")?;
+        // Con el lock tomado: si una escritura de tags está en curso, no se
+        // empieza un render que leería el audio a medio reescribir.
+        if state.writing_audio.load(Ordering::Acquire) {
+            return Err("la canción se está escribiendo en el audio; espera a que termine".into());
+        }
         // El volumen del reproductor de la ventana no entra aquí: el MP4 usa
         // siempre el audio original del archivo, sin atenuaciones de edición.
         (
@@ -2845,6 +2979,7 @@ pub fn run() {
             export_lrc,
             write_audio_tags,
             clear_lyrics_timestamps,
+            restore_audio_backup,
             apply_params,
             reset_project,
             export_clip,
@@ -3782,7 +3917,7 @@ mod tests {
             title: Some("Vieja".into()),
             artist: None,
         };
-        let (file, warning) = load_project(audio_str, &info);
+        let (file, warning) = load_project(audio_str, &info).expect("el sidecar debe abrir");
         assert!(warning.is_none());
         assert_eq!(file.schema, 1);
         assert_eq!(file.fps, 60);
@@ -3820,7 +3955,7 @@ mod tests {
             title: Some("A 30".into()),
             artist: None,
         };
-        let (file, warning) = load_project(audio_str, &info);
+        let (file, warning) = load_project(audio_str, &info).expect("el sidecar debe abrir");
         assert!(warning.is_none());
         assert_eq!(file.fps, 30);
 
@@ -3890,7 +4025,8 @@ mod tests {
             title: Some("Los obreros".into()),
             artist: Some("Grupo Celeste".into()),
         };
-        let (loaded, warning) = load_project("no-existe-este-archivo.mp3", &info);
+        let (loaded, warning) =
+            load_project("no-existe-este-archivo.mp3", &info).expect("sin sidecar abre desde tags");
         assert_eq!(loaded.meta.title.as_deref(), Some("Los obreros"));
         assert_eq!(loaded.fps, 60);
         assert!(warning.is_none());
@@ -3919,15 +4055,82 @@ mod tests {
             artist: None,
         };
 
-        let (loaded, warning) = load_project(audio, &info);
+        let (loaded, warning) =
+            load_project(audio, &info).expect("un sidecar corrupto degrada con aviso, no error");
         // Se avisó y se usaron los tags…
         assert!(warning.is_some());
         assert_eq!(loaded.meta.title.as_deref(), Some("Título del tag"));
         // …pero el original dañado sobrevive en el respaldo.
         assert!(sidecar.with_extension("bak").exists());
 
+        // Una segunda apertura corrupta no pisa el primer respaldo.
+        let (loaded2, warning2) = load_project(audio, &info).expect("sigue degradando con aviso");
+        assert!(warning2.is_some());
+        assert_eq!(loaded2.meta.title.as_deref(), Some("Título del tag"));
+        let codir = std::env::temp_dir();
+        let baks: Vec<_> = std::fs::read_dir(&codir)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|p| {
+                p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("kumbia-test-")
+                    && p.to_string_lossy().contains(".bak")
+            })
+            .collect();
+        assert!(
+            baks.len() >= 2,
+            "cada corrupción preserva su copia: {baks:?}"
+        );
+        for bak in &baks {
+            let _ = std::fs::remove_file(bak);
+        }
+
         std::fs::remove_file(&sidecar).ok();
         std::fs::remove_file(sidecar.with_extension("bak")).ok();
+    }
+
+    #[test]
+    fn un_sidecar_de_una_version_futura_se_rechaza_intacto() {
+        let audio = std::env::temp_dir().join(format!("kumbia-future-{}.mp3", std::process::id()));
+        let audio_str = audio.to_str().unwrap();
+        let sidecar = project_path(audio_str);
+        let raw = serde_json::json!({
+            "schema": PROJECT_FILE_SCHEMA + 1,
+            "meta": Meta::default(),
+            "params": Params::default(),
+            "fps": 60,
+        })
+        .to_string();
+        std::fs::write(&sidecar, &raw).unwrap();
+
+        let info = AudioInfo {
+            lrc: None,
+            sync_json: None,
+            container: kumbia_tags::Container::Mp3,
+            duration_ms: 120_000,
+            bpm: None,
+            album: None,
+            year: None,
+            label: None,
+            catalog: None,
+            artwork: None,
+            title: None,
+            artist: None,
+        };
+
+        let result = load_project(audio_str, &info);
+        let err = result.expect_err("una versión futura no se abre degradada");
+        assert!(err.contains("más nueva"), "el error debe explicarlo: {err}");
+        assert_eq!(
+            std::fs::read_to_string(&sidecar).unwrap(),
+            raw,
+            "el archivo futuro queda intacto en su sitio"
+        );
+
+        let _ = std::fs::remove_file(sidecar);
     }
 
     #[test]

@@ -8,10 +8,12 @@
 //! - `lofty` mapea esos tres campos al mismo [`ItemKey::Lyrics`], así que la
 //!   búsqueda es por clave exacta: un ítem de otro nombre jamás se lee como
 //!   letra por accidente.
-//! - La escritura será atómica (temporal + renombrar) y con respaldo previo.
-//!
-//! Hoy la escritura todavía no está implementada: leer es lo que necesita el
-//! motor para producir video.
+//! - La escritura es atómica: se edita una copia temporal, se relee y se
+//!   verifica, y solo entonces se renombra sobre el original. El respaldo
+//!   `.kumbia-bak` se reemplaza únicamente después de una escritura exitosa,
+//!   nunca antes de validar: un intento fallido deja audio y respaldo
+//!   anteriores intactos. [`FileStore::restore_backup`] recupera el audio
+//!   desde ese respaldo.
 
 use std::path::Path;
 
@@ -21,8 +23,6 @@ use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::probe::Probe;
 use lofty::tag::{ItemKey, ItemValue, Tag};
-
-use kumbia_core::LyricDoc;
 
 /// Contenedores de audio soportados.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,13 +112,13 @@ impl AudioInfo {
 pub trait LyricsStore {
     /// Lee la letra y los datos básicos de un archivo.
     fn read(&self, path: &Path) -> Result<AudioInfo, TagsError>;
-
-    /// Escribe la letra. Debe ser atómica y respaldar el valor anterior.
-    fn write(&self, path: &Path, doc: &LyricDoc) -> Result<(), TagsError>;
 }
 
 /// Marca dentro del comentario que guarda las líneas completas del editor.
 const SYNC_MARKER: &str = "KUMBIA_EDITOR:";
+
+/// Tamaño máximo de la portada embebida que se retiene en memoria.
+const MAX_EMBEDDED_ARTWORK_BYTES: usize = 32 * 1024 * 1024;
 
 /// Implementación sobre `lofty`, que cubre ID3, Vorbis y MP4 con una sola API.
 #[derive(Debug, Default, Clone, Copy)]
@@ -127,9 +127,11 @@ pub struct FileStore;
 impl FileStore {
     /// Escribe la letra estándar y el JSON de tiempos en el audio.
     ///
-    /// Antes de tocar el archivo guarda una copia `<audio>.kumbia-bak`. El LRC
-    /// va al tag estándar (USLT / LYRICS / ©lyr) para que otras apps lo lean;
-    /// el JSON con los fines manuales va a un tag propio.
+    /// Atómico (ver el doc del módulo): se edita una copia temporal, se
+    /// relee y se verifica lo escrito, y el respaldo `<audio>.kumbia-bak`
+    /// solo se reemplaza tras el éxito. El LRC va al tag estándar
+    /// (USLT / LYRICS / ©lyr) para que otras apps lo lean; el JSON con los
+    /// fines manuales va a un tag propio. Devuelve la ruta del respaldo.
     pub fn write_editor_tags(
         &self,
         path: &Path,
@@ -139,71 +141,69 @@ impl FileStore {
         if Container::from_path(path).is_none() {
             return Err(TagsError::UnsupportedContainer(path.display().to_string()));
         }
-
-        let backup = PathBuf::from(format!("{}.kumbia-bak", path.display()));
-        std::fs::copy(path, &backup)
-            .map_err(|e| TagsError::Write(format!("respaldo {}: {e}", backup.display())))?;
-
-        let mut tagged = Probe::open(path)
-            .map_err(|e| TagsError::Write(e.to_string()))?
-            .read()
-            .map_err(|e| TagsError::Write(e.to_string()))?;
-
-        let tag_type = tagged.primary_tag_type();
-        let mut tag = tagged
-            .primary_tag()
-            .cloned()
-            .or_else(|| tagged.first_tag().cloned())
-            .unwrap_or_else(|| Tag::new(tag_type));
-
-        if !tag.insert_text(ItemKey::Lyrics, lrc.to_string()) {
-            return Err(TagsError::Write(
-                "el formato no acepta el campo de letra".into(),
-            ));
-        }
-        if let Some(json) = sync_json {
-            let existing = tag.get_string(&ItemKey::Comment).unwrap_or("");
-            let kept = existing
-                .lines()
-                .filter(|line| !line.starts_with(SYNC_MARKER))
-                .collect::<Vec<_>>()
-                .join("\n");
-            let mut comment = kept;
-            if !comment.is_empty() {
-                comment.push('\n');
-            }
-            comment.push_str(SYNC_MARKER);
-            comment.push_str(json);
-            if !tag.insert_text(ItemKey::Comment, comment) {
-                return Err(TagsError::Write(
-                    "el formato no acepta el tag de tiempos".into(),
-                ));
-            }
-        }
-
-        tagged.insert_tag(tag);
-        tagged
-            .save_to_path(path, WriteOptions::default())
-            .map_err(|e| TagsError::Write(e.to_string()))?;
-
-        Ok(backup)
+        replace_tags_atomically(
+            path,
+            move |mut tag| {
+                if !tag.insert_text(ItemKey::Lyrics, lrc.to_string()) {
+                    return Err(TagsError::Write(
+                        "el formato no acepta el campo de letra".into(),
+                    ));
+                }
+                if let Some(json) = sync_json {
+                    let existing = tag.get_string(&ItemKey::Comment).unwrap_or("");
+                    let kept = existing
+                        .lines()
+                        .filter(|line| !line.starts_with(SYNC_MARKER))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    let mut comment = kept;
+                    if !comment.is_empty() {
+                        comment.push('\n');
+                    }
+                    comment.push_str(SYNC_MARKER);
+                    comment.push_str(json);
+                    if !tag.insert_text(ItemKey::Comment, comment) {
+                        return Err(TagsError::Write(
+                            "el formato no acepta el tag de tiempos".into(),
+                        ));
+                    }
+                }
+                Ok(tag)
+            },
+            move |tag| {
+                if find_lyrics(tag).as_deref() != Some(lrc) {
+                    return Err(TagsError::Write(
+                        "la verificación de la letra escrita falló".into(),
+                    ));
+                }
+                if let Some(json) = sync_json {
+                    if find_sync_json(tag).as_deref() != Some(json) {
+                        return Err(TagsError::Write(
+                            "la verificación de los tiempos escritos falló".into(),
+                        ));
+                    }
+                }
+                Ok(())
+            },
+        )
     }
 
     /// Quita las marcas de tiempo de la letra guardada en el audio.
     ///
     /// Conserva el texto y los encabezados, elimina el JSON del editor con los
-    /// fines y deja un respaldo `<audio>.kumbia-bak` antes de tocar el archivo.
+    /// fines y deja un respaldo `<audio>.kumbia-bak`. Atómico, como
+    /// [`FileStore::write_editor_tags`].
     pub fn clear_editor_timestamps(&self, path: &Path) -> Result<PathBuf, TagsError> {
         if Container::from_path(path).is_none() {
             return Err(TagsError::UnsupportedContainer(path.display().to_string()));
         }
 
-        let mut tagged = Probe::open(path)
+        let tagged = Probe::open(path)
             .map_err(|e| TagsError::Read(e.to_string()))?
             .read()
             .map_err(|e| TagsError::Read(e.to_string()))?;
 
-        let mut tag = tagged
+        let tag = tagged
             .primary_tag()
             .cloned()
             .or_else(|| tagged.first_tag().cloned())
@@ -218,38 +218,179 @@ impl FileStore {
             return Err(TagsError::NoTimestamps);
         }
 
-        let backup = PathBuf::from(format!("{}.kumbia-bak", path.display()));
-        std::fs::copy(path, &backup)
-            .map_err(|e| TagsError::Write(format!("respaldo {}: {e}", backup.display())))?;
+        let plain_check = plain.clone();
+        replace_tags_atomically(
+            path,
+            move |mut tag| {
+                if !tag.insert_text(ItemKey::Lyrics, plain) {
+                    return Err(TagsError::Write(
+                        "el formato no acepta el campo de letra".into(),
+                    ));
+                }
+                if has_sync {
+                    let kept = comment
+                        .lines()
+                        .filter(|line| !line.starts_with(SYNC_MARKER))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    if kept.is_empty() {
+                        tag.remove_key(&ItemKey::Comment);
+                    } else if !tag.insert_text(ItemKey::Comment, kept) {
+                        return Err(TagsError::Write(
+                            "el formato no acepta el tag de tiempos".into(),
+                        ));
+                    }
+                }
+                Ok(tag)
+            },
+            move |tag| {
+                if find_lyrics(tag).as_deref() != Some(plain_check.as_str()) {
+                    return Err(TagsError::Write(
+                        "la verificación de la letra escrita falló".into(),
+                    ));
+                }
+                if find_sync_json(tag).is_some() {
+                    return Err(TagsError::Write(
+                        "los tiempos siguen en el audio tras borrarlos".into(),
+                    ));
+                }
+                Ok(())
+            },
+        )
+    }
 
-        if !tag.insert_text(ItemKey::Lyrics, plain) {
-            return Err(TagsError::Write(
-                "el formato no acepta el campo de letra".into(),
-            ));
+    /// Restaura el audio desde su respaldo `<audio>.kumbia-bak`.
+    ///
+    /// Verifica primero que el respaldo se pueda leer como audio soportado;
+    /// la sustitución es un rename sobre temporal, así que un fallo a mitad
+    /// no deja el original a medias. El respaldo se conserva tal cual.
+    pub fn restore_backup(&self, path: &Path) -> Result<(), TagsError> {
+        if Container::from_path(path).is_none() {
+            return Err(TagsError::UnsupportedContainer(path.display().to_string()));
         }
-
-        if has_sync {
-            let kept = comment
-                .lines()
-                .filter(|line| !line.starts_with(SYNC_MARKER))
-                .collect::<Vec<_>>()
-                .join("\n");
-            if kept.is_empty() {
-                tag.remove_key(&ItemKey::Comment);
-            } else if !tag.insert_text(ItemKey::Comment, kept) {
-                return Err(TagsError::Write(
-                    "el formato no acepta el tag de tiempos".into(),
-                ));
-            }
+        let backup = backup_path(path);
+        if !backup.exists() {
+            return Err(TagsError::Write(format!(
+                "no hay respaldo en {}",
+                backup.display()
+            )));
         }
+        Probe::open(&backup)
+            .map_err(|e| TagsError::Write(format!("el respaldo no se puede leer: {e}")))?
+            .read()
+            .map_err(|e| TagsError::Write(format!("el respaldo no se puede leer: {e}")))?;
 
+        let tmp = unique_sibling(path, "restore-");
+        let result: Result<(), TagsError> = (|| {
+            std::fs::copy(&backup, &tmp).map_err(|e| TagsError::Write(e.to_string()))?;
+            sync_file(&tmp)?;
+            std::fs::rename(&tmp, path).map_err(|e| TagsError::Write(e.to_string()))
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(&tmp);
+        }
+        result
+    }
+}
+
+static TEMP_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Ruta del respaldo estable de un audio.
+fn backup_path(path: &Path) -> PathBuf {
+    PathBuf::from(format!("{}.kumbia-bak", path.display()))
+}
+
+/// Archivo temporal único junto al audio (mismo directorio y volumen).
+fn unique_sibling(path: &Path, marker: &str) -> PathBuf {
+    let n = TEMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    PathBuf::from(format!(
+        "{}.kumbia-{marker}{}-{}",
+        path.display(),
+        std::process::id(),
+        n
+    ))
+}
+
+fn sync_file(path: &Path) -> Result<(), TagsError> {
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)
+        .map_err(|e| TagsError::Write(e.to_string()))?;
+    file.sync_all().map_err(|e| TagsError::Write(e.to_string()))
+}
+
+/// Edita los tags sobre una copia temporal del audio, la verifica releyéndola
+/// y la promueve con rename. El respaldo `.kumbia-bak` se reemplaza solo
+/// después de la promoción: cualquier fallo previo deja audio y respaldo
+/// anteriores intactos. Devuelve la ruta del respaldo.
+fn replace_tags_atomically(
+    path: &Path,
+    transform: impl FnOnce(Tag) -> Result<Tag, TagsError>,
+    verify: impl FnOnce(&Tag) -> Result<(), TagsError>,
+) -> Result<PathBuf, TagsError> {
+    let tmp = unique_sibling(path, "tmp-");
+    let prepared: Result<(), TagsError> = (|| {
+        std::fs::copy(path, &tmp).map_err(|e| TagsError::Write(e.to_string()))?;
+        let mut tagged = Probe::open(&tmp)
+            .map_err(|e| TagsError::Write(e.to_string()))?
+            .read()
+            .map_err(|e| TagsError::Write(e.to_string()))?;
+        let tag = tagged
+            .primary_tag()
+            .cloned()
+            .or_else(|| tagged.first_tag().cloned())
+            .unwrap_or_else(|| Tag::new(tagged.primary_tag_type()));
+        let tag = transform(tag)?;
         tagged.insert_tag(tag);
         tagged
-            .save_to_path(path, WriteOptions::default())
+            .save_to_path(&tmp, WriteOptions::default())
             .map_err(|e| TagsError::Write(e.to_string()))?;
 
-        Ok(backup)
+        let check = Probe::open(&tmp)
+            .map_err(|e| TagsError::Write(e.to_string()))?
+            .read()
+            .map_err(|e| TagsError::Write(e.to_string()))?;
+        let check_tag = check
+            .primary_tag()
+            .or_else(|| check.first_tag())
+            .ok_or_else(|| {
+                TagsError::Write("el archivo temporal quedó sin tags al verificar".into())
+            })?;
+        verify(check_tag)?;
+        sync_file(&tmp)
+    })();
+    if let Err(e) = prepared {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
     }
+
+    // Respaldo en espera: su promoción a `.kumbia-bak` ocurre solo tras el
+    // rename bueno, así un intento fallido no destruye el respaldo anterior.
+    let backup = backup_path(path);
+    let stage = unique_sibling(path, "bak-");
+    let staged: Result<(), TagsError> = (|| {
+        std::fs::copy(path, &stage)
+            .map_err(|e| TagsError::Write(format!("respaldo {}: {e}", backup.display())))?;
+        sync_file(&stage)
+    })();
+    if let Err(e) = staged {
+        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_file(&stage);
+        return Err(e);
+    }
+
+    if let Err(e) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_file(&stage);
+        return Err(TagsError::Write(e.to_string()));
+    }
+    // Si la promoción falla, el audio nuevo ya es válido y el respaldo
+    // anterior sigue en su sitio; no hay nada que recuperar.
+    if std::fs::rename(&stage, &backup).is_err() {
+        let _ = std::fs::remove_file(&stage);
+    }
+    Ok(backup)
 }
 
 impl LyricsStore for FileStore {
@@ -283,7 +424,14 @@ impl LyricsStore for FileStore {
         });
         let catalog = tag.and_then(|t| t.get_string(&ItemKey::CatalogNumber).map(str::to_string));
         let year = tag.and_then(find_year);
-        let artwork = tag.and_then(|t| t.pictures().first().map(|p| p.data().to_vec()));
+        // Cota defensiva: la portada embebida se retiene en memoria durante
+        // toda la sesión; una imagen descomunal no debe entrar sin límite.
+        let artwork = tag.and_then(|t| {
+            t.pictures()
+                .first()
+                .filter(|p| p.data().len() <= MAX_EMBEDDED_ARTWORK_BYTES)
+                .map(|p| p.data().to_vec())
+        });
 
         Ok(AudioInfo {
             lrc,
@@ -299,12 +447,6 @@ impl LyricsStore for FileStore {
             title,
             artist,
         })
-    }
-
-    fn write(&self, path: &Path, doc: &LyricDoc) -> Result<(), TagsError> {
-        let lrc = kumbia_core::lrc::apply_timestamps(&doc.original, doc);
-        self.write_editor_tags(path, &lrc, None)?;
-        Ok(())
     }
 }
 
@@ -525,5 +667,97 @@ mod tests {
             checked += 1;
         }
         println!("fixtures verificados: {checked}");
+    }
+
+    #[test]
+    fn una_escritura_fallida_conserva_el_audio_y_el_respaldo_anterior() {
+        let source = Path::new("../../fixtures/cancion.mp3");
+        if !source.exists() {
+            return;
+        }
+        let temp =
+            std::env::temp_dir().join(format!("kumbia-tags-fail-{}.mp3", std::process::id()));
+        let backup = PathBuf::from(format!("{}.kumbia-bak", temp.display()));
+        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(&backup);
+        std::fs::copy(source, &temp).unwrap();
+
+        // Un respaldo bueno previo (centinela) y un audio corrupto: la
+        // escritura debe fallar sin tocar ni el audio ni el centinela.
+        std::fs::write(&backup, b"respaldo bueno previo").unwrap();
+        let corrupto = temp.with_extension("corrupto.mp3");
+        std::fs::write(&corrupto, b"esto no es un mp3").unwrap();
+        let corrupto_bak = PathBuf::from(format!("{}.kumbia-bak", corrupto.display()));
+
+        let result = FileStore.write_editor_tags(&corrupto, "[00:01.00] Hola\n", None);
+        assert!(result.is_err(), "un audio corrupto debe fallar: {result:?}");
+        assert_eq!(
+            std::fs::read(&corrupto).unwrap(),
+            b"esto no es un mp3",
+            "el audio fallido no se toca"
+        );
+        assert!(
+            !corrupto_bak.exists(),
+            "un intento fallido no crea ni reemplaza el respaldo"
+        );
+
+        // Y el respaldo centinela del archivo bueno sigue intacto.
+        assert_eq!(std::fs::read(&backup).unwrap(), b"respaldo bueno previo");
+
+        // Sin temporales huerfanos de la escritura fallida.
+        let stem = corrupto.file_name().unwrap().to_string_lossy().into_owned();
+        let leftovers: Vec<_> = std::fs::read_dir(std::env::temp_dir())
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.starts_with(&stem) && name.contains("kumbia-tmp-"))
+            .collect();
+        assert!(leftovers.is_empty(), "quedan temporales: {leftovers:?}");
+
+        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(&backup);
+        let _ = std::fs::remove_file(&corrupto);
+    }
+
+    #[test]
+    fn restaurar_el_respaldo_vuelve_a_la_letra_anterior() {
+        let source = Path::new("../../fixtures/cancion.mp3");
+        if !source.exists() {
+            return;
+        }
+        let temp =
+            std::env::temp_dir().join(format!("kumbia-tags-restore-{}.mp3", std::process::id()));
+        let _ = std::fs::remove_file(&temp);
+        std::fs::copy(source, &temp).unwrap();
+
+        let lrc_v1 = "[00:01.00] Primera\n";
+        let lrc_v2 = "[00:02.00] Segunda\n";
+        FileStore
+            .write_editor_tags(&temp, lrc_v1, None)
+            .expect("primera escritura");
+        let backup = FileStore
+            .write_editor_tags(&temp, lrc_v2, None)
+            .expect("segunda escritura");
+
+        assert_eq!(
+            FileStore.read(&temp).expect("releer v2").lrc.as_deref(),
+            Some(lrc_v2)
+        );
+
+        FileStore.restore_backup(&temp).expect("restaurar");
+
+        assert_eq!(
+            FileStore
+                .read(&temp)
+                .expect("releer restaurado")
+                .lrc
+                .as_deref(),
+            Some(lrc_v1),
+            "restaurar vuelve al estado respaldado"
+        );
+        assert!(backup.exists(), "el respaldo se conserva tras restaurar");
+
+        let _ = std::fs::remove_file(&temp);
+        let _ = std::fs::remove_file(backup);
     }
 }

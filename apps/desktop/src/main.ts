@@ -1188,8 +1188,41 @@ function scheduleSave(delay = 400) {
   }, delay);
 }
 
-/** Guarda el proyecto ya mismo. Devuelve si la escritura salió bien. */
-async function saveNow(): Promise<boolean> {
+/**
+ * Cadena de guardado serializada (el mismo patrón que ya usa la letra):
+ * los guardados nunca se solapan, así un `apply_params` lento no puede ser
+ * pisado por uno más nuevo ni revertir `project.*` al resolverse fuera de
+ * orden. Llamadas mientras uno espera en cola lo comparten; las que llegan
+ * con uno en vuelo encolan una pasada que captura el estado más reciente.
+ */
+let saveChain: Promise<void> = Promise.resolve();
+let queuedSave: Promise<boolean> | null = null;
+let saveInFlight = false;
+
+/** Guarda el proyecto ya mismo (encolado tras cualquier guardado en vuelo). */
+function saveNow(): Promise<boolean> {
+  if (queuedSave) return queuedSave;
+  const task: Promise<boolean> = saveChain.then(async () => {
+    queuedSave = null;
+    saveInFlight = true;
+    try {
+      return await doSaveNow();
+    } catch {
+      return false;
+    } finally {
+      saveInFlight = false;
+    }
+  });
+  queuedSave = task;
+  saveChain = task.then(
+    () => undefined,
+    () => undefined,
+  );
+  return task;
+}
+
+/** Ejecuta una escritura. Devuelve si salió bien. */
+async function doSaveNow(): Promise<boolean> {
   if (!project) return false;
   const params: Params = currentParams();
   const meta = readMeta();
@@ -1221,12 +1254,19 @@ async function saveNow(): Promise<boolean> {
   }
 }
 
-/** Guarda ya mismo si hay una escritura pendiente, antes de exportar o cerrar. */
+/**
+ * Espera a que no quede nada pendiente: el debounce, un guardado en cola o
+ * uno en vuelo. Si durante la espera hubo cambios nuevos, repite hasta
+ * dejar el estado estable. Lo usan exportar y el cierre de ventana.
+ */
 async function flushSave() {
-  if (saving === null) return;
-  window.clearTimeout(saving);
-  saving = null;
-  await saveNow();
+  while (saving !== null || queuedSave !== null || saveInFlight) {
+    if (saving !== null) {
+      window.clearTimeout(saving);
+      saving = null;
+    }
+    await saveNow();
+  }
 }
 
 function readMeta(): Meta {
@@ -2550,13 +2590,17 @@ window.addEventListener("keydown", (event) => {
   const target = event.target as HTMLElement | null;
   const tag = target?.tagName ?? "";
   const type = (target as HTMLInputElement | null)?.type ?? "";
-  // Solo se ignora mientras se escribe en un campo; en la barra de tiempo
-  // —un input de tipo range— la barra espaciadora debe reproducir.
-  const typing =
+  // Solo se ignora sobre un control interactivo: en campos de texto manda
+  // escribir y en botones/sumarios manda activar (convención de Espacio).
+  // En la barra de tiempo -un input de tipo range- sí reproduce.
+  const interactive =
     tag === "TEXTAREA" ||
     tag === "SELECT" ||
+    tag === "BUTTON" ||
+    tag === "SUMMARY" ||
+    tag === "A" ||
     (tag === "INPUT" && type !== "range");
-  if (typing) return;
+  if (interactive) return;
 
   event.preventDefault();
   if (playing) stopPlayback();
@@ -3468,6 +3512,7 @@ function updateLyricsAvailability() {
     (line) => line.start_ms !== null || line.end_ms !== null,
   );
   el.lyricsClearTimes.disabled = !project || (!hasTimedLyrics && !editorHasTag);
+  el.lyricsRestoreBackup.disabled = !project;
   el.lyricsScrub.disabled = !project;
   el.lyricsVolume.disabled = !project;
   el.lyricsStop.disabled = !project;
@@ -3975,9 +4020,25 @@ async function prepareLyrics() {
   }
 }
 
+/** Elemento que abrió el editor: recupera el foco al cerrar. */
+let lyricsReturnFocus: HTMLElement | null = null;
+
+/** Bloquea el fondo mientras el modal está abierto (`inert` en las zonas fijas). */
+function setBackgroundInert(on: boolean) {
+  for (const selector of [".topbar", ".workspace", ".exportbar"]) {
+    const node = document.querySelector<HTMLElement>(selector);
+    if (!node) continue;
+    if (on) node.setAttribute("inert", "");
+    else node.removeAttribute("inert");
+  }
+}
+
 async function openLyricsEditor() {
   if (!project) return;
+  lyricsReturnFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
   el.lyricsModal.classList.remove("hidden");
+  setBackgroundInert(true);
   setLyricsStatus("Cargando letra…");
   el.lyricsEditStatus.textContent = "";
   try {
@@ -4021,7 +4082,10 @@ async function closeLyricsEditorNow() {
   }
   el.lyricsUnsavedModal.classList.add("hidden");
   el.lyricsModal.classList.add("hidden");
+  setBackgroundInert(false);
   await requestFrame(Number(el.scrub.value), true);
+  lyricsReturnFocus?.focus();
+  lyricsReturnFocus = null;
 }
 
 async function discardLyricsChanges(): Promise<boolean> {
@@ -4172,6 +4236,47 @@ el.lyricsToAudio.addEventListener("click", async () => {
   }
 });
 
+el.lyricsRestoreBackup.addEventListener("click", async () => {
+  if (!project) return;
+  let confirmed = false;
+  try {
+    confirmed = await confirmDialog(
+      "Se reemplaza el audio actual por su respaldo («.kumbia-bak»), guardado antes de la " +
+        "última escritura de letra en el audio.\n\n" +
+        "La letra guardada en el audio vuelve al estado del respaldo. Los cambios sin guardar " +
+        "del editor se descartan. El archivo de respaldo se conserva.",
+      {
+        title: "Restaurar respaldo del audio",
+        kind: "warning",
+        okLabel: "Restaurar respaldo",
+        cancelLabel: "Cancelar",
+      },
+    );
+  } catch (e) {
+    setLyricsStatus(`No se pudo pedir confirmación: ${e}`, "error");
+    return;
+  }
+  if (!confirmed) return;
+
+  const path = project.path;
+  stopPlayback();
+  // Liberar el archivo para que Windows permita reemplazarlo.
+  audio.removeAttribute("src");
+  audio.load();
+  setLyricsStatus("Restaurando el respaldo del audio.");
+  try {
+    await invoke("restore_audio_backup");
+    // Recarga completa: la sesión se reconstruye desde el audio restaurado.
+    await openAudioFile(path);
+    const state = await invoke<LyricsState>("lyrics_state");
+    lyricsDirty = false;
+    applyLyricsState(state);
+    setLyricsStatus("Audio restaurado desde el respaldo.", "ok");
+  } catch (e) {
+    setLyricsStatus(`No se pudo restaurar el respaldo: ${e}`, "error");
+  }
+});
+
 el.lyricsClearTimes.addEventListener("click", async () => {
   if (!project) return;
   const confirmed = await confirmDialog(
@@ -4318,6 +4423,27 @@ el.lyricsAdd.addEventListener("click", () => {
   row?.querySelector<HTMLInputElement>(".lyric-text")?.focus();
 });
 
+/** Atrapa el Tab dentro de un modal (los tres comparten el patrón). */
+function trapTabIn(event: KeyboardEvent, modal: HTMLElement) {
+  const focusable = Array.from(
+    modal.querySelectorAll<HTMLElement>(
+      "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+    ),
+  ).filter((item) => !item.classList.contains("hidden"));
+  if (focusable.length === 0) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const active = document.activeElement as HTMLElement | null;
+  const inside = active !== null && modal.contains(active);
+  if (event.shiftKey && (!inside || active === first)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (!inside || active === last)) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 window.addEventListener("keydown", (event) => {
   if (!el.lyricsUnsavedModal.classList.contains("hidden")) {
     if (event.key === "Escape") {
@@ -4326,23 +4452,7 @@ window.addEventListener("keydown", (event) => {
       return;
     }
     if (event.key === "Tab") {
-      const focusable = Array.from(
-        el.lyricsUnsavedModal.querySelectorAll<HTMLElement>(
-          "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
-        ),
-      ).filter((item) => !item.classList.contains("hidden"));
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-      const inside = active !== null && el.lyricsUnsavedModal.contains(active);
-      if (event.shiftKey && (!inside || active === first)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (!inside || active === last)) {
-        event.preventDefault();
-        first.focus();
-      }
+      trapTabIn(event, el.lyricsUnsavedModal);
     }
     return;
   }
@@ -4353,24 +4463,12 @@ window.addEventListener("keydown", (event) => {
       return;
     }
     if (event.key === "Tab") {
-      const focusable = Array.from(
-        el.closeGapsModal.querySelectorAll<HTMLElement>(
-          "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
-        ),
-      ).filter((item) => !item.classList.contains("hidden"));
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-      const inside = active !== null && el.closeGapsModal.contains(active);
-      if (event.shiftKey && (!inside || active === first)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (!inside || active === last)) {
-        event.preventDefault();
-        first.focus();
-      }
+      trapTabIn(event, el.closeGapsModal);
     }
+    return;
+  }
+  if (!el.lyricsModal.classList.contains("hidden") && event.key === "Tab") {
+    trapTabIn(event, el.lyricsModal);
     return;
   }
   if (event.key !== "Escape") return;
@@ -4457,13 +4555,24 @@ let closing = false;
 void win.onCloseRequested(async (event) => {
   // Un segundo cierre mientras se vacía la escritura pasa directo al cierre
   // nativo, para que nunca quede una ventana atascada.
-  if (closing || saving === null) return;
+  const lyricsPending = lyricsDirty || linesSyncPending;
+  if (
+    closing ||
+    (saving === null && !saveInFlight && queuedSave === null && !lyricsPending)
+  ) {
+    return;
+  }
   event.preventDefault();
   closing = true;
-  window.clearTimeout(saving);
-  saving = null;
+  const flushAll = (async () => {
+    await flushSave();
+    if (lyricsDirty || linesSyncPending) {
+      await saveLyricsNow().catch(() => undefined);
+      await lyricsSaveChain;
+    }
+  })();
   await Promise.race([
-    saveNow().catch(() => false),
+    flushAll.catch(() => undefined),
     new Promise((resolve) => window.setTimeout(resolve, 1500)),
   ]);
   await win.destroy();

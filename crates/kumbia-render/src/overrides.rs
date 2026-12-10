@@ -38,23 +38,69 @@ pub fn path() -> PathBuf {
     base.join("EditorVideoKumbia").join("plantillas.json")
 }
 
-/// Carga todos los ajustes guardados.
-pub fn load() -> HashMap<String, WordmarkPos> {
-    std::fs::read_to_string(path())
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default()
+/// Único candado del archivo de ajustes: serializa lecturas y escrituras
+/// entre comandos (p. ej. `clear_wordmark` no debe pisar un guardado en curso).
+fn lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
+    LOCK.get_or_init(|| std::sync::Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// Guarda todos los ajustes, creando la carpeta si hace falta.
+/// Carga sin candado; el llamador lo sostiene. Un archivo corrupto se
+/// preserva como `.bak` junto al original en vez de perderse en silencio:
+/// la siguiente escritura no destruye la evidencia y el usuario puede
+/// recuperarla renombrando.
+fn load_locked() -> HashMap<String, WordmarkPos> {
+    let target = path();
+    match std::fs::read_to_string(&target) {
+        Ok(raw) => match serde_json::from_str(&raw) {
+            Ok(map) => map,
+            Err(_) => {
+                let mut backup = crate::atomic_write::unique_temp_path(&target).into_os_string();
+                backup.push(".bak");
+                let _ = std::fs::rename(&target, PathBuf::from(backup));
+                HashMap::new()
+            }
+        },
+        Err(_) => HashMap::new(),
+    }
+}
+
+/// Carga todos los ajustes guardados.
+pub fn load() -> HashMap<String, WordmarkPos> {
+    let _guard = lock();
+    load_locked()
+}
+
+/// Guarda todos los ajustes, creando la carpeta si hace falta. Escritura
+/// atómica (temporal + `fsync` + rename).
 pub fn save(map: &HashMap<String, WordmarkPos>) -> Result<(), std::io::Error> {
+    let _guard = lock();
+    save_locked(map)
+}
+
+fn save_locked(map: &HashMap<String, WordmarkPos>) -> Result<(), std::io::Error> {
     let target = path();
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let raw =
         serde_json::to_string_pretty(map).map_err(|e| std::io::Error::other(e.to_string()))?;
-    std::fs::write(&target, raw)
+    crate::atomic_write::atomic_write(&target, raw.as_bytes())
+}
+
+/// Carga, modifica y guarda bajo un único candado. `change` devuelve
+/// `true` si el mapa cambió y debe persistirse.
+pub fn update(
+    change: impl FnOnce(&mut HashMap<String, WordmarkPos>) -> bool,
+) -> Result<(), std::io::Error> {
+    let _guard = lock();
+    let mut map = load_locked();
+    if change(&mut map) {
+        save_locked(&map)?;
+    }
+    Ok(())
 }
 
 /// Aplica al manifiesto la posición manual del logo, si el usuario la fijó.
