@@ -19,7 +19,7 @@ La letra **del tag no se copia al sidecar**: su fuente de verdad sigue siendo el
 
 ```json
 {
-  "schema": 3,
+  "schema": 4,
   "meta": {
     "title": "Los obreros",
     "artist": "Grupo Celeste",
@@ -151,7 +151,7 @@ El `params` superior es la instantánea del formato activo. `format_profiles` gu
 
 | Campo | Tipo | Notas |
 |---|---|---|
-| `schema` | entero | Se aceptan `1`, `2` y `3`. Un esquema más nuevo → se respalda y se avisa. |
+| `schema` | entero | Se aceptan `1` a `4`. Uno mayor se rechaza con error y el archivo queda intacto (sin sesión editable que luego lo pise). |
 | `meta.title` | texto o `null` | El dato principal del formato vertical. |
 | `meta.artist` | texto o `null` | |
 | `meta.album` | texto o `null` | |
@@ -294,9 +294,9 @@ La imagen elegida se guarda como **ruta absoluta**. Si el archivo se movió o bo
 | Situación | Comportamiento |
 |---|---|
 | El sidecar no existe | Se usan los metadatos del audio y los valores por defecto. Sin aviso: es el caso normal la primera vez. |
-| JSON inválido | Se copia a `<audio>.kumbia.bak`, se avisa en la barra de estado y se usan los tags. |
-| `schema` mayor que `3` | Se copia `.bak`, se avisa y se usan los tags. |
-| `schema` 1 o 2 | Se aceptan: los campos nuevos quedan en `null`/`tag`. Al guardar se escribe esquema 3. |
+| JSON inválido | Se preserva en un `.bak` junto al audio (sin pisar uno previo; el aviso dice la ruta real o que no se pudo copiar), se avisa en la barra de estado y se usan los tags. |
+| `schema` mayor que `4` | Error legible al abrir; el archivo no se toca. |
+| `schema` 1 a 3 | Se aceptan (con la migración de fps anterior a 4); los campos nuevos quedan en `null`/`tag`. Al guardar se escribe esquema 4. |
 | Campos faltantes | `serde` aplica los valores por defecto; un sidecar viejo sigue abriendo. |
 | Audio sin letra | Se abre igual. Se puede crear una letra manual; sin líneas con tiempo, exportar queda bloqueado. |
 | Fuente elegida sin contenido | Cae a la otra fuente disponible; si no hay ninguna, queda vacía. |

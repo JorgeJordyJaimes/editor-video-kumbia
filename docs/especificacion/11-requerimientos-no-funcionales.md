@@ -21,7 +21,7 @@ Los tres equipos objetivo —EQ-D01, EQ-L01 y EQ-C01— están definidos en [03 
 | NFR-08 | **Determinismo:** mismo proyecto + misma versión = mismo video. | Parcial: fuentes empaquetadas y sin azar, pero el selector `system:` permite fuentes de Windows ([05 §7](../producto/05-deuda-tecnica.md)). |
 | NFR-09 | **Autoguardado y recuperación** tras cierre inesperado. | Cumple el autoguardado (400 ms) y el volcado al cerrar; no se probó un kill del proceso. |
 | NFR-10 | Escalar a **15 canciones / 45 min** y a un catálogo de miles de temas. | Fase 2: la rockola no está implementada. |
-| NFR-11 | **Integridad de archivos:** nunca escribir tags sin confirmación; escritura atómica; respaldo del LRC previo. | Cumple en lectura y sidecar (tmp + rename, `.bak`); el escritor de tags no existe. |
+| NFR-11 | **Integridad de archivos:** nunca escribir tags sin confirmación; escritura atómica; respaldo del LRC previo. | Cumple: sidecar con tmp + rename; el escritor de tags es atómico (temporal verificado + rename, rotación del `.bak` solo tras el éxito) y la UI puede restaurar desde el respaldo. |
 | NFR-12 | De «canción + LRC» a video exportado en **≤5 acciones**. | **Sin verificar.** El flujo documentado tiene ocho pasos, varios opcionales; nadie cronometró el caso feliz. |
 | NFR-13 | Exportación fija a **1080p** (16:9) y **1080×1920** (9:16). Sin 4K. | Cumple: `export_spec` fija esas dos resoluciones. |
 | NFR-13b | **FPS por familia:** 30 en rockola; 60 opcional en short y tema corto. | Cumple: selector 30/60; la rockola no existe. |

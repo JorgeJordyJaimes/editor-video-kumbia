@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [
       {
         "title": "Editor de Video Kumbia",
@@ -25,7 +25,7 @@
       "csp": "default-src 'self'; img-src 'self' data: blob:; media-src 'self' asset: http://asset.localhost https://asset.localhost blob:; style-src 'self' 'unsafe-inline'",
       "assetProtocol": {
         "enable": true,
-        "scope": ["**/*.mp3", "**/*.flac", "**/*.m4a", "**/*.mp4", "**/*.wav"]
+        "scope": ["**/*.mp3", "**/*.flac", "**/*.m4a", "**/*.wav"]
       }
     }
   },

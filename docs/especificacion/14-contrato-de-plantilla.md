@@ -125,7 +125,7 @@ La pantalla final no se declara en cada manifiesto: es una capa común que la ve
 7. **Solape del `wordmark`** con `ficha`, `lyric`, `title`, `track` o `progress`: la marca no puede tapar datos.
 8. **`wordmark` fuera de la zona segura** declarada por la propia plantilla.
 
-Estas reglas corren en el test del catálogo: las 14 plantillas se validan en CI, así que ninguna futura puede reincidir sin romper el build.
+Estas reglas corren en el test del catálogo: las 18 plantillas se validan en CI, así que ninguna futura puede reincidir sin romper el build.
 
 El **ajuste del logo** vive en el proyecto, por canción y formato: escala y centro salen de `editorial_logo_*`, con `logo_customized` como distinción entre fábrica y ajuste. El recuadro de arrastre usa el rectángulo real del logo. La validación de solape y zona segura se aplica al manifiesto; el ajuste explícito del usuario se acota al cuadro y es una decisión con la previsualización delante.
 

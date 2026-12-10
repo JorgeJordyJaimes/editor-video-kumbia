@@ -6,14 +6,14 @@
 ## Datos y archivos del usuario
 
 1. **La ficha recorta texto largo a mitad de palabra.** Es el único bloque de texto sin ajuste automático ni elipsis. Un álbum o sello largo se corta seco. *Dónde:* composición de la ficha en `kumbia-render`.
-2. **El sidecar acepta `schema: 1`, `2` y `3`, pero no hay migraciones más allá de la lectura.** Un archivo de una versión futura se rechaza con aviso y copia `.bak`; v1/v2 se escriben como v3 al guardar.
+2. **El sidecar acepta `schema: 1` a `4`, con una sola migración (fps <4).** Un archivo de una versión futura se rechaza con error y queda intacto; un corrupto se preserva en `.bak` sin pisar el anterior. Al guardar se escribe siempre el esquema vigente (4).
 3. **La escritura de tags es best-effort por formato.** MP3, FLAC y M4A están verificados con ida y vuelta de letra y fines; WAV depende de que `lofty` acepte el campo y el comentario. Si falla, el sidecar sigue siendo la fuente y se avisa.
 4. **Los fines manuales no son LRC estándar.** Viajan en un comentario `KUMBIA_EDITOR:`; otras apps solo verán los inicios. Si el tag cambia por fuera, la copia manual no se actualiza: es deliberado. Un final sin inicio no se puede representar en LRC, así que el editor bloquea el guardado y ofrece **Cerrar huecos**.
 
 ## Interfaz y determinismo
 
 5. **El ajuste manual del logo se salta la zona segura y el solape con datos.** Es una decisión explícita con la previsualización delante, pero puede tapar la ficha o la letra; no hay aviso ni deshacer. *Dónde:* `editorial_logo_*`, `logo_customized`; `overrides.rs` solo para proyectos viejos.
-6. **El inspector ofrece Ficha en plantillas que no tienen esa región.** Varias verticales (T3, T3_PIZARRA) no dibujan ficha. El valor se guarda para otra plantilla, pero en la actual el control no hace nada. *Dónde:* inspector + regiones del manifiesto.
+6. **Ajustes que viven en el sidecar aunque la plantilla activa no los dibuje.** El nivel de ficha se oculta si la plantilla no tiene esa región, pero otros valores (tipografía en chicha, colores por metadato) se guardan y reaparecen al cambiar de familia: es el diseño de perfiles por familia, no un control muerto.
 7. **Las fuentes `system:` rompen el determinismo.** El selector permite familias de Windows; dos máquinas pueden tener versiones distintas. Contradice NFR-08. La decisión es documentar la excepción o acotar el selector a las empaquetadas.
 8. **`build_title` solo controla el ancho**, no la altura: una plantilla futura con región de título alta puede desbordar.
 
@@ -22,7 +22,7 @@
 9. **La meta de «≤5 acciones» (NFR-12) no está verificada.** El flujo documentado tiene ocho pasos; algunos son opcionales, pero nadie cronometró el caso feliz.
 10. **En la mayoría de horizontales no hay control de encuadre de portada.** El recorte es *cover* centrado; las plantillas Gradiente horizontales sí permiten punto focal y zoom.
 11. **No hay deshacer** para el ajuste manual del logo.
-12. **Sin gestión de plantillas en la UI.** Las 14 viajan compiladas; retocar un SVG exige recompilar.
+12. **Sin gestión de plantillas en la UI.** Las 18 viajan compiladas; retocar un SVG exige recompilar.
 13. **La previsualización compone cada fotograma al vuelo.** En un equipo lento baja la tasa de refresco. Ya existe un selector de calidad (Automática/100/75/50), pero no un modo de zoom 1:1 de la previsualización.
 14. **Superficie Tauri sobrante:** `opener:default` sin acotar, `withGlobalTauri: true` y un scope de assets amplio para audio y video (`**/*.mp3`, `**/*.mp4`, `**/*.wav`, …). Aceptable para una app local de un solo usuario, pero no es mínima.
 15. **`system_check` y `clear_wordmark` son síncronos** (spawn de proceso y disco en el hilo principal); con antivirus se nota.
@@ -32,7 +32,7 @@
 16. **La cancelación se atiende cada 24 fotogramas** (~0,8 s de latencia). Matar el proceso al cancelar acortó la espera final, pero el chequeo sigue granulado.
 17. **`panic = "abort"` en release.** La validación en el borde IPC cerró las entradas conocidas y el candado se recupera del envenenamiento, pero un pánico no previsto mata la app entera; no hay red de seguridad.
 18. **La onda se normaliza por el pico global.** Un click del ripeo aplana el resto de la silueta al 10–20 %. Es presentación, no corrección.
-19. **No hay caché de capas ni de onda.** NFR-05 pedía caché local; hoy la onda se analiza por render y las capas se rasterizan en memoria. Con clips cortos no duele; con rockolas habrá que implementarla.
+19. **La caché de líneas del renderer no tiene límite de memoria.** Las capas estáticas y la onda de la sesión sí se cachean (el export re-analiza la onda), pero los rasters de líneas, subrayados y relojes se acumulan sin expulsión durante la vida de un render. Con clips cortos no duele; con rockolas hay que acotarla (LRU por bytes).
 20. **La cancelación y el progreso no tienen una prueba automatizada con un FFmpeg que deje de leer `stdin`.** La corrección se verificó por lectura y con renders reales, incluido el rango que pide más audio del disponible; falta un caso simulado de cuelgue.
 
 ## Plantillas y composición

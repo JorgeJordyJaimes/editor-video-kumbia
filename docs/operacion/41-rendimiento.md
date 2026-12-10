@@ -58,7 +58,7 @@ Lectura: el fondo opaco se copia con `memcpy`, no se compone con alfa. Fue la me
 
 ## El cuello de botella
 
-Es la **codificación**, no la composición. Una vez que el fondo se copia y las capas se cachean, el bucle de dibujo sobra; x264 marca el ritmo. Si algún día hace falta más velocidad, se ataca el encoder (preset, hilo, hardware), no el dibujo.
+Se atribuye a la **codificación**, no a la composición: una vez que el fondo se copia y las capas se cachean, el bucle de dibujo sobra y x264 marcaría el ritmo. Matiz de la auditoría: esa atribución no está instrumentada (compose, espera del pipe y encode no se miden por separado) y el bucle incluye trabajo por fotograma además de blits (línea temporal, barrido, progreso), así que «x264 manda» es una hipótesis razonable, no una medición. Si algún día hace falta más velocidad, primero se instrumenta cada tramo; después se ataca el que pese.
 
 - RGBA a 1080p son ~8,3 MB por fotograma (~250 MB/s a 30 fps); la tubería por stdin lo soporta.
 - **No se paralelizó** el render: un hilo rinde por encima del presupuesto y añadir un anillo de buffers sería complejidad sin problema que resolver ([D-P12](../historial/50-decisiones-de-producto.md#d-p12)).

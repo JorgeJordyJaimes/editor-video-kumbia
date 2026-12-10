@@ -393,6 +393,17 @@
 - **Calidad de previsualización:** Automática, 100 %, 75 % o 50 % en Salida. Es una preferencia local (`localStorage`) y solo cambia la pausa; al reproducir se mantiene el tope de 960 px ([D-T72](51-decisiones-tecnicas.md#d-t72)).
 - Verificación: `cargo test --workspace`, pruebas de la app, `cargo fmt --check`, `clippy -D warnings`, `tsc` y `vite build`.
 
+## 2026-12-10 - Auditoría integral: integridad de escritura y contratos con paridad (fases 0-1)
+
+- La auditoría completa (arquitectura, rendimiento, persistencia/seguridad, frontend) deja de ser solo diagnóstico: se implementan sus fases 0 y 1. Escritura de tags atómica con verificación por relectura, respaldo que solo rota tras el éxito y restauración desde `.kumbia-bak` en la UI; guardado de parámetros serializado (cerrar/exportar ya no pierden el último ajuste); sidecar de versión futura rechazado intacto y corrupto preservado sin pisar respaldos (detalle y por qué en [D-T73](51-decisiones-tecnicas.md#d-t73)).
+- Serialización escritura/exportación por la marca `writing_audio` bajo el lock de sesión; exportación a temporal hermano con rename al éxito. Escritura atómica compartida (`atomic_write`) en sidecar, overrides, `.lrc` exportado y temporales de cierre (ahora con hash de contenido, no solo longitud).
+- Cotas defensivas al leer inputs ajenos: sidecar ≤16 MiB, imágenes ≤32 MiB y decodificación acotada en dimensiones/píxeles en `kumbia-paint`. Superficie Tauri mínima: sin `withGlobalTauri`, opener acotado a abrir rutas, fuera `mp4` del scope de assets.
+- Frontend: Espacio ya no roba la activación de botones; el editor de letra atrapa el Tab, bloquea el fondo con `inert` y devuelve el foco; estados con `role="status"`. Nuevos tests de paridad de contratos (ids TS↔HTML, campos `Params` Rust↔TS, cobertura de `currentParams`/fills y divergencia conocida de campos compartidos) para que la clase del bug histórico sea un rojo de CI.
+- Limpieza de superficie muerta: fuera `checksum` y `fonts` del manifiesto (nunca leídos; serde ignora las claves viejas) y el `write` muerto del trait de tags, que habría dejado inconsistente el JSON de tiempos.
+- Correcciones documentales por deriva verificada contra el código: 18 plantillas (no 14), esquema vigente 4 (no 3), el escritor de tags existe y es atómico, hay caché de líneas sin límite (no «sin caché»), y la calidad manual de preview manda también al reproducir (la decisión D-T72 quedó registrada; el comportamiento vigente es el que describen [22](../arquitectura/22-previsualizacion.md) y la nota de la propia UI).
+- Queda para fases siguientes, sin tocar en esta ronda: preview sin PNG por fotograma, LRU de la caché de líneas, fuente única de capacidades/`Params` generado y partición de los módulos grandes. Sin cambios de comportamiento visual ni del resultado de los videos, salvo la ruta temporal de exportación.
+- Verificación: `./scripts/check.ps1` completo en verde (fmt, clippy `-D warnings`, tests de workspace y app, tests de frontend y build).
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.
