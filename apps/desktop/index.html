@@ -82,44 +82,6 @@
                 <option value="hidden">Oculta</option>
               </select>
             </label>
-            <div id="meta-adjust">
-              <span class="field-label">Ajustes de metadatos</span>
-              <label>
-                Metadato (color)
-                <select id="meta-adjust-field">
-                  <option value="artist">Artista</option>
-                  <option value="title">Título</option>
-                  <option value="album">Álbum</option>
-                  <option value="label">Sello</option>
-                  <option value="year">Año</option>
-                </select>
-              </label>
-              <div class="row">
-                <label>Color <input id="meta-adjust-color" type="color" value="#F4EFE2" /></label>
-                <label class="inline">
-                  <input id="meta-adjust-auto" type="checkbox" checked />
-                  Auto
-                </label>
-              </div>
-              <span class="field-label">Posición del grupo</span>
-              <p class="note">Mueve todos los metadatos juntos.</p>
-              <label>Posición X del grupo <input id="p-meta-group-x" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
-              <label>Posición Y del grupo <input id="p-meta-group-y" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
-              <label>Tamaño del grupo <input id="p-meta-group-scale" type="range" min="0.8" max="1.3" step="0.01" value="1" /></label>
-              <button id="meta-adjust-reset" class="secondary wide">Restablecer metadatos</button>
-            </div>
-            <div id="editorial-artist-field" class="hidden">
-              <label class="inline">
-                <input id="p-editorial-artist" type="checkbox" checked />
-                Mostrar texto sobre la foto
-              </label>
-              <label>
-                Texto sobre la foto
-                <input id="p-editorial-photo" placeholder="Usa el nombre del artista" />
-              </label>
-              <label>Posición horizontal del texto <input id="p-photo-text-x" type="range" min="-1" max="1" step="0.01" value="0" /></label>
-              <label>Posición vertical del texto <input id="p-photo-text-y" type="range" min="-1" max="1" step="0.01" value="0" /></label>
-            </div>
           </div>
         </details>
         </div>
@@ -136,15 +98,15 @@
               </select>
             </label>
             <p id="format-note" class="note">
-              Al cambiar de formato se conserva la composición propia de cada
-              orientación. La canción, la letra y las imágenes elegidas se comparten.
+              Cada formato conserva su composición. La canción, la letra y
+              las imágenes elegidas se comparten.
             </p>
             <div class="family-line">
               <span id="family-badge" class="family-badge">Chicha</span>
               <span id="family-desc" class="muted">pizarra y collage del canal</span>
             </div>
             <label>
-              Diseño
+              Plantilla
               <select id="p-template">
                 <option value="T1">Chicha Collage</option>
               </select>
@@ -156,12 +118,13 @@
           <summary>Imagen</summary>
           <div class="panel-body">
             <div id="artwork-group">
+              <span class="field-label">Portada</span>
               <p id="artwork-status" class="muted">Se usa la portada del audio.</p>
               <div class="row">
                 <button id="pick-artwork" class="secondary">Elegir imagen…</button>
                 <button id="reset-artwork" class="secondary" disabled>Usar la del audio</button>
               </div>
-              <button id="clear-artwork" class="secondary wide" disabled>Quitar imagen</button>
+              <button id="clear-artwork" class="secondary wide" disabled>Quitar portada</button>
               <label id="artwork-fit-field" class="hidden">
                 Ajuste de portada
                 <select id="p-artwork-fit">
@@ -170,21 +133,35 @@
                 </select>
               </label>
               <div id="artwork-framing" class="hidden">
-                <label>Encuadre horizontal <input id="p-artwork-x" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
-                <label>Encuadre vertical <input id="p-artwork-y" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
-                <label>Zoom <input id="p-artwork-zoom" type="range" min="1" max="3" step="0.01" value="1" /></label>
-                <button id="reset-framing" class="secondary">Centrar</button>
+                <span class="field-label">Encuadre de la portada</span>
+                <label>Foco horizontal de la portada <input id="p-artwork-x" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
+                <label>Foco vertical de la portada <input id="p-artwork-y" type="range" min="0" max="1" step="0.01" value="0.5" /></label>
+                <label>Zoom de la portada <input id="p-artwork-zoom" type="range" min="1" max="3" step="0.01" value="1" /></label>
+                <button id="reset-framing" class="secondary">Restablecer foco</button>
               </div>
             </div>
+            <div id="editorial-artist-field" class="hidden">
+              <span class="field-label">Texto sobre la foto</span>
+              <label class="inline">
+                <input id="p-editorial-artist" type="checkbox" checked />
+                Mostrar texto sobre la foto
+              </label>
+              <label>
+                Texto sobre la foto
+                <input id="p-editorial-photo" placeholder="Usa el nombre del artista" />
+              </label>
+              <label>Posición horizontal <input id="p-photo-text-x" type="range" min="-1" max="1" step="0.01" value="0" /></label>
+              <label>Posición vertical <input id="p-photo-text-y" type="range" min="-1" max="1" step="0.01" value="0" /></label>
+            </div>
             <div id="editorial-media" class="hidden">
+              <span class="field-label">Imagen del disco</span>
               <label class="inline">
                 <input id="p-editorial-cover" type="checkbox" checked />
-                Mostrar imagen
+                Mostrar imagen del disco
               </label>
-              <label>Tamaño de la imagen <input id="p-editorial-cover-scale" type="range" min="0.6" max="1.4" step="0.05" value="1" /></label>
+              <label>Tamaño <input id="p-editorial-cover-scale" type="range" min="0.6" max="1.4" step="0.05" value="1" /></label>
               <label>Posición horizontal <input id="p-editorial-cover-x" type="range" min="0" max="1" step="0.01" value="0.4375" /></label>
               <label>Posición vertical <input id="p-editorial-cover-y" type="range" min="0" max="1" step="0.01" value="0.2475" /></label>
-              <span class="field-label">Imagen editorial</span>
               <p id="badge-status" class="muted">Se usa la portada del audio.</p>
               <div class="row">
                 <button id="pick-badge" class="secondary">Elegir imagen…</button>
@@ -197,12 +174,12 @@
                 <input id="p-editorial-logo" type="checkbox" checked />
                 Mostrar logotipo
               </label>
-              <p id="logo-status" class="muted">Logo del canal.</p>
+              <p id="logo-status" class="muted">Logotipo del canal.</p>
               <div class="row">
-                <button id="pick-logo" class="secondary">Elegir logo…</button>
+                <button id="pick-logo" class="secondary">Elegir logotipo…</button>
                 <button id="reset-logo" class="secondary" disabled>Usar el del canal</button>
               </div>
-              <label>Tamaño del logo <input id="p-editorial-logo-scale" type="range" min="0.5" max="1.4" step="0.05" value="1" /></label>
+              <label>Tamaño <input id="p-editorial-logo-scale" type="range" min="0.5" max="1.4" step="0.05" value="1" /></label>
               <label>Posición horizontal <input id="p-editorial-logo-x" type="range" min="0" max="1" step="0.01" value="0.11" /></label>
               <label>Posición vertical <input id="p-editorial-logo-y" type="range" min="0" max="1" step="0.01" value="0.08" /></label>
             </div>
@@ -213,22 +190,47 @@
         </details>
 
         <details id="track-section" class="panel-section hidden" open>
-          <summary>Pista</summary>
+          <summary>Información en pantalla</summary>
           <div class="panel-body">
             <p class="note">
-              Tamaño del título, del artista, de la línea de tiempo y de cada
-              metadato. En Editorial mueve sus capas propias; en las demás
-              familias escala las filas de la ficha y los tiempos, y guarda un
-              ajuste propio para horizontal y otro para vertical. La posición
-              del grupo está en Canción → Ajustes de metadatos.
+              Tamaños, colores y posición de los textos de la canción en el
+              video. Se guardan por formato; la canción y la letra se comparten.
             </p>
-            <label>Título de la canción <input id="p-editorial-title-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
-            <label>Nombre del artista <input id="p-editorial-artist-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
-            <label>Línea de tiempo <input id="p-editorial-timeline-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
-            <span class="field-label">Tamaño de los metadatos</span>
-            <label>Álbum <input id="p-meta-album" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
-            <label>Sello <input id="p-meta-label" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
-            <label>Año <input id="p-meta-year" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+            <label>Tamaño del título <input id="p-editorial-title-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+            <label>Tamaño del artista <input id="p-editorial-artist-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+            <label>Tamaño de la línea de tiempo <input id="p-editorial-timeline-scale" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+            <label>Tamaño del álbum <input id="p-meta-album" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+            <label>Tamaño del sello <input id="p-meta-label" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+            <label>Tamaño del año <input id="p-meta-year" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+            <div id="meta-adjust">
+              <span class="field-label">Color y posición de los metadatos</span>
+              <label>
+                Metadato
+                <select id="meta-adjust-field">
+                  <option value="artist">Artista</option>
+                  <option value="title">Título</option>
+                  <option value="album">Álbum</option>
+                  <option value="label">Sello</option>
+                  <option value="year">Año</option>
+                </select>
+              </label>
+              <div class="row">
+                <label>Color <input id="meta-adjust-color" type="color" value="#F4EFE2" /></label>
+                <label class="inline">
+                  <input id="meta-adjust-auto" type="checkbox" checked />
+                  Automático
+                </label>
+              </div>
+              <p class="note">
+                Con «Automático» activado, el color lo decide el estilo de la
+                plantilla. La posición y el tamaño del grupo mueven todos los
+                metadatos juntos.
+              </p>
+              <label>Posición horizontal del grupo <input id="p-meta-group-x" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
+              <label>Posición vertical del grupo <input id="p-meta-group-y" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
+              <label>Tamaño del grupo <input id="p-meta-group-scale" type="range" min="0.8" max="1.3" step="0.01" value="1" /></label>
+              <button id="meta-adjust-reset" class="secondary wide">Restablecer color y posición de los metadatos</button>
+            </div>
           </div>
         </details>
 
@@ -236,7 +238,8 @@
           <summary>Color y fondo</summary>
           <div class="panel-body">
             <div id="lyric-color-controls">
-              <label>
+              <span class="field-label">Color de la letra</span>
+              <label id="style-field">
                 Estilo de letra
                 <select id="p-style">
                   <option value="gradient">Degradado</option>
@@ -269,9 +272,15 @@
               </label>
               <p id="underline-legacy" class="note warn hidden"></p>
             </div>
+            <div id="lyric-manual-color">
+              <span class="field-label">Color manual de la letra</span>
+              <label>Color personalizado <input id="p-lyric-color" type="color" value="#ffffff" /></label>
+              <button id="lyric-color-auto" class="secondary">Usar la paleta</button>
+            </div>
             <div id="backdrop-controls">
+              <span class="field-label">Fondo</span>
               <label>
-                Fondo
+                Tipo de fondo
                 <select id="p-backdrop">
                   <option value="auto">Automático (de la foto)</option>
                   <option value="violeta">Violeta</option>
@@ -294,8 +303,8 @@
               </label>
               <label>Intensidad del fondo <input id="p-backdrop-intensity" type="range" min="0.15" max="1" step="0.05" value="0.6" /></label>
               <div class="row">
-                <label>Color 1 <input id="p-backdrop-color" type="color" value="#1b0b33" /></label>
-                <label>Color 2 <input id="p-backdrop-glow" type="color" value="#7c3aed" /></label>
+                <label>Color principal <input id="p-backdrop-color" type="color" value="#1b0b33" /></label>
+                <label>Color del resplandor <input id="p-backdrop-glow" type="color" value="#7c3aed" /></label>
               </div>
             </div>
 
@@ -306,6 +315,7 @@
               </p>
               <span class="field-label">Variaciones</span>
               <div id="editorial-palettes" class="palette-grid"></div>
+              <p id="editorial-palette-name" class="muted"></p>
               <div class="row">
                 <label>Fondo <input id="p-editorial-bg" type="color" value="#e9713d" /></label>
                 <label>Apoyo <input id="p-editorial-support" type="color" value="#f6f6f6" /></label>
@@ -336,38 +346,41 @@
             </label>
             <p id="font-preview" class="font-preview hidden" aria-live="polite">Aa Kumbia 123</p>
             <p id="font-note" class="note"></p>
-            <label>
-              Grosor de letra
-              <select id="p-lyric-weight">
-                <option value="normal">Normal</option>
-                <option value="regular">Regular (400)</option>
-                <option value="medium">Medium</option>
-                <option value="semibold">Semibold</option>
-                <option value="bold">Bold</option>
-                <option value="extrabold">ExtraBold</option>
-                <option value="black">Black</option>
-              </select>
-            </label>
-            <p id="weight-legacy" class="note warn hidden"></p>
-            <label>Tamaño <input id="p-lyric-size" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
-            <label>
-              Alineación
-              <select id="p-lyric-align">
-                <option value="left">Izquierda</option>
-                <option value="center" selected>Centro</option>
-                <option value="right">Derecha</option>
-              </select>
-            </label>
-            <label>
-              Líneas visibles
-              <select id="p-lyric-lines">
-                <option value="1">Solo la activa</option>
-                <option value="2">Activa y siguiente</option>
-                <option value="3" selected>Anterior, activa y siguiente</option>
-              </select>
-            </label>
-            <label>Color de letra <input id="p-lyric-color" type="color" value="#ffffff" /></label>
-            <button id="lyric-color-auto" class="secondary">Usar la paleta</button>
+            <div id="lyric-type-controls">
+              <label>
+                Grosor de letra
+                <select id="p-lyric-weight">
+                  <option value="normal">Normal</option>
+                  <option value="regular">Regular (400)</option>
+                  <option value="medium">Medium</option>
+                  <option value="semibold">Semibold</option>
+                  <option value="bold">Bold</option>
+                  <option value="extrabold">ExtraBold</option>
+                  <option value="black">Black</option>
+                </select>
+              </label>
+              <p id="weight-legacy" class="note warn hidden"></p>
+              <label>Tamaño de la letra <input id="p-lyric-size" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+              <label>
+                Alineación
+                <select id="p-lyric-align">
+                  <option value="left">Izquierda</option>
+                  <option value="center" selected>Centro</option>
+                  <option value="right">Derecha</option>
+                </select>
+              </label>
+              <label>
+                Líneas visibles
+                <select id="p-lyric-lines">
+                  <option value="1">Solo la activa</option>
+                  <option value="2">Activa y siguiente</option>
+                  <option value="3" selected>Anterior, activa y siguiente</option>
+                </select>
+              </label>
+              <div id="editorial-lyric-layout" class="hidden">
+                <label>Posición vertical de la letra <input id="p-editorial-lyric-offset" type="range" min="-0.4" max="0.4" step="0.01" value="0" /></label>
+              </div>
+            </div>
             <label>
               Resaltado
               <select id="p-highlight">
@@ -376,14 +389,12 @@
               </select>
             </label>
             <p id="type-note" class="note hidden">
-              En chicha estos ajustes quedan guardados, pero la composición de
-              la letra la decide la plantilla. La fuente sí cambia el rótulo.
+              En esta plantilla el tamaño, el peso, la alineación y las líneas
+              visibles los define el diseño. La tipografía y el resaltado sí
+              se pueden ajustar.
             </p>
             <p id="type-legacy" class="note warn hidden"></p>
-            <button id="reset-family-type" class="secondary">Restaurar tipografía de esta familia</button>
-            <div id="editorial-lyric-layout" class="hidden">
-              <label>Posición vertical de la letra <input id="p-editorial-lyric-offset" type="range" min="-0.4" max="0.4" step="0.01" value="0" /></label>
-            </div>
+            <button id="reset-family-type" class="secondary">Restablecer solo la tipografía</button>
           </div>
         </details>
         </div>
@@ -439,7 +450,7 @@
             <span class="field-label">Elementos</span>
             <label class="inline">
               <input id="p-end-logo" type="checkbox" checked />
-              Logo del canal
+              Logotipo del canal
             </label>
             <label class="inline">
               <input id="p-end-subscribe" type="checkbox" checked />
@@ -462,12 +473,12 @@
               <label>Zona de lista <input id="p-end-playlist-label" /></label>
             </div>
             <div id="end-tiktok-fields" class="hidden">
-              <span class="field-label">TikTok</span>
+              <span class="field-label">Cierre de TikTok</span>
               <label class="inline">
                 <input id="p-end-tiktok" type="checkbox" />
                 Incluir cierre de TikTok
               </label>
-              <label>Duración TikTok (s) <input id="p-end-tiktok-duration" type="number" min="2" max="20" step="0.5" value="6" /></label>
+              <label>Duración (s) <input id="p-end-tiktok-duration" type="number" min="2" max="20" step="0.5" value="6" /></label>
               <p class="note">
                 Solo vertical. Si está activo, este cierre se usa en el video
                 de TikTok y no reemplaza la configuración de YouTube.
@@ -482,11 +493,11 @@
           </div>
         </details>
 
-        <details class="panel-section" open>
+        <details class="panel-section">
           <summary>Avanzado</summary>
           <div class="panel-body">
-            <button id="logo-adjust" class="secondary">Ajustar logo…</button>
-            <button id="reset-family" class="secondary">Restablecer esta familia</button>
+            <button id="logo-adjust" class="secondary">Ajustar logotipo…</button>
+            <button id="reset-family" class="secondary">Restablecer tipografía y color de esta familia</button>
             <p class="note">
               Los cambios se guardan solos junto al audio, en un archivo
               <code>.kumbia.json</code>. El audio y sus etiquetas nunca se tocan.

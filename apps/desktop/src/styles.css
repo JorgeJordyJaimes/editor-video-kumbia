@@ -10,10 +10,11 @@
   --lime: #c6f24b;
   --magenta: #e8326e;
   --teal: #00b3a4;
-  /* Jerarquía de textos del inspector. */
+  /* Jerarquía de textos del inspector: un solo acento (lima) para
+     secciones y estados; subsecciones y etiquetas en tonos neutros. */
   --section-title: var(--lime);
-  --subsection: #5fd9cb;
-  --label: #ffc107;
+  --subsection: #9a9a92;
+  --label: #d9d6ca;
 }
 
 * {
@@ -226,7 +227,15 @@ input[type="range"]:disabled {
   opacity: 0.4;
 }
 
-/* Lectura de las barras: diferencia respecto al valor por defecto. */
+input[type="range"]:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* Barra de parámetro: nombre, valor editable y restablecer a fábrica.
+   El valor numérico manda; la diferencia con el valor por defecto va en
+   el tooltip y en el borde lima cuando el control está modificado. */
 .range-head {
   display: flex;
   align-items: center;
@@ -236,31 +245,61 @@ input[type="range"]:disabled {
 }
 
 .range-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  line-height: 1.35;
 }
 
-.range-readout {
+.range-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   flex: none;
-  min-width: 42px;
-  padding: 1px 7px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--board-2);
-  color: var(--muted);
-  font-size: 10.5px;
+}
+
+.range-number {
+  width: 60px;
+  flex: none;
+  padding: 2px 6px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
-  text-align: center;
+  text-align: right;
   text-transform: none;
-  user-select: none;
 }
 
-.range-readout[data-state="up"],
-.range-readout[data-state="down"] {
+.range-number[data-dirty="true"] {
   border-color: #c6f24b66;
   color: var(--lime);
+}
+
+.range-reset {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.range-reset:hover {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.range-reset[data-at-default="true"] {
+  visibility: hidden;
+}
+
+.range-reset:focus-visible,
+.range-number:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 1px;
 }
 
 .range-wrap {
@@ -337,7 +376,7 @@ input[type="range"]:disabled {
 }
 
 .tab:focus-visible {
-  outline: 2px solid var(--teal);
+  outline: 2px solid var(--lime);
   outline-offset: -2px;
 }
 
@@ -360,6 +399,25 @@ input[type="range"]:disabled {
   min-height: 0;
   overflow-y: auto;
   padding-top: 9px;
+  scrollbar-width: thin;
+  scrollbar-color: #3d3d38 transparent;
+}
+
+.tabpanels::-webkit-scrollbar {
+  width: 8px;
+}
+
+.tabpanels::-webkit-scrollbar-thumb {
+  background: #3d3d38;
+  border-radius: 99px;
+}
+
+.tabpanels::-webkit-scrollbar-thumb:hover {
+  background: #55554e;
+}
+
+.tabpanels::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .tabpanel:not(.hidden) {
@@ -426,7 +484,7 @@ input[type="range"]:disabled {
 }
 
 .panel-section > summary:focus-visible {
-  outline: 2px solid var(--teal);
+  outline: 2px solid var(--lime);
   outline-offset: 2px;
 }
 
@@ -456,14 +514,14 @@ input[type="range"]:disabled {
 }
 
 .family-line .muted {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 /* Separadores internos de una sección (p. ej. «Tamaño de los metadatos»):
    un color propio y una regla fina para que no se lean como un control. */
 .field-label {
   display: block;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
@@ -473,7 +531,33 @@ input[type="range"]:disabled {
   border-top: 1px solid var(--line);
 }
 
+/* La primera subsección de un bloque no necesita la regla superior. */
+.panel-body > .field-label:first-child,
+.panel-body > div:first-child > .field-label:first-child {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
+
 #meta-adjust {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* Subgrupos dentro de una sección: mismo ritmo que los hijos directos
+   del cuerpo del panel, para que el anidamiento no achique el espacio. */
+#artwork-group,
+#artwork-framing,
+#editorial-media,
+#editorial-logo,
+#lyric-color-controls,
+#lyric-manual-color,
+#lyric-type-controls,
+#backdrop-controls,
+#editorial-controls,
+#end-youtube-fields,
+#end-tiktok-fields {
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -511,7 +595,7 @@ label {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
@@ -559,13 +643,75 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 2px solid var(--teal);
+  outline: 2px solid var(--lime);
   outline-offset: 1px;
+}
+
+input:not(:disabled):hover,
+select:not(:disabled):hover,
+textarea:not(:disabled):hover {
+  border-color: #454540;
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Interruptores del inspector: la casilla se lee como un switch y su
+   estado encendido se reconoce por el fondo lima, sin cambiar el control
+   nativo (sigue siendo una casilla accesible por teclado). */
+.panel-body input[type="checkbox"] {
+  appearance: none;
+  width: 30px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: #2c2c2c;
+  border: 1px solid var(--line);
+  position: relative;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.panel-body input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.panel-body input[type="checkbox"]:checked {
+  background: #39460f;
+  border-color: var(--lime);
+}
+
+.panel-body input[type="checkbox"]:checked::after {
+  transform: translateX(13px);
+  background: var(--lime);
+}
+
+.panel-body input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+.panel-body input[type="checkbox"]:disabled {
+  cursor: not-allowed;
 }
 
 .note {
   margin: 8px 0 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.5;
 }
@@ -672,7 +818,7 @@ button.secondary {
 }
 
 button.secondary:hover {
-  border-color: var(--teal);
+  border-color: var(--lime);
 }
 
 button.wide {
@@ -1023,7 +1169,7 @@ button.icon:hover {
 }
 
 .lyric-actions button:hover {
-  border-color: var(--teal);
+  border-color: var(--lime);
 }
 
 /* Selector visual de variaciones editoriales. */
@@ -1058,9 +1204,7 @@ button.icon:hover {
   border-color: var(--teal);
 }
 
-label.inline input[type="checkbox"] {
-  width: auto;
-}
+/* Las casillas del inspector son interruptores: ver el bloque de paneles. */
 
 @media (max-width: 900px) {
   .lyrics-grid {

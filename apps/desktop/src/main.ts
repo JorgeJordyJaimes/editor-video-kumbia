@@ -17,6 +17,13 @@ import {
   previewWidthFor,
   type PreviewQuality,
 } from "./preview-quality";
+import {
+  decimalsFromStep,
+  formatDelta,
+  formatRangeValue,
+  isAtDefault,
+  snapRangeValue,
+} from "./slider-field";
 
 import { $, el } from "./dom";
 import type {
@@ -409,39 +416,20 @@ function captureActiveTypeProfile() {
   familyProfiles[activeFamily] = readTypeProfile();
 }
 
-/** Barras que muestran su diferencia respecto al valor por defecto. */
-const RANGE_IDS = [
-  "p-artwork-x",
-  "p-artwork-y",
-  "p-artwork-zoom",
-  "p-editorial-cover-scale",
-  "p-editorial-cover-x",
-  "p-editorial-cover-y",
-  "p-editorial-logo-scale",
-  "p-editorial-logo-x",
-  "p-editorial-logo-y",
-  "p-editorial-title-scale",
-  "p-photo-text-x",
-  "p-photo-text-y",
-  "p-editorial-artist-scale",
-  "p-editorial-timeline-scale",
-  "p-meta-group-x",
-  "p-meta-group-y",
-  "p-meta-group-scale",
-  "p-meta-album",
-  "p-meta-label",
-  "p-meta-year",
-  "p-lyric-size",
-  "p-backdrop-intensity",
-] as const;
-
 type RangeReadout = {
   input: HTMLInputElement;
-  output: HTMLOutputElement;
+  number: HTMLInputElement;
+  reset: HTMLButtonElement;
   tick: HTMLSpanElement;
+  name: string;
 };
 
-/** Añade a una barra su lectura de diferencia y la marca del valor por defecto. */
+/**
+ * Añade a una barra de parámetro su valor editable y su restablecer.
+ * Es el único componente de barra del inspector: nombre, número y botón
+ * de fábrica se construyen igual para cualquier control, y el valor
+ * escrito se ajusta a la rejilla del paso antes de guardarse.
+ */
 function enhanceRange(input: HTMLInputElement): RangeReadout {
   const label = input.closest("label");
   const head = document.createElement("span");
@@ -453,13 +441,48 @@ function enhanceRange(input: HTMLInputElement): RangeReadout {
       name.appendChild(label.firstChild);
     }
   }
+  const fieldName = name.textContent.trim();
   head.appendChild(name);
-  const output = document.createElement("output");
-  output.className = "range-readout";
-  output.setAttribute("for", input.id);
-  output.textContent = "0";
-  output.title = "Diferencia respecto al valor por defecto";
-  head.appendChild(output);
+
+  const controls = document.createElement("span");
+  controls.className = "range-controls";
+
+  const number = document.createElement("input");
+  number.type = "number";
+  number.className = "range-number";
+  number.min = input.min;
+  number.max = input.max;
+  number.step = input.step;
+  number.title = "Valor actual. Escribe un valor y pulsa Enter.";
+  number.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") number.blur();
+  });
+  number.addEventListener("change", () => {
+    const snapped = snapRangeValue(
+      Number(number.value),
+      Number(input.min),
+      Number(input.max),
+      Number(input.step),
+    );
+    input.value = String(snapped);
+    syncRangeReadouts();
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  controls.appendChild(number);
+
+  const reset = document.createElement("button");
+  reset.type = "button";
+  reset.className = "range-reset";
+  reset.textContent = "↺";
+  reset.addEventListener("click", () => {
+    input.value = String(rangeDefault(input));
+    syncRangeReadouts();
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  controls.appendChild(reset);
+  head.appendChild(controls);
 
   const wrap = document.createElement("span");
   wrap.className = "range-wrap";
@@ -472,10 +495,17 @@ function enhanceRange(input: HTMLInputElement): RangeReadout {
   tick.className = "range-tick";
   tick.setAttribute("aria-hidden", "true");
   wrap.appendChild(tick);
-  return { input, output, tick };
+  return { input, number, reset, tick, name: fieldName };
 }
 
-const rangeReadouts = RANGE_IDS.map((id) => enhanceRange($<HTMLInputElement>(id)));
+/**
+ * Toda barra de parámetro de cualquier pestaña recibe el mismo trato.
+ * Las de transporte (posición, volumen) viven fuera del inspector y
+ * quedan fuera a propósito: no tienen valor de fábrica.
+ */
+const rangeReadouts = Array.from(
+  document.querySelectorAll<HTMLInputElement>('.tabpanel input[type="range"]'),
+).map(enhanceRange);
 
 function activeTemplate(): TemplateOption | undefined {
   return templates.find((t) => t.id === el.pTemplate.value);
@@ -505,37 +535,37 @@ function rangeDefault(input: HTMLInputElement): number {
   }
 }
 
-function rangeDecimals(input: HTMLInputElement): number {
-  const step = input.step;
-  if (!step || step === "any") return 0;
-  const dot = step.indexOf(".");
-  return dot === -1 ? 0 : step.length - dot - 1;
-}
-
-function trimZeros(value: string): string {
-  return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
-}
-
-/** Pinta en cada barra cuánto se alejó del valor por defecto (+/−). */
+/** Pinta en cada barra su valor actual y cuánto se alejó de la fábrica. */
 function syncRangeReadouts() {
-  for (const { input, output, tick } of rangeReadouts) {
+  for (const { input, number, reset, tick, name } of rangeReadouts) {
     const base = rangeDefault(input);
-    const decimals = rangeDecimals(input);
-    const factor = 10 ** decimals;
-    const delta = Math.round((Number(input.value) - base) * factor) / factor;
-    const zero = delta === 0;
-    const magnitude = trimZeros(Math.abs(delta).toFixed(decimals));
-    const sign = zero ? "" : delta > 0 ? "+" : "−";
-    output.textContent = `${sign}${magnitude}`;
-    output.dataset.state = zero ? "default" : delta > 0 ? "up" : "down";
+    const decimals = decimalsFromStep(input.step);
+    const value = Number(input.value);
+    const atDefault = isAtDefault(value, base, decimals);
+    const current = formatRangeValue(value, decimals);
+    const defaultValue = formatRangeValue(base, decimals);
+    const delta = formatDelta(value, base, decimals);
 
-    const current = trimZeros(Number(input.value).toFixed(decimals));
-    const defaultValue = trimZeros(base.toFixed(decimals));
-    output.title = `Ahora ${current} · por defecto ${defaultValue}`;
-    output.setAttribute(
+    // El campo en edición no se pisa: lo que se teclea manda hasta el Enter.
+    if (document.activeElement !== number) number.value = current;
+    number.disabled = input.disabled;
+    number.dataset.dirty = atDefault ? "false" : "true";
+    number.title = `Ahora ${current} · por defecto ${defaultValue} (diferencia ${delta})`;
+    number.setAttribute(
       "aria-label",
-      `Diferencia respecto al valor por defecto: ${sign}${magnitude}`,
+      `${name}: ${current}, diferencia ${delta} respecto a ${defaultValue}`,
     );
+
+    reset.disabled = input.disabled;
+    reset.dataset.atDefault = atDefault ? "true" : "false";
+    reset.title = atDefault
+      ? `Valor por defecto: ${defaultValue}`
+      : `Restablecer al valor por defecto (${defaultValue})`;
+    reset.setAttribute(
+      "aria-label",
+      `Restablecer ${name} al valor por defecto ${defaultValue}`,
+    );
+    input.title = `Ahora ${current} · por defecto ${defaultValue}`;
 
     const min = Number(input.min);
     const max = Number(input.max);
@@ -610,8 +640,7 @@ function controlDefault(c: PanelControl): string | null {
 /** Comparación con tolerancia al paso en las barras y a las mayúsculas en colores. */
 function controlEquals(c: PanelControl, def: string): boolean {
   if (c instanceof HTMLInputElement && c.type === "range") {
-    const factor = 10 ** rangeDecimals(c);
-    return Math.round((Number(c.value) - Number(def)) * factor) === 0;
+    return isAtDefault(Number(c.value), Number(def), decimalsFromStep(c.step));
   }
   if (c instanceof HTMLInputElement && c.type === "checkbox") {
     return (c.checked ? "checked" : "unchecked") === def;
@@ -648,6 +677,8 @@ function syncTabDots() {
     const controls = tabPanels[tab].querySelectorAll<PanelControl>("input, select, textarea");
     let dirty = false;
     for (const c of controls) {
+      // El número de una barra es el espejo de su deslizador: cuenta una vez.
+      if (c.classList.contains("range-number")) continue;
       if (c.disabled || c.closest(".hidden:not(.tabpanel)")) continue;
       const def = controlDefault(c);
       if (def === null || controlEquals(c, def)) continue;
@@ -987,9 +1018,8 @@ function syncFormatUi() {
   const other = format === "vertical" ? "16:9" : "9:16";
   const otherVersion = format === "vertical" ? "horizontal" : "vertical";
   el.formatNote.textContent =
-    `Al cambiar a ${other} se usa la versión ${otherVersion} y se conserva la ` +
-    "composición propia de cada formato. La canción, la letra y las imágenes " +
-    "elegidas se comparten.";
+    `Al cambiar a ${other} se usa la versión ${otherVersion} y se conserva su ` +
+    "composición. La canción, la letra y las imágenes elegidas se comparten.";
 
   // Canción: nivel de ficha y nombre del artista viven junto a los metadatos.
   el.fichaField.classList.toggle("hidden", !active?.has_ficha);
@@ -1007,12 +1037,8 @@ function syncFormatUi() {
   el.imageSection.classList.toggle("hidden", !hasArtwork && !editorial && !hasLogo);
   el.logoAdjust.classList.toggle("hidden", !hasLogo);
 
-  // Letra: etiquetas por familia y nota para la composición de chicha.
-  el.fontLabel.textContent = gradient
-    ? "Tipografía de la letra"
-    : editorial
-      ? "Tipografía de la familia"
-      : "Tipografía de la letra";
+  // Letra: un solo nombre para la tipografía en todas las familias; el
+  // alcance (solo la letra o toda la familia) lo explica la nota del dato.
   el.fontNote.textContent = info.fontNote;
   el.typeNote.classList.toggle("hidden", lyricFamily);
   const allowedFonts = active && active.fonts.length > 0 ? active.fonts : null;
@@ -1024,12 +1050,15 @@ function syncFormatUi() {
   el.typeLegacy.classList.toggle("hidden", !fontLegacy);
 
   // Color y fondo: Gradiente lo usa de fondo completo; Retrato, en su panel.
+  // Los colores solo se activan en modo manual: en automático o con un
+  // preset el motor los ignora, y la interfaz lo muestra desactivándolos.
   el.backdropControls.classList.toggle("hidden", !showGradient);
   el.pBackdrop.disabled = !showGradient;
   el.pBackdropDirection.disabled = !showGradient;
   el.pBackdropIntensity.disabled = !showGradient;
-  el.pBackdropColor.disabled = !showGradient;
-  el.pBackdropGlow.disabled = !showGradient;
+  const backdropManual = el.pBackdrop.value === "manual";
+  el.pBackdropColor.disabled = !showGradient || !backdropManual;
+  el.pBackdropGlow.disabled = !showGradient || !backdropManual;
 
   // Color y fondo: un solo sistema por familia, leído de sus menús. Los tres
   // menús vacíos = la familia no usa el sistema de color de letra.
@@ -1047,6 +1076,10 @@ function syncFormatUi() {
       menus.underlines,
       UNDERLINE_LABELS,
     );
+    // Cada campo se muestra solo si su familia ofrece ese menú.
+    el.styleField.classList.toggle("hidden", menus.styles.length === 0);
+    el.paletteField.classList.toggle("hidden", menus.palettes.length === 0);
+    el.underlineField.classList.toggle("hidden", menus.underlines.length === 0);
     setLegacyNote(el.styleLegacy, el.pStyle.value, STYLE_LABELS, styleLegacy);
     setLegacyNote(el.paletteLegacy, el.pPalette.value, PALETTE_LABELS, paletteLegacy);
     setLegacyNote(el.underlineLegacy, el.pUnderline.value, UNDERLINE_LABELS, underlineLegacy);
@@ -1060,8 +1093,13 @@ function syncFormatUi() {
   // auto es el acento, no la paleta.
   el.lyricColorAuto.textContent = editorial ? "Usar el acento" : "Usar la paleta";
 
-  // La tipografía a medida es de las familias Gradiente y Editorial: en las demás
-  // plantillas el motor conserva su composición.
+  // La tipografía a medida es de las familias Gradiente y Editorial: en las
+  // demás plantillas el motor conserva su composición. Lo que no aplica se
+  // oculta (mismo criterio que el color por familia): los valores quedan
+  // guardados y reaparecen al volver a una familia que sí los usa. El color
+  // manual vive junto al resto del color de la letra, en Diseño.
+  el.lyricTypeControls.classList.toggle("hidden", !lyricFamily);
+  el.lyricManualColor.classList.toggle("hidden", !lyricFamily);
   el.pLyricSize.disabled = !lyricFamily;
   el.pLyricWeight.disabled = !lyricFamily;
   el.pLyricColor.disabled = !lyricFamily;
@@ -1428,6 +1466,10 @@ function syncEndScreenUi() {
 
 function renderEditorialPalettes() {
   if (editorialPalettes.length === 0) return;
+  const currentPreset = editorialPalettes.find((p) => p.id === editorialChoice);
+  el.editorialPaletteName.textContent = currentPreset
+    ? `Variación actual: ${currentPreset.name}`
+    : "Colores personalizados (manual)";
   el.editorialPalettes.replaceChildren();
   for (const preset of editorialPalettes) {
     const button = document.createElement("button");
@@ -1541,11 +1583,11 @@ function syncLogoUi() {
   const hasLogo = !!template?.has_logo;
   const custom = !!project.params.editorial_logo_path;
   if (custom) {
-    el.logoStatus.textContent = "Logo personalizado.";
+    el.logoStatus.textContent = "Logotipo personalizado.";
   } else if (template?.has_wordmark) {
-    el.logoStatus.textContent = "Logo de la plantilla.";
+    el.logoStatus.textContent = "Logotipo de la plantilla.";
   } else {
-    el.logoStatus.textContent = "Logo del canal.";
+    el.logoStatus.textContent = "Logotipo del canal.";
   }
   el.resetLogo.textContent = template?.has_wordmark
     ? "Usar el de la plantilla"
@@ -1886,29 +1928,25 @@ el.pFont.addEventListener("change", () => {
 });
 el.pLyricWeight.addEventListener("change", () => scheduleSave(80));
 
-[
-  el.pArtworkX,
-  el.pArtworkY,
-  el.pArtworkZoom,
-  el.pBackdropIntensity,
-  el.pEditorialTitleScale,
-  el.pPhotoTextX,
-  el.pPhotoTextY,
-  el.pEditorialArtistScale,
-  el.pEditorialTimelineScale,
-  el.pMetaGroupX,
-  el.pMetaGroupY,
-  el.pMetaGroupScale,
-  el.pMetaAlbum,
-  el.pMetaLabel,
-  el.pMetaYear,
-  el.pLyricSize,
-].forEach((input) =>
+/**
+ * Único enchufe de todas las barras de parámetro: al mover una, se repinta
+ * su lectura, se guarda con el retardo habitual y —solo en las del
+ * logotipo— se marca que el usuario tomó el mando de su posición.
+ * El valor escrito a mano y el botón de restablecer llegan aquí porque
+ * disparan el mismo evento `input` sobre la barra.
+ */
+const LOGO_RANGE_IDS = new Set([
+  "p-editorial-logo-scale",
+  "p-editorial-logo-x",
+  "p-editorial-logo-y",
+]);
+for (const { input } of rangeReadouts) {
   input.addEventListener("input", () => {
+    if (LOGO_RANGE_IDS.has(input.id)) markLogoCustomized();
     syncRangeReadouts();
     scheduleSave(150);
-  }),
-);
+  });
+}
 
 const manualBackdrop = () => {
   el.pBackdrop.value = "manual";
@@ -1916,6 +1954,8 @@ const manualBackdrop = () => {
 };
 el.pBackdropColor.addEventListener("input", manualBackdrop);
 el.pBackdropGlow.addEventListener("input", manualBackdrop);
+// Al cambiar el tipo de fondo se activan o desactivan sus colores al momento.
+el.pBackdrop.addEventListener("change", () => syncFormatUi());
 
 el.pLyricColor.addEventListener("input", () => {
   el.pLyricColor.dataset.auto = "0";
@@ -2025,38 +2065,12 @@ el.pEditorialArtist.addEventListener("change", () => {
 });
 el.pEditorialPhoto.addEventListener("input", () => scheduleSave(400));
 el.pEditorialCover.addEventListener("change", () => scheduleSave());
-el.pEditorialScale.addEventListener("input", () => {
-  syncRangeReadouts();
-  scheduleSave(150);
-});
-el.pEditorialCoverX.addEventListener("input", () => {
-  syncRangeReadouts();
-  scheduleSave(150);
-});
-el.pEditorialCoverY.addEventListener("input", () => {
-  syncRangeReadouts();
-  scheduleSave(150);
-});
 el.pEditorialLogo.addEventListener("change", () => {
   syncEditorialUi();
   scheduleSave(120);
 });
-el.pEditorialLogoScale.addEventListener("input", () => {
-  markLogoCustomized();
-  syncRangeReadouts();
-  scheduleSave(150);
-});
-el.pEditorialLogoX.addEventListener("input", () => {
-  markLogoCustomized();
-  syncRangeReadouts();
-  scheduleSave(150);
-});
-el.pEditorialLogoY.addEventListener("input", () => {
-  markLogoCustomized();
-  syncRangeReadouts();
-  scheduleSave(150);
-});
-el.pEditorialLyricOffset.addEventListener("input", () => scheduleSave(150));
+// Las barras de tamaño y posición (disco, logotipo y letra) se enchufan una
+// sola vez en el bloque genérico de barras, junto a las demás.
 
 el.pEndEnabled.addEventListener("change", () => {
   syncEndScreenUi();
@@ -2646,11 +2660,9 @@ function populateWeights(selected?: string | null, clamp = false) {
 /** Muestra el nombre de la familia en su propia tipografía. */
 function updateFontPreview() {
   const css = fontPreviewFamily(el.pFont.value);
-  const active = templates.find((t) => t.id === el.pTemplate.value);
-  // La muestra vive en las familias con tipografía a medida: booleanos del
-  // motor, no nombre de familia.
-  const lyricFamily = !!active?.gradient || !!active?.editorial;
-  if (!css || !lyricFamily) {
+  // La fuente elegida se ve en todas las familias (en chicha viste el
+  // rótulo); sin muestra disponible el bloque se oculta, como siempre.
+  if (!css) {
     el.fontPreview.classList.add("hidden");
     el.fontPreview.style.fontFamily = "";
     return;
@@ -3070,7 +3082,7 @@ logoBtn?.addEventListener("click", async () => {
   }
   adjustingLogo = !adjustingLogo;
   logoHandle.classList.toggle("hidden", !adjustingLogo);
-  logoBtn.textContent = adjustingLogo ? "Terminar de ajustar" : "Ajustar logo…";
+  logoBtn.textContent = adjustingLogo ? "Terminar de ajustar" : "Ajustar logotipo…";
   if (adjustingLogo) {
     placeHandle();
     setStatus("Arrastra el recuadro sobre el logo y suéltalo. Se guarda en esta canción y formato.");
