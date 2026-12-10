@@ -177,6 +177,9 @@ pub(crate) struct Params {
     pub(crate) meta_group_x: f32,
     #[serde(default)]
     pub(crate) meta_group_y: f32,
+    /// Multiplicador global del tamaño de los metadatos.
+    #[serde(default = "default_one")]
+    pub(crate) meta_group_scale: f32,
     /// Ajustes de posición y color por campo de metadato.
     #[serde(default)]
     pub(crate) meta_overrides: MetaOverrides,
@@ -460,6 +463,7 @@ impl Default for Params {
             editorial_meta_v_year: default_one(),
             meta_group_x: 0.0,
             meta_group_y: 0.0,
+            meta_group_scale: 1.0,
             meta_overrides: MetaOverrides::new(),
             end_screen_enabled: false,
             end_screen_duration: default_end_duration(),

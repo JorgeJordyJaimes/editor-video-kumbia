@@ -680,9 +680,10 @@ impl Renderer {
                 // La cabecera glossy tiene su propia composición; la ficha
                 // editorial en fila no se construye para esta familia.
             } else {
+                let build_region = self.scaled_meta_region(region);
                 self.ficha = self
-                    .build_ficha(meta, region)
-                    .map(|r| (Arc::new(r), region));
+                    .build_ficha(meta, build_region)
+                    .map(|r| (Arc::new(r), build_region));
                 let expected = if self.ficha_style == FichaStyle::Editorial {
                     !editorial_metadata(meta, self.ficha_level).is_empty()
                 } else {
@@ -694,9 +695,10 @@ impl Renderer {
             }
         }
         if let Some(region) = self.title_region {
+            let build_region = self.scaled_meta_region(region);
             self.title = self
-                .build_title(meta, region)
-                .map(|r| (Arc::new(r), region));
+                .build_title(meta, build_region)
+                .map(|r| (Arc::new(r), build_region));
             if self.title.is_none() && clean(&meta.title).is_some() {
                 self.warn("el título no se pudo rasterizar");
             }
@@ -792,6 +794,33 @@ impl Renderer {
              font-weight=\"{}\" font-size=\"{}\" letter-spacing=\"{}\">{spans}</text>\n",
             style.anchor, style.font, style.weight, style.size, style.spacing
         )
+    }
+
+    /// Aplica el tamaño de grupo a la región de la ficha o del título.
+    fn scaled_meta_region(&self, region: Pixels) -> Pixels {
+        let scale = self.editorial.meta_group_scale.clamp(0.8, 1.3);
+        if (scale - 1.0).abs() < f32::EPSILON {
+            return region;
+        }
+        let frame_w = self.spec.width as f32;
+        let frame_h = self.spec.height as f32;
+        let w = (region.w * scale).min(frame_w).max(1.0);
+        let h = (region.h * scale).min(frame_h).max(1.0);
+        // Crece hacia el centro del cuadro: una ficha inferior gana altura hacia
+        // arriba y una superior hacia abajo, sin invadir la barra o la cabecera.
+        let x = if region.x + region.w / 2.0 > frame_w / 2.0 {
+            region.x + region.w - w
+        } else {
+            region.x
+        }
+        .clamp(0.0, (frame_w - w).max(0.0));
+        let y = if region.y + region.h / 2.0 > frame_h / 2.0 {
+            region.y + region.h - h
+        } else {
+            region.y
+        }
+        .clamp(0.0, (frame_h - h).max(0.0));
+        Pixels { x, y, w, h }
     }
 
     /// Aplica el desplazamiento del grupo a un rectángulo ya calculado.
@@ -2688,7 +2717,8 @@ impl Renderer {
             self.editorial.ink_on_background()
         };
         let base = (self.spec.height as f32 * 0.033).clamp(20.0, 52.0)
-            * self.editorial.title_scale.clamp(0.6, 1.6);
+            * self.editorial.title_scale.clamp(0.6, 1.6)
+            * self.editorial.meta_group_scale.clamp(0.8, 1.3);
         let title_color = self.meta_color(MetaField::Title, &ink);
         let title = clean(&meta.title)
             .and_then(|text| self.editorial_text_art(text, base, 800, &title_color, region.w));
@@ -2788,7 +2818,8 @@ impl Renderer {
         let spec = self.split_header_spec(meta);
         let mut items = Vec::new();
         let mut title = None;
-        let base = (self.spec.height as f32 * 0.016).clamp(12.0, 22.0);
+        let base = (self.spec.height as f32 * 0.016).clamp(12.0, 22.0)
+            * self.editorial.meta_group_scale.clamp(0.8, 1.3);
         let gap = base * 0.35;
 
         if let Some(region) = self.ficha_region {
@@ -2894,7 +2925,9 @@ impl Renderer {
             return None;
         }
         let base = (self.spec.height as f32 * 0.016).clamp(12.0, 22.0);
-        let size = (base * 1.7).clamp(20.0, 48.0) * self.editorial.title_scale.clamp(0.6, 1.6);
+        let size = (base * 1.7).clamp(20.0, 48.0)
+            * self.editorial.title_scale.clamp(0.6, 1.6)
+            * self.editorial.meta_group_scale.clamp(0.8, 1.3);
         let mut first = text.to_string();
         let mut second = None;
         let count = text.chars().count();
@@ -2959,7 +2992,8 @@ impl Renderer {
         if self.ficha_level == FichaLevel::Hidden {
             return Vec::new();
         }
-        let base_size = (region.h * 0.40).max(10.0);
+        let base_size =
+            (region.h * 0.40).max(10.0) * self.editorial.meta_group_scale.clamp(0.8, 1.3);
         let mut fields: Vec<(String, f32, u16, MetaField)> = Vec::new();
 
         if let Some(title) = clean(&meta.title) {
@@ -3376,7 +3410,8 @@ impl Renderer {
             text.to_uppercase()
         };
         let height = self.spec.height as f32;
-        let size = (height * 0.030).clamp(16.0, 44.0);
+        let size =
+            (height * 0.030).clamp(16.0, 44.0) * self.editorial.meta_group_scale.clamp(0.8, 1.3);
         let color = if self.glossy {
             self.editorial.glossy_accent()
         } else if self.backdrop == BackdropMode::Editorial {
@@ -4931,6 +4966,31 @@ mod tests {
     }
 
     #[test]
+    fn el_tamano_del_grupo_agranda_la_ficha() {
+        let template = crate::embedded_template("T1").expect("T1");
+        let skin = Skin::embedded_for("T1");
+        let doc = lrc::parse("[00:10.00] Uno\n[00:14.00] ♪\n[00:26.00] Dos\n");
+        let r = Renderer::new(
+            skin.fonts(),
+            RenderSpec::default(),
+            &template,
+            &doc,
+            60_000,
+            &skin,
+        )
+        .expect("compositor")
+        .with_editorial(EditorialStyle {
+            meta_group_scale: 1.3,
+            ..EditorialStyle::default()
+        })
+        .with_media(&meta_completa(), None, None);
+        let (_, region) = r.ficha.as_ref().expect("ficha");
+        let base = r.ficha_region.expect("región");
+        assert!(region.h > base.h);
+        assert!(region.w > base.w);
+    }
+
+    #[test]
     fn el_estilo_instrumental_usa_la_familia_resuelta() {
         let mut template = crate::embedded_template("LYRICS_H_DER").expect("lyrics");
         template.family.clear();
@@ -5934,6 +5994,7 @@ mod tests {
             artist_scale: 1.0,
             timeline_scale: 1.0,
             meta_scales: [1.0; 3],
+            meta_group_scale: 1.0,
         })
         .with_media(&meta_completa(), Some(&png), None);
 

@@ -180,6 +180,7 @@ export const el = {
   pEditorialTimelineScale: $<HTMLInputElement>("p-editorial-timeline-scale"),
   pMetaGroupX: $<HTMLInputElement>("p-meta-group-x"),
   pMetaGroupY: $<HTMLInputElement>("p-meta-group-y"),
+  pMetaGroupScale: $<HTMLInputElement>("p-meta-group-scale"),
   pMetaAlbum: $<HTMLInputElement>("p-meta-album"),
   pMetaLabel: $<HTMLInputElement>("p-meta-label"),
   pMetaYear: $<HTMLInputElement>("p-meta-year"),

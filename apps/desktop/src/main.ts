@@ -427,6 +427,7 @@ const RANGE_IDS = [
   "p-editorial-timeline-scale",
   "p-meta-group-x",
   "p-meta-group-y",
+  "p-meta-group-scale",
   "p-meta-album",
   "p-meta-label",
   "p-meta-year",
@@ -1333,6 +1334,7 @@ function fillEditorial(params: Params) {
   el.pEditorialTimelineScale.value = String(params.editorial_timeline_scale);
   el.pMetaGroupX.value = String(params.meta_group_x);
   el.pMetaGroupY.value = String(params.meta_group_y);
+  el.pMetaGroupScale.value = String(params.meta_group_scale ?? 1);
   fillMetaScales(params);
   syncLogoUi();
   renderEditorialPalettes();
@@ -1870,6 +1872,7 @@ el.metaAdjustReset.addEventListener("click", () => {
   metaOverrides = {};
   el.pMetaGroupX.value = "0";
   el.pMetaGroupY.value = "0";
+  el.pMetaGroupScale.value = "1";
   syncMetaAdjust();
   syncRangeReadouts();
   scheduleSave();
@@ -1895,6 +1898,7 @@ el.pLyricWeight.addEventListener("change", () => scheduleSave(80));
   el.pEditorialTimelineScale,
   el.pMetaGroupX,
   el.pMetaGroupY,
+  el.pMetaGroupScale,
   el.pMetaAlbum,
   el.pMetaLabel,
   el.pMetaYear,
@@ -2962,6 +2966,7 @@ function currentParams(override?: { format?: string; template?: string | null })
     editorial_timeline_scale: Number(el.pEditorialTimelineScale.value),
     meta_group_x: Number(el.pMetaGroupX.value),
     meta_group_y: Number(el.pMetaGroupY.value),
+    meta_group_scale: Number(el.pMetaGroupScale.value),
     meta_overrides: metaOverrides,
     editorial_meta_h_album: vertical
       ? (stored?.editorial_meta_h_album ?? 1)

@@ -501,6 +501,8 @@ pub struct EditorialStyle {
     pub timeline_scale: f32,
     /// Escalas de álbum, sello y año en la fila de metadatos.
     pub meta_scales: [f32; 3],
+    /// Multiplicador global del tamaño del grupo de metadatos.
+    pub meta_group_scale: f32,
 }
 
 impl Default for EditorialStyle {
@@ -528,6 +530,7 @@ impl Default for EditorialStyle {
             artist_scale: 1.0,
             timeline_scale: 1.0,
             meta_scales: [1.0; 3],
+            meta_group_scale: 1.0,
         }
     }
 }
@@ -637,6 +640,7 @@ impl EditorialStyle {
             artist_scale: 1.0,
             timeline_scale: 1.0,
             meta_scales: [1.0; 3],
+            meta_group_scale: 1.0,
         }
     }
 

@@ -1225,6 +1225,13 @@ fn apply_ui_params(template: &mut Template, params: &Params) {
             "Posición vertical del grupo",
         ),
         (
+            "meta_group_scale",
+            params.meta_group_scale.clamp(0.8, 1.3),
+            0.8,
+            1.3,
+            "Tamaño del grupo",
+        ),
+        (
             "photo_text_offset_x",
             params.photo_text_offset_x.clamp(-1.0, 1.0),
             -1.0,
@@ -4030,6 +4037,21 @@ mod tests {
             let look = kumbia_render::manifest_look(&template);
             assert_eq!(look.meta_offset_x, 0.25, "{}", item.id);
             assert_eq!(look.meta_offset_y, -0.2, "{}", item.id);
+        }
+    }
+
+    #[test]
+    fn el_tamano_del_grupo_llega_al_look_en_todas_las_plantillas() {
+        let params = Params {
+            meta_group_scale: 1.25,
+            ..Params::default()
+        };
+        for item in kumbia_render::template_catalog() {
+            let mut template = kumbia_render::embedded_template(&item.id)
+                .unwrap_or_else(|_| panic!("falta la plantilla {}", item.id));
+            apply_ui_params(&mut template, &params);
+            let look = kumbia_render::manifest_look(&template);
+            assert_eq!(look.editorial.meta_group_scale, 1.25, "{}", item.id);
         }
     }
 
