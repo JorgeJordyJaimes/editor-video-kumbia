@@ -29,7 +29,10 @@ pub mod waveform;
 pub use atomic_write::atomic_write;
 pub use families::{family_by_id, family_specs, FamilySpec};
 pub use fonts::{font_catalog, resolve_lyric_font, FontCatalog, FontOption, LyricFont};
-pub use pipeline::{manifest_look, render, ManifestLook, RenderJob, RenderStats};
+pub use kumbia_paint::Raster;
+pub use pipeline::{
+    manifest_look, render, renderer_from_look, ManifestLook, RenderJob, RenderStats,
+};
 pub use renderer::FichaLevel;
 pub use renderer::Renderer;
 pub use renderer::{

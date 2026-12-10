@@ -390,7 +390,31 @@ pub struct FontCatalog {
 }
 
 /// Resuelve un identificador (`"lilita_one"`, `"system:Impact"`, etc.) a su fuente real.
+///
+/// Cacheado por identificador: inspeccionar caras (`fontdb`) es lo caro del
+/// rebuild de preview y el resultado es el mismo para el mismo id. La caché
+/// es de proceso y los `LyricFont` son referencias a bytes estáticos.
 pub fn resolve_lyric_font(spec: Option<&str>) -> LyricFont {
+    let Some(raw) = spec.map(str::trim).filter(|s| !s.is_empty()) else {
+        return LyricFont::default();
+    };
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, LyricFont>>,
+    > = std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    if let Ok(map) = cache.lock() {
+        if let Some(hit) = map.get(raw) {
+            return hit.clone();
+        }
+    }
+    let resolved = resolve_lyric_font_uncached(Some(raw));
+    if let Ok(mut map) = cache.lock() {
+        map.insert(raw.to_string(), resolved.clone());
+    }
+    resolved
+}
+
+fn resolve_lyric_font_uncached(spec: Option<&str>) -> LyricFont {
     let Some(raw) = spec.map(str::trim).filter(|s| !s.is_empty()) else {
         return LyricFont::default();
     };

@@ -7,290 +7,14 @@
 //! La regla sigue siendo la misma: la UI **no implementa reglas**. Pide, muestra
 //! y espera; todo lo que se ve viene calculado desde los crates.
 
+mod lyrics_editor;
 mod params;
+mod params_apply;
 
-use params::*;
-
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-
-use serde::{Deserialize, Serialize};
-use tauri::{Emitter, State};
-
-use kumbia_core::lrc;
-use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
-use kumbia_render::overrides;
-use kumbia_render::{Renderer, Skin};
-use kumbia_tags::{AudioInfo, LyricsStore};
-
-/// Estado compartido de la ventana.
-#[derive(Default)]
-struct AppState {
-    session: Arc<Mutex<Option<Session>>>,
-    cancel: Arc<AtomicBool>,
-    exporting: Arc<AtomicBool>,
-    /// Hay una escritura de tags en curso (bajo el lock de sesión). El
-    /// exportador lo consulta con el lock tomado antes de soltarlo: así la
-    /// decisión de exportar y la de escribir el audio se serializan entre sí
-    /// y FFmpeg nunca lee un audio que se está reescribiendo.
-    writing_audio: Arc<AtomicBool>,
-}
-
-/// Restaura la bandera de exportación aunque la función salga por error.
-struct ExportGuard(Arc<AtomicBool>);
-
-impl Drop for ExportGuard {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::Release);
-    }
-}
-
-/// Marca la escritura de audio en curso y la limpia al salir, por cualquier camino.
-struct WritingGuard(Arc<AtomicBool>);
-
-impl Drop for WritingGuard {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::Release);
-    }
-}
-
-/// Bloquea el estado compartido, recuperándose si un pánico anterior lo
-/// envenenó.
-///
-/// Sin esto, un solo pánico dejaba **toda** la app inservible: cada comando
-/// devolvía `poisoned lock` hasta reiniciar. Con `into_inner` se recupera el
-/// dato, que es lo único que importa — el estado quedó consistente hasta el
-/// instante del pánico.
-fn lock_session(
-    session: &Arc<Mutex<Option<Session>>>,
-) -> Result<std::sync::MutexGuard<'_, Option<Session>>, String> {
-    match session.lock() {
-        Ok(guard) => Ok(guard),
-        Err(poisoned) => Ok(poisoned.into_inner()),
-    }
-}
-
-/// De dónde sale la letra que se está usando.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-enum LyricsSource {
-    /// Letra guardada en el tag del audio.
-    #[default]
-    Tag,
-    /// Letra escrita o corregida en la app, guardada en el sidecar.
-    Manual,
-}
-
-impl LyricsSource {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Tag => "tag",
-            Self::Manual => "manual",
-        }
-    }
-}
-
-/// Todo lo que la ventana necesita de la canción abierta.
-struct Session {
-    audio: String,
-    info: AudioInfo,
-    doc: LyricDoc,
-    template: Template,
-    preview: Renderer,
-    preview_width: u32,
-    peaks: Vec<f32>,
-    params: Params,
-    meta: Meta,
-    fps: u32,
-    /// Portada activa: la elegida a mano o la embebida en el audio.
-    artwork: Option<Vec<u8>>,
-    /// Imagen del disco editorial: la elegida a mano o la embebida.
-    badge: Option<Vec<u8>>,
-    /// Logotipo personalizado del canal; `None` usa el de la plantilla o el oficial.
-    logo: Option<Vec<u8>>,
-    /// Composición y salida de cada formato.
-    format_profiles: FormatProfiles,
-    /// Letra original del tag, si existe.
-    tag_lrc: Option<String>,
-    /// Líneas del tag con fines manuales, si el archivo las trae.
-    tag_lines: Option<Vec<EditorLine>>,
-    /// Letra manual guardada en el sidecar, si existe.
-    manual_lrc: Option<String>,
-    manual_lines: Option<Vec<EditorLine>>,
-    /// Cuál de las dos se está usando.
-    lyrics_source: LyricsSource,
-    /// Líneas seleccionadas, ya resueltas.
-    lyrics_lines: Vec<EditorLine>,
-    /// LRC seleccionado, ya resuelto.
-    lyrics_text: String,
-}
-
-/// Versión del archivo de proyecto que escribe esta app.
-const PROJECT_FILE_SCHEMA: u32 = 4;
-/// Primera versión que guarda 60 fps por defecto.
-const FPS_60_SCHEMA: u32 = 4;
-
-/// Archivo de proyecto que se guarda junto al audio.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct ProjectFile {
-    schema: u32,
-    meta: Meta,
-    params: Params,
-    fps: u32,
-    /// Composición y salida independientes por formato.
-    #[serde(default)]
-    format_profiles: FormatProfiles,
-    /// LRC escrito o corregido en la app. El audio y sus tags no se tocan.
-    #[serde(default)]
-    manual_lyrics: Option<String>,
-    /// Líneas completas, con fines manuales y separadores de estrofa.
-    #[serde(default)]
-    manual_lines: Option<Vec<EditorLine>>,
-    #[serde(default)]
-    lyrics_source: LyricsSource,
-}
-
-/// Una línea del editor de letra.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-struct EditorLine {
-    text: String,
-    start_ms: Option<i64>,
-    /// Fin manual. `None` deja que el motor lo calcule contra la línea siguiente.
-    #[serde(default)]
-    end_ms: Option<i64>,
-    /// Fin efectivo (manual o automático), solo de salida hacia la ventana.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    effective_end_ms: Option<i64>,
-    /// Separador de estrofa; no se puede marcar.
-    blank: bool,
-}
-
-/// Un cambio del plan de cierre de huecos.
-#[derive(Debug, Clone, Serialize)]
-struct GapChange {
-    index: usize,
-    /// `start` o `end`.
-    target: &'static str,
-    from: Option<i64>,
-    to: i64,
-}
-
-/// Plan completo que la ventana muestra antes de aplicar.
-#[derive(Debug, Clone, Serialize)]
-struct GapPlan {
-    lines: Vec<EditorLine>,
-    changes: Vec<GapChange>,
-    large_gaps: Vec<usize>,
-    unresolved: Vec<usize>,
-}
-
-const GAP_MS: i64 = 20;
-const MAX_GAP_MS: i64 = 1_000;
-
-fn line_is_content(line: &EditorLine) -> bool {
-    !line.text.trim().is_empty() && (!line.blank || is_note_line(line))
-}
-
-fn is_note_line(line: &EditorLine) -> bool {
-    line.blank && line.text.trim() == "♪"
-}
-
-/// Deriva inicios desde los finales y cierra huecos cortos sin tocar los inicios
-/// que el usuario ya marcó. Es una función pura: recibe una copia y devuelve un
-/// plan; no modifica el vector que le pasó el llamador.
-fn close_gaps(mut lines: Vec<EditorLine>) -> GapPlan {
-    for line in &mut lines {
-        line.effective_end_ms = None;
-        if line.blank && !is_note_line(line) {
-            continue;
-        }
-        if line.start_ms.is_some_and(|start| start < 0) {
-            line.start_ms = None;
-        }
-        if line.end_ms.is_some_and(|end| end < 0) {
-            line.end_ms = None;
-        }
-        if let (Some(start), Some(end)) = (line.start_ms, line.end_ms) {
-            if end <= start {
-                line.end_ms = None;
-            }
-        }
-    }
-
-    let content: Vec<usize> = lines
-        .iter()
-        .enumerate()
-        .filter(|(_, line)| line_is_content(line))
-        .map(|(index, _)| index)
-        .collect();
-    let mut changes = Vec::new();
-    let mut large_gaps = Vec::new();
-
-    for pair in content.windows(2) {
-        let (a_index, b_index) = (pair[0], pair[1]);
-        let Some(a_end) = lines[a_index].end_ms else {
-            continue;
-        };
-
-        if lines[b_index].start_ms.is_none() {
-            if lines[b_index].end_ms.is_some_and(|end| end <= a_end) {
-                continue;
-            }
-            let candidate = a_end + GAP_MS;
-            if lines[b_index].end_ms.is_some_and(|end| candidate >= end) {
-                continue;
-            }
-            lines[b_index].start_ms = Some(candidate);
-            changes.push(GapChange {
-                index: b_index,
-                target: "start",
-                from: None,
-                to: candidate,
-            });
-            continue;
-        }
-
-        let b_start = lines[b_index].start_ms.unwrap_or(0);
-        let gap = b_start - a_end;
-        if gap <= GAP_MS {
-            continue;
-        }
-        if gap > MAX_GAP_MS {
-            large_gaps.push(b_index);
-            continue;
-        }
-        let Some(a_start) = lines[a_index].start_ms else {
-            continue;
-        };
-        let candidate = b_start - GAP_MS;
-        if candidate <= a_start {
-            continue;
-        }
-        lines[a_index].end_ms = Some(candidate);
-        changes.push(GapChange {
-            index: a_index,
-            target: "end",
-            from: Some(a_end),
-            to: candidate,
-        });
-    }
-
-    let unresolved = lines
-        .iter()
-        .enumerate()
-        .filter(|(_, line)| {
-            line_is_content(line) && line.end_ms.is_some() && line.start_ms.is_none()
-        })
-        .map(|(index, _)| index)
-        .collect();
-
-    GapPlan {
-        lines,
-        changes,
-        large_gaps,
-        unresolved,
-    }
-}
+use lyrics_editor::{
+    close_gaps, doc_from_lines, has_lines, lines_from_lrc, lrc_from_lines, parse_sync_lines,
+    select_lines, with_effective_ends, without_times, EditorLine, GapPlan, LyricsSource,
+};
 
 /// Estado completo del editor de letra para la ventana.
 #[derive(Serialize)]
@@ -392,9 +116,141 @@ struct ClipSummary {
     frames_expected: u64,
     elapsed_s: f64,
     fps: f64,
+    /// Milisegundos componiendo fotogramas (instrumentación del bucle).
+    compose_ms: f64,
+    /// Milisegundos escribiendo al pipe de FFmpeg.
+    write_ms: f64,
     size_bytes: u64,
     /// Degradaciones del render: capas que no se pudieron dibujar.
     warnings: Vec<String>,
+}
+
+use params::*;
+use params_apply::{
+    apply_ui_params, default_params_for, ensure_format_profiles, reset_removed_lyric_params,
+};
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use serde::{Deserialize, Serialize};
+use tauri::{Emitter, State};
+
+use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
+use kumbia_render::overrides;
+use kumbia_render::{Renderer, Skin};
+use kumbia_tags::{AudioInfo, LyricsStore};
+
+/// Estado compartido de la ventana.
+#[derive(Default)]
+struct AppState {
+    session: Arc<Mutex<Option<Session>>>,
+    cancel: Arc<AtomicBool>,
+    exporting: Arc<AtomicBool>,
+    /// Hay una escritura de tags en curso (bajo el lock de sesión). El
+    /// exportador lo consulta con el lock tomado antes de soltarlo: así la
+    /// decisión de exportar y la de escribir el audio se serializan entre sí
+    /// y FFmpeg nunca lee un audio que se está reescribiendo.
+    writing_audio: Arc<AtomicBool>,
+}
+
+/// Restaura la bandera de exportación aunque la función salga por error.
+struct ExportGuard(Arc<AtomicBool>);
+
+impl Drop for ExportGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// Marca la escritura de audio en curso y la limpia al salir, por cualquier camino.
+struct WritingGuard(Arc<AtomicBool>);
+
+impl Drop for WritingGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// Bloquea el estado compartido, recuperándose si un pánico anterior lo
+/// envenenó.
+///
+/// Sin esto, un solo pánico dejaba **toda** la app inservible: cada comando
+/// devolvía `poisoned lock` hasta reiniciar. Con `into_inner` se recupera el
+/// dato, que es lo único que importa — el estado quedó consistente hasta el
+/// instante del pánico.
+fn lock_session(
+    session: &Arc<Mutex<Option<Session>>>,
+) -> Result<std::sync::MutexGuard<'_, Option<Session>>, String> {
+    match session.lock() {
+        Ok(guard) => Ok(guard),
+        Err(poisoned) => Ok(poisoned.into_inner()),
+    }
+}
+
+/// Todo lo que la ventana necesita de la canción abierta.
+struct Session {
+    audio: String,
+    info: AudioInfo,
+    doc: LyricDoc,
+    template: Template,
+    preview: Renderer,
+    preview_width: u32,
+    /// Segundo renderer cacheado al otro ancho habitual (play 960 / pausa
+    /// hasta 1600): reproducir y pausar dejaban de reconstruirlo todo en
+    /// cada transición. Se invalida en cuanto cambia cualquier parámetro,
+    /// la letra o la plantilla (ver `refresh_preview` y los rebuilds directos).
+    preview_alt: Option<(u32, Renderer)>,
+    peaks: Vec<f32>,
+    params: Params,
+    meta: Meta,
+    fps: u32,
+    /// Portada activa: la elegida a mano o la embebida en el audio.
+    artwork: Option<Vec<u8>>,
+    /// Imagen del disco editorial: la elegida a mano o la embebida.
+    badge: Option<Vec<u8>>,
+    /// Logotipo personalizado del canal; `None` usa el de la plantilla o el oficial.
+    logo: Option<Vec<u8>>,
+    /// Composición y salida de cada formato.
+    format_profiles: FormatProfiles,
+    /// Letra original del tag, si existe.
+    tag_lrc: Option<String>,
+    /// Líneas del tag con fines manuales, si el archivo las trae.
+    tag_lines: Option<Vec<EditorLine>>,
+    /// Letra manual guardada en el sidecar, si existe.
+    manual_lrc: Option<String>,
+    manual_lines: Option<Vec<EditorLine>>,
+    /// Cuál de las dos se está usando.
+    lyrics_source: LyricsSource,
+    /// Líneas seleccionadas, ya resueltas.
+    lyrics_lines: Vec<EditorLine>,
+    /// LRC seleccionado, ya resuelto.
+    lyrics_text: String,
+}
+
+/// Versión del archivo de proyecto que escribe esta app.
+const PROJECT_FILE_SCHEMA: u32 = 4;
+/// Primera versión que guarda 60 fps por defecto.
+const FPS_60_SCHEMA: u32 = 4;
+
+/// Archivo de proyecto que se guarda junto al audio.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ProjectFile {
+    schema: u32,
+    meta: Meta,
+    params: Params,
+    fps: u32,
+    /// Composición y salida independientes por formato.
+    #[serde(default)]
+    format_profiles: FormatProfiles,
+    /// LRC escrito o corregido en la app. El audio y sus tags no se tocan.
+    #[serde(default)]
+    manual_lyrics: Option<String>,
+    /// Líneas completas, con fines manuales y separadores de estrofa.
+    #[serde(default)]
+    manual_lines: Option<Vec<EditorLine>>,
+    #[serde(default)]
+    lyrics_source: LyricsSource,
 }
 
 #[derive(Clone, Serialize)]
@@ -564,251 +420,6 @@ fn select_lyrics(
     (preferred, String::new())
 }
 
-/// Indica si el texto arranca con una línea en blanco.
-///
-/// Esa primera línea es un separador que el usuario puede convertir en nota
-/// instrumental (por ejemplo, una intro). [`lrc::parse`] la descarta como
-/// frontera de estrofa sin estrofa previa, así que hay que mirar el texto
-/// original para no perderla.
-fn starts_with_blank_line(text: &str) -> bool {
-    text.lines()
-        .next()
-        .is_some_and(|line| line.trim_start_matches('\u{FEFF}').trim().is_empty())
-}
-
-/// Convierte un LRC (o texto plano) a líneas del editor.
-fn lines_from_lrc(text: &str) -> Vec<EditorLine> {
-    let doc = lrc::parse(text);
-    let mut lines = Vec::new();
-    if starts_with_blank_line(text) {
-        lines.push(EditorLine {
-            text: String::new(),
-            start_ms: None,
-            end_ms: None,
-            effective_end_ms: None,
-            blank: true,
-        });
-    }
-    for (index, stanza) in doc.stanzas.iter().enumerate() {
-        if index > 0 {
-            lines.push(EditorLine {
-                text: String::new(),
-                start_ms: None,
-                end_ms: None,
-                effective_end_ms: None,
-                blank: true,
-            });
-        }
-        for cue in stanza {
-            lines.push(EditorLine {
-                text: cue.text.clone(),
-                start_ms: cue.start_ms,
-                end_ms: cue.end_ms,
-                effective_end_ms: cue
-                    .start_ms
-                    .map(|_| kumbia_core::timeline::cue_end_ms(&doc, cue)),
-                blank: false,
-            });
-        }
-    }
-    // Un `♪` al final de una estrofa es, a la vez, nota y frontera. Se
-    // representa como una sola fila `blank` con texto `♪`.
-    let mut merged = Vec::with_capacity(lines.len());
-    let mut index = 0;
-    while index < lines.len() {
-        let is_note = !lines[index].blank && lines[index].text.trim() == "♪";
-        if is_note && lines.get(index + 1).is_some_and(|next| next.blank) {
-            let mut note = lines[index].clone();
-            note.blank = true;
-            merged.push(note);
-            index += 2;
-        } else {
-            merged.push(lines[index].clone());
-            index += 1;
-        }
-    }
-    merged
-}
-
-fn timestamp(ms: i64) -> String {
-    let ms = ms.max(0);
-    let total = ms / 1000;
-    format!(
-        "{:02}:{:02}.{:02}",
-        total / 60,
-        total % 60,
-        (ms % 1000) / 10
-    )
-}
-
-/// Devuelve una copia de las líneas sin ningún tiempo, conservando texto y
-/// separadores. Es la base de «Borrar tiempos».
-fn without_times(lines: &[EditorLine]) -> Vec<EditorLine> {
-    lines
-        .iter()
-        .map(|line| EditorLine {
-            text: line.text.clone(),
-            start_ms: None,
-            end_ms: None,
-            effective_end_ms: None,
-            blank: line.blank,
-        })
-        .collect()
-}
-
-/// Serializa las líneas del editor a un LRC canónico.
-///
-/// Es la única salida manual: no reescribe headers ni formatos raros del LRC
-/// original; el original del tag nunca se toca.
-fn lrc_from_lines(lines: &[EditorLine]) -> String {
-    let mut rows: Vec<String> = Vec::new();
-    for line in lines {
-        if line.blank || line.text.trim().is_empty() {
-            if is_note_line(line) {
-                let row = match line.start_ms {
-                    Some(ms) => format!("[{}] ♪", timestamp(ms)),
-                    None => "♪".to_string(),
-                };
-                rows.push(row);
-            }
-            // Un separador inicial no tiene fila previa: se conserva igual para
-            // que el round-trip no borre la fila que habilita la nota de intro.
-            if rows.is_empty() || rows.last().is_some_and(|row| !row.is_empty()) {
-                rows.push(String::new());
-            }
-            continue;
-        }
-        let text = line.text.trim();
-        let row = match line.start_ms {
-            Some(ms) => format!("[{}] {text}", timestamp(ms)),
-            None => text.to_string(),
-        };
-        rows.push(row);
-    }
-    while rows.last().is_some_and(String::is_empty) {
-        rows.pop();
-    }
-    let mut out = rows.join("\n");
-    if !out.is_empty() {
-        out.push('\n');
-    }
-    out
-}
-
-/// Construye el documento que consume el motor desde las líneas del editor.
-fn doc_from_lines(lines: &[EditorLine]) -> LyricDoc {
-    let mut stanzas: Vec<Vec<kumbia_core::Cue>> = Vec::new();
-    let mut current: Vec<kumbia_core::Cue> = Vec::new();
-
-    for line in lines {
-        let text = line.text.trim();
-        let end_ms = match (line.start_ms, line.end_ms) {
-            (Some(start), Some(end)) if end > start => Some(end),
-            _ => None,
-        };
-        if line.blank || text.is_empty() {
-            if is_note_line(line) {
-                current.push(kumbia_core::Cue {
-                    text: "♪".to_string(),
-                    start_ms: line.start_ms,
-                    end_ms,
-                    kind: kumbia_core::CueKind::Instrumental,
-                });
-            }
-            if !current.is_empty() {
-                stanzas.push(std::mem::take(&mut current));
-            }
-            continue;
-        }
-        let kind = if text == "♪" {
-            kumbia_core::CueKind::Instrumental
-        } else {
-            kumbia_core::CueKind::Lyric
-        };
-        current.push(kumbia_core::Cue {
-            text: text.to_string(),
-            start_ms: line.start_ms,
-            end_ms,
-            kind,
-        });
-    }
-    if !current.is_empty() {
-        stanzas.push(current);
-    }
-
-    // Fin automático del editor: el inicio de la línea siguiente menos un
-    // margen corto. Así un hueco instrumental solo existe si el usuario puso
-    // un fin manual antes.
-    let starts: Vec<i64> = stanzas
-        .iter()
-        .flatten()
-        .filter_map(|cue| cue.start_ms)
-        .collect();
-    for cue in stanzas.iter_mut().flatten() {
-        if cue.end_ms.is_some() {
-            continue;
-        }
-        let Some(start) = cue.start_ms else {
-            continue;
-        };
-        let next = starts.iter().copied().filter(|&s| s > start).min();
-        if let Some(next) = next {
-            let end = (next - kumbia_core::timeline::AUTO_END_GAP_MS).max(start + 1);
-            cue.end_ms = Some(end);
-        }
-    }
-
-    LyricDoc {
-        stanzas,
-        original: lrc_from_lines(lines),
-    }
-}
-
-fn has_lines(lines: &[EditorLine]) -> bool {
-    lines.iter().any(line_is_content)
-}
-
-fn parse_sync_lines(json: &str) -> Option<Vec<EditorLine>> {
-    let lines: Vec<EditorLine> = serde_json::from_str(json).ok()?;
-    has_lines(&lines).then_some(lines)
-}
-
-fn select_lines(
-    tag: &Option<Vec<EditorLine>>,
-    manual: &Option<Vec<EditorLine>>,
-    preferred: LyricsSource,
-) -> (LyricsSource, Vec<EditorLine>) {
-    if preferred == LyricsSource::Manual && manual.as_ref().is_some_and(|l| has_lines(l)) {
-        return (LyricsSource::Manual, manual.clone().unwrap_or_default());
-    }
-    if tag.as_ref().is_some_and(|l| has_lines(l)) {
-        return (LyricsSource::Tag, tag.clone().unwrap_or_default());
-    }
-    if manual.as_ref().is_some_and(|l| has_lines(l)) {
-        return (LyricsSource::Manual, manual.clone().unwrap_or_default());
-    }
-    (preferred, Vec::new())
-}
-
-/// Completa el fin efectivo de cada línea para mostrarlo en la ventana.
-fn with_effective_ends(mut lines: Vec<EditorLine>, doc: &LyricDoc) -> Vec<EditorLine> {
-    let cues: Vec<&kumbia_core::Cue> = doc.stanzas.iter().flatten().collect();
-    let mut cue_index = 0usize;
-    for line in &mut lines {
-        if !line_is_content(line) {
-            continue;
-        }
-        let Some(cue) = cues.get(cue_index) else {
-            break;
-        };
-        cue_index += 1;
-        line.effective_end_ms = cue
-            .start_ms
-            .map(|_| kumbia_core::timeline::cue_end_ms(doc, cue));
-    }
-    lines
-}
-
 fn selected_lines_view(session: &Session) -> Vec<EditorLine> {
     with_effective_ends(session.lyrics_lines.clone(), &session.doc)
 }
@@ -847,7 +458,7 @@ fn lyrics_view(session: &Session) -> LyricsState {
     }
 }
 
-fn resolve_template_id(params: &Params) -> &str {
+pub(crate) fn resolve_template_id(params: &Params) -> &str {
     match params.template.as_deref().map(str::trim) {
         Some(id) if !id.is_empty() => id,
         _ if params.format == "vertical" => "T3",
@@ -986,857 +597,6 @@ fn export_spec(format: &str, fps: u32) -> RenderSpec {
     }
 }
 
-/// Vuelca las elecciones de la ventana en el manifiesto.
-///
-/// La ventana y la exportación deben resolver el mismo look. En vez de
-/// mantener dos mapeos (`Params` → `Renderer` en preview y `Params` →
-/// `Template` en export), se aplican aquí y **ambos pasan por
-/// `manifest_look`**. Insertar los parámetros siempre —aunque el manifiesto no
-/// los declare— evita que el MP4 salga con un estilo distinto al preview.
-/// Encuadre que corresponde al formato activo.
-///
-/// Horizontal y vertical guardan su propio punto focal y zoom: acercar el
-/// rostro en 9:16 no debe mover la foto del 16:9. `None` cae al valor legado,
-/// que es el que traían los proyectos anteriores.
-fn effective_framing(params: &Params) -> (f32, f32, f32) {
-    if params.format == "vertical" {
-        (
-            params.artwork_focus_x,
-            params.artwork_focus_y,
-            params.artwork_zoom,
-        )
-    } else {
-        (
-            params.artwork_h_focus_x.unwrap_or(params.artwork_focus_x),
-            params.artwork_h_focus_y.unwrap_or(params.artwork_focus_y),
-            params.artwork_h_zoom.unwrap_or(params.artwork_zoom),
-        )
-    }
-}
-
-fn apply_ui_params(template: &mut Template, params: &Params) {
-    let choices = [
-        (
-            "ficha",
-            params.ficha.as_str(),
-            "Ficha",
-            &["full", "minimal", "hidden"][..],
-        ),
-        (
-            "artwork_fit",
-            params.artwork_fit.as_str(),
-            "Ajuste de portada",
-            &["cover", "contain"][..],
-        ),
-        (
-            "lyric_style",
-            params.lyric_style.as_str(),
-            "Estilo de letra",
-            &["gradient", "solid", "neon", "shadow"][..],
-        ),
-        (
-            "palette",
-            params.palette.as_str(),
-            "Paleta",
-            &[
-                "chicha", "fuego", "lima", "oceano", "violeta", "dorado", "cine",
-            ][..],
-        ),
-        (
-            "underline",
-            params.underline.as_str(),
-            "Subrayado",
-            &["brush", "thin", "none"][..],
-        ),
-        (
-            "highlight",
-            params.highlight.as_str(),
-            "Resaltado",
-            &["wipe", "full"][..],
-        ),
-        (
-            "backdrop_palette",
-            params.backdrop_palette.as_str(),
-            "Fondo",
-            &[
-                "auto", "violeta", "azul", "rojo", "naranja", "verde", "neutro", "manual",
-            ][..],
-        ),
-        (
-            "backdrop_direction",
-            params.backdrop_direction.as_str(),
-            "Dirección del fondo",
-            &["diagonal", "vertical", "horizontal", "diagonal_inv"][..],
-        ),
-        (
-            "lyric_weight",
-            params.lyric_weight.as_str(),
-            "Grosor de letra",
-            &[
-                "normal",
-                "regular",
-                "medium",
-                "semibold",
-                "bold",
-                "extrabold",
-                "black",
-            ][..],
-        ),
-        (
-            "lyric_align",
-            params.lyric_align.as_str(),
-            "Alineación de letra",
-            &["left", "center", "right"][..],
-        ),
-        (
-            "editorial_palette",
-            params.editorial_palette.as_str(),
-            "Variación editorial",
-            &[
-                "variacion_1",
-                "variacion_2",
-                "variacion_3",
-                "variacion_4",
-                "variacion_5",
-                "variacion_6",
-                "variacion_7",
-                "variacion_8",
-                "referencia",
-                "manual",
-            ][..],
-        ),
-    ];
-    for (key, value, label, options) in choices {
-        template.params.insert(
-            key.to_string(),
-            kumbia_core::ParamSpec {
-                kind: kumbia_core::template::ParamKind::Choice {
-                    options: options.iter().map(|s| (*s).to_string()).collect(),
-                },
-                default: serde_json::json!(value),
-                label: label.to_string(),
-            },
-        );
-    }
-
-    template.params.insert(
-        "meta_overrides".into(),
-        kumbia_core::ParamSpec {
-            kind: kumbia_core::template::ParamKind::Choice {
-                options: Vec::new(),
-            },
-            default: serde_json::json!(params.meta_overrides),
-            label: "Ajustes de metadatos".into(),
-        },
-    );
-
-    let (focus_x, focus_y, zoom) = effective_framing(params);
-    // Un logo de fábrica usa la posición calibrada en el manifiesto. Los
-    // `editorial_logo_*` viejos del sidecar solo mandan cuando el usuario los
-    // tocó o eligió un logo propio.
-    let keep_factory_logo = !params.logo_customized
-        && params.editorial_logo_path.is_none()
-        && template.region("wordmark").is_some();
-    for (key, value, min, max, label) in [
-        ("artwork_focus_x", focus_x, 0.0, 1.0, "Encuadre horizontal"),
-        ("artwork_focus_y", focus_y, 0.0, 1.0, "Encuadre vertical"),
-        ("artwork_zoom", zoom, 1.0, 3.0, "Zoom de portada"),
-        (
-            "backdrop_intensity",
-            params.backdrop_intensity.clamp(0.15, 1.0),
-            0.15,
-            1.0,
-            "Intensidad del fondo",
-        ),
-        (
-            "lyric_size",
-            params.lyric_size.clamp(0.6, 1.6),
-            0.6,
-            1.6,
-            "Tamaño de letra",
-        ),
-        (
-            "lyric_line_height",
-            params.lyric_line_height.clamp(0.8, 1.4),
-            0.8,
-            1.4,
-            "Interlineado",
-        ),
-        (
-            "lyric_lines",
-            params.lyric_lines.clamp(1, 3) as f32,
-            1.0,
-            3.0,
-            "Líneas visibles",
-        ),
-        (
-            "lyric_gap",
-            params.lyric_gap.clamp(0.5, 2.0),
-            0.5,
-            2.0,
-            "Aire entre bloques",
-        ),
-        (
-            "lyric_tracking",
-            params.lyric_tracking.clamp(-6.0, 6.0),
-            -6.0,
-            6.0,
-            "Espaciado de letra",
-        ),
-        (
-            "editorial_cover_scale",
-            params.editorial_cover_scale.clamp(0.6, 1.4),
-            0.6,
-            1.4,
-            "Tamaño de la imagen",
-        ),
-        (
-            "editorial_cover_x",
-            params.editorial_cover_x.clamp(0.0, 1.0),
-            0.0,
-            1.0,
-            "Posición horizontal de la imagen",
-        ),
-        (
-            "editorial_cover_y",
-            params.editorial_cover_y.clamp(0.0, 1.0),
-            0.0,
-            1.0,
-            "Posición vertical de la imagen",
-        ),
-        (
-            "editorial_logo_scale",
-            params.editorial_logo_scale.clamp(0.5, 1.4),
-            0.5,
-            1.4,
-            "Tamaño del logo",
-        ),
-        (
-            "editorial_logo_x",
-            params.editorial_logo_x.clamp(0.0, 1.0),
-            0.0,
-            1.0,
-            "Posición horizontal del logo",
-        ),
-        (
-            "editorial_logo_y",
-            params.editorial_logo_y.clamp(0.0, 1.0),
-            0.0,
-            1.0,
-            "Posición vertical del logo",
-        ),
-        (
-            "editorial_lyric_offset",
-            params.editorial_lyric_offset.clamp(-0.4, 0.4),
-            -0.4,
-            0.4,
-            "Posición de la letra",
-        ),
-        (
-            "editorial_title_scale",
-            params.editorial_title_scale.clamp(0.6, 1.6),
-            0.6,
-            1.6,
-            "Tamaño del título",
-        ),
-        (
-            "editorial_artist_scale",
-            params.editorial_artist_scale.clamp(0.6, 1.6),
-            0.6,
-            1.6,
-            "Tamaño del artista",
-        ),
-        (
-            "editorial_timeline_scale",
-            params.editorial_timeline_scale.clamp(0.6, 1.6),
-            0.6,
-            1.6,
-            "Tamaño de la línea de tiempo",
-        ),
-        (
-            "editorial_meta_album",
-            if params.format == "vertical" {
-                params.editorial_meta_v_album
-            } else {
-                params.editorial_meta_h_album
-            }
-            .clamp(0.6, 1.6),
-            0.6,
-            1.6,
-            "Tamaño del álbum",
-        ),
-        (
-            "editorial_meta_label",
-            if params.format == "vertical" {
-                params.editorial_meta_v_label
-            } else {
-                params.editorial_meta_h_label
-            }
-            .clamp(0.6, 1.6),
-            0.6,
-            1.6,
-            "Tamaño del sello",
-        ),
-        (
-            "editorial_meta_year",
-            if params.format == "vertical" {
-                params.editorial_meta_v_year
-            } else {
-                params.editorial_meta_h_year
-            }
-            .clamp(0.6, 1.6),
-            0.6,
-            1.6,
-            "Tamaño del año",
-        ),
-        (
-            "meta_group_x",
-            params.meta_group_x.clamp(-0.5, 0.5),
-            -0.5,
-            0.5,
-            "Posición horizontal del grupo",
-        ),
-        (
-            "meta_group_y",
-            params.meta_group_y.clamp(-0.5, 0.5),
-            -0.5,
-            0.5,
-            "Posición vertical del grupo",
-        ),
-        (
-            "meta_group_scale",
-            params.meta_group_scale.clamp(0.8, 1.3),
-            0.8,
-            1.3,
-            "Tamaño del grupo",
-        ),
-        (
-            "photo_text_offset_x",
-            params.photo_text_offset_x.clamp(-1.0, 1.0),
-            -1.0,
-            1.0,
-            "Posición horizontal del texto sobre la foto",
-        ),
-        (
-            "photo_text_offset_y",
-            params.photo_text_offset_y.clamp(-1.0, 1.0),
-            -1.0,
-            1.0,
-            "Posición vertical del texto sobre la foto",
-        ),
-    ] {
-        if keep_factory_logo
-            && matches!(
-                key,
-                "editorial_logo_scale" | "editorial_logo_x" | "editorial_logo_y"
-            )
-        {
-            continue;
-        }
-        template.params.insert(
-            key.to_string(),
-            kumbia_core::ParamSpec {
-                kind: kumbia_core::template::ParamKind::Number { min, max },
-                default: serde_json::json!(value),
-                label: label.to_string(),
-            },
-        );
-    }
-
-    // Los colores no son una lista cerrada: se validan al renderizar. El tipo
-    // `choice` sin opciones solo documenta que la ventana los elige.
-    for (key, value, label) in [
-        (
-            "backdrop_color",
-            params.backdrop_color.as_str(),
-            "Color del fondo",
-        ),
-        (
-            "backdrop_glow",
-            params.backdrop_glow.as_str(),
-            "Color del resplandor",
-        ),
-        (
-            "lyric_color",
-            params.lyric_color.as_str(),
-            "Color de la letra",
-        ),
-        (
-            "editorial_bg",
-            params.editorial_bg.as_str(),
-            "Fondo editorial",
-        ),
-        (
-            "editorial_support",
-            params.editorial_support.as_str(),
-            "Apoyo editorial",
-        ),
-        (
-            "editorial_accent",
-            params.editorial_accent.as_str(),
-            "Acento editorial",
-        ),
-    ] {
-        template.params.insert(
-            key.to_string(),
-            kumbia_core::ParamSpec {
-                kind: kumbia_core::template::ParamKind::Choice {
-                    options: Vec::new(),
-                },
-                default: serde_json::json!(value),
-                label: label.to_string(),
-            },
-        );
-    }
-
-    // Pantalla final: parámetros globales que la ventana inyecta en cualquier
-    // plantilla. Los textos y colores libres usan `choice` sin opciones.
-    template.params.insert(
-        "end_screen_duration".into(),
-        kumbia_core::ParamSpec {
-            kind: kumbia_core::template::ParamKind::Number {
-                min: 2.0,
-                max: 20.0,
-            },
-            default: serde_json::json!(params.end_screen_duration.clamp(2.0, 20.0)),
-            label: "Duración del cierre".into(),
-        },
-    );
-    template.params.insert(
-        "tiktok_end_screen_duration".into(),
-        kumbia_core::ParamSpec {
-            kind: kumbia_core::template::ParamKind::Number {
-                min: 2.0,
-                max: 20.0,
-            },
-            default: serde_json::json!(params.tiktok_end_screen_duration.clamp(2.0, 20.0)),
-            label: "Duración del cierre de TikTok".into(),
-        },
-    );
-    for (key, value, label) in [
-        (
-            "end_screen_enabled",
-            params.end_screen_enabled,
-            "Incluir pantalla final",
-        ),
-        (
-            "tiktok_end_screen_enabled",
-            params.tiktok_end_screen_enabled,
-            "Incluir cierre de TikTok",
-        ),
-        (
-            "end_screen_show_subscribe_video",
-            params.end_screen_show_subscribe_video,
-            "Mostrar animación de suscripción",
-        ),
-        (
-            "end_screen_show_logo",
-            params.end_screen_show_logo,
-            "Mostrar logo",
-        ),
-        (
-            "end_screen_show_message",
-            params.end_screen_show_message,
-            "Mostrar mensaje",
-        ),
-        (
-            "end_screen_show_cta",
-            params.end_screen_show_cta,
-            "Mostrar llamada",
-        ),
-        (
-            "end_screen_show_zones",
-            params.end_screen_show_zones,
-            "Mostrar zonas de YouTube",
-        ),
-        (
-            "end_screen_audio_fade",
-            params.end_screen_audio_fade,
-            "Fundir audio",
-        ),
-    ] {
-        template.params.insert(
-            key.to_string(),
-            kumbia_core::ParamSpec {
-                kind: kumbia_core::template::ParamKind::Bool,
-                default: serde_json::json!(value),
-                label: label.to_string(),
-            },
-        );
-    }
-    for (key, value, label) in [
-        (
-            "end_screen_message",
-            params.end_screen_message.as_str(),
-            "Mensaje del cierre",
-        ),
-        (
-            "end_screen_cta",
-            params.end_screen_cta.as_str(),
-            "Llamada a la acción",
-        ),
-        (
-            "end_screen_transition",
-            params.end_screen_transition.as_str(),
-            "Transición del cierre",
-        ),
-        (
-            "end_screen_bg",
-            params.end_screen_bg.as_str(),
-            "Fondo del cierre",
-        ),
-        (
-            "end_screen_text",
-            params.end_screen_text.as_str(),
-            "Texto del cierre",
-        ),
-        (
-            "end_screen_accent",
-            params.end_screen_accent.as_str(),
-            "Acento del cierre",
-        ),
-        (
-            "end_screen_video_label",
-            params.end_screen_video_label.as_str(),
-            "Zona de video",
-        ),
-        (
-            "end_screen_playlist_label",
-            params.end_screen_playlist_label.as_str(),
-            "Zona de lista",
-        ),
-    ] {
-        template.params.insert(
-            key.to_string(),
-            kumbia_core::ParamSpec {
-                kind: kumbia_core::template::ParamKind::Choice {
-                    options: Vec::new(),
-                },
-                default: serde_json::json!(value),
-                label: label.to_string(),
-            },
-        );
-    }
-
-    // La tipografía es un catálogo dinámico (empaquetadas + sistema), no una
-    // lista fija del manifiesto; el tipo `choice` sin opciones solo documenta
-    // que se elige de una lista.
-    template.params.insert(
-        "font".into(),
-        kumbia_core::ParamSpec {
-            kind: kumbia_core::template::ParamKind::Choice {
-                options: Vec::new(),
-            },
-            default: serde_json::json!(params.font),
-            label: "Tipografía".into(),
-        },
-    );
-
-    for (key, value, label) in [
-        (
-            "editorial_show_artist",
-            params.editorial_show_artist,
-            "Mostrar artista",
-        ),
-        (
-            "photo_text_enabled",
-            params.photo_text_enabled,
-            "Mostrar texto sobre la foto",
-        ),
-        (
-            "editorial_show_cover",
-            params.editorial_show_cover,
-            "Mostrar imagen",
-        ),
-        (
-            "editorial_show_logo",
-            params.editorial_show_logo,
-            "Mostrar logotipo",
-        ),
-    ] {
-        template.params.insert(
-            key.to_string(),
-            kumbia_core::ParamSpec {
-                kind: kumbia_core::template::ParamKind::Bool,
-                default: serde_json::json!(value),
-                label: label.to_string(),
-            },
-        );
-    }
-
-    // Texto libre de la foto editorial. Se modela como elección sin opciones,
-    // igual que la tipografía: el valor lo pone la ventana.
-    template.params.insert(
-        "editorial_photo_text".into(),
-        kumbia_core::ParamSpec {
-            kind: kumbia_core::template::ParamKind::Choice {
-                options: Vec::new(),
-            },
-            default: serde_json::json!(params.editorial_photo_text),
-            label: "Texto sobre la foto".into(),
-        },
-    );
-}
-
-/// Parámetros de fábrica para una plantilla y un formato.
-///
-/// Conserva el diseño elegido y vuelve cada ajuste al valor declarado por su
-/// manifiesto; los que el manifiesto no declara caen a [`Params::default`].
-/// La portada elegida a mano, el encuadre y el fps también vuelven al inicio.
-fn default_params_for(template: &Template, format: &str) -> Params {
-    let mut params = Params {
-        format: format.to_string(),
-        template: Some(template.id.clone()),
-        ..Params::default()
-    };
-
-    let text = |key: &str| {
-        template
-            .param_default(key)
-            .and_then(|value| value.as_str())
-            .map(str::to_string)
-    };
-    if let Some(value) = text("ficha") {
-        params.ficha = value;
-    }
-    if let Some(value) = text("font") {
-        params.font = value;
-    }
-    if let Some(value) = text("lyric_style") {
-        params.lyric_style = value;
-    }
-    if let Some(value) = text("palette") {
-        params.palette = value;
-    }
-    if let Some(value) = text("underline") {
-        params.underline = value;
-    }
-    if let Some(value) = text("highlight") {
-        params.highlight = value;
-    }
-    if let Some(value) = text("backdrop_palette") {
-        params.backdrop_palette = value;
-    }
-    if let Some(value) = text("backdrop_color") {
-        params.backdrop_color = value;
-    }
-    if let Some(value) = text("backdrop_glow") {
-        params.backdrop_glow = value;
-    }
-    if let Some(value) = text("backdrop_direction") {
-        params.backdrop_direction = value;
-    }
-    if let Some(value) = text("editorial_palette") {
-        params.editorial_palette = value;
-    }
-    if let Some(value) = text("editorial_bg") {
-        params.editorial_bg = value;
-    }
-    if let Some(value) = text("editorial_support") {
-        params.editorial_support = value;
-    }
-    if let Some(value) = text("editorial_accent") {
-        params.editorial_accent = value;
-    }
-    if let Some(value) = template
-        .param_default("editorial_show_artist")
-        .and_then(serde_json::Value::as_bool)
-    {
-        params.editorial_show_artist = value;
-    }
-    if let Some(value) = template
-        .param_default("editorial_show_cover")
-        .and_then(serde_json::Value::as_bool)
-    {
-        params.editorial_show_cover = value;
-    }
-    if let Some(value) = template
-        .param_default("editorial_show_logo")
-        .and_then(serde_json::Value::as_bool)
-    {
-        params.editorial_show_logo = value;
-    }
-    if let Some(value) = text("lyric_weight") {
-        params.lyric_weight = value;
-    }
-    if let Some(value) = text("lyric_color") {
-        params.lyric_color = value;
-    }
-    if let Some(value) = text("lyric_align") {
-        params.lyric_align = value;
-    }
-    if let Some(value) = text("artwork_fit") {
-        params.artwork_fit = value;
-    }
-
-    let number = |key: &str| {
-        template
-            .param_default(key)
-            .and_then(serde_json::Value::as_f64)
-    };
-    if let Some(value) = number("backdrop_intensity") {
-        params.backdrop_intensity = value as f32;
-    }
-    if let Some(value) = number("lyric_size") {
-        params.lyric_size = value as f32;
-    }
-    if let Some(value) = number("editorial_cover_scale") {
-        params.editorial_cover_scale = value as f32;
-    }
-    if let Some(value) = number("editorial_cover_x") {
-        params.editorial_cover_x = value as f32;
-    }
-    if let Some(value) = number("editorial_cover_y") {
-        params.editorial_cover_y = value as f32;
-    }
-    if let Some(value) = number("editorial_logo_scale") {
-        params.editorial_logo_scale = value as f32;
-    }
-    if let Some(value) = number("editorial_logo_x") {
-        params.editorial_logo_x = value as f32;
-    }
-    if let Some(value) = number("editorial_logo_y") {
-        params.editorial_logo_y = value as f32;
-    }
-    if let Some(value) = number("editorial_lyric_offset") {
-        params.editorial_lyric_offset = value as f32;
-    }
-    if let Some(value) = number("lyric_line_height") {
-        params.lyric_line_height = value as f32;
-    }
-    if let Some(value) = number("lyric_gap") {
-        params.lyric_gap = value as f32;
-    }
-    if let Some(value) = number("lyric_tracking") {
-        params.lyric_tracking = value as f32;
-    }
-    if let Some(value) = template
-        .param_default("lyric_lines")
-        .and_then(serde_json::Value::as_u64)
-    {
-        params.lyric_lines = value.clamp(1, 3) as u32;
-    }
-
-    // Portada, encuadre y fps: los valores de la primera apertura.
-    params.artwork_path = None;
-    params.badge_path = None;
-    params.artwork_focus_x = default_half();
-    params.artwork_focus_y = default_half();
-    params.artwork_zoom = default_one();
-    params.artwork_h_focus_x = None;
-    params.artwork_h_focus_y = None;
-    params.artwork_h_zoom = None;
-    params
-}
-
-fn template_default_f32(template: &Template, key: &str, fallback: f32) -> f32 {
-    template
-        .param_default(key)
-        .and_then(serde_json::Value::as_f64)
-        .map(|value| value as f32)
-        .unwrap_or(fallback)
-}
-
-/// Los tres controles retirados de Letra vuelven al valor del manifiesto.
-fn reset_removed_lyric_params(params: &mut Params, template: &Template) {
-    params.lyric_line_height = template_default_f32(template, "lyric_line_height", 1.0);
-    params.lyric_gap = template_default_f32(template, "lyric_gap", 1.0);
-    params.lyric_tracking = template_default_f32(template, "lyric_tracking", -1.0);
-}
-
-/// Copia lo que pertenece a la canción y a la identidad, no a la composición.
-fn share_params(target: &mut Params, source: &Params) {
-    target.artwork_path = source.artwork_path.clone();
-    target.artwork_none = source.artwork_none;
-    target.artwork_fit = source.artwork_fit.clone();
-    target.badge_path = source.badge_path.clone();
-    target.editorial_logo_path = source.editorial_logo_path.clone();
-    target.font = source.font.clone();
-    target.editorial_photo_text = source.editorial_photo_text.clone();
-    target.photo_text_enabled = source.photo_text_enabled;
-    target.lyric_weight = source.lyric_weight.clone();
-    target.lyric_size = source.lyric_size;
-    target.lyric_color = source.lyric_color.clone();
-    target.lyric_align = source.lyric_align.clone();
-    target.lyric_lines = source.lyric_lines;
-    target.lyric_line_height = source.lyric_line_height;
-    target.lyric_gap = source.lyric_gap;
-    target.lyric_tracking = source.lyric_tracking;
-    target.meta_overrides = source.meta_overrides.clone();
-    target.family_profiles = source.family_profiles.clone();
-}
-
-fn counterpart_format(format: &str) -> &'static str {
-    if format == "vertical" {
-        "landscape"
-    } else {
-        "vertical"
-    }
-}
-
-fn counterpart_template_id(params: &Params) -> String {
-    let id = resolve_template_id(params);
-    kumbia_render::template_catalog()
-        .iter()
-        .find(|template| template.id == id)
-        .map(|template| template.counterpart.clone())
-        .unwrap_or_else(|| {
-            if params.format == "vertical" {
-                "T1_POLAROID".to_string()
-            } else {
-                "T3".to_string()
-            }
-        })
-}
-
-/// Garantiza una instantánea por formato y mantiene sincronizados los datos
-/// compartidos. La instantánea del formato activo sale de `params`.
-fn ensure_format_profiles(
-    params: &Params,
-    fps: u32,
-    mut profiles: FormatProfiles,
-) -> FormatProfiles {
-    let current = params.format.clone();
-    let other = counterpart_format(&current).to_string();
-
-    for (format, snapshot) in profiles.iter_mut() {
-        snapshot.params.format = format.clone();
-        if let Ok(template) =
-            kumbia_render::embedded_template(resolve_template_id(&snapshot.params))
-        {
-            reset_removed_lyric_params(&mut snapshot.params, &template);
-        }
-        share_params(&mut snapshot.params, params);
-    }
-
-    let mut current_params = params.clone();
-    if let Ok(template) = kumbia_render::embedded_template(resolve_template_id(params)) {
-        reset_removed_lyric_params(&mut current_params, &template);
-    }
-    profiles.insert(
-        current,
-        FormatSnapshot {
-            params: current_params,
-            fps,
-        },
-    );
-
-    if let std::collections::btree_map::Entry::Vacant(entry) = profiles.entry(other) {
-        let counterpart = counterpart_template_id(params);
-        if let Ok(template) = kumbia_render::embedded_template(&counterpart) {
-            let mut other_params = default_params_for(&template, entry.key());
-            share_params(&mut other_params, params);
-            reset_removed_lyric_params(&mut other_params, &template);
-            entry.insert(FormatSnapshot {
-                params: other_params,
-                fps: default_fps(),
-            });
-        }
-    }
-
-    profiles
-}
-
 /// Escribe el sidecar del proyecto de forma atómica.
 #[allow(clippy::too_many_arguments)]
 fn write_project(
@@ -1887,47 +647,23 @@ fn build_preview(
     apply_ui_params(&mut template, params);
     let look = kumbia_render::manifest_look(&template);
 
-    let mut renderer = Renderer::new(
-        skin.fonts_for_roles(&[
-            &look.lyric_font,
-            &look.title_font,
-            &look.meta_font,
-            &look.ui_font,
-        ]),
-        spec,
+    // Misma construcción única que la exportación y la CLI.
+    let renderer = kumbia_render::renderer_from_look(
+        &skin,
+        &spec,
         &template,
         doc,
         info.duration_ms,
-        &skin,
-    )
-    .map_err(|e| e.to_string())?
-    .with_bpm(meta.bpm.or(info.bpm))
-    .with_lyric_font(look.lyric_font)
-    .with_cinematic_fonts(look.title_font, look.meta_font, look.ui_font)
-    .with_options(look.ficha, look.breathe)
-    .with_look(look.look)
-    .with_wipe(look.wipe)
-    .with_artwork_fit(look.artwork_fit)
-    .with_artwork_framing(
-        look.artwork_focus_x,
-        look.artwork_focus_y,
-        look.artwork_zoom,
-    )
-    .with_gradient(look.gradient.clone())
-    .with_editorial(look.editorial.clone())
-    .with_editorial_logo(logo)
-    .with_lyric_layout(look.lyric_layout.clone())
-    .with_meta_offset(look.meta_offset_x, look.meta_offset_y)
-    .with_meta_overrides(look.meta_overrides.clone())
-    .with_media(meta, artwork, badge)
-    .with_end_screen(
-        look.end_screen.clone(),
+        meta,
+        meta.bpm.or(info.bpm),
+        &look,
+        artwork,
+        badge,
+        logo,
+        peaks,
         (info.duration_ms - look.end_screen.duration_ms).max(0),
-    );
-
-    if !peaks.is_empty() {
-        renderer = renderer.with_waveform(peaks.to_vec());
-    }
+    )
+    .map_err(|e| e.to_string())?;
     Ok(renderer)
 }
 
@@ -1945,6 +681,7 @@ fn refresh_preview(session: &mut Session) -> Result<(), String> {
         &session.meta,
         session.preview_width,
     )?;
+    session.preview_alt = None;
     Ok(())
 }
 
@@ -2098,6 +835,7 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
             template,
             preview,
             preview_width: 1200,
+            preview_alt: None,
             peaks,
             params: saved.params,
             meta: saved.meta,
@@ -2121,7 +859,22 @@ async fn open_audio(path: String, state: State<'_, AppState>) -> Result<ProjectV
     .map_err(|e| format!("no se pudo abrir el audio: {e}"))?
 }
 
-/// Devuelve el fotograma del instante pedido como bytes PNG crudos.
+/// Respuesta de preview: `[ancho u32 LE][alto u32 LE][RGBA recto…]`.
+///
+/// Sin PNG: el encode (copia + desmultiplicar + deflate) en el backend y el
+/// decode en el WebView costaban de forma comparable a componer el fotograma.
+/// El lienzo de preview es opaco en la práctica, así que el camino rápido no
+/// copia de más; con transparencia se des-multiplica en `kumbia-paint`.
+fn raster_response(raster: &kumbia_render::Raster) -> tauri::ipc::Response {
+    let rgba = raster.to_unpremultiplied_rgba();
+    let mut bytes = Vec::with_capacity(8 + rgba.len());
+    bytes.extend_from_slice(&raster.width().to_le_bytes());
+    bytes.extend_from_slice(&raster.height().to_le_bytes());
+    bytes.extend_from_slice(&rgba);
+    tauri::ipc::Response::new(bytes)
+}
+
+/// Devuelve el fotograma del instante pedido como RGBA crudo (ver `raster_response`).
 #[tauri::command]
 async fn preview_frame(
     t_ms: i64,
@@ -2144,19 +897,37 @@ async fn preview_frame(
         if let Some(requested) = width {
             let requested = requested.clamp(320, 1920);
             if (requested as i64 - session.preview_width as i64).abs() > 80 {
-                session.preview = build_preview(
-                    &session.doc,
-                    &session.template,
-                    &session.info,
-                    session.artwork.as_deref(),
-                    session.badge.as_deref(),
-                    session.logo.as_deref(),
-                    &session.peaks,
-                    &session.params,
-                    &session.meta,
-                    requested,
-                )?;
-                session.preview_width = requested;
+                // Dos anchos cacheados (pausa/play): al alternar se
+                // intercambian en vez de reconstruir el renderer entero en
+                // cada transición. El que sale queda como respaldo; un
+                // tercero distinto lo reemplaza (caché acotada a dos).
+                let cached = session
+                    .preview_alt
+                    .take()
+                    .filter(|(w, _)| (requested as i64 - *w as i64).abs() <= 80);
+                if let Some((cached_width, cached_renderer)) = cached {
+                    let old_width = session.preview_width;
+                    let old_renderer = std::mem::replace(&mut session.preview, cached_renderer);
+                    session.preview_alt = Some((old_width, old_renderer));
+                    session.preview_width = cached_width;
+                } else {
+                    let fresh = build_preview(
+                        &session.doc,
+                        &session.template,
+                        &session.info,
+                        session.artwork.as_deref(),
+                        session.badge.as_deref(),
+                        session.logo.as_deref(),
+                        &session.peaks,
+                        &session.params,
+                        &session.meta,
+                        requested,
+                    )?;
+                    let old_width = session.preview_width;
+                    let old_renderer = std::mem::replace(&mut session.preview, fresh);
+                    session.preview_alt = Some((old_width, old_renderer));
+                    session.preview_width = requested;
+                }
             }
         }
         if let Some(end_ms) = end_ms {
@@ -2170,14 +941,7 @@ async fn preview_frame(
         }
 
         let raster = session.preview.compose(t_ms);
-        let png = raster
-            .pixmap
-            .encode_png()
-            .map_err(|e| format!("no se pudo codificar el fotograma: {e}"))?;
-
-        // Se devuelven los bytes crudos: la base64 suma un tercio de tamaño y una
-        // decodificación en cada fotograma, y eso se nota al reproducir.
-        Ok(tauri::ipc::Response::new(png))
+        Ok(raster_response(raster))
     })
     .await
     .map_err(|e| format!("no se pudo generar la vista previa: {e}"))?
@@ -2203,11 +967,7 @@ async fn preview_wordmark(
             return Err("la plantilla no tiene logo para mover".into());
         }
         let raster = session.preview.compose(t_ms.max(0));
-        let png = raster
-            .pixmap
-            .encode_png()
-            .map_err(|e| format!("no se pudo codificar el fotograma: {e}"))?;
-        Ok(tauri::ipc::Response::new(png))
+        Ok(raster_response(raster))
     })
     .await
     .map_err(|e| format!("no se pudo previsualizar el logo: {e}"))?
@@ -2587,6 +1347,7 @@ async fn apply_params(
             &meta,
             session.preview_width,
         )?;
+        session.preview_alt = None;
 
         // El fps llega por IPC y del sidecar: sin cota, un valor disparado
         // haría un render de billones de fotogramas.
@@ -2698,6 +1459,7 @@ async fn reset_project(state: State<'_, AppState>) -> Result<ResetResult, String
             &meta,
             session.preview_width,
         )?;
+        session.preview_alt = None;
         write_project(
             &session.audio,
             &meta,
@@ -2801,7 +1563,7 @@ async fn export_clip(
 
     // Se copia lo necesario y se suelta el candado: un render de minutos no debe
     // bloquear la previsualización.
-    let (audio, doc, mut template, info, meta, params, fps, artwork, badge, logo) = {
+    let (audio, doc, mut template, info, meta, params, fps, artwork, badge, logo, peaks) = {
         let slot = lock_session(&state.session)?;
         let s = slot.as_ref().ok_or("no hay canción abierta")?;
         // Con el lock tomado: si una escritura de tags está en curso, no se
@@ -2822,6 +1584,7 @@ async fn export_clip(
             s.artwork.clone(),
             s.badge.clone(),
             s.logo.clone(),
+            s.peaks.clone(),
         )
     };
 
@@ -2864,6 +1627,9 @@ async fn export_clip(
             artwork: artwork.as_deref(),
             badge: badge.as_deref(),
             logo: logo.as_deref(),
+            // La onda de la sesión (analizada al abrir) evita re-demuxar el
+            // audio entero en cada exportación. Vacía = no se pudo analizar.
+            peaks: if peaks.is_empty() { None } else { Some(&peaks) },
             skin: &skin,
             cancel: Some(&cancel),
             progress: Some(&|done, total| {
@@ -2881,6 +1647,8 @@ async fn export_clip(
             frames_expected,
             elapsed_s: stats.elapsed_s,
             fps: stats.fps(),
+            compose_ms: stats.compose_ms,
+            write_ms: stats.write_ms,
             size_bytes,
             warnings: stats.warnings,
         })
@@ -3707,7 +2475,7 @@ mod tests {
 
     #[test]
     fn el_lrc_del_editor_va_y_vuelve() {
-        assert_eq!(timestamp(65_230), "01:05.23");
+        assert_eq!(lyrics_editor::timestamp(65_230), "01:05.23");
         let lines = vec![
             EditorLine {
                 text: "Uno".into(),
@@ -4179,13 +2947,16 @@ mod tests {
             artwork_h_zoom: Some(2.2),
             ..Params::default()
         };
-        assert_eq!(effective_framing(&horizontal), (0.2, 0.8, 2.2));
+        assert_eq!(
+            params_apply::effective_framing(&horizontal),
+            (0.2, 0.8, 2.2)
+        );
 
         let vertical = Params {
             format: "vertical".into(),
             ..horizontal
         };
-        assert_eq!(effective_framing(&vertical), (0.4, 0.6, 1.2));
+        assert_eq!(params_apply::effective_framing(&vertical), (0.4, 0.6, 1.2));
     }
 
     #[test]

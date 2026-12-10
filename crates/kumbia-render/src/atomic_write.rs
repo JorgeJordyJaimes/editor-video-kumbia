@@ -13,14 +13,23 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Ruta temporal única junto a `target` (mismo directorio, para que el
-/// rename sea en el mismo volumen). No crea el archivo.
+/// rename sea en el mismo volumen), **conservando la extensión** del
+/// destino: hay consumidores que determinan el formato por ella (FFmpeg
+/// al escribir el MP4 temporal). No crea el archivo.
 pub fn unique_temp_path(target: &Path) -> PathBuf {
     let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let stem = target
-        .file_name()
+        .file_stem()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| "kumbia".to_string());
-    target.with_file_name(format!(".{stem}.kumbia-tmp-{}-{n}", std::process::id()))
+    let suffix = target
+        .extension()
+        .map(|ext| format!(".{}", ext.to_string_lossy()))
+        .unwrap_or_default();
+    target.with_file_name(format!(
+        ".{stem}.kumbia-tmp-{}-{n}{suffix}",
+        std::process::id()
+    ))
 }
 
 /// Escribe `bytes` en `target` de forma atómica (el directorio debe existir).

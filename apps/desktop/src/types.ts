@@ -265,6 +265,8 @@ export type ClipSummary = {
   frames_expected: number;
   elapsed_s: number;
   fps: number;
+  compose_ms: number;
+  write_ms: number;
   size_bytes: number;
   warnings: string[];
 };

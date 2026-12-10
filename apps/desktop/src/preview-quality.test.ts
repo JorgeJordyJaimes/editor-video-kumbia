@@ -7,7 +7,7 @@ import {
 } from "./preview-quality";
 
 describe("previewWidthFor", () => {
-  it("al reproducir con calidad fija usa la resolución elegida", () => {
+  it("al reproducir con calidad fija manda el tope de 960", () => {
     const width = previewWidthFor({
       quality: "1",
       playing: true,
@@ -15,7 +15,7 @@ describe("previewWidthFor", () => {
       viewportWidth: 1400,
       dpr: 2,
     });
-    expect(width).toBe(1920);
+    expect(width).toBe(960);
   });
 
   it("al reproducir en automático usa el tope fluido de 960", () => {
@@ -29,7 +29,7 @@ describe("previewWidthFor", () => {
     expect(width).toBe(960);
   });
 
-  it("al reproducir al 75 % usa 1440 px", () => {
+  it("al reproducir al 75 % también manda el tope de 960", () => {
     const width = previewWidthFor({
       quality: "0.75",
       playing: true,
@@ -37,7 +37,7 @@ describe("previewWidthFor", () => {
       viewportWidth: 1400,
       dpr: 2,
     });
-    expect(width).toBe(1440);
+    expect(width).toBe(960);
   });
 
   it("en pausa automática usa el ancho de pantalla con tope de 1600", () => {

@@ -16,7 +16,12 @@ type WidthInput = {
   dpr: number;
 };
 
-/** Ancho de la previsualización: la calidad elegida manda también al reproducir. */
+/**
+ * Ancho de la previsualización. La calidad elegida manda en pausa; al
+ * reproducir manda el tope de fluidez (960 px) también con calidad manual:
+ * a 1920 el encode por fotograma hacía la reproducción inusable en equipos
+ * modestos, y el marco en pantalla rara vez supera ese ancho útil.
+ */
 export function previewWidthFor({
   quality,
   playing,
@@ -26,7 +31,8 @@ export function previewWidthFor({
 }: WidthInput): number {
   if (quality !== "auto") {
     const width = Math.round(nativeWidth * Number(quality));
-    return Math.min(1920, Math.max(400, width));
+    const capped = playing ? Math.min(width, 960) : width;
+    return Math.min(1920, Math.max(400, capped));
   }
   const full = Math.round(viewportWidth * dpr);
   const cap = playing ? 960 : 1600;
@@ -43,6 +49,10 @@ export function previewQualityNote(
   const native = format === "vertical" ? 1080 : 1920;
   const width = Math.round(native * Number(quality));
   const height = Math.round(format === "vertical" ? width * (16 / 9) : width * (9 / 16));
+  const playingWidth = Math.min(width, 960);
+  const playingHeight = Math.round(
+    format === "vertical" ? playingWidth * (16 / 9) : playingWidth * (9 / 16),
+  );
   const percent = Math.round(Number(quality) * 100);
-  return `${percent} %: ${width}×${height} en pausa y al reproducir. Si se entrecorta, bajá la calidad.`;
+  return `${percent} %: ${width}×${height} en pausa; al reproducir, hasta ${playingWidth}×${playingHeight}. Si se entrecorta, bajá la calidad.`;
 }

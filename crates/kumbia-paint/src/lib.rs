@@ -283,6 +283,31 @@ impl Raster {
         self.pixmap.data()
     }
 
+    /// RGBA con alfa recto (sin premultiplicar), para consumidores como el
+    /// canvas del navegador que no aceptan alfa premultiplicado.
+    ///
+    /// Camino rápido: si todo el alfa es 255 (el caso del preview, cuyo
+    /// fondo siempre es opaco), los bytes ya son rectos y solo se copian.
+    /// Con transparencia se des-multiplica píxel a píxel.
+    pub fn to_unpremultiplied_rgba(&self) -> Vec<u8> {
+        let data = self.pixmap.data();
+        if data.iter().skip(3).step_by(4).all(|&alpha| alpha == 255) {
+            return data.to_vec();
+        }
+        let mut out = data.to_vec();
+        for px in out.chunks_exact_mut(4) {
+            let alpha = px[3] as u32;
+            if alpha == 0 {
+                px.copy_from_slice(&[0, 0, 0, 0]);
+            } else if alpha < 255 {
+                for channel in &mut px[..3] {
+                    *channel = ((*channel as u32 * 255 + alpha / 2) / alpha).min(255) as u8;
+                }
+            }
+        }
+        out
+    }
+
     /// Codifica el búfer como PNG.
     pub fn encode_png(&self) -> Result<Vec<u8>, PaintError> {
         self.pixmap
@@ -814,5 +839,18 @@ mod tests {
         let bytes = r.encode_png().expect("codifica");
         let back = Raster::from_png(&bytes).expect("decodifica");
         assert_eq!(back.data(), r.data());
+    }
+
+    #[test]
+    fn el_rgba_recto_desmultiplica_y_respeta_los_opacos() {
+        let mut r = Raster::new(2, 1);
+        // Premultiplicados: (64,32,16,128) y un opaco (200,30,90,255).
+        r.pixmap
+            .data_mut()
+            .copy_from_slice(&[64, 32, 16, 128, 200, 30, 90, 255]);
+        assert_eq!(
+            r.to_unpremultiplied_rgba(),
+            vec![128, 64, 32, 128, 200, 30, 90, 255]
+        );
     }
 }

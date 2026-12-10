@@ -416,13 +416,12 @@ fn cmd_preview(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let look = kumbia_render::manifest_look(&template);
+    let mut look = kumbia_render::manifest_look(&template);
     // `--font` explícito pisa la resolución del manifiesto: sirve para probar
     // tipografías sin editar el manifiesto.
-    let lyric_font = match font_id.as_deref() {
-        Some(id) => kumbia_render::resolve_lyric_font(Some(id)),
-        None => look.lyric_font,
-    };
+    if let Some(id) = font_id.as_deref() {
+        look.lyric_font = kumbia_render::resolve_lyric_font(Some(id));
+    }
     let height =
         (width as u64 * template.format.height as u64 / template.format.width as u64) as u32;
     let spec = kumbia_core::RenderSpec {
@@ -431,56 +430,40 @@ fn cmd_preview(args: &[String]) -> ExitCode {
         fps: 30,
         crf: kumbia_core::EXPORT_CRF,
     };
-    let mut renderer = match kumbia_render::Renderer::new(
-        skin.fonts_for_roles(&[
-            &lyric_font,
-            &look.title_font,
-            &look.meta_font,
-            &look.ui_font,
-        ]),
-        spec,
+    let meta = info.meta();
+
+    eprintln!("[5] analizando onda");
+    let peaks = match kumbia_render::waveform::analyze(std::path::Path::new(audio), 220) {
+        Ok(peaks) => peaks,
+        Err(_) => {
+            eprintln!("aviso: no se pudo analizar el audio; la barra sale sin onda");
+            Vec::new()
+        }
+    };
+
+    // La misma cadena que la ventana y la exportación; esta puerta solo
+    // aporta sus diferencias: sin logo editorial y con la portada como disco.
+    let mut renderer = match kumbia_render::renderer_from_look(
+        &skin,
+        &spec,
         &template,
         &doc,
         info.duration_ms,
-        &skin,
+        &meta,
+        info.bpm,
+        &look,
+        info.artwork.as_deref(),
+        info.artwork.as_deref(),
+        None,
+        &peaks,
+        (info.duration_ms - look.end_screen.duration_ms).max(0),
     ) {
-        Ok(r) => r
-            .with_bpm(info.bpm)
-            .with_lyric_font(lyric_font)
-            .with_cinematic_fonts(look.title_font, look.meta_font, look.ui_font),
+        Ok(r) => r,
         Err(e) => {
             eprintln!("error: {e}");
             return ExitCode::FAILURE;
         }
     };
-    let meta = info.meta();
-    renderer = renderer
-        .with_options(look.ficha, look.breathe)
-        .with_look(look.look)
-        .with_wipe(look.wipe)
-        .with_artwork_fit(look.artwork_fit)
-        .with_artwork_framing(
-            look.artwork_focus_x,
-            look.artwork_focus_y,
-            look.artwork_zoom,
-        )
-        .with_gradient(look.gradient.clone())
-        .with_editorial(look.editorial.clone())
-        .with_editorial_logo(None)
-        .with_lyric_layout(look.lyric_layout.clone())
-        .with_meta_offset(look.meta_offset_x, look.meta_offset_y)
-        .with_meta_overrides(look.meta_overrides.clone())
-        .with_media(&meta, info.artwork.as_deref(), info.artwork.as_deref())
-        .with_end_screen(
-            look.end_screen.clone(),
-            (info.duration_ms - look.end_screen.duration_ms).max(0),
-        );
-
-    eprintln!("[5] analizando onda");
-    match kumbia_render::waveform::analyze(std::path::Path::new(audio), 220) {
-        Ok(peaks) => renderer = renderer.with_waveform(peaks),
-        Err(_) => eprintln!("aviso: no se pudo analizar el audio; la barra sale sin onda"),
-    }
 
     eprintln!("[6] componiendo t={t_ms}");
     let raster = renderer.compose(t_ms);
@@ -691,6 +674,7 @@ fn cmd_render(args: &[String]) -> ExitCode {
         artwork: info.artwork.as_deref(),
         badge: info.artwork.as_deref(),
         logo: None,
+        peaks: None,
         skin: &skin,
         cancel: None,
         progress: None,
@@ -718,6 +702,12 @@ fn cmd_render(args: &[String]) -> ExitCode {
                 stats.frames,
                 stats.elapsed_s,
                 stats.fps()
+            );
+            println!(
+                "compose {:.0} ms · pipe {:.0} ms · encode/espera {:.0} ms",
+                stats.compose_ms,
+                stats.write_ms,
+                (stats.elapsed_s * 1000.0 - stats.compose_ms - stats.write_ms).max(0.0)
             );
             println!("salida: {}", out.display());
             ExitCode::SUCCESS

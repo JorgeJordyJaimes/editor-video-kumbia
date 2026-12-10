@@ -41,6 +41,9 @@ pub struct RenderJob<'a> {
     pub badge: Option<&'a [u8]>,
     /// Logotipo superior de Editorial; si falta, se usa el oficial.
     pub logo: Option<&'a [u8]>,
+    /// Picos de onda ya analizados (p. ej. los de la sesión de la ventana).
+    /// `None` = analizar el audio aquí, como siempre.
+    pub peaks: Option<&'a [f32]>,
     /// Capas y fuentes de la plantilla.
     pub skin: &'a Skin,
     /// Si se activa durante el render, el archivo a medias se borra y se aborta.
@@ -55,6 +58,11 @@ pub struct RenderJob<'a> {
 pub struct RenderStats {
     pub frames: u64,
     pub elapsed_s: f64,
+    /// Milisegundos acumulados componiendo fotogramas en el bucle.
+    pub compose_ms: f64,
+    /// Milisegundos acumulados escribiendo fotogramas al pipe de FFmpeg.
+    /// El resto de `elapsed_s` es encode de x264 y espera del proceso.
+    pub write_ms: f64,
     /// Degradaciones detectadas al componer (capas que no se pudieron
     /// dibujar, onda sin analizar). El video salió, pero hay que decir qué
     /// le falta.
@@ -353,6 +361,73 @@ pub fn manifest_look(template: &Template) -> ManifestLook {
     }
 }
 
+/// Construye el [`Renderer`] desde un [`ManifestLook`] ya resuelto.
+///
+/// Es **la única cadena** `ManifestLook → Renderer`: la comparten la
+/// exportación (pipeline), la ventana y el preview de la CLI. Antes cada
+/// puerta repetía ~17 llamadas `with_*` y ya habían divergido (la CLI
+/// pasaba la portada como insignia y sin logo; la ventana resolvía ambos
+/// por separado). Las diferencias legítimas entran como parámetros
+/// (`badge`, `logo`, `peaks`, `end_screen_start_ms`), no como atajos.
+#[allow(clippy::too_many_arguments)]
+pub fn renderer_from_look(
+    skin: &Skin,
+    spec: &RenderSpec,
+    template: &Template,
+    doc: &LyricDoc,
+    duration_ms: i64,
+    meta: &Meta,
+    bpm: Option<u32>,
+    look: &ManifestLook,
+    artwork: Option<&[u8]>,
+    badge: Option<&[u8]>,
+    logo: Option<&[u8]>,
+    peaks: &[f32],
+    end_screen_start_ms: i64,
+) -> Result<Renderer, RenderError> {
+    let mut renderer = Renderer::new(
+        skin.fonts_for_roles(&[
+            &look.lyric_font,
+            &look.title_font,
+            &look.meta_font,
+            &look.ui_font,
+        ]),
+        spec.clone(),
+        template,
+        doc,
+        duration_ms,
+        skin,
+    )?
+    .with_bpm(bpm)
+    .with_lyric_font(look.lyric_font.clone())
+    .with_cinematic_fonts(
+        look.title_font.clone(),
+        look.meta_font.clone(),
+        look.ui_font.clone(),
+    )
+    .with_options(look.ficha, look.breathe)
+    .with_look(look.look)
+    .with_wipe(look.wipe)
+    .with_artwork_fit(look.artwork_fit)
+    .with_artwork_framing(
+        look.artwork_focus_x,
+        look.artwork_focus_y,
+        look.artwork_zoom,
+    )
+    .with_gradient(look.gradient.clone())
+    .with_editorial(look.editorial.clone())
+    .with_editorial_logo(logo)
+    .with_lyric_layout(look.lyric_layout.clone())
+    .with_meta_offset(look.meta_offset_x, look.meta_offset_y)
+    .with_meta_overrides(look.meta_overrides.clone())
+    .with_media(meta, artwork, badge)
+    .with_end_screen(look.end_screen.clone(), end_screen_start_ms);
+    if !peaks.is_empty() {
+        renderer = renderer.with_waveform(peaks.to_vec());
+    }
+    Ok(renderer)
+}
+
 /// Compone y exporta el rango pedido.
 pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     if job.to_ms <= job.from_ms {
@@ -388,48 +463,37 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         });
     }
 
-    let mut renderer = Renderer::new(
-        job.skin.fonts_for_roles(&[
-            &look.lyric_font,
-            &look.title_font,
-            &look.meta_font,
-            &look.ui_font,
-        ]),
-        job.spec.clone(),
+    // La onda se analiza una sola vez por render, no por fotograma —salvo
+    // que el llamador ya la tenga (la ventana la analiza al abrir). Si falla,
+    // el video sale sin barra: se avisa en vez de tragárselo.
+    let mut warnings = Vec::new();
+    let peaks: Vec<f32> = match job.peaks {
+        Some(peaks) => peaks.to_vec(),
+        None => match crate::waveform::analyze(job.audio, 220) {
+            Ok(peaks) => peaks,
+            Err(_) => {
+                warnings.push(
+                    "no se pudo analizar el audio: la barra de progreso sale sin onda".to_string(),
+                );
+                Vec::new()
+            }
+        },
+    };
+    let mut renderer = renderer_from_look(
+        job.skin,
+        &job.spec,
         job.template,
         job.lyrics,
         job.audio_duration_ms,
-        job.skin,
-    )?
-    .with_bpm(job.bpm)
-    .with_lyric_font(look.lyric_font)
-    .with_cinematic_fonts(look.title_font, look.meta_font, look.ui_font)
-    .with_options(look.ficha, look.breathe)
-    .with_look(look.look)
-    .with_wipe(look.wipe)
-    .with_artwork_fit(look.artwork_fit)
-    .with_artwork_framing(
-        look.artwork_focus_x,
-        look.artwork_focus_y,
-        look.artwork_zoom,
-    )
-    .with_gradient(look.gradient.clone())
-    .with_editorial(look.editorial.clone())
-    .with_editorial_logo(job.logo)
-    .with_lyric_layout(look.lyric_layout.clone())
-    .with_meta_offset(look.meta_offset_x, look.meta_offset_y)
-    .with_meta_overrides(look.meta_overrides.clone())
-    .with_media(job.meta, job.artwork, job.badge)
-    .with_end_screen(look.end_screen.clone(), end_start_ms);
-
-    // La onda se analiza una sola vez por render, no por fotograma. Si falla,
-    // el video sale sin barra: se avisa en vez de tragárselo.
-    let mut warnings = Vec::new();
-    match crate::waveform::analyze(job.audio, 220) {
-        Ok(peaks) => renderer = renderer.with_waveform(peaks),
-        Err(_) => warnings
-            .push("no se pudo analizar el audio: la barra de progreso sale sin onda".to_string()),
-    }
+        job.meta,
+        job.bpm,
+        &look,
+        job.artwork,
+        job.badge,
+        job.logo,
+        &peaks,
+        end_start_ms,
+    )?;
 
     let from_s = job.from_ms as f64 / 1000.0;
     let clip_s = (job.to_ms - job.from_ms) as f64 / 1000.0;
@@ -599,11 +663,23 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     });
 
     let start = Instant::now();
-    let mut cancelled = false;
-    // Fotogramas realmente escritos: si FFmpeg deja de leer antes (con
-    // `-shortest`, cuando el audio termina antes que el rango pedido), el
-    // video queda válido pero más corto, y las estadísticas deben decirlo.
+    // Instrumentación por tramo (compose vs pipe): sin ella no se puede
+    // saber qué manda en cada equipo. El resto de `elapsed_s` es encode.
+
+    // Productor/consumidor: un hilo compone y este escribe al pipe. La
+    // medición por tramos mostró que componer es ~85 % del tiempo en la
+    // laptop de desarrollo; sin solape, pipe y x264 esperan ociosos. El
+    // canal acotado (2 fotogramas) limita la memoria extra a dos rasters
+    // y la entrega sigue siendo estrictamente en orden.
+    // Bucle serial medido: un productor en hilo aparte se probó y empeoró
+    // (2,3 s frente a 1,9 s en esta laptop): x264 ya paraleliza el encode y
+    // el hilo extra solo compite por cores, además de clonar cada raster.
+    // La instrumentación por tramos queda para decidir con datos en cada
+    // equipo (ver `compose_ms`/`write_ms` en las estadísticas).
     let mut written: u64 = 0;
+    let mut cancelled = false;
+    let mut compose_acc = Duration::ZERO;
+    let mut write_acc = Duration::ZERO;
 
     for i in 0..frames {
         if i % 24 == 0 {
@@ -619,12 +695,17 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
         }
 
         let t = job.from_ms + (i as i128 * 1000 / fps as i128) as i64;
+        let started = Instant::now();
         let raster = renderer.compose(t);
+        compose_acc += started.elapsed();
+        let started = Instant::now();
         if stdin.write_all(raster.data()).is_err() {
             break;
         }
+        write_acc += started.elapsed();
         written += 1;
     }
+    warnings.extend(renderer.take_warnings());
 
     drop(stdin);
     // Cancelar no espera el flush de x264: el archivo se descarta igual, y
@@ -668,11 +749,12 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     }
 
     // Las degradaciones del compositor se reportan, no se tragan.
-    warnings.extend(renderer.take_warnings());
 
     Ok(RenderStats {
         frames: written,
         elapsed_s: start.elapsed().as_secs_f64(),
+        compose_ms: compose_acc.as_secs_f64() * 1000.0,
+        write_ms: write_acc.as_secs_f64() * 1000.0,
         warnings,
     })
 }

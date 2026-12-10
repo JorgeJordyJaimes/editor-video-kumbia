@@ -44,7 +44,7 @@ export const el = {
   lyricsStatus: $<HTMLParagraphElement>("lyrics-status"),
   file: $<HTMLSpanElement>("file"),
   banner: $<HTMLDivElement>("env-banner"),
-  preview: $<HTMLImageElement>("preview"),
+  preview: $<HTMLCanvasElement>("preview"),
   empty: $<HTMLParagraphElement>("empty"),
   frame: $<HTMLDivElement>("frame"),
   play: $<HTMLButtonElement>("play"),

@@ -8,16 +8,20 @@
 //! exportación, para que "lo que ves es lo que sale".
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
-use kumbia_core::timeline::{active_line_progress, display_at, Display, OUTRO_MS};
+use kumbia_core::timeline::{
+    active_line_progress_with_median, display_at_with_median, Display, OUTRO_MS,
+};
 use kumbia_core::{
     AmbientBackdrop, ArtworkStyle, BackdropMode, Cue, FichaStyle, LyricDoc, Meta, ProgressStyle,
     Region, RenderSpec, Template, TemplateLayout, TextAlign,
 };
 use kumbia_paint::{font_family, rasterize, rasterize_scaled, rasterize_sized, Fonts, Raster};
 
+mod boards_glossy;
+mod boards_split;
 mod color;
 mod instrumental;
 mod style;
@@ -83,14 +87,27 @@ struct SplitHeader {
 }
 
 /// Datos de un barrido de karaoke sobre una línea ya rasterizada.
+/// Pieza cacheada: el raster y, para la línea activa, su corte de barrido
+/// (renglón + proporción) ya calculados una sola vez al rasterizar, en vez
+/// de re-escanear el arte completo en cada fotograma.
+#[derive(Clone)]
+struct CachedArt {
+    raster: Arc<Raster>,
+    wipe: Option<(u32, f32)>,
+}
+
 struct Wipe<'a> {
     art: &'a Raster,
     x: i32,
     y: i32,
     opacity: f32,
     progress: f32,
-    text: &'a str,
+    /// Corte precomputado en `line_art`; `None` = una sola línea.
+    split: Option<(u32, f32)>,
 }
+
+/// Raster de una línea cacheada y su corte de barrido (ver `CachedArt`).
+type LineArt = (Arc<Raster>, Option<(u32, f32)>);
 
 /// Busca el hueco horizontal entre dos renglones de una línea rasterizada.
 ///
@@ -175,6 +192,10 @@ pub struct Renderer {
     fonts: Fonts,
     spec: RenderSpec,
     doc: LyricDoc,
+    /// Mediana de intervalos entre versos, precomputada al construir: el
+    /// documento no cambia durante un render y recalcularla por fotograma
+    /// costaba asignaciones y sorts repetidos.
+    median_interval_ms: Option<i64>,
     duration_ms: i64,
     bpm: Option<u32>,
     lyric: Pixels,
@@ -182,8 +203,13 @@ pub struct Renderer {
     /// Fondo ya compuesto: pizarra, collage y marco.
     board: Raster,
     canvas: Raster,
-    /// Caché de piezas rasterizadas, por clave.
-    cache: HashMap<String, Arc<Raster>>,
+    /// Caché de piezas rasterizadas, por clave. Acotada por bytes (LRU):
+    /// sin límite crecía con cada línea/reloj visto en un render largo.
+    cache: HashMap<String, CachedArt>,
+    /// Orden de inserción de la caché (frente = más vieja).
+    cache_order: VecDeque<String>,
+    /// Bytes estimados de la caché (`ancho × alto × 4` por entrada).
+    cache_bytes: usize,
     note: Option<Arc<Raster>>,
     /// Wordmark de esquina, al tamaño de su región.
     wordmark: Option<(Raster, Pixels)>,
@@ -418,6 +444,7 @@ impl Renderer {
             fonts,
             spec: spec.clone(),
             doc: doc.clone(),
+            median_interval_ms: kumbia_core::timeline::median_interval_ms(doc),
             duration_ms: duration_ms.max(1),
             bpm: None,
             lyric,
@@ -425,6 +452,8 @@ impl Renderer {
             board: Raster::new(spec.width, spec.height),
             canvas: Raster::new(spec.width, spec.height),
             cache: HashMap::new(),
+            cache_order: VecDeque::new(),
+            cache_bytes: 0,
             note: None,
             wordmark: None,
             wordmark_region: wordmark,
@@ -579,6 +608,11 @@ impl Renderer {
     /// Ambos son opcionales y se resuelven una sola vez: la ficha se reacomoda
     /// según los datos que existan y la portada se encuadra a su región.
     pub fn with_media(mut self, meta: &Meta, artwork: Option<&[u8]>, badge: Option<&[u8]>) -> Self {
+        // La portada se decodifica una sola vez para todas las capas que la
+        // usan (fondo, región de portada e imagen del disco): antes cada
+        // constructor volvía a decodificar los mismos bytes.
+        let decoded_artwork: Option<Raster> =
+            artwork.and_then(|bytes| Raster::from_image_bytes(bytes).ok());
         if self.glossy && self.layout != TemplateLayout::SplitPlayer {
             // La cabecera y el desplazamiento del grupo pueden mover la ficha
             // sobre la lista: la lista se acota al hueco real entre ambas.
@@ -591,17 +625,17 @@ impl Renderer {
             self.lyric.y = self.lyric.y.clamp(min, max);
         }
         if self.layout == TemplateLayout::SplitPlayer {
-            self.board = self.build_split_board(artwork);
+            self.board = self.build_split_board(decoded_artwork.as_ref());
             self.clamp_split_lyric();
         } else {
             if self.backdrop == BackdropMode::Gradient {
-                self.board = self.build_gradient_board(artwork);
+                self.board = self.build_gradient_board(decoded_artwork.as_ref());
             }
             if self.backdrop == BackdropMode::Editorial {
                 self.board = self.build_editorial_board();
             }
             if self.glossy {
-                self.board = self.build_glossy_board(artwork);
+                self.board = self.build_glossy_board(artwork, decoded_artwork.as_ref());
             }
         }
         if self.backdrop == BackdropMode::AmbientArtwork {
@@ -615,7 +649,7 @@ impl Renderer {
         }
         if let Some(region) = self.artwork_region {
             self.artwork = self
-                .build_artwork(artwork, region)
+                .build_artwork_from(decoded_artwork.as_ref(), region)
                 .map(|r| (Arc::new(r), region));
             if artwork.is_some() && self.artwork.is_none() {
                 self.warn("la portada embebida no se pudo decodificar; el video sale sin ella");
@@ -625,8 +659,19 @@ impl Renderer {
         if let Some(region) = self.cover_region {
             if self.backdrop == BackdropMode::Editorial && self.editorial.show_cover {
                 if let Some(bytes) = badge {
-                    self.badge = self
-                        .build_editorial_badge(bytes, region)
+                    // Si el disco son los mismos bytes que la portada, se
+                    // reusa su decodificación en vez de decodificar otra vez.
+                    let decoded_badge: Option<Raster> = match artwork {
+                        Some(source) if source == bytes => None,
+                        _ => Raster::from_image_bytes(bytes).ok(),
+                    };
+                    let badge_image: Option<&Raster> = if artwork == Some(bytes) {
+                        decoded_artwork.as_ref()
+                    } else {
+                        decoded_badge.as_ref()
+                    };
+                    self.badge = badge_image
+                        .and_then(|image| self.build_editorial_badge_from(image, region))
                         .map(|(composite, rect)| (Arc::new(composite), rect));
                     if self.badge.is_none() {
                         self.warn(
@@ -1030,8 +1075,8 @@ impl Renderer {
     }
 
     /// Altura reservada a la onda dentro de la barra.
-    fn build_artwork(&self, bytes: Option<&[u8]>, region: Pixels) -> Option<Raster> {
-        let image = Raster::from_image_bytes(bytes?).ok()?;
+    fn build_artwork_from(&self, image: Option<&Raster>, region: Pixels) -> Option<Raster> {
+        let image = image?;
         let mut layer = Raster::new(region.w as u32, region.h as u32);
 
         // Encuadre tipo "cover": escala al mayor de los dos ejes y recorta.
@@ -1094,7 +1139,7 @@ impl Renderer {
                 )
             }
         };
-        layer.draw_centered(&image, center_x, center_y, scale, 1.0);
+        layer.draw_centered(image, center_x, center_y, scale, 1.0);
         if self.artwork_style == ArtworkStyle::Cinematic {
             self.apply_cinematic_mask(&mut layer, region);
         }
@@ -1419,7 +1464,8 @@ impl Renderer {
         self.canvas.copy_from(&self.board);
         self.draw_media(t_ms);
 
-        let display = display_at(&self.doc, self.duration_ms, t_ms);
+        let display =
+            display_at_with_median(&self.doc, self.duration_ms, t_ms, self.median_interval_ms);
         let outro = matches!(&display, Display::Tail { outro: true, .. });
 
         if self.layout == TemplateLayout::SplitPlayer {
@@ -1470,7 +1516,12 @@ impl Renderer {
                     self.draw_prev(prev);
                 }
                 let since = cue.start_ms.map(|s| t_ms - s).unwrap_or(ENTRY_MS);
-                let progress = active_line_progress(&self.doc, &cue, t_ms);
+                let progress = active_line_progress_with_median(
+                    &self.doc,
+                    &cue,
+                    t_ms,
+                    self.median_interval_ms,
+                );
                 let bottom = self.draw_active(&cue.text, since, progress);
                 if self.lyric_layout.lines >= 2 {
                     if let Some(next) = self.doc.next_after_active(t_ms) {
@@ -1532,10 +1583,16 @@ impl Renderer {
         );
         if !self.cache.contains_key(&key) {
             if let Some(art) = instrumental::render_label(&self.fonts, &font, size, &color, &text) {
-                self.cache.insert(key.clone(), Arc::new(art));
+                self.cache_put(
+                    key.clone(),
+                    CachedArt {
+                        raster: Arc::new(art),
+                        wipe: None,
+                    },
+                );
             }
         }
-        let label = self.cache.get(&key).cloned();
+        let label = self.cache.get(&key).map(|entry| entry.raster.clone());
         let ornament = if matches!(
             style,
             InstrumentalStyle::Chicha | InstrumentalStyle::Cinematic
@@ -1959,9 +2016,15 @@ impl Renderer {
             let full = rasterize(&self.fonts, &svg).ok()?;
             let (bx, by, bw, bh) = full.ink_bbox()?;
             let cropped = full.crop(bx as i32, by as i32, bw, bh)?;
-            self.cache.insert(key.clone(), Arc::new(cropped));
+            self.cache_put(
+                key.clone(),
+                CachedArt {
+                    raster: Arc::new(cropped),
+                    wipe: None,
+                },
+            );
         }
-        self.cache.get(&key).cloned()
+        self.cache.get(&key).map(|entry| entry.raster.clone())
     }
 
     /// Texto pequeño y estático, como los tiempos de la barra.
@@ -1985,9 +2048,15 @@ impl Renderer {
             };
             let (bx, by, bw, bh) = full.ink_bbox()?;
             let cropped = full.crop(bx as i32, by as i32, bw, bh)?;
-            self.cache.insert(key.clone(), Arc::new(cropped));
+            self.cache_put(
+                key.clone(),
+                CachedArt {
+                    raster: Arc::new(cropped),
+                    wipe: None,
+                },
+            );
         }
-        self.cache.get(&key).cloned()
+        self.cache.get(&key).map(|entry| entry.raster.clone())
     }
 
     fn draw_sticker(&mut self) {
@@ -2016,7 +2085,7 @@ impl Renderer {
         let size = self.active_size();
         let mut bottom = (lyric.y + lyric.h * 0.34) as i32;
 
-        if let Some(art) = self.line_art(text, Variant::Active, size) {
+        if let Some((art, split)) = self.line_art(text, Variant::Active, size) {
             let x = self.lyric_x(art.width() as f32);
             let y = (lyric.y + lyric.h * 0.34) as i32 - offset;
 
@@ -2034,7 +2103,7 @@ impl Renderer {
                     y,
                     opacity: p,
                     progress,
-                    text,
+                    split,
                 });
             } else {
                 self.canvas.draw(&art, x, y, p);
@@ -2083,30 +2152,18 @@ impl Renderer {
             y,
             opacity,
             progress,
-            text,
+            split,
         } = wipe;
         if progress <= 0.0 {
             return;
         }
-        // El corte se busca en el hueco real entre renglones, no por altura:
-        // al escalar una línea larga, dos renglones pueden quedar por debajo
-        // del umbral de altura y el barrido se aplicaba a ambos a la vez.
-        let Some(split) = row_split(art) else {
+        // El corte viene precomputado en `line_art` (hueco real entre
+        // renglones + proporción por caracteres): escanearlo por fotograma
+        // era el coste fijo del barrido. Sin corte (una línea) se dibuja entero.
+        let Some((split, share)) = split else {
             self.canvas.draw_wipe(art, x, y, opacity, progress);
             return;
         };
-        let share = kumbia_core::lyrics::split_line(text)
-            .map(|(first, second)| {
-                let first = first.chars().count();
-                let total = first + second.chars().count();
-                if total == 0 {
-                    0.5
-                } else {
-                    first as f32 / total as f32
-                }
-            })
-            .unwrap_or(0.5)
-            .clamp(0.05, 0.95);
         let top = art.crop(0, 0, art.width(), split);
         let bottom = art.crop(0, split as i32, art.width(), art.height() - split);
         let top_progress = (progress / share).clamp(0.0, 1.0);
@@ -2126,7 +2183,7 @@ impl Renderer {
         let lyric = self.lyric;
         let size = self.active_size() * 0.52;
 
-        if let Some(art) = self.line_art(text, Variant::Next, size) {
+        if let Some((art, _)) = self.line_art(text, Variant::Next, size) {
             let x = self.lyric_x(art.width() as f32);
             let mut y = (self.next_base() as i32).max(min_top);
             // Si la siguiente va en dos renglones, se sube lo justo para no
@@ -2155,7 +2212,7 @@ impl Renderer {
         let lyric = self.lyric;
         let size = self.active_size() * 0.40;
 
-        if let Some(art) = self.line_art(&cue.text, Variant::Next, size) {
+        if let Some((art, _)) = self.line_art(&cue.text, Variant::Next, size) {
             let x = self.lyric_x(art.width() as f32);
             let y = self.prev_top() as i32;
             // La anterior también puede venir en dos renglones: sin este freno
@@ -2200,7 +2257,7 @@ impl Renderer {
     /// pudiera interpretar, cae a un fondo plano para no romper el render.
     fn build_board(&self, skin: &Skin) -> Raster {
         if self.glossy {
-            return self.build_glossy_board(None);
+            return self.build_glossy_board(None, None);
         }
         if self.backdrop == BackdropMode::Editorial {
             return self.build_editorial_board();
@@ -2229,7 +2286,7 @@ impl Renderer {
     /// Si la paleta es `auto`, extrae uno o dos acentos de la portada; si no
     /// hay portada o la extracción no da un color útil, cae al violeta oscuro
     /// del sistema. Los colores manuales ganan sobre ambos.
-    fn build_gradient_board(&self, artwork: Option<&[u8]>) -> Raster {
+    fn build_gradient_board(&self, artwork: Option<&Raster>) -> Raster {
         let (top, glow) = gradient_colors(&self.gradient, artwork);
         let intensity = self.gradient.intensity.clamp(0.15, 1.0);
         let (x1, y1, x2, y2) = self.gradient.direction.vector();
@@ -2407,266 +2464,6 @@ impl Renderer {
         }
     }
 
-    /// Fondo de Retrato: panel izquierdo para la portada y panel derecho con
-    /// el degradado configurable de la familia.
-    fn build_split_board(&self, artwork: Option<&[u8]>) -> Raster {
-        let (top, glow) = gradient_colors(&self.gradient, artwork);
-        let top_rgb = parse_hex_color(&top).unwrap_or([8, 8, 10]);
-        let darkest = rgb_hex(mix_rgb(top_rgb, [0, 0, 0], 0.82));
-        let left_base = mix_rgb(top_rgb, [0, 0, 0], 0.86);
-        let (x1, y1, x2, y2) = self.gradient.direction.vector();
-        let intensity = self.gradient.intensity.clamp(0.15, 1.0);
-        let top_alpha = 0.55 + intensity * 0.35;
-        let glow_alpha = 0.16 + intensity * 0.28;
-        let glow_mid = glow_alpha * 0.30;
-        let (w, h) = (self.spec.width as f32, self.spec.height as f32);
-        // En horizontal el panel derecho ocupa la mitad del ancho; en vertical
-        // la portada va arriba y el panel de datos ocupa la mitad inferior.
-        let vertical = h > w;
-        let split = if vertical { h * 0.5 } else { w * 0.5 };
-        let panel_x = if vertical { 0.0 } else { split };
-        let panel_y = if vertical { split } else { 0.0 };
-        let panel_w = if vertical { w } else { w - split };
-        let panel_h = if vertical { h - split } else { h };
-        let glow_cy = if vertical {
-            (split + panel_h * 0.32) / h
-        } else {
-            0.32
-        };
-        let divider = if vertical {
-            format!(
-                r##"<rect x="0" y="{split}" width="{w}" height="1" fill="#FFFFFF" opacity="0.05"/>"##,
-                split = split,
-                w = w,
-            )
-        } else {
-            format!(
-                r##"<rect x="{split}" y="0" width="1" height="{h}" fill="#FFFFFF" opacity="0.05"/>"##,
-                split = split,
-                h = h,
-            )
-        };
-        let content_x = self.progress.x;
-        let content_w = self.progress.w;
-        let header_line = self
-            .ficha_region
-            .map(|region| region.y + region.h + h * 0.015)
-            .unwrap_or(h * 0.21);
-        let player_line = self.progress.y - h * 0.012;
-        let mut board = Raster::new(self.spec.width, self.spec.height);
-        board.fill([left_base[0], left_base[1], left_base[2], 255]);
-
-        let svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
-  <defs>
-    <linearGradient id="panel" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">
-      <stop offset="0" stop-color="{glow}" stop-opacity="{top_alpha:.2}"/>
-      <stop offset="0.45" stop-color="{top}" stop-opacity="1"/>
-      <stop offset="1" stop-color="{darkest}" stop-opacity="1"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.52" cy="{glow_cy}" r="0.62">
-      <stop offset="0" stop-color="{glow}" stop-opacity="{glow_alpha:.2}"/>
-      <stop offset="0.6" stop-color="{glow}" stop-opacity="{glow_mid:.2}"/>
-      <stop offset="1" stop-color="{glow}" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="scrim" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#000000" stop-opacity="0.10"/>
-      <stop offset="0.55" stop-color="#000000" stop-opacity="0.18"/>
-      <stop offset="1" stop-color="#000000" stop-opacity="0.30"/>
-    </linearGradient>
-  </defs>
-  <rect x="{panel_x}" y="{panel_y}" width="{panel_w}" height="{panel_h}" fill="url(#panel)"/>
-  <rect x="{panel_x}" y="{panel_y}" width="{panel_w}" height="{panel_h}" fill="url(#glow)"/>
-  <rect x="{panel_x}" y="{panel_y}" width="{panel_w}" height="{panel_h}" fill="url(#scrim)"/>
-  {divider}
-  <rect x="{content_x}" y="{header_line}" width="{content_w}" height="1" fill="#FFFFFF" opacity="0.06"/>
-  <rect x="{content_x}" y="{player_line}" width="{content_w}" height="1" fill="#FFFFFF" opacity="0.08"/>
-</svg>"##,
-            w = w,
-            h = h,
-            panel_x = panel_x,
-            panel_y = panel_y,
-            panel_w = panel_w,
-            panel_h = panel_h,
-            glow_cy = glow_cy,
-            divider = divider,
-            content_x = content_x,
-            content_w = content_w,
-            header_line = header_line,
-            player_line = player_line,
-            x1 = x1,
-            y1 = y1,
-            x2 = x2,
-            y2 = y2,
-            top_alpha = top_alpha,
-            glow_alpha = glow_alpha,
-            glow_mid = glow_mid,
-            top = escape_xml(&top),
-            glow = escape_xml(&glow),
-            darkest = darkest,
-        );
-        if let Ok(overlay) = rasterize_sized(&self.fonts, &svg, self.spec.width, self.spec.height) {
-            board.draw(&overlay, 0, 0, 1.0);
-        } else {
-            self.warn("el tablero de Retrato no se pudo rasterizar");
-        }
-        board
-    }
-
-    /// Fondo del reproductor glossy: portada difuminada, vidrio oscuro y barra
-    /// de transporte. Los tres colores siguen saliendo de la variación editorial.
-    fn build_glossy_board(&self, artwork: Option<&[u8]>) -> Raster {
-        let (editorial_bg, support, _) = self.editorial.resolved();
-        let editorial_bg_hex = rgb_hex(editorial_bg);
-        // La portada es la fuente cromática: dos acentos dominantes alimentan
-        // el degradado y el resplandor. Si es monocroma, cae al fondo editorial.
-        let (top, glow) = artwork
-            .and_then(|bytes| Raster::from_image_bytes(bytes).ok())
-            .and_then(|image| dominant_palette(&image))
-            .map(|(primary, secondary)| accent_colors(primary, secondary))
-            .unwrap_or_else(|| (editorial_bg_hex.clone(), self.editorial.glossy_accent()));
-        let top_rgb = parse_hex_color(&top).unwrap_or(editorial_bg);
-        let darker = rgb_hex(mix_rgb(top_rgb, [0, 0, 0], 0.76));
-        let base = mix_rgb(top_rgb, [0, 0, 0], 0.82);
-        let glow_rgb = parse_hex_color(&glow).unwrap_or([0xE9, 0x71, 0x3D]);
-        let ink = parse_hex_color(&self.editorial.glossy_ink()).unwrap_or([0xF4, 0xEF, 0xE2]);
-
-        // Con fondo ambiental la portada es la única fuente de color: se
-        // desenfoca sobre una miniatura mayor para que sus formas sobrevivan.
-        // Sin él, el desenfoque fuerte la reduce a un color plano.
-        let (width, height) = (self.spec.width, self.spec.height);
-        let blurred = match self.ambient {
-            Some(ambient) => artwork.and_then(|bytes| {
-                Raster::blurred_cover_sized(bytes, width, height, ambient.blur * height as f32, 640)
-                    .ok()
-            }),
-            None => {
-                artwork.and_then(|bytes| Raster::blurred_cover(bytes, width, height, 22.0).ok())
-            }
-        };
-        let mut board = blurred.unwrap_or_else(|| {
-            let mut raster = Raster::new(self.spec.width, self.spec.height);
-            raster.fill([base[0], base[1], base[2], 255]);
-            raster
-        });
-
-        let (w, h) = (self.spec.width as f32, self.spec.height as f32);
-        let bar_top = self.glossy_bar_top();
-        let bar_bottom = self.glossy_bar_bottom();
-        let cover_cx = self
-            .artwork_region
-            .map(|r| ((r.x + r.w / 2.0) / w).clamp(0.0, 1.0))
-            .unwrap_or(0.25);
-        let cover_cy = self
-            .artwork_region
-            .map(|r| ((r.y + r.h / 2.0) / h).clamp(0.0, 1.0))
-            .unwrap_or(0.42);
-        let lyric_cx = ((self.lyric.x + self.lyric.w / 2.0) / w).clamp(0.0, 1.0);
-        let lyric_cy = ((self.lyric.y + self.lyric.h / 2.0) / h).clamp(0.0, 1.0);
-        // El velo oscuro garantiza la lectura; su techo lo fija `shade`. El
-        // resplandor de acento solo existe cuando no hay textura que mostrar:
-        // encima de la portada difuminada tapa justo los colores que ella aporta.
-        let shade = match self.ambient {
-            Some(ambient) => ambient.shade.clamp(0.0, 0.9),
-            None => 0.68,
-        };
-        let glow_opacity = if self.ambient.is_some() { 0.0 } else { 0.14 };
-        let mut shapes = String::new();
-        shapes.push_str(&format!(
-            r#"<rect x="0" y="{bar_top}" width="{w}" height="{bar_h}" fill="{darker}" opacity="0.94"/>
-<rect x="0" y="{bar_top}" width="{w}" height="1.5" fill="{ink}" opacity="0.18"/>"#,
-            bar_top = bar_top,
-            bar_h = bar_bottom - bar_top,
-            w = w,
-            darker = darker,
-            ink = rgb_hex(ink),
-        ));
-
-        let svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">
-  <defs>
-    <linearGradient id="tint" x1="0" y1="0" x2="0.15" y2="1">
-      <stop offset="0" stop-color="#000000" stop-opacity="{tint_top:.3}"/>
-      <stop offset="0.48" stop-color="#000000" stop-opacity="{tint_mid:.3}"/>
-      <stop offset="1" stop-color="#000000" stop-opacity="{shade:.3}"/>
-    </linearGradient>
-    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#000000" stop-opacity="0.30"/>
-      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="lyric" cx="{lyric_cx}" cy="{lyric_cy}" r="0.62">
-      <stop offset="0" stop-color="#000000" stop-opacity="0.28"/>
-      <stop offset="0.55" stop-color="#000000" stop-opacity="0.10"/>
-      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glow" cx="{cover_cx}" cy="{cover_cy}" r="0.62">
-      <stop offset="0" stop-color="{accent}" stop-opacity="{glow_opacity:.3}"/>
-      <stop offset="0.65" stop-color="{accent}" stop-opacity="{glow_faint:.3}"/>
-      <stop offset="1" stop-color="{accent}" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="vignette" cx="0.5" cy="0.45" r="0.78">
-      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
-      <stop offset="1" stop-color="#000000" stop-opacity="0.42"/>
-    </radialGradient>
-    <linearGradient id="sheen" x1="0" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="{support}" stop-opacity="0.08"/>
-      <stop offset="0.45" stop-color="{support}" stop-opacity="0.02"/>
-      <stop offset="1" stop-color="{support}" stop-opacity="0"/>
-    </linearGradient>
-  </defs>
-  <rect width="{w}" height="{h}" fill="url(#tint)"/>
-  <rect width="{w}" height="{top_h}" fill="url(#top)"/>
-  <rect width="{w}" height="{h}" fill="url(#lyric)"/>
-  <rect width="{w}" height="{h}" fill="url(#glow)"/>
-  <rect width="{w}" height="{h}" fill="url(#vignette)"/>
-  <rect width="{w}" height="{h}" fill="url(#sheen)"/>
-  {shapes}
-</svg>"##,
-            w = w,
-            h = h,
-            top_h = h * 0.22,
-            accent = rgb_hex(glow_rgb),
-            glow_opacity = glow_opacity,
-            glow_faint = glow_opacity * 0.03 / 0.14,
-            tint_top = shade * 0.40 / 0.68,
-            tint_mid = shade * 0.55 / 0.68,
-            shade = shade,
-            support = rgb_hex(support),
-            cover_cx = cover_cx,
-            cover_cy = cover_cy,
-            lyric_cx = lyric_cx,
-            lyric_cy = lyric_cy,
-            shapes = shapes,
-        );
-        if let Ok(overlay) = rasterize_sized(&self.fonts, &svg, self.spec.width, self.spec.height) {
-            board.draw(&overlay, 0, 0, 1.0);
-        } else {
-            self.warn("el vidrio del reproductor glossy no se pudo rasterizar");
-        }
-        board
-    }
-
-    /// Arriba de la barra de transporte, en píxeles.
-    fn glossy_bar_top(&self) -> f32 {
-        let h = self.spec.height as f32;
-        if self.spec.width >= self.spec.height {
-            h * 0.84
-        } else {
-            h * 0.79
-        }
-    }
-
-    /// Abajo de la barra de transporte. En vertical se deja libre la zona de
-    /// seguridad de Shorts; en horizontal la barra llega al borde del cuadro.
-    fn glossy_bar_bottom(&self) -> f32 {
-        let h = self.spec.height as f32;
-        if self.spec.width >= self.spec.height {
-            h
-        } else {
-            h * 0.85
-        }
-    }
-
     /// Texto corto ya recortado a su tinta, para metadatos y tiempos.
     fn editorial_text_art(
         &self,
@@ -2768,357 +2565,17 @@ impl Renderer {
         max_w: f32,
     ) -> Option<Arc<Raster>> {
         if let Some(art) = self.cache.get(&key) {
-            return Some(art.clone());
+            return Some(art.raster.clone());
         }
         let art = Arc::new(self.editorial_text_art(text, size, weight, color, max_w)?);
-        self.cache.insert(key, art.clone());
-        Some(art)
-    }
-
-    /// Reparte los datos del header de Retrato sin cambiar la caja del texto.
-    fn split_header_spec(&self, meta: &Meta) -> SplitHeaderSpec {
-        let artist = clean(&meta.artist).map(str::to_string);
-        let album = clean(&meta.album).map(str::to_string);
-        let year = meta.year.map(|value| value.to_string());
-        let label = clean(&meta.label)
-            .or_else(|| clean(&meta.catalog))
-            .map(str::to_string);
-        let title = clean(&meta.title).map(str::to_string);
-        let visible = self.ficha_level != FichaLevel::Hidden;
-        let mut parts = Vec::new();
-        if visible && self.ficha_level == FichaLevel::Full {
-            if let Some(artist) = artist {
-                parts.push((SplitMetaPart::Artist, artist));
-            }
-            if let Some(album) = album {
-                let same_as_title = title
-                    .as_deref()
-                    .map(|title| album.trim().eq_ignore_ascii_case(title.trim()))
-                    .unwrap_or(false);
-                if !same_as_title {
-                    parts.push((SplitMetaPart::Album, album));
-                }
-            }
-            if let Some(year) = year {
-                parts.push((SplitMetaPart::Year, year));
-            }
-            if let Some(label) = label {
-                parts.push((SplitMetaPart::Label, label));
-            }
-        }
-        SplitHeaderSpec {
-            meta: parts,
-            title: if visible { title.clone() } else { None },
-            now_playing: if visible { None } else { title },
-        }
-    }
-
-    /// Construye el header completo de Retrato.
-    fn build_split_header(&self, meta: &Meta) -> Option<SplitHeader> {
-        let spec = self.split_header_spec(meta);
-        let mut items = Vec::new();
-        let mut title = None;
-        let base = (self.spec.height as f32 * 0.016).clamp(12.0, 22.0)
-            * self.editorial.meta_group_scale.clamp(0.8, 1.3);
-        let gap = base * 0.35;
-
-        if let Some(region) = self.ficha_region {
-            // El título va primero; los metadatos van debajo.
-            let meta_reserved = base * 2.2;
-            let title_region = Pixels {
-                x: region.x,
-                y: region.y,
-                w: region.w,
-                h: (region.h - meta_reserved).max(1.0),
-            };
-            title = spec
-                .title
-                .as_deref()
-                .and_then(|text| self.build_split_title(text, title_region))
-                .map(|art| (Arc::new(art), title_region.x, title_region.y));
-            let meta_top = title
-                .as_ref()
-                .map(|(art, _, y)| *y + art.height() as f32 + base * 0.6)
-                .unwrap_or(region.y);
-
-            let parts: Vec<Arc<Raster>> = spec
-                .meta
-                .iter()
-                .filter_map(|(kind, text)| {
-                    let scale = match kind {
-                        SplitMetaPart::Artist => self.editorial.artist_scale,
-                        SplitMetaPart::Album => self.editorial.meta_scales[0],
-                        SplitMetaPart::Year => self.editorial.meta_scales[2],
-                        SplitMetaPart::Label => self.editorial.meta_scales[1],
-                    }
-                    .clamp(0.6, 1.6);
-                    let size = (base * scale).max(8.0);
-                    let color = self.meta_color(kind.field(), "#A6A6A6");
-                    self.editorial_text_art(text, size, 500, &color, region.w)
-                        .map(Arc::new)
-                })
-                .collect();
-            let line_h = parts
-                .iter()
-                .map(|art| art.height() as f32)
-                .fold(base, f32::max);
-            let slash = self
-                .editorial_text_art("/", base, 500, "#A6A6A6", region.w)
-                .map(Arc::new);
-            let slash_w = slash
-                .as_ref()
-                .map(|art| art.width() as f32)
-                .unwrap_or(base * 0.5);
-            let mut x = region.x;
-            for (index, art) in parts.iter().enumerate() {
-                let y = meta_top + (line_h - art.height() as f32) / 2.0;
-                items.push((art.clone(), x, y));
-                x += art.width() as f32;
-                if index + 1 < parts.len() {
-                    x += gap;
-                    if let Some(slash) = &slash {
-                        let sy = meta_top + (line_h - slash.height() as f32) / 2.0;
-                        items.push((slash.clone(), x, sy));
-                        x += slash_w + gap;
-                    } else {
-                        x += gap;
-                    }
-                }
-            }
-
-            let right = x;
-            let used = (right - region.x).max(1.0);
-            let scale = (region.w / used).min(1.0);
-            if scale < 1.0 {
-                for (art, x, y) in &mut items {
-                    let width = (art.width() as f32 * scale).round().max(1.0) as u32;
-                    let height = (art.height() as f32 * scale).round().max(1.0) as u32;
-                    *art = Arc::new(art.resized(width, height));
-                    *x = region.x + (*x - region.x) * scale;
-                    *y = meta_top + (*y - meta_top) * scale;
-                }
-            }
-        }
-
-        let now_playing = spec.now_playing.as_deref().and_then(|text| {
-            let size = (self.spec.height as f32 * 0.018).clamp(12.0, 22.0)
-                * self.editorial.title_scale.clamp(0.6, 1.6);
-            let color = self.meta_color(MetaField::Title, "#E8E8E8");
-            self.editorial_text_art(text, size, 500, &color, self.progress.w * 0.62)
-                .map(Arc::new)
-        });
-
-        if items.is_empty() && title.is_none() && now_playing.is_none() {
-            return None;
-        }
-        Some(SplitHeader {
-            meta: items,
-            title,
-            now_playing,
-        })
-    }
-
-    /// Título de la canción en Retrato, un poco más grande que los metadatos.
-    fn build_split_title(&self, text: &str, region: Pixels) -> Option<Raster> {
-        let text = text.trim();
-        if text.is_empty() {
-            return None;
-        }
-        let base = (self.spec.height as f32 * 0.016).clamp(12.0, 22.0);
-        let size = (base * 1.7).clamp(20.0, 48.0)
-            * self.editorial.title_scale.clamp(0.6, 1.6)
-            * self.editorial.meta_group_scale.clamp(0.8, 1.3);
-        let mut first = text.to_string();
-        let mut second = None;
-        let count = text.chars().count();
-        if count > 18 {
-            let chars: Vec<char> = text.chars().collect();
-            let mid = count / 2;
-            let mut at = None;
-            for offset in 0..mid {
-                let left = mid - offset;
-                if chars[left] == ' ' {
-                    at = Some(left);
-                    break;
-                }
-                let right = mid + offset;
-                if right < chars.len() && chars[right] == ' ' {
-                    at = Some(right);
-                    break;
-                }
-            }
-            if let Some(at) = at {
-                first = chars[..at].iter().collect::<String>().trim().to_string();
-                second = Some(chars[at..].iter().collect::<String>().trim().to_string());
-            }
-        }
-        let family = font_family(&self.lyric_font.family);
-        let line_step = size * 1.05 * self.lyric_layout.line_height.clamp(0.8, 1.4);
-        let height = if second.is_some() {
-            size * 1.45 + line_step
-        } else {
-            size * 1.45
-        };
-        let base1 = size * 1.05;
-        let base2 = base1 + line_step;
-        let title_color = self.meta_color(MetaField::Title, "#F2F2F2");
-        let second_svg = second
-            .as_deref()
-            .map(|line| {
-                format!(
-                    r##"<text x="0" y="{base2}" font-family="{family}" font-weight="700" font-size="{size}" fill="{title_color}">{line}</text>"##,
-                    line = escape_xml(line),
-                )
-            })
-            .unwrap_or_default();
-        let svg = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="{height}">
-  <text x="0" y="{base1}" font-family="{family}" font-weight="700" font-size="{size}" fill="{title_color}">{first}</text>
-  {second_svg}
-</svg>"##,
-            first = escape_xml(&first),
+        self.cache_put(
+            key,
+            CachedArt {
+                raster: art.clone(),
+                wipe: None,
+            },
         );
-        self.fit_art_with(&svg, region.w, Some(region.h))
-    }
-
-    /// Datos de la cabecera glossy, en orden, con su tamaño y peso.
-    ///
-    /// El texto se conserva tal como viene del archivo: la plantilla no
-    /// cambia mayúsculas ni agrega separadores a los extremos.
-    fn glossy_header_fields(&self, meta: &Meta) -> Vec<(String, f32, u16, MetaField)> {
-        let Some(region) = self.ficha_region else {
-            return Vec::new();
-        };
-        if self.ficha_level == FichaLevel::Hidden {
-            return Vec::new();
-        }
-        let base_size =
-            (region.h * 0.40).max(10.0) * self.editorial.meta_group_scale.clamp(0.8, 1.3);
-        let mut fields: Vec<(String, f32, u16, MetaField)> = Vec::new();
-
-        if let Some(title) = clean(&meta.title) {
-            let size = (base_size * self.editorial.title_scale.clamp(0.6, 1.6)).max(10.0);
-            fields.push((title.to_string(), size, 700, MetaField::Title));
-        }
-        if let Some(artist) = clean(&meta.artist) {
-            let size = (base_size * self.editorial.artist_scale.clamp(0.6, 1.6)).max(8.0);
-            fields.push((artist.to_string(), size, 600, MetaField::Artist));
-        }
-        if self.ficha_level == FichaLevel::Full {
-            if let Some(album) = clean(&meta.album) {
-                let size = (base_size * self.editorial.meta_scales[0].clamp(0.6, 1.6)).max(8.0);
-                fields.push((album.to_string(), size, 600, MetaField::Album));
-            }
-            if let Some(label) = clean(&meta.label).or_else(|| clean(&meta.catalog)) {
-                let size = (base_size * self.editorial.meta_scales[1].clamp(0.6, 1.6)).max(8.0);
-                fields.push((label.to_string(), size, 500, MetaField::Label));
-            }
-            if let Some(year) = meta.year {
-                let size = (base_size * self.editorial.meta_scales[2].clamp(0.6, 1.6)).max(8.0);
-                fields.push((year.to_string(), size, 500, MetaField::Year));
-            }
-        }
-        fields
-    }
-
-    /// Cabecera del reproductor glossy: todos los datos en una sola fila,
-    /// separados por barras verticales y al mismo tamaño por defecto.
-    fn build_glossy_header(&self, meta: &Meta) -> Option<GlossyHeader> {
-        let region = self.ficha_region?;
-        let ink = self.editorial.glossy_ink();
-        let base_size = (region.h * 0.40).max(10.0);
-        let fields = self.glossy_header_fields(meta);
-        if fields.is_empty() {
-            return None;
-        }
-
-        let mut arts: Vec<Raster> = fields
-            .iter()
-            .filter_map(|(text, size, weight, field)| {
-                let color = self.meta_color(*field, &ink);
-                self.editorial_text_art(text, *size, *weight, &color, region.w)
-            })
-            .collect();
-        if arts.is_empty() {
-            return None;
-        }
-
-        let bar_w = (self.spec.width as f32 * 0.0012).max(1.5);
-        let min_gap = (base_size * 0.35).max(8.0);
-        let count = arts.len();
-        let bars_count = count.saturating_sub(1);
-        let gaps = bars_count * 2;
-        let sum = arts.iter().map(|a| a.width() as f32).sum::<f32>();
-        let fixed = bars_count as f32 * bar_w + gaps as f32 * min_gap;
-        let scale = if sum + fixed > region.w {
-            ((region.w - fixed).max(1.0) / sum).min(1.0)
-        } else {
-            1.0
-        };
-        if scale < 1.0 {
-            for art in &mut arts {
-                let w = (art.width() as f32 * scale).round().max(1.0) as u32;
-                let h = (art.height() as f32 * scale).round().max(1.0) as u32;
-                *art = art.resized(w, h);
-            }
-        }
-        let sum_scaled = arts.iter().map(|a| a.width() as f32).sum::<f32>();
-        let gap = if gaps > 0 {
-            ((region.w - sum_scaled - bars_count as f32 * bar_w) / gaps as f32).max(min_gap)
-        } else {
-            0.0
-        };
-
-        let max_h = arts.iter().map(|a| a.height()).max().unwrap_or(1) as f32;
-        let row_h = (max_h * 1.15).max(base_size);
-        let row_top = region.y + (region.h - row_h) / 2.0;
-        let bar_h = (row_h * 0.72).max(8.0);
-        let bar_y = row_top + (row_h - bar_h) / 2.0;
-
-        let mut items = Vec::new();
-        let mut bars = Vec::new();
-        let mut x = region.x;
-        for (index, art) in arts.into_iter().enumerate() {
-            let top = row_top + (row_h - art.height() as f32) / 2.0;
-            let width = art.width() as f32;
-            items.push((Arc::new(art), x, top, 0.78));
-            x += width;
-            if index + 1 < count {
-                x += gap;
-                bars.push((x, bar_y, bar_h));
-                x += bar_w + gap;
-            }
-        }
-
-        Some(GlossyHeader { items, bars })
-    }
-
-    /// Dibuja los metadatos y el título grande de Retrato.
-    fn draw_split_header(&mut self) {
-        let Some(header) = self.split_header.as_ref() else {
-            return;
-        };
-        for (art, x, y) in &header.meta {
-            self.canvas.draw(art, *x as i32, *y as i32, 0.92);
-        }
-        if let Some((title, x, y)) = &header.title {
-            self.canvas.draw(title, *x as i32, *y as i32, 1.0);
-        }
-    }
-
-    fn draw_glossy_header(&mut self) {
-        let Some(header) = self.glossy_header.clone() else {
-            return;
-        };
-        for (art, x, y, opacity) in header.items {
-            self.canvas.draw(&art, x as i32, y as i32, opacity);
-        }
-        let ink = parse_hex_color(&self.editorial.glossy_ink()).unwrap_or([0xF4, 0xEF, 0xE2]);
-        let width = (self.spec.width as f32 * 0.0012).max(1.5);
-        for (x, y, h) in header.bars {
-            self.canvas
-                .fill_rect(x, y, width, h, [ink[0], ink[1], ink[2], 115]);
-        }
+        Some(art)
     }
 
     /// Reproductor del panel derecho de Retrato: canción, tiempos, onda,
@@ -3329,7 +2786,7 @@ impl Renderer {
     fn cached_icon(&mut self, name: &str, color: &str, size: f32) -> Option<Arc<Raster>> {
         let key = format!("ic|{name}|{color}|{size:.1}");
         if let Some(art) = self.cache.get(&key) {
-            return Some(art.clone());
+            return Some(art.raster.clone());
         }
         let body = match name {
             "pause" => {
@@ -3350,7 +2807,13 @@ impl Renderer {
         let full = rasterize(&self.fonts, &svg).ok()?;
         let (bx, by, bw, bh) = full.ink_bbox()?;
         let art = Arc::new(full.crop(bx as i32, by as i32, bw, bh)?);
-        self.cache.insert(key, art.clone());
+        self.cache_put(
+            key,
+            CachedArt {
+                raster: art.clone(),
+                wipe: None,
+            },
+        );
         Some(art)
     }
 
@@ -3443,8 +2906,11 @@ impl Renderer {
     }
 
     /// Imagen editorial limpia: se ajusta a la región sin cambiar su forma.
-    fn build_editorial_badge(&self, bytes: &[u8], region: Pixels) -> Option<(Raster, Pixels)> {
-        let image = Raster::from_image_bytes(bytes).ok()?;
+    fn build_editorial_badge_from(
+        &self,
+        image: &Raster,
+        region: Pixels,
+    ) -> Option<(Raster, Pixels)> {
         let factor = self.editorial.cover_scale.clamp(0.6, 1.4);
         let scale =
             (region.w / image.width() as f32).min(region.h / image.height() as f32) * factor;
@@ -3454,7 +2920,7 @@ impl Renderer {
         let width = (image.width() as f32 * scale).round().max(1.0) as u32;
         let height = (image.height() as f32 * scale).round().max(1.0) as u32;
         let mut out = Raster::new(width, height);
-        out.draw_centered(&image, width as f32 / 2.0, height as f32 / 2.0, scale, 1.0);
+        out.draw_centered(image, width as f32 / 2.0, height as f32 / 2.0, scale, 1.0);
         let frame_w = self.spec.width as f32;
         let frame_h = self.spec.height as f32;
         let half_w = width as f32 / 2.0;
@@ -3795,6 +3261,35 @@ impl Renderer {
         x as i32
     }
 
+    /// Inserta en la caché desalojando las entradas más viejas hasta entrar
+    /// en el presupuesto. Un miss solo re-rasteriza: desalojar es invisible.
+    fn cache_put(&mut self, key: String, entry: CachedArt) {
+        const MAX_CACHE_BYTES: usize = 128 * 1024 * 1024;
+        fn bytes_of(raster: &Raster) -> usize {
+            raster.width() as usize * raster.height() as usize * 4
+        }
+        let bytes = bytes_of(&entry.raster);
+        if bytes > MAX_CACHE_BYTES {
+            return;
+        }
+        if let Some(previous) = self.cache.insert(key.clone(), entry) {
+            self.cache_bytes -= bytes_of(&previous.raster);
+        }
+        if let Some(pos) = self.cache_order.iter().position(|k| k == &key) {
+            self.cache_order.remove(pos);
+        }
+        self.cache_order.push_back(key.clone());
+        self.cache_bytes += bytes;
+        while self.cache_bytes > MAX_CACHE_BYTES {
+            let Some(oldest) = self.cache_order.pop_front() else {
+                break;
+            };
+            if let Some(evicted) = self.cache.remove(&oldest) {
+                self.cache_bytes -= bytes_of(&evicted.raster);
+            }
+        }
+    }
+
     /// Techo del bloque anterior; el aire crece o se encoge con `lyric_gap`.
     fn prev_top(&self) -> f32 {
         let offset = (0.12 - (self.lyric_layout.gap - 1.0) * 0.04).clamp(0.03, 0.24);
@@ -3832,12 +3327,18 @@ impl Renderer {
         if !self.cache.contains_key(&key) {
             let svg = underline_svg(width, height);
             let art = Arc::new(rasterize(&self.fonts, &svg).ok()?);
-            self.cache.insert(key.clone(), art);
+            self.cache_put(
+                key.clone(),
+                CachedArt {
+                    raster: art,
+                    wipe: None,
+                },
+            );
         }
-        self.cache.get(&key).cloned()
+        self.cache.get(&key).map(|entry| entry.raster.clone())
     }
 
-    fn line_art(&mut self, text: &str, variant: Variant, size: f32) -> Option<Arc<Raster>> {
+    fn line_art(&mut self, text: &str, variant: Variant, size: f32) -> Option<LineArt> {
         let key = format!(
             "{}|{}|{}|{}|{}",
             match variant {
@@ -3850,10 +3351,33 @@ impl Renderer {
             text
         );
         if !self.cache.contains_key(&key) {
-            let art = Arc::new(self.render_line(text, variant, size)?);
-            self.cache.insert(key.clone(), art);
+            let raster = Arc::new(self.render_line(text, variant, size)?);
+            // El corte del barrido se calcula una vez, al rasterizar: antes
+            // `draw_wipe_line` re-escaneaba el arte completo por fotograma.
+            let wipe = if matches!(variant, Variant::Active) {
+                row_split(&raster).map(|split| {
+                    let share = kumbia_core::lyrics::split_line(text)
+                        .map(|(first, second)| {
+                            let first = first.chars().count();
+                            let total = first + second.chars().count();
+                            if total == 0 {
+                                0.5
+                            } else {
+                                first as f32 / total as f32
+                            }
+                        })
+                        .unwrap_or(0.5)
+                        .clamp(0.05, 0.95);
+                    (split, share)
+                })
+            } else {
+                None
+            };
+            self.cache_put(key.clone(), CachedArt { raster, wipe });
         }
-        self.cache.get(&key).cloned()
+        self.cache
+            .get(&key)
+            .map(|entry| (entry.raster.clone(), entry.wipe))
     }
 
     fn render_line(&self, text: &str, variant: Variant, size: f32) -> Option<Raster> {
@@ -4533,8 +4057,10 @@ mod tests {
         zoomed_renderer.artwork_zoom = 2.0;
         zoomed_renderer.artwork_focus_x = 0.1;
         zoomed_renderer.artwork_focus_y = 0.9;
+        let decoded = Raster::from_image_bytes(crate::end_screen_assets::LOGO_PNG)
+            .expect("el logo debe decodificar");
         let zoomed = zoomed_renderer
-            .build_artwork(Some(crate::end_screen_assets::LOGO_PNG), region)
+            .build_artwork_from(Some(&decoded), region)
             .expect("portada con zoom");
 
         let mut base_renderer = retrato(&meta);
@@ -4543,7 +4069,7 @@ mod tests {
         base_renderer.artwork_focus_x = 0.5;
         base_renderer.artwork_focus_y = 0.5;
         let base = base_renderer
-            .build_artwork(Some(crate::end_screen_assets::LOGO_PNG), region)
+            .build_artwork_from(Some(&decoded), region)
             .expect("portada base");
 
         assert_eq!(
@@ -4572,8 +4098,10 @@ mod tests {
             .with_media(&Meta::default(), None, None);
             renderer.artwork_fit = fit;
             let region = renderer.artwork_region.expect("región de portada");
+            let decoded = Raster::from_image_bytes(crate::end_screen_assets::LOGO_PNG)
+                .expect("el logo debe decodificar");
             renderer
-                .build_artwork(Some(crate::end_screen_assets::LOGO_PNG), region)
+                .build_artwork_from(Some(&decoded), region)
                 .expect("portada")
         };
         assert_eq!(
@@ -5799,7 +5327,7 @@ mod tests {
     fn la_linea_larga_se_ajusta_al_ancho() {
         let doc = doc();
         let mut r = build(&doc, 10_000);
-        let art = r
+        let (art, _) = r
             .line_art(
                 "Cuando por la mañana se oye un lamento muy largo de verdad",
                 Variant::Active,

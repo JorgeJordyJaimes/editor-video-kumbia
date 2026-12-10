@@ -5,6 +5,14 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { fontPreviewFamily, installFontPreviews } from "./font-preview";
 import {
+  isContentLine,
+  isNoteLine,
+  mmss,
+  mmssPrecise,
+  plainTextFromLines,
+  truncateLine,
+} from "./lyrics-text";
+import {
   logoCenterFromBox,
   logoResetValues,
   logoSliderValues,
@@ -182,7 +190,7 @@ function formatEta(seconds: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 let playing = false;
-let lastFrameUrl: string | null = null;
+
 let ffmpegOk = true;
 
 let editorLines: EditorLine[] = [];
@@ -202,11 +210,6 @@ let linesSyncPending = false;
 let linesSyncTimer: number | null = null;
 /// Descarta lecturas viejas cuando el usuario sigue escribiendo.
 let linesSyncToken = 0;
-
-const mmss = (ms: number) => {
-  const total = Math.floor(Math.max(0, ms) / 1000);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-};
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const hexOr = (value: string, fallback: string) =>
@@ -739,24 +742,59 @@ function syncPreviewQualityNote() {
 el.pPreviewQuality.value = previewQuality;
 syncPreviewQualityNote();
 
-/** Muestra bytes PNG (o una data URL) en la previsualización. */
-function showPreviewBytes(bytes: ArrayBuffer | string) {
-  if (typeof bytes === "string") {
-    el.preview.src = bytes;
-  } else {
-    const data =
-      bytes instanceof ArrayBuffer
-        ? bytes
-        : new Uint8Array(bytes as unknown as number[]);
-    const url = URL.createObjectURL(new Blob([data], { type: "image/png" }));
-    el.preview.src = url;
-    if (lastFrameUrl) URL.revokeObjectURL(lastFrameUrl);
-    lastFrameUrl = url;
+let previewContext: CanvasRenderingContext2D | null = null;
+
+function previewCtx(): CanvasRenderingContext2D | null {
+  previewContext ??= el.preview.getContext("2d");
+  return previewContext;
+}
+
+/**
+ * Pinta un fotograma RGBA crudo (`[ancho u32 LE][alto u32 LE][píxeles]`) en
+ * el canvas de preview. Sin PNG: ni encode en el backend ni decode aquí.
+ */
+function showPreviewBytes(bytes: ArrayBuffer) {
+  const data =
+    bytes instanceof ArrayBuffer
+      ? bytes
+      : new Uint8Array(bytes as unknown as number[]).buffer;
+  if (data.byteLength < 8) return;
+  const view = new DataView(data);
+  const width = view.getUint32(0, true);
+  const height = view.getUint32(4, true);
+  if (width === 0 || height === 0 || data.byteLength !== 8 + width * height * 4) {
+    return;
   }
+  const ctx = previewCtx();
+  if (!ctx) return;
+  if (el.preview.width !== width || el.preview.height !== height) {
+    el.preview.width = width;
+    el.preview.height = height;
+  }
+  ctx.putImageData(
+    new ImageData(new Uint8ClampedArray(data, 8, width * height * 4), width, height),
+    0,
+    0,
+  );
+  fitPreviewCanvas();
+  positionEndOverlay();
   el.empty.classList.add("hidden");
 }
 
-/** Área real que ocupa la imagen dentro del marco (`object-fit: contain`). */
+/** Ajusta el canvas al marco con `contain` (el elemento ES la imagen). */
+function fitPreviewCanvas() {
+  const cw = el.preview.width;
+  const ch = el.preview.height;
+  if (!cw || !ch) return;
+  const availW = el.frame.clientWidth;
+  const availH = el.frame.clientHeight;
+  if (!availW || !availH) return;
+  const scale = Math.min(availW / cw, availH / ch);
+  el.preview.style.width = `${Math.max(1, Math.floor(cw * scale))}px`;
+  el.preview.style.height = `${Math.max(1, Math.floor(ch * scale))}px`;
+}
+
+/** Área real que ocupa la imagen dentro del marco: el canvas ya viene ajustado. */
 function previewContentRect(): {
   left: number;
   top: number;
@@ -764,27 +802,7 @@ function previewContentRect(): {
   height: number;
 } {
   const box = el.preview.getBoundingClientRect();
-  if (box.width === 0 || box.height === 0) {
-    return box;
-  }
-  const natural = el.preview.naturalWidth / el.preview.naturalHeight;
-  const vertical = el.pFormat.value === "vertical";
-  const aspect =
-    Number.isFinite(natural) && natural > 0 ? natural : vertical ? 9 / 16 : 16 / 9;
-  const boxAspect = box.width / box.height;
-  let width = box.width;
-  let height = box.height;
-  if (boxAspect > aspect) {
-    width = box.height * aspect;
-  } else {
-    height = box.width / aspect;
-  }
-  return {
-    left: box.left + (box.width - width) / 2,
-    top: box.top + (box.height - height) / 2,
-    width,
-    height,
-  };
+  return { left: box.left, top: box.top, width: box.width, height: box.height };
 }
 
 /** Ajusta el contenedor de videos al área real de la imagen de preview. */
@@ -896,7 +914,8 @@ function syncEndScreenPreview(tMs: number) {
   }
 }
 
-el.preview.addEventListener("load", positionEndOverlay);
+// Sin listener de `load`: el canvas se ajusta al pintar cada fotograma
+// (`fitPreviewCanvas` en `showPreviewBytes`).
 
 /** Pide el fotograma del cabezal. Si `force` es true y hay uno en vuelo, encola el último. */
 async function requestFrame(t: number, force = false) {
@@ -3194,39 +3213,16 @@ logoHandle?.addEventListener("pointerup", async (event) => {
 });
 
 window.addEventListener("resize", () => {
+  fitPreviewCanvas();
+  positionEndOverlay();
   if (adjustingLogo) placeHandle();
 });
 
 // --- editor de letra --------------------------------------------------------
 
-function mmssPrecise(ms: number): string {
-  const value = Math.max(0, Math.round(ms));
-  const total = Math.floor(value / 1000);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}.${String(
-    Math.floor((value % 1000) / 10),
-  ).padStart(2, "0")}`;
-}
-
 function setLyricsStatus(text: string, kind: "info" | "error" | "ok" = "info") {
   el.lyricsStatus.textContent = text;
   el.lyricsStatus.dataset.kind = kind;
-}
-
-function plainTextFromLines(lines: EditorLine[]): string {
-  return lines
-    .map((line) => {
-      if (line.blank) return isNoteLine(line) ? "♪\n" : "";
-      return line.text;
-    })
-    .join("\n");
-}
-
-function isNoteLine(line: EditorLine): boolean {
-  return line.blank && line.text.trim() === "♪";
-}
-
-function isContentLine(line: EditorLine): boolean {
-  return line.text.trim() !== "" && (!line.blank || isNoteLine(line));
 }
 
 function currentLineIsContent(): boolean {
@@ -3297,11 +3293,6 @@ function markEndAt(index: number, advance = true) {
   renderEditorLines();
   setLyricsStatus(`Fin marcado en ${mmssPrecise(at)}.`, "ok");
   markLyricsDirty();
-}
-
-function truncateLine(text: string, max = 56): string {
-  const clean = text.trim().replace(/\s+/g, " ");
-  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
 function renderCloseGapsPreview(plan: GapPlan) {

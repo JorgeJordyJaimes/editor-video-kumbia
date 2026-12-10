@@ -275,7 +275,12 @@ impl FileStore {
                 backup.display()
             )));
         }
-        Probe::open(&backup)
+        // El respaldo no lleva extensión de audio (`.kumbia-bak`): el
+        // formato se adivina del contenido, no del nombre.
+        let file = std::fs::File::open(&backup)
+            .map_err(|e| TagsError::Write(format!("el respaldo no se puede leer: {e}")))?;
+        lofty::probe::Probe::new(std::io::BufReader::new(file))
+            .guess_file_type()
             .map_err(|e| TagsError::Write(format!("el respaldo no se puede leer: {e}")))?
             .read()
             .map_err(|e| TagsError::Write(format!("el respaldo no se puede leer: {e}")))?;
@@ -300,12 +305,21 @@ fn backup_path(path: &Path) -> PathBuf {
     PathBuf::from(format!("{}.kumbia-bak", path.display()))
 }
 
-/// Archivo temporal único junto al audio (mismo directorio y volumen).
+/// Archivo temporal único junto al audio (mismo directorio y volumen),
+/// **conservando la extensión**: lofty determina el formato por ella.
+/// (`tema.mp3` → `tema.kumbia-tmp-<pid>-<n>.mp3`).
 fn unique_sibling(path: &Path, marker: &str) -> PathBuf {
     let n = TEMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    PathBuf::from(format!(
-        "{}.kumbia-{marker}{}-{}",
-        path.display(),
+    let stem = path
+        .file_stem()
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "kumbia".to_string());
+    let suffix = path
+        .extension()
+        .map(|ext| format!(".{}", ext.to_string_lossy()))
+        .unwrap_or_default();
+    path.with_file_name(format!(
+        "{stem}.kumbia-{marker}{}-{}{suffix}",
         std::process::id(),
         n
     ))
@@ -588,10 +602,10 @@ mod tests {
 
     #[test]
     fn escribe_y_lee_letra_y_json_del_editor_si_hay_fixture() {
-        let source = Path::new("../../fixtures/cancion.mp3");
-        if !source.exists() {
+        let Some(source) = fixture_mp3() else {
             return;
-        }
+        };
+        let source = &source;
         let temp =
             std::env::temp_dir().join(format!("kumbia-tags-editor-{}.mp3", std::process::id()));
         std::fs::copy(source, &temp).unwrap();
@@ -613,10 +627,10 @@ mod tests {
 
     #[test]
     fn borra_los_tiempos_del_audio_y_deja_el_texto() {
-        let source = Path::new("../../fixtures/cancion.mp3");
-        if !source.exists() {
+        let Some(source) = fixture_mp3() else {
             return;
-        }
+        };
+        let source = &source;
         let temp =
             std::env::temp_dir().join(format!("kumbia-tags-clear-{}.mp3", std::process::id()));
         std::fs::copy(source, &temp).unwrap();
@@ -669,12 +683,28 @@ mod tests {
         println!("fixtures verificados: {checked}");
     }
 
+    /// Primer MP3 de `fixtures/` (los del usuario no se versionan; sin
+    /// fixture la prueba se salta, como las demás de este módulo).
+    fn fixture_mp3() -> Option<PathBuf> {
+        let dir = Path::new("../../fixtures");
+        let mut paths: Vec<_> = std::fs::read_dir(dir)
+            .ok()?
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| Container::from_path(path) == Some(Container::Mp3))
+            .collect();
+        paths.sort();
+        let found = paths.into_iter().next()?;
+        println!("fixture real: {}", found.display());
+        Some(found)
+    }
+
     #[test]
     fn una_escritura_fallida_conserva_el_audio_y_el_respaldo_anterior() {
-        let source = Path::new("../../fixtures/cancion.mp3");
-        if !source.exists() {
+        let Some(source) = fixture_mp3() else {
             return;
-        }
+        };
+        let source = &source;
         let temp =
             std::env::temp_dir().join(format!("kumbia-tags-fail-{}.mp3", std::process::id()));
         let backup = PathBuf::from(format!("{}.kumbia-bak", temp.display()));
@@ -721,10 +751,10 @@ mod tests {
 
     #[test]
     fn restaurar_el_respaldo_vuelve_a_la_letra_anterior() {
-        let source = Path::new("../../fixtures/cancion.mp3");
-        if !source.exists() {
+        let Some(source) = fixture_mp3() else {
             return;
-        }
+        };
+        let source = &source;
         let temp =
             std::env::temp_dir().join(format!("kumbia-tags-restore-{}.mp3", std::process::id()));
         let _ = std::fs::remove_file(&temp);

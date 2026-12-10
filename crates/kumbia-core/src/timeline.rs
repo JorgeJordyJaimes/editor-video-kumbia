@@ -99,8 +99,11 @@ pub fn median_interval_ms(doc: &LyricDoc) -> Option<i64> {
 
 /// Umbral a partir del cual un hueco automático merece ecualizador.
 pub fn note_threshold_ms(doc: &LyricDoc) -> i64 {
-    let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS) as f64;
-    NOTE_MIN_GAP_MS.max((median * GAP_FACTOR) as i64)
+    threshold_from_median(median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS))
+}
+
+fn threshold_from_median(median_ms: i64) -> i64 {
+    NOTE_MIN_GAP_MS.max((median_ms as f64 * GAP_FACTOR) as i64)
 }
 
 /// Estima cuánto dura un verso.
@@ -130,6 +133,13 @@ fn estimated_end(start_ms: i64, next_start_ms: Option<i64>, median_ms: i64, char
 /// El editor guarda fines manuales cuando hay una pausa instrumental. El LRC
 /// del tag no tiene ese dato y sigue usando la estimación por texto/intervalos.
 pub fn cue_end_ms(doc: &LyricDoc, cue: &Cue) -> i64 {
+    let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS);
+    cue_end_with_median(doc, cue, median)
+}
+
+/// [`cue_end_ms`] con la mediana ya calculada: el renderer la precomputa una
+/// vez por documento en vez de recalcularla (vec + sorts) en cada fotograma.
+pub fn cue_end_with_median(doc: &LyricDoc, cue: &Cue, median_ms: i64) -> i64 {
     let start = cue.start_ms.unwrap_or(0);
     let next = doc
         .stanzas
@@ -138,8 +148,7 @@ pub fn cue_end_ms(doc: &LyricDoc, cue: &Cue) -> i64 {
         .filter_map(|c| c.start_ms)
         .filter(|&s| s > start)
         .min();
-    let median = median_interval_ms(doc).unwrap_or(FALLBACK_MEDIAN_MS);
-    let estimated = estimated_end(start, next, median, cue.text.chars().count());
+    let estimated = estimated_end(start, next, median_ms, cue.text.chars().count());
     cue.end_ms.filter(|&end| end > start).unwrap_or(estimated)
 }
 
@@ -161,16 +170,33 @@ fn instrumental_run_start(cues: &[&Cue], index: usize) -> usize {
 }
 
 /// Fin efectivo del verso cantado inmediatamente anterior al tramo.
-fn previous_lyric_end(doc: &LyricDoc, cues: &[&Cue], run_start: usize) -> Option<i64> {
+fn previous_lyric_end(
+    doc: &LyricDoc,
+    cues: &[&Cue],
+    run_start: usize,
+    median_ms: i64,
+) -> Option<i64> {
     cues[..run_start]
         .iter()
         .rev()
         .find(|cue| cue.kind == CueKind::Lyric)
-        .map(|cue| cue_end_ms(doc, cue))
+        .map(|cue| cue_end_with_median(doc, cue, median_ms))
 }
 
 /// Decide qué se muestra en `t_ms`.
 pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
+    display_at_with_median(doc, duration_ms, t_ms, median_interval_ms(doc))
+}
+
+/// [`display_at`] con la mediana precomputada (el renderer la calcula una
+/// vez al construirse; el documento no cambia durante un render).
+pub fn display_at_with_median(
+    doc: &LyricDoc,
+    duration_ms: i64,
+    t_ms: i64,
+    median: Option<i64>,
+) -> Display {
+    let median_ms = median.unwrap_or(FALLBACK_MEDIAN_MS);
     let mut cues: Vec<&Cue> = doc
         .stanzas
         .iter()
@@ -210,14 +236,14 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
 
     let cue = cues[index];
     let start = cue.start_ms.unwrap_or(0);
-    let threshold = note_threshold_ms(doc);
+    let threshold = threshold_from_median(median_ms);
 
     // Un interludio explícito, o el tramo de hueco que lo precede, es un solo
     // pasaje. La marca nunca se dibuja como verso.
     let passage = if cue.kind == CueKind::Instrumental {
         Some(index)
     } else {
-        let end = cue_end_ms(doc, cue);
+        let end = cue_end_with_median(doc, cue, median_ms);
         if t_ms >= end
             && cues
                 .get(index + 1)
@@ -232,7 +258,7 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
     if let Some(marker_index) = passage {
         let run_start = instrumental_run_start(&cues, marker_index);
         let run_start_ms = cues[run_start].start_ms.unwrap_or(start);
-        let since = previous_lyric_end(doc, &cues, run_start)
+        let since = previous_lyric_end(doc, &cues, run_start, median_ms)
             .unwrap_or(run_start_ms)
             .min(run_start_ms);
         if outro_now {
@@ -247,7 +273,7 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
         };
     }
 
-    let end = cue_end_ms(doc, cue);
+    let end = cue_end_with_median(doc, cue, median_ms);
 
     if t_ms < end {
         return Display::Active(cue.clone());
@@ -284,8 +310,19 @@ pub fn display_at(doc: &LyricDoc, duration_ms: i64, t_ms: i64) -> Display {
 /// pinta completa al llegar al fin estimado, que es el mismo que usa la máquina
 /// de estados para decidir cuándo empieza el hueco.
 pub fn active_line_progress(doc: &LyricDoc, cue: &Cue, t_ms: i64) -> f32 {
+    let median = median_interval_ms(doc);
+    active_line_progress_with_median(doc, cue, t_ms, median)
+}
+
+/// [`active_line_progress`] con la mediana precomputada.
+pub fn active_line_progress_with_median(
+    doc: &LyricDoc,
+    cue: &Cue,
+    t_ms: i64,
+    median: Option<i64>,
+) -> f32 {
     let start = cue.start_ms.unwrap_or(0);
-    let end = cue_end_ms(doc, cue);
+    let end = cue_end_with_median(doc, cue, median.unwrap_or(FALLBACK_MEDIAN_MS));
     if end <= start {
         return 1.0;
     }

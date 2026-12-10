@@ -184,6 +184,13 @@ impl Skin {
             data.extend(role.faces.iter().copied());
             use_system |= role.use_system;
         }
+        // Varios roles suelen compartir familia (Editorial usa la misma en
+        // los cuatro): cada cara entra una sola vez, no una copia por rol.
+        let mut seen = std::collections::HashSet::new();
+        data.retain(|bytes| {
+            let slice: &[u8] = bytes;
+            seen.insert((slice.as_ptr() as usize, slice.len()))
+        });
         if use_system {
             Fonts::from_data_with_system(&data)
         } else {

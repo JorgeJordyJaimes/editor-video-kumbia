@@ -36,34 +36,32 @@ pub(super) fn default_gradient() -> (String, String) {
 }
 
 /// Colores efectivos del degradado: manuales > preset > extracción de la foto.
-pub(super) fn gradient_colors(style: &GradientStyle, artwork: Option<&[u8]>) -> (String, String) {
-    let auto = artwork
-        .and_then(|bytes| Raster::from_image_bytes(bytes).ok())
-        .and_then(|image| dominant_palette(&image))
-        .map(|(primary, secondary)| accent_colors(primary, secondary))
-        .unwrap_or_else(default_gradient);
-    let (base_top, base_glow) = if style.palette == "auto" || style.palette == "manual" {
-        auto
-    } else {
-        gradient_preset(&style.palette).unwrap_or(auto)
-    };
+///
+/// La extracción (`auto`) solo se calcula si hace falta: con un preset
+/// conocido o con ambos colores manuales válidos, la foto ni se toca (la
+/// imagen ya viene decodificada por el llamador, pero la paleta dominante
+/// es un recorrido completo que no hay que pagar en vano).
+pub(super) fn gradient_colors(style: &GradientStyle, artwork: Option<&Raster>) -> (String, String) {
+    fn auto_colors(artwork: Option<&Raster>) -> (String, String) {
+        artwork
+            .and_then(dominant_palette)
+            .map(|(primary, secondary)| accent_colors(primary, secondary))
+            .unwrap_or_else(default_gradient)
+    }
     // Los colores escritos a mano solo mandan en el modo manual: elegir un
     // preset después no deja el degradado pegado a los colores anteriores.
-    let (top, glow) = if style.palette == "manual" {
-        (
-            style
-                .color
-                .as_deref()
-                .and_then(normalize_hex)
-                .unwrap_or(base_top),
-            style
-                .glow
-                .as_deref()
-                .and_then(normalize_hex)
-                .unwrap_or(base_glow),
-        )
-    } else {
-        (base_top, base_glow)
+    let manual_top = style.color.as_deref().and_then(normalize_hex);
+    let manual_glow = style.glow.as_deref().and_then(normalize_hex);
+    let (top, glow) = match style.palette.as_str() {
+        "manual" => match (manual_top, manual_glow) {
+            (Some(top), Some(glow)) => (top, glow),
+            (top, glow) => {
+                let (base_top, base_glow) = auto_colors(artwork);
+                (top.unwrap_or(base_top), glow.unwrap_or(base_glow))
+            }
+        },
+        "auto" => auto_colors(artwork),
+        other => gradient_preset(other).unwrap_or_else(|| auto_colors(artwork)),
     };
     apply_intensity(&top, &glow, style.intensity)
 }
