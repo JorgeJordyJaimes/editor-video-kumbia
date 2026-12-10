@@ -212,15 +212,19 @@ pub fn template_catalog() -> Vec<TemplateOption> {
         .iter()
         .filter_map(|entry| {
             let t: Template = serde_json::from_str(entry.manifest).ok()?;
+            let family = resolve_family(&t);
             Some(TemplateOption {
                 id: t.id.clone(),
                 name: t.name.clone(),
                 format: entry.format.to_string(),
-                family: resolve_family(&t),
+                family: family.clone(),
                 has_ficha: t.region("ficha").is_some(),
                 counterpart: entry.counterpart.to_string(),
-                gradient: t.backdrop == kumbia_core::BackdropMode::Gradient,
-                editorial: t.backdrop == kumbia_core::BackdropMode::Editorial,
+                // Derivados de la familia declarada (única fuente): antes
+                // venían del `backdrop`, y Discografía —familia propia con
+                // backdrop editorial— heredaba el booleano por la otra vía.
+                gradient: family == "lyrics",
+                editorial: matches!(family.as_str(), "editorial" | "discografia"),
                 has_artwork: t.region("artwork").is_some(),
                 has_wordmark: t.region("wordmark").is_some(),
                 has_cover: t.region("cover").is_some(),

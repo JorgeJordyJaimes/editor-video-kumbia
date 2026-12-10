@@ -385,6 +385,29 @@ impl Template {
                 return Err(TemplateError::InvalidAmbient("shade fuera de 0–0.9"));
             }
         }
+        // Los parámetros declarados deben ser honestos: un default fuera de
+        // las opciones (o del rango) caía en silencio a fallbacks del motor.
+        // Conjunto cerrado vacío = sin declarar (la puerta de la app inyecta
+        // sus opciones); eso no se valida aquí.
+        for (name, spec) in &self.params {
+            match &spec.kind {
+                ParamKind::Choice { options } if !options.is_empty() => {
+                    if let Some(default) = spec.default.as_str() {
+                        if !options.iter().any(|option| option == default) {
+                            return Err(TemplateError::InvalidParam(name.clone()));
+                        }
+                    }
+                }
+                ParamKind::Number { min, max } => {
+                    if let Some(value) = spec.default.as_f64() {
+                        if (value as f32) < *min || (value as f32) > *max {
+                            return Err(TemplateError::InvalidParam(name.clone()));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
         Ok(())
     }
 
@@ -413,6 +436,8 @@ pub enum TemplateError {
     UnsafeRegion(String),
     #[error("el fondo ambiental es inválido: {0}")]
     InvalidAmbient(&'static str),
+    #[error("el parámetro «{0}» declara un valor por defecto fuera de lo permitido")]
+    InvalidParam(String),
 }
 
 #[cfg(test)]
@@ -490,6 +515,60 @@ mod tests {
     #[test]
     fn manifiesto_valido_pasa() {
         assert!(manifest().validate().is_ok());
+    }
+
+    #[test]
+    fn un_default_fuera_de_las_opciones_no_valida() {
+        let mut template = manifest();
+        template.params.insert(
+            "palette".into(),
+            ParamSpec {
+                kind: ParamKind::Choice {
+                    options: vec!["chicha".into(), "cine".into()],
+                },
+                default: json!("neon-que-no-existe"),
+                label: "Paleta".into(),
+            },
+        );
+        assert!(matches!(
+            template.validate(),
+            Err(TemplateError::InvalidParam(name)) if name == "palette"
+        ));
+    }
+
+    #[test]
+    fn un_default_numerico_fuera_de_rango_no_valida() {
+        let mut template = manifest();
+        template.params.insert(
+            "lyric_size".into(),
+            ParamSpec {
+                kind: ParamKind::Number { min: 0.6, max: 1.6 },
+                default: json!(9.9),
+                label: "Tamaño".into(),
+            },
+        );
+        assert!(matches!(
+            template.validate(),
+            Err(TemplateError::InvalidParam(name)) if name == "lyric_size"
+        ));
+    }
+
+    #[test]
+    fn opciones_vacias_no_se_validan_contra_el_default() {
+        // La puerta de la app inyecta sus opciones sobre estos params; un
+        // conjunto vacío declara «sin conjunto cerrado», no «todo inválido».
+        let mut template = manifest();
+        template.params.insert(
+            "meta_overrides".into(),
+            ParamSpec {
+                kind: ParamKind::Choice {
+                    options: Vec::new(),
+                },
+                default: json!({}),
+                label: "Ajustes".into(),
+            },
+        );
+        assert!(template.validate().is_ok());
     }
 
     #[test]

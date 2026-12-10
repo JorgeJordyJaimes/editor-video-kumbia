@@ -19,7 +19,7 @@ const domTs = read("./dom.ts");
 const mainTs = read("./main.ts");
 const indexHtml = read("../index.html");
 const paramsRs = read("../src-tauri/src/params.rs").replace(/\r\n/g, "\n");
-const libRs = read("../src-tauri/src/lib.rs");
+const libRs = read("../src-tauri/src/params_apply.rs");
 const typesTs = read("./types.ts");
 
 function sliceBetween(text: string, start: string, end: string): string {

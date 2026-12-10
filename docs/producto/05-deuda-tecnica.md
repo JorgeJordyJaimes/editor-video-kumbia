@@ -23,7 +23,7 @@
 10. **En la mayoría de horizontales no hay control de encuadre de portada.** El recorte es *cover* centrado; las plantillas Gradiente horizontales sí permiten punto focal y zoom.
 11. **No hay deshacer** para el ajuste manual del logo.
 12. **Sin gestión de plantillas en la UI.** Las 18 viajan compiladas; retocar un SVG exige recompilar.
-13. **La previsualización compone cada fotograma al vuelo.** En un equipo lento baja la tasa de refresco. Ya existe un selector de calidad (Automática/100/75/50), pero no un modo de zoom 1:1 de la previsualización.
+13. **La previsualización compone cada fotograma al vuelo.** En un equipo lento baja la tasa de refresco. Ya no paga encode/decode PNG (viaja RGBA crudo a un canvas), los anchos de pausa/play se cachean (dos renderers) y existe selector de calidad (Automática/100/75/50, con tope de 960 px al reproducir también en manual), pero no hay modo de zoom 1:1.
 14. **Superficie Tauri sobrante:** `opener:default` sin acotar, `withGlobalTauri: true` y un scope de assets amplio para audio y video (`**/*.mp3`, `**/*.mp4`, `**/*.wav`, …). Aceptable para una app local de un solo usuario, pero no es mínima.
 15. **`system_check` y `clear_wordmark` son síncronos** (spawn de proceso y disco en el hilo principal); con antivirus se nota.
 
@@ -32,7 +32,7 @@
 16. **La cancelación se atiende cada 24 fotogramas** (~0,8 s de latencia). Matar el proceso al cancelar acortó la espera final, pero el chequeo sigue granulado.
 17. **`panic = "abort"` en release.** La validación en el borde IPC cerró las entradas conocidas y el candado se recupera del envenenamiento, pero un pánico no previsto mata la app entera; no hay red de seguridad.
 18. **La onda se normaliza por el pico global.** Un click del ripeo aplana el resto de la silueta al 10–20 %. Es presentación, no corrección.
-19. **La caché de líneas del renderer no tiene límite de memoria.** Las capas estáticas y la onda de la sesión sí se cachean (el export re-analiza la onda), pero los rasters de líneas, subrayados y relojes se acumulan sin expulsión durante la vida de un render. Con clips cortos no duele; con rockolas hay que acotarla (LRU por bytes).
+19. **La caché de líneas está acotada (LRU 128 MiB); la CLI re-analiza la onda por render.** Las capas estáticas y la onda de la sesión se cachean y la ventana pasa la onda al export; la CLI no tiene sesión y la analiza en cada render (barato: ~240 KB de picos en 5 min). Lo que queda abierto es la medición en EQ-C01.
 20. **La cancelación y el progreso no tienen una prueba automatizada con un FFmpeg que deje de leer `stdin`.** La corrección se verificó por lectura y con renders reales, incluido el rango que pide más audio del disponible; falta un caso simulado de cuelgue.
 
 ## Plantillas y composición

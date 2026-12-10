@@ -404,6 +404,15 @@
 - Queda para fases siguientes, sin tocar en esta ronda: preview sin PNG por fotograma, LRU de la caché de líneas, fuente única de capacidades/`Params` generado y partición de los módulos grandes. Sin cambios de comportamiento visual ni del resultado de los videos, salvo la ruta temporal de exportación.
 - Verificación: `./scripts/check.ps1` completo en verde (fmt, clippy `-D warnings`, tests de workspace y app, tests de frontend y build).
 
+## 2026-12-10 - Auditoría integral: preview sin PNG, medición por tramos y contratos desde los datos (fases 2-3)
+
+- La auditoría sigue con sus fases 2 y 3. **Preview:** fotogramas RGBA crudos a un canvas (sin encode PNG en el backend ni decode en el WebView), dos renderers cacheados por ancho (pausa/play) y tope de 960 px al reproducir también con calidad manual ([D-T74](51-decisiones-tecnicas.md#d-t74)).
+- **Rendimiento medido:** el export separa compose/pipe/encode (`compose_ms`/`write_ms`; CLI lo imprime). En EQ-LAP/T1_POLAROID manda componer (85 %), no x264; un solape productor/consumidor probado midió peor (2,3 s vs 1,9 s) y se descartó conservando la medición. Antes, la suite de tags ni se ejecutaba en esta máquina (fixture con otro nombre): al hacerla real aparecieron dos defectos —el temporal sin extensión rompía lofty y el respaldo `.kumbia-bak` no se podía verificar por nombre— y quedaron corregidos con tests vivos.
+- **Cache/acotamiento:** LRU de 128 MiB en la caché de líneas del renderer, corte del barrido y mediana de intervalos precomputados, portada decodificada una vez para todas las capas, caras de fuentes deduplicadas por rol y resolución cacheada por id, onda de la sesión reutilizada en el export de la ventana.
+- **Estructural:** capacidades derivadas de la familia declarada (ya no del `backdrop`), opciones inyectadas desde `templates/familias/` y `editorial_palettes()`, validación de parámetros declarados en `Template::validate`, constructor único `renderer_from_look` para pipeline/ventana/CLI ([D-T75](51-decisiones-tecnicas.md#d-t75)).
+- **Partición mecánica:** `lib.rs` de la app de ~4.460 a ~3.090 líneas (nuevos `lyrics_editor` y `params_apply`); renderer con `boards_glossy`/`boards_split` separados; `main.ts` con `lyrics-text.ts` extraído y testeado. Sin cambios de comportamiento visual ni del resultado de los videos.
+- Verificación: `./scripts/check.ps1` completo en verde tras cada extracción; render real medido antes/después (93 → 95,5 fps) con verificación de duración por ffprobe.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

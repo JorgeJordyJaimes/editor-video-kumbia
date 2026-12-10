@@ -16,16 +16,16 @@ reloj de audio o deslizador
 invoke("preview_frame", { t, width })
         │
         ▼
-Renderer::compose(t)  →  PNG/bytes en memoria
+Renderer::compose(t)  →  RGBA recto en memoria
         │
         ▼
-IPC binario  →  Blob  →  <img>
+IPC binario  →  putImageData en <canvas>
 ```
 
 - La previsualización se compone al **ancho real en pantalla** (`clientWidth × dpr`, hasta 1600 px), no a un tamaño fijo. Al maximizar, se recompone a más resolución.
-- **Al reproducir baja a 960 px** de ancho para mantener la fluidez; al pausar vuelve a resolución completa.
-- **Calidad de previsualización:** Automática, 100 %, 75 % o 50 %. La elección se guarda en `localStorage`, no en el sidecar. Con calidad manual el ancho elegido manda también al reproducir (100 % usa 1920×1080 o 1080×1920 en pausa y en play); el tope de 960 px al reproducir aplica solo al modo automático.
-- Los fotogramas viajan como **bytes crudos** (`tauri::ipc::Response`), no como base64: menos peso que en base64, pero cada fotograma paga encode PNG en el backend y decode en el WebView.
+- **Al reproducir baja a 960 px** de ancho para mantener la fluidez; al pausar vuelve a resolución completa. La sesión cachea **dos renderers** (el ancho de pausa y el de reproducción) y los intercambia al alternar, en vez de reconstruir el renderer entero en cada play/pausa; cualquier cambio de parámetros invalida el cacheado.
+- **Calidad de previsualización:** Automática, 100 %, 75 % o 50 %. La elección se guarda en `localStorage`, no en el sidecar. La calidad elegida manda en pausa (100 % usa 1920×1080 o 1080×1920); al reproducir manda siempre el tope de 960 px, también con calidad manual.
+- Los fotogramas viajan como **RGBA crudo con cabecera de dimensiones** (`tauri::ipc::Response`: `[ancho u32 LE][alto u32 LE][píxeles]`), sin PNG ni base64: el backend ya no codifica y el WebView pinta con `putImageData` en un `<canvas>` ajustado con `contain` por JS. El lienzo es opaco en la práctica; si una plantilla dejara transparencia, el backend des-multiplica antes de enviar.
 
 ## Reproducción
 

@@ -60,8 +60,10 @@ Lectura: el fondo opaco se copia con `memcpy`, no se compone con alfa. Fue la me
 
 Se atribuye a la **codificación**, no a la composición: una vez que el fondo se copia y las capas se cachean, el bucle de dibujo sobra y x264 marcaría el ritmo. Matiz de la auditoría: esa atribución no está instrumentada (compose, espera del pipe y encode no se miden por separado) y el bucle incluye trabajo por fotograma además de blits (línea temporal, barrido, progreso), así que «x264 manda» es una hipótesis razonable, no una medición. Si algún día hace falta más velocidad, primero se instrumenta cada tramo; después se ataca el que pese.
 
+**Medición por tramos (2026-12-10, EQ-LAP, T1_POLAROID 1080p30, 6 s):** el pipeline ahora acumula `compose_ms` y `write_ms` separados y la CLI los imprime. De 1,9 s totales: **componer ~1,62 s (85 %), pipe ~0,17 s, encode/espera ~0,14 s** — en esta ruta manda componer, no x264. Se probó un productor en hilo aparte con canal acotado y midió peor (2,3 s): x264 ya paraleliza el encode y el hilo extra compite por cores, además de clonar cada raster (~8 MB). El bucle queda serial ([D-P12](../historial/50-decisiones-de-producto.md#d-p12) se mantiene, ahora con datos). Tras precomputar la mediana de intervalos, cachear el corte del barrido en la propia línea, decodificar la portada una sola vez para todas las capas y acotar la caché de líneas con LRU (128 MiB), la misma medición da 95,5 fps (componer 1,59 s). La onda de la sesión se reutiliza en la exportación de la ventana; la CLI la sigue analizando por render.
+
 - RGBA a 1080p son ~8,3 MB por fotograma (~250 MB/s a 30 fps); la tubería por stdin lo soporta.
-- **No se paralelizó** el render: un hilo rinde por encima del presupuesto y añadir un anillo de buffers sería complejidad sin problema que resolver ([D-P12](../historial/50-decisiones-de-producto.md#d-p12)).
+- **No se paralelizó** el render (medido, ver arriba): un hilo rinde por encima del presupuesto en los equipos medidos y añadir un anillo de buffers sería complejidad sin problema que resolver ([D-P12](../historial/50-decisiones-de-producto.md#d-p12)).
 
 ## Cómo se mide hoy
 
