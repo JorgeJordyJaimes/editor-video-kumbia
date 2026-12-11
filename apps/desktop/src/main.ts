@@ -3,6 +3,9 @@ import { listen } from "@tauri-apps/api/event";
 import { confirm as confirmDialog, open, save } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getVersion } from "@tauri-apps/api/app";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check } from "@tauri-apps/plugin-updater";
 import { fontPreviewFamily, installFontPreviews } from "./font-preview";
 import {
   isContentLine,
@@ -146,6 +149,66 @@ el.themeToggle.addEventListener("click", () => {
     // Sin persistencia manda la sesión actual.
   }
 });
+
+/* --- actualizaciones ------------------------------------------------------ */
+/* Al arrancar se busca en silencio; el botón de Salida → Avanzado busca con
+   aviso explícito. Sin conexión o sin endpoint publicado, silencio. */
+
+async function checkForUpdates(manual: boolean) {
+  let update;
+  try {
+    update = await check();
+  } catch {
+    if (manual) setStatus("No se pudo buscar actualizaciones (¿sin conexión?).", "error");
+    return;
+  }
+  if (!update) {
+    if (manual) {
+      try {
+        setStatus(`Estás al día (v${await getVersion()}).`, "ok");
+      } catch {
+        setStatus("Estás al día.", "ok");
+      }
+    }
+    return;
+  }
+  let confirmed = false;
+  try {
+    confirmed = await confirmDialog(
+      `Hay una versión ${update.version} disponible (tienes la ${update.currentVersion}).\n\n` +
+        "¿Descargarla e instalarla ahora? La aplicación se cerrará y volverá a abrir.",
+      {
+        title: "Actualización disponible",
+        kind: "info",
+        okLabel: "Actualizar",
+        cancelLabel: "Ahora no",
+      },
+    );
+  } catch {
+    return;
+  }
+  if (!confirmed) return;
+  let downloaded = 0;
+  let total = 0;
+  try {
+    await update.downloadAndInstall((event) => {
+      if (event.event === "Started") {
+        total = event.data.contentLength ?? 0;
+      } else if (event.event === "Progress") {
+        downloaded += event.data.chunkLength;
+        const pct = total > 0 ? ` (${Math.round((downloaded / total) * 100)} %)` : "";
+        setStatus(`Descargando actualización${pct}…`);
+      }
+    });
+    setStatus("Actualización instalada. Reiniciando…", "ok");
+    await relaunch();
+  } catch (e) {
+    setStatus(`No se pudo instalar la actualización: ${e}`, "error");
+  }
+}
+
+void checkForUpdates(false);
+el.checkUpdates.addEventListener("click", () => void checkForUpdates(true));
 
 let project: ProjectView | null = null;
 let templates: TemplateOption[] = [];

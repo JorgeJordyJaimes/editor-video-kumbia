@@ -4,6 +4,7 @@ export const el = {
   pick: $<HTMLButtonElement>("pick"),
   reset: $<HTMLButtonElement>("reset-defaults"),
   themeToggle: $<HTMLButtonElement>("theme-toggle"),
+  checkUpdates: $<HTMLButtonElement>("check-updates"),
   lyricsOpen: $<HTMLButtonElement>("lyrics-open"),
   lyricsModal: $<HTMLDivElement>("lyrics-modal"),
   lyricsClose: $<HTMLButtonElement>("lyrics-close"),

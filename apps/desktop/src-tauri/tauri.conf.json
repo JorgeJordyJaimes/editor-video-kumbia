@@ -29,8 +29,22 @@
       }
     }
   },
+  "plugins": {
+    "updater": {
+      "active": true,
+      "dialog": false,
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc5M0I4MDkzOTk5QkU2NzAKUldSdzVwdVprNEE3ZWJaSVJ2Z04yOFBIc1hlaEpsSFl3ZFpWb0dMbnMvdFZyK09NNHpROVFIcmEK",
+      "endpoints": [
+        "https://github.com/JorgeJordyJaimes/editor-video-kumbia/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": "all",
     "icon": [
       "icons/32x32.png",

@@ -1,0 +1,50 @@
+name: release
+
+# Cada tag vX.Y.Z publica una versión instalable y actualizable:
+# el instalador NSIS/MSI queda como asset de la release y `latest.json`
+# (con firmas) es el manifiesto que consultan las apps ya instaladas.
+# El tag debe coincidir con "version" en apps/desktop/src-tauri/tauri.conf.json.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Caché
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - name: Dependencias JS
+        run: npm --prefix apps/desktop ci
+
+      - name: Construir y publicar (Tauri)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
+          # La clave local se generó sin contraseña.
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Editor de Video Kumbia ${{ github.ref_name }}"
+          releaseBody: "Instalador de Windows y manifiesto de actualización para el actualizador integrado."
+          releaseDraft: false
+          prerelease: false
+          projectPath: ./apps/desktop

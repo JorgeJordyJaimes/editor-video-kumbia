@@ -8,6 +8,8 @@
     "core:window:allow-close",
     "core:window:allow-destroy",
     "dialog:default",
-    "opener:allow-open-path"
+    "opener:allow-open-path",
+    "updater:default",
+    "process:allow-restart"
   ]
 }
