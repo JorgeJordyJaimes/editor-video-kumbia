@@ -538,6 +538,18 @@ function rangeDefault(input: HTMLInputElement): number {
   }
 }
 
+/**
+ * Relleno visual de unrange: fija `--fill` (0–100 %) según su valor, para
+ * que la pista CSS se pinte hasta el pulgar. Se llama en cada sitio donde
+ * el código mueve un deslizador (parámetros, transporte, volumen).
+ */
+function setRangeFill(input: HTMLInputElement) {
+  const min = Number(input.min);
+  const max = Number(input.max);
+  const pct = max > min ? ((Number(input.value) - min) / (max - min)) * 100 : 0;
+  input.style.setProperty("--fill", `${Math.min(100, Math.max(0, pct))}%`);
+}
+
 /** Pinta en cada barra su valor actual y cuánto se alejó de la fábrica. */
 function syncRangeReadouts() {
   for (const { input, number, reset, tick, name } of rangeReadouts) {
@@ -574,6 +586,7 @@ function syncRangeReadouts() {
     const max = Number(input.max);
     const pct = max > min ? Math.round(((base - min) / (max - min)) * 1000) / 10 : 0;
     tick.style.left = `calc(8px + ${pct}% - ${(pct * 0.16).toFixed(2)}px)`;
+    setRangeFill(input);
     tick.title = `Valor por defecto: ${defaultValue}`;
   }
 }
@@ -1193,7 +1206,11 @@ function updateTime(t: number) {
   el.time.textContent = mmss(t);
   el.lyricsTime.textContent = mmssPrecise(t);
   el.scrub.value = String(Math.round(t));
-  if (!lyricsScrubbing) el.lyricsScrub.value = String(Math.round(t));
+  setRangeFill(el.scrub);
+  if (!lyricsScrubbing) {
+    el.lyricsScrub.value = String(Math.round(t));
+    setRangeFill(el.lyricsScrub);
+  }
   audio.volume = effectiveVolume(t);
 }
 
@@ -1807,9 +1824,11 @@ function startPlayback() {
     // al cursor: la posición la manda su dedo, no el reloj.
     if (!scrubbing) {
       el.scrub.value = String(Math.round(t));
+      setRangeFill(el.scrub);
     }
     if (!lyricsScrubbing) {
       el.lyricsScrub.value = String(Math.round(t));
+      setRangeFill(el.lyricsScrub);
     }
     el.time.textContent = mmss(t);
     el.lyricsTime.textContent = mmssPrecise(t);
@@ -1906,6 +1925,7 @@ async function openAudioFile(path: string) {
 
     const start = view.marks_ms.length ? Math.max(0, view.marks_ms[0] - 700) : 0;
     el.scrub.value = String(start);
+    setRangeFill(el.scrub);
     el.time.textContent = mmss(start);
 
     await requestFrame(start);
@@ -2927,8 +2947,12 @@ function applyVolume(value: number) {
   volumeLevel = Math.max(0, Math.min(1, value));
   audio.volume = effectiveVolume(currentTimeMs());
   const percent = String(Math.round(volumeLevel * 100));
-  if (volumeInput) volumeInput.value = percent;
+  if (volumeInput) {
+    volumeInput.value = percent;
+    setRangeFill(volumeInput);
+  }
   el.lyricsVolume.value = percent;
+  setRangeFill(el.lyricsVolume);
   el.volumeValue.textContent = `${percent}%`;
   el.lyricsVolumeValue.textContent = `${percent}%`;
   if (volumeLevel > 0) lastVolume = volumeLevel;
@@ -4058,7 +4082,10 @@ async function openLyricsEditor() {
   lyricsClock = window.setInterval(() => {
     const t = editorTimeMs();
     el.lyricsTime.textContent = mmssPrecise(t);
-    if (!lyricsScrubbing) el.lyricsScrub.value = String(Math.round(t));
+    if (!lyricsScrubbing) {
+      el.lyricsScrub.value = String(Math.round(t));
+      setRangeFill(el.lyricsScrub);
+    }
     el.lyricsPlay.textContent = playing ? "❚❚" : "▶";
   }, 100);
 
