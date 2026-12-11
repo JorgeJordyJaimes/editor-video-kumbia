@@ -1,4 +1,4 @@
-//! Núcleo del dominio de Editor de Video Kumbia.
+//! Núcleo del dominio de Lyric Maker.
 //!
 //! Reglas de esta caja:
 //!

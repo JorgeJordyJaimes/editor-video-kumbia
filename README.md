@@ -1,4 +1,4 @@
-# Editor de Video Kumbia
+# Lyric Maker
 
 Motor de video con plantillas para el canal **Kumbia Sound**: temas con letra en 16:9, shorts verticales y —más adelante— rockolas largas.
 
@@ -13,7 +13,7 @@ No es un editor de video. Es un **renderizador de plantillas**: canción + letra
 - Piel chicha y una segunda identidad **Editorial Music**: **14 plantillas: 9 horizontales y 5 verticales**, incluidas las tres Lyrics cinematográficas y las dos Editorial.
 - **Montserrat** con cinco pesos reales (500–900) para la jerarquía editorial, disponible en preview y export.
 - App Tauri con reproducción, ajuste de logo, revisión de letra y exportación MP4.
-- Instalador NSIS de 2,90 MB.
+- Instalador NSIS de 10,74 MB que descarga FFmpeg aparte.
 
 **Pendiente de aceptación:** aprobación visual en televisor, prueba en EQ-L01/EQ-C01 y medición de EQ-C01. Ver [fases y estado](docs/producto/04-fases-y-estado.md).
 
@@ -60,12 +60,12 @@ referencias/       capturas de referencia (no versionadas)
 ## Requisitos
 
 - Windows 11 x64 (único objetivo soportado)
-- FFmpeg en el `PATH`
+- FFmpeg: lo descarga el instalador o la app; también se acepta en el `PATH`
 - Rust 1.80+ y Node 20+ para desarrollo
 
 ## Primeros pasos
 
-**Con el instalador** (uso normal): ejecuta `Editor de Video Kumbia_0.1.0_x64-setup.exe` y abre la aplicación desde el menú Inicio.
+**Con el instalador** (uso normal): ejecuta `Lyric Maker_0.1.1_x64-setup.exe` y abre la aplicación desde el menú Inicio.
 
 **Desde el código**, en la raíz del repositorio:
 

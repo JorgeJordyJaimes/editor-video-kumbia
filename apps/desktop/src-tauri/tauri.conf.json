@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Editor de Video Kumbia",
+  "productName": "Lyric Maker",
   "version": "0.1.1",
-  "identifier": "com.kumbiasound.editor",
+  "identifier": "com.lyricmaker.app",
   "build": {
     "beforeDevCommand": "npm run vite",
     "devUrl": "http://localhost:1430",
@@ -13,7 +13,7 @@
     "withGlobalTauri": false,
     "windows": [
       {
-        "title": "Editor de Video Kumbia",
+        "title": "Lyric Maker",
         "width": 1120,
         "height": 760,
         "minWidth": 880,
@@ -35,7 +35,7 @@
       "dialog": false,
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc5M0I4MDkzOTk5QkU2NzAKUldSdzVwdVprNEE3ZWJaSVJ2Z04yOFBIc1hlaEpsSFl3ZFpWb0dMbnMvdFZyK09NNHpROVFIcmEK",
       "endpoints": [
-        "https://github.com/JorgeJordyJaimes/editor-video-kumbia/releases/latest/download/latest.json"
+        "https://github.com/JorgeJordyJaimes/lyric-maker/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

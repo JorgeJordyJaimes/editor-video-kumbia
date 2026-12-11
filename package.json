@@ -1,5 +1,5 @@
 {
-  "name": "editor-video-kumbia",
+  "name": "lyric-maker",
   "private": true,
   "description": "Atajos desde la raíz. La aplicación vive en apps/desktop.",
   "scripts": {

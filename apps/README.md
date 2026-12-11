@@ -1,6 +1,6 @@
 # Aplicaciones
 
-## `desktop/` — Editor de Video Kumbia (Tauri 2 + TypeScript)
+## `desktop/` — Lyric Maker (Tauri 2 + TypeScript)
 
 **Estado: paso 2.5, la vista mínima.** Abre una canción, muestra lo que el motor entendió de su letra y exporta un clip. No edita metadatos, no gestiona plantillas: eso llega en el paso 6.
 

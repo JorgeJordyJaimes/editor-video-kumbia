@@ -43,7 +43,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: "Editor de Video Kumbia ${{ github.ref_name }}"
+          releaseName: "Lyric Maker ${{ github.ref_name }}"
           releaseBody: "Instalador de Windows y manifiesto de actualización para el actualizador integrado."
           releaseDraft: false
           prerelease: false

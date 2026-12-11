@@ -1,4 +1,4 @@
-# Editor de Video Kumbia — entrada para auditoría
+# Lyric Maker — entrada para auditoría
 
 > **Este archivo es la puerta, no el contenido.** La descripción completa está atomizada en [`docs/`](docs/README.md): cada documento trata un tema y los contratos tienen un único dueño.
 > Versión del mapa: 2026-11-28. Si algo aquí contradice al código, manda el código; si contradice a un documento canónico, manda el documento canónico.

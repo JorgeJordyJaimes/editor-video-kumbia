@@ -428,8 +428,7 @@ pub fn renderer_from_look(
     Ok(renderer)
 }
 
-/// Ruta gestionada por la app para FFmpeg: `%LOCALAPPDATA%\Editor de Video
-/// Kumbia\bin\ffmpeg.exe`.
+/// Ruta gestionada por la app para FFmpeg: `%LOCALAPPDATA%\Lyric Maker\bin\ffmpeg.exe`.
 ///
 /// Vive en los datos del usuario, no en la carpeta de instalación, para que
 /// sobreviva a las actualizaciones y no exija permisos de administrador.
@@ -441,16 +440,33 @@ pub fn managed_ffmpeg_path() -> Option<std::path::PathBuf> {
 
 fn managed_ffmpeg_path_in(local_appdata: &std::path::Path) -> std::path::PathBuf {
     local_appdata
+        .join("Lyric Maker")
+        .join("bin")
+        .join("ffmpeg.exe")
+}
+
+/// Ruta de la copia gestionada por la versión anterior (`Editor de Video
+/// Kumbia`). Se reutiliza para no obligar a descargar FFmpeg otra vez tras el
+/// rename.
+fn legacy_managed_ffmpeg_path_in(local_appdata: &std::path::Path) -> std::path::PathBuf {
+    local_appdata
         .join("Editor de Video Kumbia")
         .join("bin")
         .join("ffmpeg.exe")
+}
+
+fn legacy_managed_ffmpeg_path() -> Option<std::path::PathBuf> {
+    std::env::var_os("LOCALAPPDATA")
+        .map(std::path::PathBuf::from)
+        .map(|base| legacy_managed_ffmpeg_path_in(&base))
 }
 
 /// Ruta del binario `ffmpeg`.
 ///
 /// Orden de búsqueda: `KUMBIA_FFMPEG`, el FFmpeg empaquetado junto al
 /// ejecutable (compatibilidad con instalaciones viejas), la copia gestionada en
-/// datos de usuario y, por último, el `ffmpeg` del PATH.
+/// datos de usuario, la copia de la versión anterior y, por último, el `ffmpeg`
+/// del PATH.
 pub fn ffmpeg_binary() -> std::path::PathBuf {
     if let Some(path) = std::env::var_os("KUMBIA_FFMPEG").map(std::path::PathBuf::from) {
         if path.is_file() {
@@ -469,6 +485,11 @@ pub fn ffmpeg_binary() -> std::path::PathBuf {
     if let Some(managed) = managed_ffmpeg_path() {
         if managed.is_file() {
             return managed;
+        }
+    }
+    if let Some(legacy) = legacy_managed_ffmpeg_path() {
+        if legacy.is_file() {
+            return legacy;
         }
     }
     std::path::PathBuf::from("ffmpeg")
@@ -891,6 +912,10 @@ mod tests {
         let base = std::path::Path::new(r"C:\Users\Ana\AppData\Local");
         assert_eq!(
             managed_ffmpeg_path_in(base),
+            base.join("Lyric Maker").join("bin").join("ffmpeg.exe")
+        );
+        assert_eq!(
+            legacy_managed_ffmpeg_path_in(base),
             base.join("Editor de Video Kumbia")
                 .join("bin")
                 .join("ffmpeg.exe")

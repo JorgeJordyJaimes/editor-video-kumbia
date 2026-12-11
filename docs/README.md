@@ -1,4 +1,4 @@
-# Documentación — Editor de Video Kumbia
+# Documentación — Lyric Maker
 
 > **Este es el índice.** Cada documento trata **un solo tema**; cada contrato tiene **un único dueño** y los demás lo citan. Si dos páginas se contradicen, manda la que esta tabla marca como canónica.
 

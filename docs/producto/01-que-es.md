@@ -1,4 +1,4 @@
-# 01 · Qué es el Editor de Video Kumbia
+# 01 · Qué es Lyric Maker
 
 > Documento de producto. Responde **qué es, para quién y qué no es**.
 > El estado real de implementación vive en [04 · Fases y estado](04-fases-y-estado.md); los controles concretos, en [02 · Interfaz y flujo](02-interfaz-y-flujo.md).

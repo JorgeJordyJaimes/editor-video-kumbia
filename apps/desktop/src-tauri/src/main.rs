@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    editor_video_kumbia_lib::run()
+    lyric_maker_lib::run()
 }

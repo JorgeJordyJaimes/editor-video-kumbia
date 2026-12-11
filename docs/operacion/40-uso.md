@@ -7,15 +7,15 @@
 | Cosa | Detalle |
 |---|---|
 | Sistema | Windows 11 de 64 bits |
-| FFmpeg | **en el `PATH`**. La app lo detecta al arrancar y avisa si falta |
+| FFmpeg | **lo descarga el instalador o la app**. Si ya está en el `PATH`, también se usa |
 | Audio | MP3, FLAC, M4A o WAV, **con letra en el tag o sin ella** |
 | Letra | LRC sincronizado, como lo escribe KumbiaTag, o una letra manual creada en la app |
 
-Si falta FFmpeg se puede abrir y previsualizar, pero no exportar. Se instala con `winget install Gyan.FFmpeg` y hay que reiniciar la aplicación.
+Si falta FFmpeg se puede abrir y previsualizar, pero no exportar. La app muestra un botón **Instalar FFmpeg** que lo descarga a los datos del usuario, sin permisos de administrador.
 
 ## Cómo se arranca
 
-**Con el instalador:** ejecutar `Editor de Video Kumbia_0.1.0_x64-setup.exe` y abrir la app desde el menú Inicio.
+**Con el instalador:** ejecutar `Lyric Maker_0.1.1_x64-setup.exe` y abrir la app desde el menú Inicio.
 
 **Desde el código**, en la raíz del repositorio:
 
@@ -128,7 +128,7 @@ cargo run --release -p kumbia-cli -- render "fixtures/cancion.mp3" --from 26 --s
 | Síntoma | Qué hacer |
 |---|---|
 | «Este audio no tiene letra» | El tag no tiene LRC. Usa **Editar y sincronizar…**, en la pestaña **Letra** del inspector, para escribirla y sincronizarla en la app |
-| «No encuentro ffmpeg» | Instálalo y reinicia la app |
+| «No encuentro ffmpeg» | Pulsa **Instalar FFmpeg** en el aviso de la app |
 | La exportación no avanza | Cancela y revisa que el destino no esté abierto en otro programa |
 | La previsualización se ve vacía | Mueve el cabezal: al abrir se coloca antes de la primera línea |
 | La letra se ve chica | Es la línea: el ajuste automático reduce el tamaño para que entre (ver [42](42-escribir-la-letra.md)) |

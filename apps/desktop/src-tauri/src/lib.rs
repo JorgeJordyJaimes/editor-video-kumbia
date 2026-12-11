@@ -1,4 +1,4 @@
-//! Ventana de Editor de Video Kumbia.
+//! Ventana de Lyric Maker.
 //!
 //! Alcance del paso 6: previsualización sobre el cabezal, edición de la ficha,
 //! parámetros de plantilla, autoguardado del proyecto y exportación con progreso
@@ -3388,6 +3388,14 @@ mod tests {
     fn el_instalador_descarga_ffmpeg_y_no_lo_empaca() {
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf válido");
+        assert_eq!(config["productName"].as_str(), Some("Lyric Maker"));
+        assert_eq!(config["identifier"].as_str(), Some("com.lyricmaker.app"));
+        assert!(
+            config["plugins"]["updater"]["endpoints"][0]
+                .as_str()
+                .is_some_and(|url| url.contains("/lyric-maker/")),
+            "el actualizador debe apuntar al repositorio renombrado"
+        );
         let resources = config["bundle"]["resources"]
             .as_array()
             .expect("resources debe ser una lista");

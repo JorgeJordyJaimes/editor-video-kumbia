@@ -8,12 +8,12 @@
 | Cosa | Detalle |
 |---|---|
 | Sistema | **Windows 11 x64** (único objetivo; no macOS ni Linux) |
-| FFmpeg | **En el `PATH`**. La app lo comprueba al arrancar y avisa si falta |
+| FFmpeg | **Descargado por el instalador o la app** a `%LOCALAPPDATA%\Lyric Maker\bin`; si falta, la app ofrece instalarlo |
 | Audio de entrada | MP3, FLAC, M4A o WAV |
 | Letra | LRC en el tag estándar del audio (ver [12 · Contrato LRC](../especificacion/12-contrato-lrc.md)) |
 | Salida | 1920×1080 (16:9) o 1080×1920 (9:16), H.264 + AAC de alta calidad (CRF 16, preset `medium`), 1080p fijo |
 
-FFmpeg se instala con `winget install Gyan.FFmpeg` y hay que reiniciar la aplicación. Sin FFmpeg se puede abrir y previsualizar, pero no exportar.
+Sin FFmpeg se puede abrir y previsualizar, pero no exportar. La app lo descarga a los datos del usuario con un botón, verificando una versión fija por SHA-256.
 
 ## Para desarrollar
 
@@ -22,7 +22,7 @@ FFmpeg se instala con `winget install Gyan.FFmpeg` y hay que reiniciar la aplica
 | Rust | 1.80+ (target MSVC) |
 | Node / npm | 20+ |
 | Visual Studio Build Tools 2022 | para el linker `link.exe` |
-| FFmpeg | en el `PATH` |
+| FFmpeg | descargado por la app o en el `PATH` |
 
 - El puerto de desarrollo es **1430**, para convivir con **KumbiaTag**, que usa 1420.
 - `npm run dev` (en la raíz) abre la app; `npm run vite` levanta solo el servidor; `npm run installer` genera el NSIS.
