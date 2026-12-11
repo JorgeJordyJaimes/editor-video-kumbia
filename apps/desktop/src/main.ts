@@ -119,6 +119,34 @@ const audio = new Audio();
 audio.preload = "auto";
 installFontPreviews();
 
+/* --- tema claro/oscuro ---------------------------------------------------- */
+/* El `<head>` ya aplicó el tema guardado antes del primer paint; aquí solo
+   se sincroniza el botón y se persiste cada cambio. */
+
+const THEME_KEY = "kumbia.theme";
+type ThemeName = "dark" | "light";
+
+function applyTheme(theme: ThemeName) {
+  document.documentElement.dataset.theme = theme;
+  const pressed = theme === "light";
+  el.themeToggle.setAttribute("aria-pressed", String(pressed));
+  const label = pressed ? "Cambiar a modo oscuro" : "Cambiar a modo claro";
+  el.themeToggle.setAttribute("aria-label", label);
+  el.themeToggle.title = label;
+}
+
+applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+el.themeToggle.addEventListener("click", () => {
+  const next: ThemeName =
+    document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  applyTheme(next);
+  try {
+    localStorage.setItem(THEME_KEY, next);
+  } catch {
+    // Sin persistencia manda la sesión actual.
+  }
+});
+
 let project: ProjectView | null = null;
 let templates: TemplateOption[] = [];
 let fontCatalog: FontCatalog = { bundled: [], system: [] };

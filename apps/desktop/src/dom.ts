@@ -3,6 +3,7 @@ export const $ = <T extends HTMLElement>(id: string) => document.getElementById(
 export const el = {
   pick: $<HTMLButtonElement>("pick"),
   reset: $<HTMLButtonElement>("reset-defaults"),
+  themeToggle: $<HTMLButtonElement>("theme-toggle"),
   lyricsOpen: $<HTMLButtonElement>("lyrics-open"),
   lyricsModal: $<HTMLDivElement>("lyrics-modal"),
   lyricsClose: $<HTMLButtonElement>("lyrics-close"),

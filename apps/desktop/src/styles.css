@@ -67,8 +67,12 @@
   --accent: #ff9e45;
   --accent-hover: #ffb066;
   --accent-ink: #2a1503;
+  /* Ámbar como texto: en oscuro es el acento; en claro se oscurece para AA. */
+  --accent-text: #ff9e45;
   --accent-soft: rgba(255, 158, 69, 0.14);
   --accent-ring: rgba(255, 158, 69, 0.32);
+  --matte: #0c0a08;
+  --danger-text: #ffd9d4;
 
   --ok: #8fce62;
   --warn: #e5b83e;
@@ -83,6 +87,41 @@
   --r-lg: 14px;
   --r-xl: 18px;
   --shadow-panel: 0 18px 50px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* --- tema claro -----------------------------------------------------------
+   Mismo sistema, valores diurnos: cremas cálidas, tinta marrón y el ámbar
+   de relleno intacto; solo cambia donde el color funciona como texto o
+   sobre superficies claras (`--accent-text`, semánticos oscurecidos). */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f3ede3;
+  --bg-raise: #fbf7ef;
+  --board: #fffdf8;
+  --board-2: #f4eddf;
+  --board-3: #ebe0cb;
+  --inset: #f1e9d9;
+  --line: #d8c9ae;
+  --line-strong: #b49b78;
+
+  --text: #2b2118;
+  --label: #574a37;
+  --muted: #6e5f4a;
+  --faint: #7e6e56;
+
+  --accent-text: #9a4d00;
+  --accent-soft: rgba(255, 158, 69, 0.18);
+  --accent-ring: rgba(255, 158, 69, 0.4);
+  --matte: #241c14;
+  --danger-text: #7a1d16;
+
+  --ok: #3f7a1e;
+  --warn: #8a6508;
+  --err: #c22318;
+  --err-soft: rgba(194, 35, 24, 0.1);
+
+  --shadow-panel: 0 18px 50px rgba(90, 64, 32, 0.18), 0 2px 10px rgba(90, 64, 32, 0.12);
 }
 
 * {
@@ -174,7 +213,7 @@ body {
   line-height: 1.5;
   background: var(--err-soft);
   border: 1px solid var(--err);
-  color: #ffd9d4;
+  color: var(--danger-text);
 }
 
 .banner code {
@@ -211,7 +250,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0c0a08;
+  background: var(--matte);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-panel);
@@ -264,7 +303,7 @@ body {
   justify-content: center;
   color: var(--muted);
   font-size: 14px;
-  background: #0c0a08;
+  background: var(--matte);
 }
 
 /* --- transporte ----------------------------------------------------------- */
@@ -318,8 +357,8 @@ body {
 #stop:not(:disabled):hover,
 #lyrics-stop:not(:disabled):hover {
   background: var(--board-2);
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-text);
+  color: var(--accent-text);
 }
 
 /* --- deslizadores --------------------------------------------------------- */
@@ -413,8 +452,8 @@ input[type="range"]:disabled {
 }
 
 .range-number[data-dirty="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-text);
+  color: var(--accent-text);
 }
 
 .range-reset {
@@ -433,8 +472,8 @@ input[type="range"]:disabled {
 }
 
 .range-reset:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-text);
+  color: var(--accent-text);
 }
 
 .range-reset[data-at-default="true"] {
@@ -634,7 +673,7 @@ input[type="range"]:disabled {
 .panel-section > summary::after {
   content: "▸";
   font-size: 12px;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .panel-section[open] > summary {
@@ -683,7 +722,7 @@ input[type="range"]:disabled {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .family-line .muted {
@@ -828,7 +867,7 @@ input:focus,
 select:focus,
 textarea:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
@@ -873,7 +912,7 @@ input[type="color"]::-webkit-color-swatch {
   margin: 0;
   padding: 0;
   border-radius: 999px;
-  background: #3a332a;
+  background: var(--line-strong);
   border: 1px solid var(--line-strong);
   position: relative;
   cursor: pointer;
@@ -894,7 +933,7 @@ input[type="color"]::-webkit-color-swatch {
 
 .panel-body input[type="checkbox"]:checked {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 
 .panel-body input[type="checkbox"]:checked::after {
@@ -1094,6 +1133,43 @@ button.icon:hover {
   background: var(--board-2);
 }
 
+/* Interruptor de tema: sol en oscuro (invita a claro), luna en claro. */
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.theme-toggle:hover {
+  color: var(--text);
+}
+
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-toggle .icon-moon {
+  display: none;
+}
+
+[data-theme="light"] .theme-toggle .icon-moon {
+  display: block;
+}
+
+[data-theme="light"] .theme-toggle .icon-sun {
+  display: none;
+}
+
 /* --- logo arrastrable ------------------------------------------------------ */
 
 .logo-handle {
@@ -1221,7 +1297,7 @@ button.icon:hover {
 }
 
 .close-gaps-kind {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 700;
 }
 
@@ -1317,7 +1393,7 @@ button.icon:hover {
 
 .lyric-row.current {
   background: var(--accent-soft);
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 
 .lyric-row.blank {
@@ -1338,7 +1414,7 @@ button.icon:hover {
 }
 
 .lyric-row.blank.note em {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .lyric-time {
@@ -1362,11 +1438,11 @@ button.icon:hover {
 }
 
 .lyric-time .end.manual {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .lyric-row.current .lyric-time {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .lyric-text {
@@ -1394,7 +1470,7 @@ button.icon:hover {
 }
 
 .lyric-actions button:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 
 /* Selector visual de variaciones editoriales. */
@@ -1427,7 +1503,7 @@ button.icon:hover {
 }
 
 .palette-swatch:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 
 /* Las casillas del inspector son interruptores: ver el bloque de paneles. */
