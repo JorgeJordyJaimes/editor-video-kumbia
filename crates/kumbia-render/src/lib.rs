@@ -31,7 +31,8 @@ pub use families::{family_by_id, family_specs, FamilySpec};
 pub use fonts::{font_catalog, resolve_lyric_font, FontCatalog, FontOption, LyricFont};
 pub use kumbia_paint::Raster;
 pub use pipeline::{
-    ffmpeg_binary, manifest_look, render, renderer_from_look, ManifestLook, RenderJob, RenderStats,
+    ffmpeg_binary, managed_ffmpeg_path, manifest_look, render, renderer_from_look, ManifestLook,
+    RenderJob, RenderStats,
 };
 pub use renderer::FichaLevel;
 pub use renderer::Renderer;

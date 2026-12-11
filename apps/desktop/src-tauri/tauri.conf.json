@@ -46,8 +46,12 @@
     "active": true,
     "createUpdaterArtifacts": true,
     "targets": "all",
-    "resources": ["bin/ffmpeg.exe", "bin/FFMPEG-LICENSE.txt"],
+    "resources": ["install/install-ffmpeg.ps1", "bin/FFMPEG-LICENSE.txt"],
     "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "installer-hooks.nsh"
+      },
       "webviewInstallMode": {
         "type": "downloadBootstrapper",
         "silent": true

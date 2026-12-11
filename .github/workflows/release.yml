@@ -34,18 +34,6 @@ jobs:
       - name: Dependencias JS
         run: npm --prefix apps/desktop ci
 
-      - name: FFmpeg (binario para el bundle)
-        shell: pwsh
-        run: |
-          # Espejo en GitHub (BtbN): gyan.dev devuelve 503 a los runners de CI.
-          Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile "$env:RUNNER_TEMP\ffmpeg.zip"
-          Expand-Archive "$env:RUNNER_TEMP\ffmpeg.zip" -DestinationPath "$env:RUNNER_TEMP\ffmpeg"
-          $exe = Get-ChildItem -Recurse "$env:RUNNER_TEMP\ffmpeg" -Filter ffmpeg.exe | Select-Object -First 1
-          $lic = Get-ChildItem -Recurse "$env:RUNNER_TEMP\ffmpeg" -Filter LICENSE | Select-Object -First 1
-          New-Item -ItemType Directory -Force "apps/desktop/src-tauri/bin" | Out-Null
-          Copy-Item $exe.FullName "apps/desktop/src-tauri/bin/ffmpeg.exe"
-          Copy-Item $lic.FullName "apps/desktop/src-tauri/bin/FFMPEG-LICENSE.txt"
-
       - name: Construir y publicar (Tauri)
         uses: tauri-apps/tauri-action@v0
         env:

@@ -130,6 +130,8 @@ use params_apply::{
     apply_ui_params, default_params_for, ensure_format_profiles, reset_removed_lyric_params,
 };
 
+use std::io::{BufRead, BufReader};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -152,6 +154,8 @@ struct AppState {
     /// decisión de exportar y la de escribir el audio se serializan entre sí
     /// y FFmpeg nunca lee un audio que se está reescribiendo.
     writing_audio: Arc<AtomicBool>,
+    /// Hay una descarga de FFmpeg en curso.
+    installing_ffmpeg: Arc<AtomicBool>,
 }
 
 /// Restaura la bandera de exportación aunque la función salga por error.
@@ -167,6 +171,15 @@ impl Drop for ExportGuard {
 struct WritingGuard(Arc<AtomicBool>);
 
 impl Drop for WritingGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// Libera la bandera de instalación de FFmpeg aunque la descarga falle.
+struct FfmpegInstallGuard(Arc<AtomicBool>);
+
+impl Drop for FfmpegInstallGuard {
     fn drop(&mut self) {
         self.0.store(false, Ordering::Release);
     }
@@ -1709,22 +1722,169 @@ async fn list_fonts() -> Result<kumbia_render::FontCatalog, String> {
 
 #[tauri::command]
 fn system_check() -> SystemReport {
-    match std::process::Command::new(kumbia_render::ffmpeg_binary())
-        .arg("-version")
-        .output()
-    {
-        Ok(out) if out.status.success() => SystemReport {
+    match ffmpeg_version(&kumbia_render::ffmpeg_binary()) {
+        Some(version) => SystemReport {
             ffmpeg: true,
-            version: String::from_utf8_lossy(&out.stdout)
-                .lines()
-                .next()
-                .map(str::to_string),
+            version: Some(version),
         },
-        _ => SystemReport {
+        None => SystemReport {
             ffmpeg: false,
             version: None,
         },
     }
+}
+
+/// Versión y URL fijas del FFmpeg que descarga la app.
+///
+/// La huella SHA-256 evita que un espejo comprometido o una descarga parcial
+/// se conviertan en el binario que ejecuta el usuario. Para actualizar FFmpeg
+/// hay que cambiar las tres constantes y verificar el nuevo paquete.
+const FFMPEG_URL: &str = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-09-12-43/ffmpeg-N-129746-g840e827cc0-win64-gpl.zip";
+const FFMPEG_SHA256: &str = "f1bfd24b6396e5a0ca00d2eb6740aee2d742a63dd10b7e96eb193be449bb2d78";
+const FFMPEG_INSTALL_SCRIPT: &str = include_str!("../install/install-ffmpeg.ps1");
+
+/// Progreso de la descarga de FFmpeg que consume la ventana.
+#[derive(Clone, Serialize)]
+struct FfmpegInstallProgress {
+    phase: String,
+    percent: u8,
+    message: String,
+}
+
+fn ffmpeg_version(path: &std::path::Path) -> Option<String> {
+    let out = Command::new(path).arg("-version").output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .next()
+        .map(str::to_string)
+}
+
+fn emit_ffmpeg_progress(
+    app: &tauri::AppHandle,
+    phase: &str,
+    percent: u8,
+    message: impl Into<String>,
+) {
+    let _ = app.emit(
+        "ffmpeg-install",
+        FfmpegInstallProgress {
+            phase: phase.to_string(),
+            percent,
+            message: message.into(),
+        },
+    );
+}
+
+fn install_ffmpeg_blocking(app: &tauri::AppHandle) -> Result<SystemReport, String> {
+    let destination = kumbia_render::managed_ffmpeg_path()
+        .ok_or("no se pudo resolver la carpeta de datos del usuario (LOCALAPPDATA)")?;
+    // Si ya está instalado y funciona, reinstalar solo cuesta tiempo.
+    if let Some(version) = ffmpeg_version(&destination) {
+        emit_ffmpeg_progress(app, "ready", 100, "FFmpeg ya está instalado.");
+        return Ok(SystemReport {
+            ffmpeg: true,
+            version: Some(version),
+        });
+    }
+
+    let dir = destination
+        .parent()
+        .ok_or("la ruta de FFmpeg no tiene carpeta padre")?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("no se pudo crear {dir:?}: {e}"))?;
+    let script = dir.join("install-ffmpeg.ps1");
+    std::fs::write(&script, FFMPEG_INSTALL_SCRIPT)
+        .map_err(|e| format!("no se pudo escribir el instalador: {e}"))?;
+
+    emit_ffmpeg_progress(app, "downloading", 0, "Descargando FFmpeg…");
+    let mut child = Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+        ])
+        .arg(&script)
+        .arg("-Destination")
+        .arg(&destination)
+        .arg("-Url")
+        .arg(FFMPEG_URL)
+        .arg("-Sha256")
+        .arg(FFMPEG_SHA256)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("no se pudo iniciar PowerShell: {e}"))?;
+
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or("PowerShell no expuso su salida")?;
+    let mut percent = 0u8;
+    let mut phase = String::from("downloading");
+    let mut error: Option<String> = None;
+    for line in BufReader::new(stdout).lines() {
+        let line = line.map_err(|e| format!("no se pudo leer la descarga: {e}"))?;
+        if let Some(value) = line.strip_prefix("PROGRESS ") {
+            percent = value.trim().parse::<u8>().unwrap_or(percent).min(100);
+            let message = if phase == "downloading" {
+                "Descargando FFmpeg…"
+            } else {
+                "Preparando FFmpeg…"
+            };
+            emit_ffmpeg_progress(app, &phase, percent, message);
+        } else if let Some(message) = line.strip_prefix("PHASE ") {
+            phase = match message {
+                "Verificando descarga" => "verifying",
+                "Extrayendo FFmpeg" => "extracting",
+                "Comprobando FFmpeg" => "checking",
+                _ => "downloading",
+            }
+            .to_string();
+            emit_ffmpeg_progress(app, &phase, percent, message);
+        } else if let Some(message) = line.strip_prefix("ERROR ") {
+            error = Some(message.to_string());
+        }
+    }
+
+    let status = child
+        .wait()
+        .map_err(|e| format!("no se pudo esperar a PowerShell: {e}"))?;
+    if status.success() {
+        if let Some(version) = ffmpeg_version(&destination) {
+            emit_ffmpeg_progress(app, "ready", 100, "FFmpeg instalado.");
+            return Ok(SystemReport {
+                ffmpeg: true,
+                version: Some(version),
+            });
+        }
+    }
+    Err(error.unwrap_or_else(|| "No se pudo instalar FFmpeg.".to_string()))
+}
+
+/// Descarga FFmpeg a los datos del usuario. La usa tanto el aviso de arranque
+/// como el reintento manual.
+#[tauri::command]
+async fn install_ffmpeg(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SystemReport, String> {
+    let busy = Arc::clone(&state.installing_ffmpeg);
+    if busy.swap(true, Ordering::AcqRel) {
+        return Err("Ya hay una instalación de FFmpeg en curso.".into());
+    }
+    let guard = FfmpegInstallGuard(busy);
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        install_ffmpeg_blocking(&app)
+    })
+    .await
+    .map_err(|e| format!("la instalación se interrumpió: {e}"))?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1760,7 +1920,8 @@ pub fn run() {
             list_editorial_palettes,
             list_fonts,
             clear_wordmark,
-            system_check
+            system_check,
+            install_ffmpeg
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar la aplicación");
@@ -3204,6 +3365,47 @@ mod tests {
         assert!(
             caps.contains("core:window:allow-destroy"),
             "falta core:window:allow-destroy en las capacidades"
+        );
+    }
+
+    #[test]
+    fn el_ffmpeg_descargado_esta_fijado_y_verificado() {
+        assert!(
+            FFMPEG_URL.contains("/autobuild-"),
+            "la URL debe apuntar a una versión fija, no a latest"
+        );
+        assert!(
+            !FFMPEG_URL.contains("/download/latest/"),
+            "una URL móvil invalidaría el hash fijo"
+        );
+        assert_eq!(FFMPEG_SHA256.len(), 64);
+        assert!(FFMPEG_SHA256.chars().all(|c| c.is_ascii_hexdigit()));
+        assert!(FFMPEG_INSTALL_SCRIPT.contains("Get-FileHash"));
+        assert!(FFMPEG_INSTALL_SCRIPT.contains("bin/ffmpeg\\.exe"));
+    }
+
+    #[test]
+    fn el_instalador_descarga_ffmpeg_y_no_lo_empaca() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf válido");
+        let resources = config["bundle"]["resources"]
+            .as_array()
+            .expect("resources debe ser una lista");
+        assert!(
+            !resources
+                .iter()
+                .any(|item| item.as_str() == Some("bin/ffmpeg.exe")),
+            "FFmpeg no debe viajar dentro del instalador"
+        );
+        assert!(
+            resources
+                .iter()
+                .any(|item| item.as_str() == Some("install/install-ffmpeg.ps1")),
+            "el instalador necesita el script de descarga"
+        );
+        assert_eq!(
+            config["bundle"]["windows"]["nsis"]["installerHooks"].as_str(),
+            Some("installer-hooks.nsh")
         );
     }
 }

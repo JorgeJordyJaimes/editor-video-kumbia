@@ -12,7 +12,7 @@ dist/
 # Tauri
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
-# FFmpeg empaquetado: se descarga en build (release.yml) o local; no versionar.
+# FFmpeg se descarga en la instalación o desde la app; no se versiona.
 apps/desktop/src-tauri/bin/ffmpeg.exe
 
 # Proyectos y medios del usuario (nunca versionar)

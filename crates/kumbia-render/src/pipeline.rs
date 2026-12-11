@@ -428,9 +428,35 @@ pub fn renderer_from_look(
     Ok(renderer)
 }
 
-/// Ruta del binario `ffmpeg`: el empaquetado junto al ejecutable
-/// (instalador) manda; si no existe, se cae al `ffmpeg` del PATH.
+/// Ruta gestionada por la app para FFmpeg: `%LOCALAPPDATA%\Editor de Video
+/// Kumbia\bin\ffmpeg.exe`.
+///
+/// Vive en los datos del usuario, no en la carpeta de instalación, para que
+/// sobreviva a las actualizaciones y no exija permisos de administrador.
+pub fn managed_ffmpeg_path() -> Option<std::path::PathBuf> {
+    std::env::var_os("LOCALAPPDATA")
+        .map(std::path::PathBuf::from)
+        .map(|base| managed_ffmpeg_path_in(&base))
+}
+
+fn managed_ffmpeg_path_in(local_appdata: &std::path::Path) -> std::path::PathBuf {
+    local_appdata
+        .join("Editor de Video Kumbia")
+        .join("bin")
+        .join("ffmpeg.exe")
+}
+
+/// Ruta del binario `ffmpeg`.
+///
+/// Orden de búsqueda: `KUMBIA_FFMPEG`, el FFmpeg empaquetado junto al
+/// ejecutable (compatibilidad con instalaciones viejas), la copia gestionada en
+/// datos de usuario y, por último, el `ffmpeg` del PATH.
 pub fn ffmpeg_binary() -> std::path::PathBuf {
+    if let Some(path) = std::env::var_os("KUMBIA_FFMPEG").map(std::path::PathBuf::from) {
+        if path.is_file() {
+            return path;
+        }
+    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             for candidate in [dir.join("ffmpeg.exe"), dir.join("bin").join("ffmpeg.exe")] {
@@ -438,6 +464,11 @@ pub fn ffmpeg_binary() -> std::path::PathBuf {
                     return candidate;
                 }
             }
+        }
+    }
+    if let Some(managed) = managed_ffmpeg_path() {
+        if managed.is_file() {
+            return managed;
         }
     }
     std::path::PathBuf::from("ffmpeg")
@@ -844,10 +875,25 @@ mod tests {
 
     #[test]
     fn sin_binario_junto_al_ejecutable_se_usa_el_del_path() {
-        // En pruebas no hay ffmpeg.exe junto al binario de test: manda el PATH.
+        // En pruebas no hay ffmpeg.exe junto al binario de test: manda el PATH
+        // salvo que ya exista la copia gestionada en datos de usuario.
+        let binary = ffmpeg_binary();
+        let managed = managed_ffmpeg_path();
+        let is_managed = managed.as_ref().is_some_and(|path| path == &binary);
+        assert!(
+            is_managed || binary.file_name().unwrap().to_string_lossy() == "ffmpeg",
+            "ruta inesperada de FFmpeg: {binary:?}"
+        );
+    }
+
+    #[test]
+    fn la_copia_gestionada_vive_en_datos_del_usuario() {
+        let base = std::path::Path::new(r"C:\Users\Ana\AppData\Local");
         assert_eq!(
-            ffmpeg_binary().file_name().unwrap().to_string_lossy(),
-            "ffmpeg"
+            managed_ffmpeg_path_in(base),
+            base.join("Editor de Video Kumbia")
+                .join("bin")
+                .join("ffmpeg.exe")
         );
     }
 

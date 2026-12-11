@@ -2974,19 +2974,80 @@ function populateFonts(selected?: string | null) {
   }
 })();
 
-/** Comprueba al arrancar que FFmpeg esté disponible. */
+/** Comprueba al arrancar que FFmpeg esté disponible y ofrece instalarlo. */
 (async () => {
+  const showMissing = () => {
+    ffmpegOk = false;
+    updateExportEnabled();
+
+    const text = document.createElement("span");
+    text.textContent =
+      "No encuentro FFmpeg. Puedes abrir canciones y previsualizar, pero " +
+      "exportar va a fallar. La app puede descargarlo una vez y guardarlo " +
+      "en tus datos de usuario.";
+
+    const actions = document.createElement("div");
+    actions.className = "banner-actions";
+    const install = document.createElement("button");
+    install.type = "button";
+    install.className = "primary";
+    install.textContent = "Instalar FFmpeg";
+    const note = document.createElement("span");
+    note.className = "banner-note";
+    note.textContent = "Descarga fija y verificada (~200 MB); no requiere administrador.";
+    actions.append(install, note);
+
+    const progress = document.createElement("div");
+    progress.className = "banner-progress hidden";
+    const bar = document.createElement("progress");
+    bar.max = 100;
+    bar.value = 0;
+    const label = document.createElement("span");
+    label.textContent = "Preparando…";
+    progress.append(bar, label);
+
+    el.banner.replaceChildren(text, actions, progress);
+    el.banner.classList.remove("hidden");
+
+    install.addEventListener("click", async () => {
+      install.disabled = true;
+      progress.classList.remove("hidden");
+      bar.value = 0;
+      label.textContent = "Preparando…";
+      try {
+        const unlisten = await listen<{
+          phase: string;
+          percent: number;
+          message: string;
+        }>("ffmpeg-install", (event) => {
+          bar.value = event.payload.percent;
+          label.textContent = event.payload.message;
+        });
+        try {
+          const report = await invoke<{ ffmpeg: boolean; version: string | null }>(
+            "install_ffmpeg",
+          );
+          if (!report.ffmpeg) throw new Error("FFmpeg no quedó disponible.");
+          ffmpegOk = true;
+          el.banner.classList.add("hidden");
+          el.banner.replaceChildren();
+          updateExportEnabled();
+          setStatus("FFmpeg instalado y listo para exportar.", "ok");
+        } finally {
+          unlisten();
+        }
+      } catch (e) {
+        ffmpegOk = false;
+        install.disabled = false;
+        label.textContent = `No se pudo instalar FFmpeg: ${e}`;
+        setStatus("No se pudo instalar FFmpeg.", "error");
+      }
+    });
+  };
+
   try {
     const report = await invoke<{ ffmpeg: boolean; version: string | null }>("system_check");
-    if (!report.ffmpeg) {
-      el.banner.innerHTML =
-        "No encuentro <code>ffmpeg</code> en el PATH. Puedes abrir canciones y " +
-        "previsualizar, pero exportar va a fallar. Instálalo (por ejemplo con " +
-        "<code>winget install Gyan.FFmpeg</code>) y vuelve a abrir la aplicación.";
-      el.banner.classList.remove("hidden");
-      ffmpegOk = false;
-      el.export.disabled = true;
-    }
+    if (!report.ffmpeg) showMissing();
   } catch {
     // Si la comprobación falla, no se bloquea nada: el error real aparecerá al exportar.
   }
