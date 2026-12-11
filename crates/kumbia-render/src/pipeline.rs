@@ -428,6 +428,21 @@ pub fn renderer_from_look(
     Ok(renderer)
 }
 
+/// Ruta del binario `ffmpeg`: el empaquetado junto al ejecutable
+/// (instalador) manda; si no existe, se cae al `ffmpeg` del PATH.
+pub fn ffmpeg_binary() -> std::path::PathBuf {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for candidate in [dir.join("ffmpeg.exe"), dir.join("bin").join("ffmpeg.exe")] {
+                if candidate.exists() {
+                    return candidate;
+                }
+            }
+        }
+    }
+    std::path::PathBuf::from("ffmpeg")
+}
+
 /// Compone y exporta el rango pedido.
 pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     if job.to_ms <= job.from_ms {
@@ -641,7 +656,7 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     let tmp_out = crate::atomic_write::unique_temp_path(job.out);
     args.push(tmp_out.display().to_string());
 
-    let mut child = Command::new("ffmpeg")
+    let mut child = Command::new(crate::ffmpeg_binary())
         .args(args)
         .stdin(Stdio::piped())
         .stderr(Stdio::piped())
@@ -826,6 +841,15 @@ fn remove_partial(path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sin_binario_junto_al_ejecutable_se_usa_el_del_path() {
+        // En pruebas no hay ffmpeg.exe junto al binario de test: manda el PATH.
+        assert_eq!(
+            ffmpeg_binary().file_name().unwrap().to_string_lossy(),
+            "ffmpeg"
+        );
+    }
 
     #[test]
     fn el_look_por_defecto_usa_la_misma_fuente_que_la_app() {

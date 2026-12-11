@@ -18,7 +18,7 @@ pub fn analyze(path: &Path, buckets: usize) -> Result<Vec<f32>, RenderError> {
         return Ok(Vec::new());
     }
 
-    let output = Command::new("ffmpeg")
+    let output = Command::new(crate::ffmpeg_binary())
         .args([
             "-v",
             "error",

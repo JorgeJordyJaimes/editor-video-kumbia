@@ -1709,7 +1709,7 @@ async fn list_fonts() -> Result<kumbia_render::FontCatalog, String> {
 
 #[tauri::command]
 fn system_check() -> SystemReport {
-    match std::process::Command::new("ffmpeg")
+    match std::process::Command::new(kumbia_render::ffmpeg_binary())
         .arg("-version")
         .output()
     {
