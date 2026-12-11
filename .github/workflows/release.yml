@@ -37,7 +37,8 @@ jobs:
       - name: FFmpeg (binario para el bundle)
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "$env:RUNNER_TEMP\ffmpeg.zip"
+          # Espejo en GitHub (BtbN): gyan.dev devuelve 503 a los runners de CI.
+          Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile "$env:RUNNER_TEMP\ffmpeg.zip"
           Expand-Archive "$env:RUNNER_TEMP\ffmpeg.zip" -DestinationPath "$env:RUNNER_TEMP\ffmpeg"
           $exe = Get-ChildItem -Recurse "$env:RUNNER_TEMP\ffmpeg" -Filter ffmpeg.exe | Select-Object -First 1
           $lic = Get-ChildItem -Recurse "$env:RUNNER_TEMP\ffmpeg" -Filter LICENSE | Select-Object -First 1
