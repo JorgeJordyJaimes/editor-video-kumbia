@@ -1,12 +1,14 @@
 /*
  * Sistema visual «Estudio cálido» — identidad de la aplicación.
  *
- * Dirección: cabina de edición nocturna sobre carbón cálido, con un único
- * acento ámbar-señal para acciones, selección y foco. Nada de colores por
- * pantalla: todo sale de estos tokens.
+ * Dirección: negro y grises neutros en oscuro (crema cálida en claro), con
+ * un único acento ámbar-señal para acciones, selección y foco. Nada de
+ * colores por pantalla: todo sale de estos tokens. El tema claro vive en
+ * el bloque `[data-theme="light"]` y solo redefine valores.
  *
  *   --bg / --board / --inset   superficies (de más fondo a más hundida)
  *   --accent                   acción principal, activo, foco, relleno
+ *   --accent-text              el ámbar cuando funciona como texto
  *   --ok / --warn / --err      semánticos (guardado, avisos, errores)
  *   --text / --label / --muted textos (titular / controles / secundario)
  *
@@ -50,19 +52,19 @@
   /* Controles nativos (desplegables, barras de desplazamiento) en oscuro. */
   color-scheme: dark;
 
-  --bg: #14110d;
-  --bg-raise: #1b1712;
-  --board: #211c16;
-  --board-2: #2a241c;
-  --board-3: #352d22;
-  --inset: #171310;
-  --line: #3a332a;
-  --line-strong: #584a38;
+  --bg: #0f0f10;
+  --bg-raise: #17171a;
+  --board: #1c1c1f;
+  --board-2: #26262a;
+  --board-3: #303036;
+  --inset: #131316;
+  --line: #2e2e33;
+  --line-strong: #45454e;
 
-  --text: #f6f0e4;
-  --label: #dcd0bb;
-  --muted: #ab9c85;
-  --faint: #9c8d75;
+  --text: #f4f4f2;
+  --label: #d8d8d6;
+  --muted: #9c9c9e;
+  --faint: #8a8a8e;
 
   --accent: #ff9e45;
   --accent-hover: #ffb066;
@@ -71,7 +73,7 @@
   --accent-text: #ff9e45;
   --accent-soft: rgba(255, 158, 69, 0.14);
   --accent-ring: rgba(255, 158, 69, 0.32);
-  --matte: #0c0a08;
+  --matte: #0a0a0b;
   --danger-text: #ffd9d4;
 
   --ok: #8fce62;
@@ -86,7 +88,7 @@
   --r-md: 10px;
   --r-lg: 14px;
   --r-xl: 18px;
-  --shadow-panel: 0 18px 50px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-panel: 0 18px 50px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.4);
 }
 
 /* --- tema claro -----------------------------------------------------------
@@ -393,7 +395,7 @@ input[type="range"]::-webkit-slider-thumb {
   height: 15px;
   margin-top: -5.5px;
   border-radius: 50%;
-  background: #fff7ea;
+  background: #ffffff;
   border: 2px solid var(--accent);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
@@ -606,7 +608,7 @@ input[type="range"]:disabled {
   overflow-y: auto;
   padding: 10px 14px 8px;
   scrollbar-width: thin;
-  scrollbar-color: #4a3f30 transparent;
+  scrollbar-color: #44444a transparent;
 }
 
 .tabpanels::-webkit-scrollbar {
@@ -614,12 +616,12 @@ input[type="range"]:disabled {
 }
 
 .tabpanels::-webkit-scrollbar-thumb {
-  background: #4a3f30;
+  background: #44444a;
   border-radius: 99px;
 }
 
 .tabpanels::-webkit-scrollbar-thumb:hover {
-  background: #66563f;
+  background: #5c5c64;
 }
 
 .tabpanels::-webkit-scrollbar-track {
@@ -857,7 +859,7 @@ select {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23AB9C85' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239C9C9E' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 11px center;
   cursor: pointer;
@@ -927,7 +929,7 @@ input[type="color"]::-webkit-color-swatch {
   width: 13px;
   height: 13px;
   border-radius: 50%;
-  background: #fff3e0;
+  background: #f5f5f3;
   transition: transform 120ms ease, background-color 120ms ease;
 }
 
@@ -1213,7 +1215,7 @@ button.icon:hover {
   box-shadow: var(--shadow-panel);
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #4a3f30 transparent;
+  scrollbar-color: #44444a transparent;
 }
 
 .modal-head,
@@ -1270,7 +1272,7 @@ button.icon:hover {
   max-height: 46vh;
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #4a3f30 transparent;
+  scrollbar-color: #44444a transparent;
 }
 
 .close-gaps-row {
@@ -1374,7 +1376,7 @@ button.icon:hover {
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   scrollbar-width: thin;
-  scrollbar-color: #4a3f30 transparent;
+  scrollbar-color: #44444a transparent;
 }
 
 .lyric-row {
