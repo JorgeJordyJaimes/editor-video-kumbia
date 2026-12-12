@@ -44,6 +44,7 @@ Así, cuando el contrato cambia, cambia en un solo lugar y las citas siguen sien
 | | [52 · Cronología](historial/52-cronologia.md) | qué pasó, en orden |
 | | [53 · Spike 0](historial/53-spike-0.md) | la prueba que validó el pipeline |
 | | [54 · Alternativas evaluadas](historial/54-alternativas-evaluadas.md) | libass, navegador, Drift y por qué no |
+| | [55 · Spike rockola 0](historial/55-spike-rockola-0.md) | etapa 0 de la fase 2: render de 45 min medido y fundido prototipado |
 | **Auditoría** | [60 · Guía de auditoría](auditoria/60-guia-de-auditoria.md) | qué revisar y cómo comprobarlo |
 
 ## Dueños de cada contrato

@@ -1,0 +1,21 @@
+[package]
+name = "spike-rockola0"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Spike desechable de la etapa 0 de la rockola (fase 2). NO forma parte del
+# workspace ni del producto: existe para responder tres preguntas con el motor
+# real y se borra o se reescribe cuando responda.
+# - ¿Cuánto tarda un render largo (~45 min, 81.000 fotogramas) en --release?
+# - ¿El escaneo de ~900 cues de letra por fotograma pesa algo?
+# - ¿El fundido cruzado entre dos fotos por timestamp se ve bien y cuesta poco?
+# Ver docs/superpowers/specs/2026-12-11-rockola-fase-2-design.md (§11, etapa 0).
+
+[dependencies]
+kumbia-core = { path = "../../crates/kumbia-core" }
+kumbia-render = { path = "../../crates/kumbia-render" }
+kumbia-paint = { path = "../../crates/kumbia-paint" }
+
+[profile.release]
+debug = false

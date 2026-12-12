@@ -162,6 +162,8 @@ Cerradas en §3. Queda como criterio del builder, sin cambiar la arquitectura:
 | 4 · R-A/R-B | Plantillas `RA`/`RB`, índice, pasarela; prototipo de pasarela mirado en TV a 3 m | Aprobación visual en televisor |
 | 5 · R-C | Arco y vinilo | Go/no-go tras la etapa 4 |
 
+> **Etapa 0 ejecutada el 2026-12-11:** render completo de 45 min medido en EQ-LAP en 24,7 min (54,6 fps; componer = 84 % del tiempo), 900 cues sin costo apreciable y fundido de fotos/rótulos verificado en fotogramas del borde. Detalle y decisiones que salen de ahí (propuesta de presupuesto ≤ 40 min, sin índice de cues, sin reanudación en v1) en [55 · Spike rockola 0](../../historial/55-spike-rockola-0.md).
+
 ## 12. Pruebas
 
 En `kumbia-core`:
