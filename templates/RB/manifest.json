@@ -52,12 +52,6 @@
       "y": 0.893,
       "w": 1,
       "h": 0.107
-    },
-    "wordmark": {
-      "x": 0.025,
-      "y": 0.03,
-      "w": 0.17,
-      "h": 0.045
     }
   },
   "params": {
@@ -71,7 +65,7 @@
           "montserrat"
         ]
       },
-      "default": "lilita_one",
+      "default": "sora",
       "label": "Tipografía"
     },
     "rockola_fade_ms": {

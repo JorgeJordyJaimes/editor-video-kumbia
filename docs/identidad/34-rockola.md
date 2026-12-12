@@ -37,7 +37,7 @@ Fusión de las referencias de tornamesa y rejilla.
 ### R-B «Artista + índice» — sin letra (implementada)
 
 - **Fondo:** foto del artista a sangre ocupando todo el cuadro sobre el reproductor. La foto cambia por **épocas** (cues con inicio/fin y texto de etapa, p. ej. «1974–1979» bajo el nombre grande); sin cue manda la foto del artista del segmento y luego su portada.
-- **Nombre:** artista del segmento activo, grande sobre la foto; el texto de época va debajo, chico y en el acento, cuando el cue lo tiene.
+- **Nombre:** artista del segmento activo, grande sobre la foto; el texto de época va debajo, chico y en blanco, cuando el cue lo tiene. Esta plantilla calca su referencia: fondo liso/foto a sangre, tipografía limpia y acentos blancos, sin el tablero collage chicha.
 - **Derecha arriba:** listado de canciones (título, artista chico y duración por fila) con la fila activa encendida.
 - **Derecha abajo:** mosaico en cuadrícula con **todos los álbumes únicos** de la rockola, en gris salvo el del tema que suena, a color con borde de acento (si varias canciones son del mismo álbum, su portada permanece encendida). Esta es la decisión del propietario sobre la referencia; sustituye a la portada única que preveía esta sección.
 - **Reproductor inferior:** barra como en la referencia, con el progreso de la **canción actual** (tiempos del segmento y línea que se reinicia en cada tema).

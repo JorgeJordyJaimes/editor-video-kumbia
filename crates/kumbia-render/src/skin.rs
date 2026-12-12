@@ -37,6 +37,11 @@ const EDITORIAL_DISPLAY_FONT: &[u8] =
 const EDITORIAL_LYRIC_FONT: &[u8] =
     include_bytes!("../../../templates/EDITORIAL_BASE/fonts/Montserrat-Medium.ttf");
 
+/// Fondo de la rockola R-B sin foto: azul grisáceo liso, como el fondo de la
+/// referencia. La foto del cantante cubre este tablero en cuanto hay cue o
+/// foto de segmento; nunca se ve el collage chicha en esta plantilla.
+const RB_BOARD: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1920\" height=\"1080\"><rect width=\"1920\" height=\"1080\" fill=\"#33566B\"/></svg>";
+
 const DEFAULT_STICKER: &str = include_str!("../../../templates/T1/layers/sticker-letra.svg");
 const DEFAULT_NOTE: &str = include_str!("../../../templates/T1/layers/note.svg");
 const DEFAULT_WORDMARK: &[u8] = include_bytes!("../../../templates/T1/layers/wordmark.png");
@@ -76,6 +81,16 @@ impl Skin {
     /// Permite que la app de escritorio empaquete todas las plantillas dentro
     /// del binario sin perder la pizarra propia de cada diseño.
     pub fn embedded_for(template_id: &str) -> Self {
+        if template_id == "RB" {
+            // La referencia de la rockola es una interfaz limpia sobre la foto:
+            // sin collage, sin marco lima y sin wordmark de esquina.
+            let mut skin = Self::embedded();
+            skin.board_svg = RB_BOARD.to_string();
+            skin.wordmark_png = None;
+            skin.note_svg = None;
+            skin.sticker_svg = None;
+            return skin;
+        }
         if matches!(
             template_id,
             "EDITORIAL_H"

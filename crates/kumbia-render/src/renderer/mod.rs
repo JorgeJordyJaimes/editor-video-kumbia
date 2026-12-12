@@ -101,6 +101,9 @@ struct RockolaState {
     index_header: Option<Arc<Raster>>,
     mosaic_header: Option<Arc<Raster>>,
     player_static: Option<Arc<Raster>>,
+    /// Tiempos del reproductor ya rasterizados por texto (tipografía limpia
+    /// de la plantilla, no la `small_text` chicha de la barra clásica).
+    times_cache: HashMap<String, Arc<Raster>>,
     mini_covers: Vec<Option<Arc<Raster>>>,
     grid_cols: usize,
     grid_tile: f32,
@@ -1027,7 +1030,7 @@ impl Renderer {
                     .editorial_text_art(title, title_size, 700, "#D7E2EC", text_max)
                     .map(Arc::new),
                 artist_on: self
-                    .editorial_text_art(artist, artist_size, 600, "#C6F24B", text_max)
+                    .editorial_text_art(artist, artist_size, 600, "#E8EEF2", text_max)
                     .map(Arc::new),
                 artist_off: self
                     .editorial_text_art(artist, artist_size, 600, "#AABCC8", text_max)
@@ -1086,7 +1089,7 @@ impl Renderer {
                             c,
                             (era_region.h * 0.62).clamp(16.0, 36.0),
                             700,
-                            "#C6F24B",
+                            "#FFFFFF",
                             era_region.w.max(80.0),
                         )
                     })
@@ -1196,6 +1199,7 @@ impl Renderer {
             index_header,
             mosaic_header,
             player_static,
+            times_cache: HashMap::new(),
             mini_covers,
             grid_cols,
             grid_tile,
@@ -1453,8 +1457,28 @@ impl Renderer {
                         pitch - 4.0,
                         [255, 255, 255, 46],
                     );
-                    self.canvas
-                        .fill_rect(region.x, y - 3.0, 6.0, pitch - 4.0, LIME);
+                    self.canvas.fill_rect(
+                        region.x,
+                        y - 3.0,
+                        4.0,
+                        pitch - 4.0,
+                        [255, 255, 255, 230],
+                    );
+                    // Triángulo de reproducción de la fila activa, como en la
+                    // referencia (sin él, la fila solo se distingue por el fondo).
+                    let tri_h = pitch * 0.42;
+                    let tri_w = tri_h * 0.85;
+                    for row in 0..tri_h as i32 {
+                        let mid = tri_h / 2.0;
+                        let wdt = tri_w * (1.0 - (row as f32 - mid).abs() / mid.max(1.0));
+                        self.canvas.fill_rect(
+                            region.x + 14.0,
+                            y + pitch * 0.29 + row as f32,
+                            wdt.max(1.0),
+                            1.0,
+                            [255, 255, 255, 255],
+                        );
+                    }
                 }
                 let tx = region.x + 52.0;
                 let title = if is_current {
@@ -1522,10 +1546,12 @@ impl Renderer {
                     self.canvas.fill_rect(x, y, tile, tile, [70, 80, 92, 255]);
                 }
                 if is_active {
-                    self.canvas.fill_rect(x, y, tile, 4.0, LIME);
-                    self.canvas.fill_rect(x, y + tile - 4.0, tile, 4.0, LIME);
-                    self.canvas.fill_rect(x, y, 4.0, tile, LIME);
-                    self.canvas.fill_rect(x + tile - 4.0, y, 4.0, tile, LIME);
+                    self.canvas.fill_rect(x, y, tile, 3.0, [255, 255, 255, 255]);
+                    self.canvas
+                        .fill_rect(x, y + tile - 3.0, tile, 3.0, [255, 255, 255, 255]);
+                    self.canvas.fill_rect(x, y, 3.0, tile, [255, 255, 255, 255]);
+                    self.canvas
+                        .fill_rect(x + tile - 3.0, y, 3.0, tile, [255, 255, 255, 255]);
                 }
                 let label = if is_active {
                     &album.title_on
@@ -1571,8 +1597,13 @@ impl Renderer {
                 }
             };
             let progress = elapsed as f32 / seg_len as f32;
-            self.canvas
-                .fill_rect(region.x, region.y, region.w * progress, 4.0, LIME);
+            self.canvas.fill_rect(
+                region.x,
+                region.y,
+                region.w * progress,
+                4.0,
+                [255, 255, 255, 255],
+            );
             if snap.fading {
                 if let Some(out) = &snap.mini_out {
                     self.canvas.draw(
@@ -1629,10 +1660,26 @@ impl Renderer {
                 }
             }
             let times = format!("{}  {}", clock(elapsed), clock(seg_len));
-            if let Some(art) = self.small_text(&times) {
+            let times_art = match self
+                .rockola
+                .as_ref()
+                .and_then(|st| st.times_cache.get(&times).cloned())
+            {
+                Some(cached) => Some(cached),
+                None => {
+                    let built = self
+                        .editorial_text_art(&times, 26.0, 600, "#E8EEF2", 240.0)
+                        .map(Arc::new);
+                    if let (Some(st), Some(art)) = (self.rockola.as_mut(), &built) {
+                        st.times_cache.insert(times.clone(), art.clone());
+                    }
+                    built
+                }
+            };
+            if let Some(art) = &times_art {
                 let x = region.x + region.w - 90.0 - art.width() as f32;
                 let y = region.y + (region.h - art.height() as f32) / 2.0;
-                self.canvas.draw(&art, x as i32, y as i32, 0.95);
+                self.canvas.draw(art, x as i32, y as i32, 0.95);
             }
         }
 
