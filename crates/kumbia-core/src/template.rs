@@ -233,6 +233,11 @@ pub enum TemplateLayout {
     Classic,
     /// Dos paneles: portada a sangre y reproductor editorial a la derecha.
     SplitPlayer,
+    /// Rockola sin letra (R-B): foto del artista a sangre, nombre y época
+    /// sobrepuestos, índice de canciones, mosaico de álbumes y reproductor
+    /// inferior. Los datos vienen de la programación por segmentos/cues del
+    /// proyecto rockola, no de un proyecto de canción.
+    RockolaRb,
 }
 
 /// Manifiesto completo de una plantilla.
@@ -339,7 +344,9 @@ impl Template {
                 return Err(TemplateError::InvalidRegion(name.clone()));
             }
         }
-        if self.region("lyric").is_none() {
+        // La rockola sin letra (R-B) no tiene región de letra: su contenido
+        // es la programación de segmentos/cues, no versos.
+        if self.layout != TemplateLayout::RockolaRb && self.region("lyric").is_none() {
             return Err(TemplateError::MissingRegion("lyric".into()));
         }
 

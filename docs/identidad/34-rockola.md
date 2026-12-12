@@ -1,6 +1,6 @@
 # 34 · Rockola (fase 2)
 
-> Documento de especificación futura. **No está implementada.** Define el alcance de la fase 2 para que el motor y el modelo de datos no se diseñen en contra.
+> **R-B implementada por CLI** (modelo rockola, renderer, plantilla `RB` y comando `render-rockola`); la edición en la ventana y R-A/R-C quedan pendientes. Diseño aprobado en [la spec de fase 2](../superpowers/specs/2026-12-11-rockola-fase-2-design.md); medición previa en [55 · Spike rockola 0](../historial/55-spike-rockola-0.md).
 > Requisitos: RF-34 a RF-40 en [10](../especificacion/10-requerimientos-funcionales.md). La fase está en [04](../producto/04-fases-y-estado.md).
 
 ## Modelo
@@ -34,12 +34,14 @@ Fusión de las referencias de tornamesa y rejilla.
 - **Progreso:** línea fina debajo del visual del panel 1, con tiempos.
 - **Movimiento de la pasarela:** deriva lenta continua + **ease al centro en cada cambio de tema**. Nunca se detiene del todo, pero se asienta en cada canción.
 
-### R-B «Artista + índice» — sin letra
+### R-B «Artista + índice» — sin letra (implementada)
 
-- **Izquierda:** foto del artista a sangre, nombre sobrepuesto, formato cuadrado como las portadas de 16:9.
-- **Derecha arriba:** listado que se enciende.
-- **Derecha abajo:** portada del álbum del tema sonando.
-- **Progreso:** por definir; candidatos: bajo la foto, bajo la portada o bajo el listado.
+- **Fondo:** foto del artista a sangre ocupando todo el cuadro sobre el reproductor. La foto cambia por **épocas** (cues con inicio/fin y texto de etapa, p. ej. «1974–1979» bajo el nombre grande); sin cue manda la foto del artista del segmento y luego su portada.
+- **Nombre:** artista del segmento activo, grande sobre la foto; el texto de época va debajo, chico y en el acento, cuando el cue lo tiene.
+- **Derecha arriba:** listado de canciones (título, artista chico y duración por fila) con la fila activa encendida.
+- **Derecha abajo:** mosaico en cuadrícula con **todos los álbumes únicos** de la rockola, en gris salvo el del tema que suena, a color con borde de acento (si varias canciones son del mismo álbum, su portada permanece encendida). Esta es la decisión del propietario sobre la referencia; sustituye a la portada única que preveía esta sección.
+- **Reproductor inferior:** barra como en la referencia, con el progreso de la **canción actual** (tiempos del segmento y línea que se reinicia en cada tema).
+- **Transiciones:** fundido cruzado de medios (foto, nombre, época y tema del reproductor) de 600 ms por defecto en cada borde de segmento o de época; el índice y el mosaico cambian justo en el borde.
 
 ### R-C «Vinilo + arco» — sin letra
 
@@ -64,8 +66,8 @@ Fusión de las referencias de tornamesa y rejilla.
 
 ## Pendientes de diseño
 
-- **Progreso en R-B:** es el único tipo sin línea de tiempo definida.
-- **Ficha por tipo:** en R-C va arriba del listado; ¿en R-A va bajo el visual, junto al progreso, y en R-B arriba del listado?
+- **Ficha por tipo:** en R-C va arriba del listado; ¿en R-A va bajo el visual, junto al progreso? (En R-B no hay ficha de tema: manda el índice.)
+- **Editor en la ventana:** crear y editar el proyecto rockola desde la app (hoy se renderiza por CLI desde el JSON). Ver la spec §8.
 
 ## Relacionado
 

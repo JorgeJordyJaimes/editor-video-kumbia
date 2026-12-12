@@ -16,11 +16,15 @@
 pub mod lrc;
 pub mod lyrics;
 pub mod project;
+pub mod rockola;
 pub mod template;
 pub mod timeline;
 
 pub use lyrics::{Cue, CueKind, LyricDoc, Stanza};
 pub use project::{AudioRef, Meta, PieceKind, Project, RenderSpec, TemplateRef, EXPORT_CRF};
+pub use rockola::{
+    PhotoCue, RockolaLine, RockolaProject, RockolaSegment, ROCKOLA_MAX_SEGMENTS, ROCKOLA_SCHEMA,
+};
 pub use template::{
     AmbientBackdrop, ArtworkStyle, BackdropMode, FichaStyle, Format, ParamSpec, ProgressStyle,
     Region, SafeArea, SkinSpec, Template, TemplateLayout, TextAlign,

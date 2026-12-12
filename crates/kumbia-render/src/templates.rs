@@ -15,9 +15,10 @@ struct TemplateEntry {
     manifest: &'static str,
 }
 
-/// Plantillas que siguen embebidas para abrir proyectos viejos, pero ya no se
-/// ofrecen en el selector.
-const HIDDEN: &[&str] = &["T1", "T5_SPLIT", "T6_ASIMETRICA"];
+/// Plantillas que no se ofrecen en el selector de canciones: las viejas
+/// siguen embebidas para abrir proyectos anteriores, y `RB` solo tiene
+/// sentido desde un proyecto rockola (con su programación de segmentos/cues).
+const HIDDEN: &[&str] = &["T1", "T5_SPLIT", "T6_ASIMETRICA", "RB"];
 
 const CATALOG: &[TemplateEntry] = &[
     // --- 16:9 (horizontal) ---------------------------------------------------
@@ -56,6 +57,13 @@ const CATALOG: &[TemplateEntry] = &[
         format: "landscape",
         counterpart: "T3",
         manifest: include_str!("../../../templates/T6_ASIMETRICA/manifest.json"),
+    },
+    // --- Rockola (fase 2): solo se renderiza desde un proyecto rockola ----
+    TemplateEntry {
+        id: "RB",
+        format: "landscape",
+        counterpart: "RB",
+        manifest: include_str!("../../../templates/RB/manifest.json"),
     },
     // --- 9:16 (vertical) -----------------------------------------------------
     // El formato vertical se redujo a tres diseños: base, pizarra limpia y
@@ -340,13 +348,13 @@ mod tests {
     #[test]
     fn todas_las_plantillas_del_catalogo_son_validas_y_tienen_piel() {
         let catalog = template_catalog();
-        assert_eq!(catalog.len(), 18);
+        assert_eq!(catalog.len(), 19);
         let hidden: Vec<&str> = catalog
             .iter()
             .filter(|item| item.hidden)
             .map(|item| item.id.as_str())
             .collect();
-        assert_eq!(hidden, vec!["T1", "T5_SPLIT", "T6_ASIMETRICA"]);
+        assert_eq!(hidden, vec!["T1", "T5_SPLIT", "T6_ASIMETRICA", "RB"]);
 
         let mut ids = HashSet::new();
         for item in &catalog {
@@ -355,11 +363,14 @@ mod tests {
             template.validate().expect("el manifiesto debe ser válido");
 
             // Verifica que cada plantilla tenga su contraparte en el otro formato.
-            let pair = embedded_template(&item.counterpart).expect("debe existir contraparte");
-            assert_ne!(
-                pair.format.width >= pair.format.height,
-                template.format.width >= template.format.height
-            );
+            // Excepción: la rockola (RB) es solo 16:9, no tiene vertical.
+            if item.id != "RB" {
+                let pair = embedded_template(&item.counterpart).expect("debe existir contraparte");
+                assert_ne!(
+                    pair.format.width >= pair.format.height,
+                    template.format.width >= template.format.height
+                );
+            }
 
             // Verifica que la piel carga y tiene board válido.
             let skin = Skin::embedded_for(&template.id);

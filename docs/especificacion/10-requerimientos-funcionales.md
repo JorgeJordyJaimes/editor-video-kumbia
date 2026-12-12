@@ -86,9 +86,10 @@ La definición exacta de «hueco largo», la duración estimada de un verso y el
 | RF-35 | **Sin banner** en ningún tipo: el índice o el panel ya informan. | 2 | confirmado |
 | RF-36 | R-A: tres paneles (visual / letra / índice) + **pasarela** de portadas al pie. | 2 | confirmado |
 | RF-37 | Pasarela: deriva lenta continua + ease al centro en cada cambio de tema. | 2 | confirmado |
-| RF-38 | R-B: artista a la izquierda + índice arriba + portada del tema sonando abajo. | 2 | confirmado |
+| RF-38 | R-B: foto del artista a sangre + nombre sobrepuesto + índice arriba + mosaico de álbumes únicos abajo a la derecha (gris salvo el activo) + reproductor inferior con progreso de la canción actual. | 2 | confirmado |
 | RF-39 | R-C: vinilo girando + **arco de duración total** con un rombo por tema y etiqueta de tiempo en el activo. | 2 | confirmado |
 | RF-40 | Índice: fila activa encendida; títulos en una línea con elipsis; sin scroll; 15 como techo. | 2 | confirmado |
+| RF-45 | **Cues de foto por época:** imagen del cantante y texto de etapa con inicio/fin propios sobre el audio maestro, independientes de los límites de las canciones; con fundido cruzado de medios en cada borde (segmento o época). | 2 | confirmado |
 
 ## 7. Mix de DJ
 

@@ -1,6 +1,6 @@
 # Rockola (fase 2) — diseño
 
-> **Estado:** propuesto, pendiente de aprobación del propietario.
+> **Estado:** aprobado por el propietario el 2026-12-11 (incluido el fundido de la decisión 12). La primera entrega implementa modelo + renderer + plantilla R-B por CLI; el editor en la ventana queda como etapa siguiente.
 > Las decisiones de las secciones 3 y 9 se tomaron en sesión con el propietario
 > el 2026-12-11. Los valores por defecto de la sección 10 quedan marcados para
 > revisión; no se implementa nada hasta aprobar este documento.
@@ -145,7 +145,7 @@ Cerradas en §3. Queda como criterio del builder, sin cambiar la arquitectura:
 - Si el spike lo justifica, índice ordenado de cues para `active_at`.
 - Forma del salto entre segmentos en la preview.
 
-## 10. Valores por defecto propuestos (pendientes de aprobación)
+## 10. Valores por defecto adoptados
 
 1. **Huecos entre segmentos permitidos** (sin solapes). Durante un hueco se mantiene el visual de la unidad anterior, sin letra activa y con su progreso completo; la unidad activa cambia en el `start_ms` de la siguiente.
 2. **Archivo del proyecto junto al audio maestro**: `<maestro>.kumbia-rockola.json`, en el mismo espíritu que el sidecar por canción vive junto a su audio (13).

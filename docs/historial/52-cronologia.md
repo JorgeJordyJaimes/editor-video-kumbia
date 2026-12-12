@@ -418,6 +418,13 @@
 - Por decisión del propietario, EQ-C01 deja de ser equipo objetivo y NFR-03 deja de ser requisito vigente: no se medirá ese equipo ni se persigue cerrar ese presupuesto. Se retiran de pendientes en [11](../especificacion/11-requerimientos-no-funcionales.md) (NFR-03 y NFR-14 marcados como descartados), [03](../producto/03-entorno-y-equipos.md) (sin techo en EQ-C01), [04](../producto/04-fases-y-estado.md) (aceptación solo en EQ-L01), [05](../producto/05-deuda-tecnica.md) §24-25, [41](../operacion/41-rendimiento.md), [34](../identidad/34-rockola.md), la guía de auditoría y la puerta `AUDITORIA.md`. Detalle y por qué en [D-P18](50-decisiones-de-producto.md#d-p18).
 - Con esto, la medición en EQ-C01 deja de ser partida abierta: el presupuesto de rendimiento vigente es el que miden EQ-D01/EQ-LAP en 41, sin carácter normativo de aceptación.
 
+## 2026-12-11 — Rockola fase 2: spec, spike y plantilla R-B por CLI
+
+- Spec y plan de la fase 2 en `docs/superpowers/` (audio maestro único pegado en Audition, segmentos con inicio/fin manuales, letra local + offset, cues de foto por época independientes de las canciones).
+- Etapa 0 (spike) ejecutada: render completo de 45 min en EQ-LAP en 24,7 min (54,6 fps) y fundido prototipado; detalle en [55](55-spike-rockola-0.md).
+- Implementada la plantilla **RB** (sin letra) sobre la referencia del propietario: foto del artista por épocas con texto de etapa, índice con fila activa, mosaico de álbumes únicos (gris salvo el activo) y reproductor inferior con progreso por canción. Modelo `RockolaProject` en `kumbia-core`, programación por segmentos/cues en el renderer, `render_rockola` en el pipeline y comando `render-rockola` en la CLI. Verificado con fotogramas reales en los bordes de tema y de época.
+- Pendiente: editor del proyecto rockola en la ventana y las plantillas R-A/R-C.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

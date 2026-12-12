@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
+use kumbia_core::{LyricDoc, Meta, RenderSpec, RockolaProject, Template};
 
 /// Preset de x264 para las exportaciones. `medium` conserva más detalle que
 /// `veryfast` (logos, tipografía y degradados) sin disparar el tiempo de render.
@@ -15,7 +15,7 @@ const X264_PRESET: &str = "medium";
 use crate::renderer::{
     editorial_palette, ArtworkFit, EditorialStyle, EndScreenKind, EndScreenStyle, EndTransition,
     FichaLevel, GradientDirection, GradientStyle, Look, LyricLayout, LyricWeight, MetaOverrides,
-    Renderer,
+    Renderer, RockolaCueView, RockolaSegmentView,
 };
 use crate::{RenderError, Skin};
 
@@ -816,6 +816,241 @@ pub fn render(job: &RenderJob<'_>) -> Result<RenderStats, RenderError> {
     }
 
     // Las degradaciones del compositor se reportan, no se tragan.
+
+    Ok(RenderStats {
+        frames: written,
+        elapsed_s: start.elapsed().as_secs_f64(),
+        compose_ms: compose_acc.as_secs_f64() * 1000.0,
+        write_ms: write_acc.as_secs_f64() * 1000.0,
+        warnings,
+    })
+}
+
+/// Todo lo necesario para exportar una rockola: el proyecto (con su audio
+/// maestro ya pegado), la plantilla sin letra y las imágenes ya leídas por
+/// segmento y por cue, en el mismo orden del proyecto.
+pub struct RockolaJob<'a> {
+    pub audio: &'a Path,
+    pub project: &'a RockolaProject,
+    pub template: &'a Template,
+    pub skin: &'a Skin,
+    /// Portada por segmento (`artwork_path` leído), en orden.
+    pub segment_artworks: Vec<Option<Vec<u8>>>,
+    /// Foto de artista por segmento, en orden.
+    pub segment_photos: Vec<Option<Vec<u8>>>,
+    /// Imagen por cue de foto, en orden.
+    pub cue_images: Vec<Vec<u8>>,
+    pub from_ms: i64,
+    pub to_ms: i64,
+    pub cancel: Option<&'a AtomicBool>,
+    pub progress: Option<&'a (dyn Fn(u64, u64) + Sync)>,
+    pub out: &'a Path,
+}
+
+/// Compone y exporta el rango pedido de una rockola.
+///
+/// Es el mismo grafo que [`render`] (fotogramas RGBA por stdin + un solo
+/// audio), pero la letra se fusiona de los segmentos y el fotograma lo
+/// compone la rama rockola del renderer. Sin pantalla final: la plantilla
+/// R-B no la declara.
+pub fn render_rockola(job: &RockolaJob) -> Result<RenderStats, RenderError> {
+    job.project
+        .validate()
+        .map_err(RenderError::InvalidProject)?;
+    if job.to_ms <= job.from_ms {
+        return Err(RenderError::InvalidRange {
+            from: job.from_ms,
+            to: job.to_ms,
+        });
+    }
+    if !job.audio.exists() {
+        return Err(RenderError::AudioMissing(job.audio.display().to_string()));
+    }
+    let project = job.project;
+    let spec = project.render.clone();
+    let fps = spec.fps.clamp(1, 240);
+    let duration_ms = project.audio.duration_ms;
+    let frames = ((job.to_ms - job.from_ms) as i128 * fps as i128 / 1000) as u64;
+    if frames == 0 {
+        return Err(RenderError::InvalidRange {
+            from: job.from_ms,
+            to: job.to_ms,
+        });
+    }
+
+    let look = manifest_look(job.template);
+    let doc = project.merged_lyrics();
+    let meta = project
+        .segments
+        .first()
+        .map(|s| s.meta.clone())
+        .unwrap_or_default();
+    let mut renderer = renderer_from_look(
+        job.skin,
+        &spec,
+        job.template,
+        &doc,
+        duration_ms,
+        &meta,
+        None,
+        &look,
+        None,
+        None,
+        None,
+        &[],
+        duration_ms,
+    )?;
+    let seg_views: Vec<RockolaSegmentView> = project
+        .segments
+        .iter()
+        .map(|s| RockolaSegmentView {
+            start_ms: s.start_ms,
+            end_ms: s.end_ms,
+            title: s.meta.title.clone(),
+            artist: s.meta.artist.clone(),
+            album: s.meta.album.clone(),
+            year: s.meta.year,
+        })
+        .collect();
+    let cue_views: Vec<RockolaCueView> = project
+        .photo_cues
+        .iter()
+        .map(|c| RockolaCueView {
+            start_ms: c.start_ms,
+            end_ms: c.end_ms,
+            caption: c.caption.clone(),
+        })
+        .collect();
+    let fade_ms = job
+        .template
+        .param_default("rockola_fade_ms")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(600.0) as i64;
+    renderer = renderer.with_rockola(
+        seg_views,
+        cue_views,
+        job.segment_artworks.clone(),
+        job.segment_photos.clone(),
+        job.cue_images.clone(),
+        fade_ms,
+    );
+
+    let from_s = job.from_ms as f64 / 1000.0;
+    let clip_s = (job.to_ms - job.from_ms) as f64 / 1000.0;
+    let args: Vec<String> = vec![
+        "-hide_banner".into(),
+        "-loglevel".into(),
+        "error".into(),
+        "-y".into(),
+        "-f".into(),
+        "rawvideo".into(),
+        "-pix_fmt".into(),
+        "rgba".into(),
+        "-s".into(),
+        format!("{}x{}", spec.width, spec.height),
+        "-r".into(),
+        fps.to_string(),
+        "-i".into(),
+        "-".into(),
+        "-ss".into(),
+        format!("{from_s:.3}"),
+        "-t".into(),
+        format!("{clip_s:.3}"),
+        "-i".into(),
+        job.audio.display().to_string(),
+        "-c:v".into(),
+        "libx264".into(),
+        "-preset".into(),
+        X264_PRESET.into(),
+        "-crf".into(),
+        spec.crf.to_string(),
+        "-pix_fmt".into(),
+        "yuv420p".into(),
+        "-movflags".into(),
+        "+faststart".into(),
+        "-t".into(),
+        format!("{clip_s:.3}"),
+        "-c:a".into(),
+        "aac".into(),
+        "-b:a".into(),
+        "192k".into(),
+        "-shortest".into(),
+        "--".into(),
+    ];
+    let tmp_out = crate::atomic_write::unique_temp_path(job.out);
+    let mut args = args;
+    args.push(tmp_out.display().to_string());
+
+    let mut child = Command::new(crate::ffmpeg_binary())
+        .args(args)
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|_| RenderError::FfmpegMissing)?;
+    let mut stdin = child.stdin.take().ok_or(RenderError::FfmpegMissing)?;
+    let stderr_thread = child.stderr.take().map(|mut pipe| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = pipe.read_to_end(&mut buf);
+            buf
+        })
+    });
+
+    let start = Instant::now();
+    let mut written: u64 = 0;
+    let mut cancelled = false;
+    let mut compose_acc = Duration::ZERO;
+    let mut write_acc = Duration::ZERO;
+    for i in 0..frames {
+        if i % 24 == 0 {
+            if let Some(flag) = job.cancel {
+                if flag.load(Ordering::Relaxed) {
+                    cancelled = true;
+                    break;
+                }
+            }
+            if let Some(report) = job.progress {
+                report(i, frames);
+            }
+        }
+        let t = job.from_ms + (i as i128 * 1000 / fps as i128) as i64;
+        let started = Instant::now();
+        let raster = renderer.compose(t);
+        compose_acc += started.elapsed();
+        let started = Instant::now();
+        if stdin.write_all(raster.data()).is_err() {
+            break;
+        }
+        write_acc += started.elapsed();
+        written += 1;
+    }
+    let warnings = renderer.take_warnings();
+    drop(stdin);
+    if cancelled {
+        let _ = child.kill();
+    }
+    let output = child
+        .wait_with_output()
+        .map_err(|e| RenderError::FfmpegFailed(e.to_string()))?;
+    let stderr = stderr_thread
+        .and_then(|t| t.join().ok())
+        .unwrap_or_default();
+    if cancelled {
+        remove_partial(&tmp_out);
+        return Err(RenderError::Cancelled);
+    }
+    if !output.status.success() {
+        remove_partial(&tmp_out);
+        return Err(RenderError::FfmpegFailed(
+            String::from_utf8_lossy(&stderr).trim().to_string(),
+        ));
+    }
+    std::fs::rename(&tmp_out, job.out).map_err(|e| {
+        RenderError::Asset(format!(
+            "no se pudo guardar el video en {}: {e}",
+            job.out.display()
+        ))
+    })?;
 
     Ok(RenderStats {
         frames: written,

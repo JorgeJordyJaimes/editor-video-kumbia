@@ -31,8 +31,8 @@ pub use families::{family_by_id, family_specs, FamilySpec};
 pub use fonts::{font_catalog, resolve_lyric_font, FontCatalog, FontOption, LyricFont};
 pub use kumbia_paint::Raster;
 pub use pipeline::{
-    ffmpeg_binary, managed_ffmpeg_path, manifest_look, render, renderer_from_look, ManifestLook,
-    RenderJob, RenderStats,
+    ffmpeg_binary, managed_ffmpeg_path, manifest_look, render, render_rockola, renderer_from_look,
+    ManifestLook, RenderJob, RenderStats, RockolaJob,
 };
 pub use renderer::FichaLevel;
 pub use renderer::Renderer;
@@ -43,6 +43,7 @@ pub use renderer::{
 pub use renderer::{GradientDirection, GradientStyle, LyricLayout, LyricWeight};
 pub use renderer::{Look, LyricStyle, Palette, Underline, PALETTES};
 pub use renderer::{MetaField, MetaOverride, MetaOverrides};
+pub use renderer::{RockolaCueView, RockolaSegmentView};
 pub use skin::Skin;
 pub use templates::{embedded_template, template_catalog, TemplateOption};
 

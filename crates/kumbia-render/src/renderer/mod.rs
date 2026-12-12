@@ -43,6 +43,70 @@ struct TrackArt {
     artist: Option<Arc<Raster>>,
 }
 
+/// Vista de exhibición de un segmento de la rockola (sin imágenes: esas van
+/// aparte como bytes en `with_rockola`). Los tiempos son absolutos sobre el
+/// audio maestro.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RockolaSegmentView {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub year: Option<i32>,
+}
+
+/// Vista de un cue de foto por época (la imagen va aparte como bytes).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RockolaCueView {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub caption: Option<String>,
+}
+
+/// Un álbum único del mosaico, con sus variantes ya rasterizadas.
+#[derive(Clone)]
+struct RockolaAlbumArt {
+    color: Option<Arc<Raster>>,
+    gray: Option<Arc<Raster>>,
+    title_on: Option<Arc<Raster>>,
+    title_off: Option<Arc<Raster>>,
+    year: Option<Arc<Raster>>,
+}
+
+/// Textos precacheados de una fila del índice y del tema actual del reproductor.
+#[derive(Clone)]
+struct RockolaRowArt {
+    title_on: Option<Arc<Raster>>,
+    title_off: Option<Arc<Raster>>,
+    artist_on: Option<Arc<Raster>>,
+    artist_off: Option<Arc<Raster>>,
+    duration: Option<Arc<Raster>>,
+    player_title: Option<Arc<Raster>>,
+    player_artist: Option<Arc<Raster>>,
+}
+
+/// Programación rockola ya rasterizada: fotos por cue/segmento, textos y tiles.
+struct RockolaState {
+    segments: Vec<RockolaSegmentView>,
+    cues: Vec<RockolaCueView>,
+    fade_ms: i64,
+    cue_stages: Vec<Option<Arc<Raster>>>,
+    segment_stages: Vec<Option<Arc<Raster>>>,
+    albums: Vec<RockolaAlbumArt>,
+    seg_album: Vec<usize>,
+    rows: Vec<RockolaRowArt>,
+    name_arts: HashMap<String, Option<Arc<Raster>>>,
+    era_arts: Vec<Option<Arc<Raster>>>,
+    index_header: Option<Arc<Raster>>,
+    mosaic_header: Option<Arc<Raster>>,
+    player_static: Option<Arc<Raster>>,
+    mini_covers: Vec<Option<Arc<Raster>>>,
+    grid_cols: usize,
+    grid_tile: f32,
+    grid_label_h: f32,
+}
+
 /// Cabecera de la familia glossy: canción, artista y ficha del archivo.
 #[derive(Clone)]
 struct GlossyHeader {
@@ -260,6 +324,15 @@ pub struct Renderer {
     meta_overrides: MetaOverrides,
     /// Región del disco/portada editorial.
     cover_region: Option<Pixels>,
+    /// Programación rockola (segmentos + cues de foto) ya rasterizada.
+    rockola: Option<RockolaState>,
+    /// Regiones de la plantilla rockola sin letra (RB).
+    rb_photo_region: Option<Pixels>,
+    rb_name_region: Option<Pixels>,
+    rb_era_region: Option<Pixels>,
+    rb_index_region: Option<Pixels>,
+    rb_mosaic_region: Option<Pixels>,
+    rb_player_region: Option<Pixels>,
     /// Región del logotipo superior editorial.
     logo_region: Option<Pixels>,
     /// Picos normalizados del audio para dibujar la onda.
@@ -409,12 +482,18 @@ impl Renderer {
             .validate()
             .map_err(|e| RenderError::InvalidTemplate(e.to_string()))?;
 
-        let lyric = template
-            .region("lyric")
-            .ok_or_else(|| RenderError::InvalidTemplate("falta la región lyric".into()))?;
-        let progress = template
-            .region("progress")
-            .ok_or_else(|| RenderError::InvalidTemplate("falta la región progress".into()))?;
+        // La rockola sin letra (RB) no tiene regiones lyric/progress: su
+        // composición no pasa por la máquina de letra ni por la barra clásica.
+        // El placeholder solo existe para no arrastrar Option por el resto del
+        // constructor; compose ramifica antes de tocarlas.
+        let dummy = Region {
+            x: 0.0,
+            y: 0.0,
+            w: 0.01,
+            h: 0.01,
+        };
+        let lyric = template.region("lyric").unwrap_or(&dummy);
+        let progress = template.region("progress").unwrap_or(&dummy);
 
         let lyric = Pixels::from_region(lyric, spec.width, spec.height);
         let progress = Pixels::from_region(progress, spec.width, spec.height);
@@ -439,6 +518,17 @@ impl Renderer {
         let logo_region = template
             .region("logo")
             .map(|r| Pixels::from_region(r, spec.width, spec.height));
+        let rb_region = |name: &str| {
+            template
+                .region(name)
+                .map(|r| Pixels::from_region(r, spec.width, spec.height))
+        };
+        let rb_photo_region = rb_region("artist_photo");
+        let rb_name_region = rb_region("name");
+        let rb_era_region = rb_region("era");
+        let rb_index_region = rb_region("index");
+        let rb_mosaic_region = rb_region("mosaic");
+        let rb_player_region = rb_region("player");
 
         let mut renderer = Self {
             fonts,
@@ -483,6 +573,13 @@ impl Renderer {
             meta_overrides: MetaOverrides::new(),
             cover_region,
             logo_region,
+            rockola: None,
+            rb_photo_region,
+            rb_name_region,
+            rb_era_region,
+            rb_index_region,
+            rb_mosaic_region,
+            rb_player_region,
             waveform: Vec::new(),
             ficha_level: FichaLevel::Full,
             breathe: false,
@@ -749,6 +846,797 @@ impl Renderer {
             }
         }
         self
+    }
+
+    /// Adjunta la programación rockola: segmentos, cues de foto y sus imágenes
+    /// ya decodificadas. Todo se rasteriza una vez acá (etapas de foto, textos
+    /// del índice/nombre/época, tiles del mosaico y reproductor fijo); el bucle
+    /// de fotogramas solo elige y dibuja.
+    pub fn with_rockola(
+        mut self,
+        segments: Vec<RockolaSegmentView>,
+        cues: Vec<RockolaCueView>,
+        segment_artworks: Vec<Option<Vec<u8>>>,
+        segment_photos: Vec<Option<Vec<u8>>>,
+        cue_images: Vec<Vec<u8>>,
+        fade_ms: i64,
+    ) -> Self {
+        let photo_region = self.rb_photo_region.unwrap_or(Pixels {
+            x: 0.0,
+            y: 0.0,
+            w: self.spec.width as f32,
+            h: self.spec.height as f32 * 0.893,
+        });
+        let decode = |bytes: &[u8]| Raster::from_image_bytes(bytes).ok();
+
+        let mut cue_stages = Vec::with_capacity(cues.len());
+        for (i, bytes) in cue_images.iter().enumerate() {
+            let stage = decode(bytes)
+                .and_then(|img| self.rb_stage(&img, photo_region))
+                .map(Arc::new);
+            if stage.is_none() {
+                let _ = i;
+                self.warn("una foto de época no se pudo decodificar; se usa la foto del segmento");
+            }
+            cue_stages.push(stage);
+        }
+
+        let mut segment_stages = Vec::with_capacity(segments.len());
+        for i in 0..segments.len() {
+            let bytes = segment_photos
+                .get(i)
+                .and_then(|o| o.as_deref())
+                .or_else(|| segment_artworks.get(i).and_then(|o| o.as_deref()));
+            let stage = bytes
+                .and_then(decode)
+                .and_then(|img| self.rb_stage(&img, photo_region))
+                .map(Arc::new);
+            segment_stages.push(stage);
+        }
+
+        // Álbumes únicos del mosaico (por nombre normalizado; sin álbum, cada
+        // segmento es su propio tile).
+        let mut seg_album = Vec::with_capacity(segments.len());
+        let mut album_keys: Vec<String> = Vec::new();
+        let mut album_title: Vec<String> = Vec::new();
+        let mut album_year: Vec<Option<i32>> = Vec::new();
+        let mut album_first_art: Vec<Option<usize>> = Vec::new();
+        for (i, seg) in segments.iter().enumerate() {
+            let key = match clean(&seg.album) {
+                Some(name) => format!("album:{}", name.to_lowercase()),
+                None => format!("seg:{i}"),
+            };
+            let idx = match album_keys.iter().position(|k| *k == key) {
+                Some(idx) => idx,
+                None => {
+                    album_keys.push(key);
+                    album_title.push(
+                        clean(&seg.album)
+                            .or_else(|| clean(&seg.title))
+                            .unwrap_or_default()
+                            .to_string(),
+                    );
+                    album_year.push(seg.year);
+                    album_first_art.push(None);
+                    album_keys.len() - 1
+                }
+            };
+            if album_year[idx].is_none() {
+                album_year[idx] = seg.year;
+            }
+            if album_first_art[idx].is_none()
+                && segment_artworks.get(i).and_then(|o| o.as_deref()).is_some()
+            {
+                album_first_art[idx] = Some(i);
+            }
+            seg_album.push(idx);
+        }
+
+        let mosaic_region = self.rb_mosaic_region.unwrap_or(Pixels {
+            x: 0.0,
+            y: 0.0,
+            w: 0.0,
+            h: 0.0,
+        });
+        let mosaic_header_h = (mosaic_region.h * 0.09).clamp(18.0, 32.0);
+        let mosaic_inner = Pixels {
+            x: mosaic_region.x,
+            y: mosaic_region.y + mosaic_header_h,
+            w: mosaic_region.w,
+            h: (mosaic_region.h - mosaic_header_h).max(1.0),
+        };
+        let (grid_cols, grid_tile, grid_label_h) =
+            rb_grid_layout(mosaic_inner, album_keys.len().max(1));
+
+        let mut albums = Vec::with_capacity(album_keys.len());
+        for (idx, title) in album_title.iter().enumerate() {
+            let color = album_first_art[idx]
+                .and_then(|si| segment_artworks.get(si).and_then(|o| o.as_deref()))
+                .and_then(decode)
+                .and_then(|img| {
+                    self.build_artwork_from(
+                        Some(&img),
+                        Pixels {
+                            x: 0.0,
+                            y: 0.0,
+                            w: grid_tile,
+                            h: grid_tile,
+                        },
+                    )
+                })
+                .map(Arc::new);
+            let gray = color.clone().map(|art| {
+                let mut copy = (*art).clone();
+                for px in copy.pixmap.data_mut().chunks_exact_mut(4) {
+                    let lum =
+                        (px[0] as u32 * 2126 + px[1] as u32 * 7152 + px[2] as u32 * 722) / 10000;
+                    px[0] = lum as u8;
+                    px[1] = lum as u8;
+                    px[2] = lum as u8;
+                }
+                Arc::new(copy)
+            });
+            let label_size = (grid_tile * 0.14).clamp(12.0, 22.0);
+            let title_off = self
+                .editorial_text_art(title, label_size, 700, "#AABCC8", grid_tile)
+                .map(Arc::new);
+            let title_on = self
+                .editorial_text_art(title, label_size, 700, "#FFFFFF", grid_tile)
+                .map(Arc::new);
+            let year = album_year[idx]
+                .and_then(|y| {
+                    self.editorial_text_art(
+                        &y.to_string(),
+                        label_size * 0.85,
+                        600,
+                        "#8CA0B2",
+                        grid_tile,
+                    )
+                })
+                .map(Arc::new);
+            albums.push(RockolaAlbumArt {
+                color,
+                gray,
+                title_on,
+                title_off,
+                year,
+            });
+        }
+
+        // Textos del índice y del reproductor, por segmento.
+        let index_region = self.rb_index_region.unwrap_or(Pixels {
+            x: 0.0,
+            y: 0.0,
+            w: 0.0,
+            h: 0.0,
+        });
+        let (index_header_h, _pitch, title_size, artist_size) =
+            rb_index_layout(index_region, segments.len().max(1));
+        let dur_size = (title_size * 0.9).clamp(11.0, 24.0);
+        let mut rows = Vec::with_capacity(segments.len());
+        for seg in &segments {
+            let title = clean(&seg.title).unwrap_or("");
+            let artist = clean(&seg.artist).unwrap_or("");
+            let dur = clock(seg.end_ms - seg.start_ms);
+            let text_max = (index_region.w - 150.0).max(80.0);
+            rows.push(RockolaRowArt {
+                title_on: self
+                    .editorial_text_art(title, title_size, 700, "#FFFFFF", text_max)
+                    .map(Arc::new),
+                title_off: self
+                    .editorial_text_art(title, title_size, 700, "#D7E2EC", text_max)
+                    .map(Arc::new),
+                artist_on: self
+                    .editorial_text_art(artist, artist_size, 600, "#C6F24B", text_max)
+                    .map(Arc::new),
+                artist_off: self
+                    .editorial_text_art(artist, artist_size, 600, "#AABCC8", text_max)
+                    .map(Arc::new),
+                duration: self
+                    .editorial_text_art(&dur, dur_size, 600, "#DCE6EE", 90.0)
+                    .map(Arc::new),
+                player_title: self
+                    .editorial_text_art(title, 22.0, 700, "#FFFFFF", 400.0)
+                    .map(Arc::new),
+                player_artist: self
+                    .editorial_text_art(artist, 17.0, 600, "#AABECD", 400.0)
+                    .map(Arc::new),
+            });
+        }
+
+        // Nombre grande por artista distinto y rótulo por cue.
+        let name_region = self.rb_name_region.unwrap_or(Pixels {
+            x: 0.0,
+            y: 0.0,
+            w: 0.0,
+            h: 0.0,
+        });
+        let era_region = self.rb_era_region.unwrap_or(Pixels {
+            x: 0.0,
+            y: 0.0,
+            w: 0.0,
+            h: 0.0,
+        });
+        let mut name_arts: HashMap<String, Option<Arc<Raster>>> = HashMap::new();
+        for seg in &segments {
+            let key = clean(&seg.artist)
+                .or_else(|| clean(&seg.title))
+                .unwrap_or("")
+                .to_string();
+            if let std::collections::hash_map::Entry::Vacant(entry) = name_arts.entry(key.clone()) {
+                let art = self
+                    .editorial_text_art(
+                        &key,
+                        (name_region.h * 0.8).clamp(28.0, 100.0),
+                        800,
+                        "#FFFFFF",
+                        name_region.w.max(80.0),
+                    )
+                    .map(Arc::new);
+                entry.insert(art);
+            }
+        }
+        let era_arts: Vec<Option<Arc<Raster>>> = cues
+            .iter()
+            .map(|cue| {
+                cue.caption
+                    .as_deref()
+                    .and_then(|c| {
+                        self.editorial_text_art(
+                            c,
+                            (era_region.h * 0.62).clamp(16.0, 36.0),
+                            700,
+                            "#C6F24B",
+                            era_region.w.max(80.0),
+                        )
+                    })
+                    .map(Arc::new)
+            })
+            .collect();
+
+        let index_header = self
+            .editorial_text_art(
+                "TEMAS",
+                (index_header_h * 0.62).clamp(14.0, 24.0),
+                700,
+                "#BCD6E4",
+                index_region.w,
+            )
+            .map(Arc::new);
+        let mosaic_header = self
+            .editorial_text_art(
+                "ÁLBUMES",
+                (mosaic_header_h * 0.62).clamp(14.0, 24.0),
+                700,
+                "#BCD6E4",
+                mosaic_region.w,
+            )
+            .map(Arc::new);
+
+        // Miniaturas del reproductor por segmento.
+        let mut mini_covers = Vec::with_capacity(segments.len());
+        for (i, &album_idx) in seg_album.iter().enumerate() {
+            let bytes = segment_artworks
+                .get(i)
+                .and_then(|o| o.as_deref())
+                .or_else(|| {
+                    album_first_art
+                        .get(album_idx)
+                        .and_then(|o| *o)
+                        .and_then(|si| segment_artworks.get(si).and_then(|o| o.as_deref()))
+                });
+            let mini = bytes
+                .and_then(decode)
+                .and_then(|img| {
+                    self.build_artwork_from(
+                        Some(&img),
+                        Pixels {
+                            x: 0.0,
+                            y: 0.0,
+                            w: 64.0,
+                            h: 64.0,
+                        },
+                    )
+                })
+                .map(Arc::new);
+            mini_covers.push(mini);
+        }
+
+        let player_static = self.rb_player_region.map(|region| {
+            let mut art = Raster::new(region.w as u32, region.h as u32);
+            art.fill([8, 22, 30, 255]);
+            art.fill_rect(0.0, 0.0, region.w, 4.0, [51, 66, 77, 255]);
+            let cx = region.w / 2.0;
+            let cy = region.h / 2.0;
+            let ring_r = region.h * 0.34;
+            // Aro del botón de pausa, píxel a píxel (sin TTF de glifos).
+            let (w_px, h_px) = (art.width(), art.height());
+            let data = art.pixmap.data_mut();
+            for yy in 0..h_px {
+                for xx in 0..w_px {
+                    let dx = xx as f32 + 0.5 - cx;
+                    let dy = yy as f32 + 0.5 - cy;
+                    let d = (dx * dx + dy * dy).sqrt();
+                    if d >= ring_r - 2.0 && d <= ring_r + 2.0 {
+                        let at = ((yy * w_px + xx) * 4) as usize;
+                        data[at] = 235;
+                        data[at + 1] = 242;
+                        data[at + 2] = 248;
+                        data[at + 3] = 255;
+                    }
+                }
+            }
+            let ink = [235, 242, 248, 255];
+            art.fill_rect(cx - 11.0, cy - 13.0, 7.0, 26.0, ink);
+            art.fill_rect(cx + 4.0, cy - 13.0, 7.0, 26.0, ink);
+            // Anterior / siguiente: triángulos por filas, fuera del aro.
+            for dy in -13i32..=13 {
+                let expand = dy.abs() as f32 * (24.0 / 13.0);
+                let left_x = cx - 82.0 + expand;
+                art.fill_rect(left_x, cy + dy as f32, (cx - 58.0) - left_x, 1.0, ink);
+                let right_end = cx + 58.0 + expand;
+                art.fill_rect(cx + 58.0, cy + dy as f32, right_end - (cx + 58.0), 1.0, ink);
+            }
+            art.fill_rect(cx - 88.0, cy - 13.0, 5.0, 26.0, ink);
+            art.fill_rect(cx + 83.0, cy - 13.0, 5.0, 26.0, ink);
+            Arc::new(art)
+        });
+
+        self.rockola = Some(RockolaState {
+            segments,
+            cues,
+            fade_ms: fade_ms.clamp(0, 1_500),
+            cue_stages,
+            segment_stages,
+            albums,
+            seg_album,
+            rows,
+            name_arts,
+            era_arts,
+            index_header,
+            mosaic_header,
+            player_static,
+            mini_covers,
+            grid_cols,
+            grid_tile,
+            grid_label_h,
+        });
+        self
+    }
+
+    /// Etapa de fondo de una foto: recortada a la región y con veladuras para
+    /// que el nombre y la época se lean sobre cualquier foto.
+    fn rb_stage(&self, image: &Raster, region: Pixels) -> Option<Raster> {
+        let mut stage = self.build_artwork_from(Some(image), region)?;
+        // Veladuras como gradientes redimensionados: la interpolación bicúbica
+        // de `resized` suaviza el alfa en vez de marcar bandas sobre zonas
+        // planas de la foto.
+        let (w, h) = (region.w as u32, region.h as u32);
+        if w > 0 && h > 0 {
+            let mut vgrad = Raster::new(1, 256);
+            {
+                let data = vgrad.pixmap.data_mut();
+                for i in 0..256usize {
+                    // Solo el 40 % inferior oscurece, con curva cuadrática.
+                    let p = ((i as f32 - 153.0) / 102.0).clamp(0.0, 1.0);
+                    data[i * 4 + 3] = (p * p * 175.0) as u8;
+                }
+            }
+            let vfull = vgrad.resized(w, h);
+            stage.draw(&vfull, 0, 0, 1.0);
+
+            let mut hgrad = Raster::new(256, 1);
+            {
+                let data = hgrad.pixmap.data_mut();
+                for i in 0..256usize {
+                    let p = i as f32 / 255.0;
+                    data[i * 4 + 3] = ((1.0 - p) * 130.0) as u8;
+                }
+            }
+            // El gradiente horizontal solo cubre el 55 % izquierdo: se recorta
+            // del lienzo escalado completo apagando el resto.
+            let mut hfull = hgrad.resized(w, h);
+            {
+                let cut = (w as f32 * 0.55) as usize;
+                let data = hfull.pixmap.data_mut();
+                for yy in 0..h as usize {
+                    for xx in cut..w as usize {
+                        data[(yy * w as usize + xx) * 4 + 3] = 0;
+                    }
+                }
+            }
+            stage.draw(&hfull, 0, 0, 1.0);
+        }
+        Some(stage)
+    }
+
+    /// Compone un fotograma RB: foto de época/fallback con fundido en los
+    /// bordes, nombre y época, índice, mosaico y reproductor. La letra no
+    /// existe en esta plantilla; el índice es su única lista.
+    fn compose_rockola(&mut self, t_ms: i64) -> &Raster {
+        self.canvas.copy_from(&self.board);
+
+        // Instantanea de lo que este fotograma necesita (arcos baratos): el
+        // estado vive en self y el lienzo se dibuja con &mut self abajo.
+        struct Snap {
+            stage_out: Option<Arc<Raster>>,
+            stage_in: Option<Arc<Raster>>,
+            fade_p: f32,
+            display: usize,
+            current: Option<usize>,
+            seg_start: i64,
+            seg_end: i64,
+            name: Option<Arc<Raster>>,
+            era: Option<Arc<Raster>>,
+            fading: bool,
+            name_out: Option<Arc<Raster>>,
+            era_out: Option<Arc<Raster>>,
+            player_out_title: Option<Arc<Raster>>,
+            player_out_artist: Option<Arc<Raster>>,
+            mini_out: Option<Arc<Raster>>,
+            rows: Vec<RockolaRowArt>,
+            albums: Vec<RockolaAlbumArt>,
+            seg_album: Vec<usize>,
+            mini: Option<Arc<Raster>>,
+        }
+        let snap = {
+            let st = self.rockola.as_ref().expect("rockola adjunta");
+            let display = rb_display_segment(&st.segments, t_ms);
+            let current = rb_current_segment(&st.segments, t_ms);
+            let cue_now = rb_cue_at(&st.cues, t_ms);
+            let stage_of = |key: (u8, usize)| -> Option<Arc<Raster>> {
+                match key {
+                    (0, i) => st.cue_stages.get(i).cloned().flatten(),
+                    (1, i) => st.segment_stages.get(i).cloned().flatten(),
+                    _ => None,
+                }
+            };
+            let key_now = rb_source_key(&st.segments, &st.cues, t_ms);
+            let mut boundaries: Vec<i64> = Vec::new();
+            for s in &st.segments {
+                if s.start_ms > 0 {
+                    boundaries.push(s.start_ms);
+                }
+            }
+            for c in &st.cues {
+                if c.start_ms > 0 {
+                    boundaries.push(c.start_ms);
+                }
+            }
+            let mut stage_out = None;
+            let mut stage_in = stage_of(key_now);
+            let mut fade_p = 1.0f32;
+            let mut fading = false;
+            let mut name_out: Option<Arc<Raster>> = None;
+            let mut era_out: Option<Arc<Raster>> = None;
+            let mut player_out_title: Option<Arc<Raster>> = None;
+            let mut player_out_artist: Option<Arc<Raster>> = None;
+            let mut mini_out: Option<Arc<Raster>> = None;
+            if st.fade_ms > 0 {
+                let half = st.fade_ms / 2;
+                let name_key_of = |seg_idx: usize| -> String {
+                    st.segments
+                        .get(seg_idx)
+                        .and_then(|s| clean(&s.artist).or_else(|| clean(&s.title)))
+                        .unwrap_or("")
+                        .to_string()
+                };
+                for b in boundaries {
+                    if t_ms >= b - half && t_ms < b + half {
+                        let before = rb_source_key(&st.segments, &st.cues, b - 1);
+                        let after = rb_source_key(&st.segments, &st.cues, b);
+                        let cue_before = rb_cue_at(&st.cues, b - 1);
+                        let cue_after = rb_cue_at(&st.cues, b);
+                        let disp_before = rb_display_segment(&st.segments, b - 1);
+                        let disp_after = rb_display_segment(&st.segments, b);
+                        let name_before = name_key_of(disp_before);
+                        let name_after = name_key_of(disp_after);
+                        if before != after
+                            || cue_before != cue_after
+                            || name_before != name_after
+                            || disp_before != disp_after
+                        {
+                            fading = true;
+                            stage_out = stage_of(before);
+                            stage_in = stage_of(after);
+                            fade_p =
+                                ((t_ms - (b - half)) as f32 / st.fade_ms as f32).clamp(0.0, 1.0);
+                            era_out =
+                                cue_before.and_then(|i| st.era_arts.get(i).cloned().flatten());
+                            name_out = st.name_arts.get(&name_before).cloned().flatten();
+                            if let Some(row) = st.rows.get(disp_before) {
+                                player_out_title = row.player_title.clone();
+                                player_out_artist = row.player_artist.clone();
+                            }
+                            mini_out = st.mini_covers.get(disp_before).cloned().flatten();
+                        }
+                        break;
+                    }
+                }
+            }
+            let seg = st.segments.get(display);
+            let name_key = seg
+                .and_then(|s| clean(&s.artist).or_else(|| clean(&s.title)))
+                .unwrap_or("")
+                .to_string();
+            Snap {
+                stage_out,
+                stage_in,
+                fade_p,
+                display,
+                current,
+                seg_start: seg.map(|s| s.start_ms).unwrap_or(0),
+                seg_end: seg.map(|s| s.end_ms).unwrap_or(0),
+                name: st.name_arts.get(&name_key).cloned().flatten(),
+                era: cue_now.and_then(|i| st.era_arts.get(i).cloned().flatten()),
+                fading,
+                name_out,
+                era_out,
+                player_out_title,
+                player_out_artist,
+                mini_out,
+                rows: st.rows.clone(),
+                albums: st.albums.clone(),
+                seg_album: st.seg_album.clone(),
+                mini: st.mini_covers.get(display).cloned().flatten(),
+            }
+        };
+
+        let photo_region = self.rb_photo_region.unwrap_or(Pixels {
+            x: 0.0,
+            y: 0.0,
+            w: self.spec.width as f32,
+            h: self.spec.height as f32,
+        });
+        if let Some(out) = &snap.stage_out {
+            self.canvas
+                .draw(out, photo_region.x as i32, photo_region.y as i32, 1.0);
+        }
+        if let Some(incoming) = &snap.stage_in {
+            let opacity = if snap.fading { snap.fade_p } else { 1.0 };
+            self.canvas.draw(
+                incoming,
+                photo_region.x as i32,
+                photo_region.y as i32,
+                opacity,
+            );
+        }
+
+        self.draw_corner_wordmark();
+
+        if let (Some(region), Some(name)) = (self.rb_name_region, &snap.name) {
+            let y = (region.y + (region.h - name.height() as f32) / 2.0) as i32;
+            if snap.fading {
+                if let Some(out) = &snap.name_out {
+                    self.canvas.draw(out, region.x as i32, y, 1.0 - snap.fade_p);
+                }
+            }
+            self.canvas.draw(
+                name,
+                region.x as i32,
+                y,
+                if snap.fading { snap.fade_p } else { 1.0 },
+            );
+        }
+        if let (Some(region), Some(era)) = (self.rb_era_region, &snap.era) {
+            let y = (region.y + (region.h - era.height() as f32) / 2.0) as i32;
+            if snap.fading {
+                if let Some(out) = &snap.era_out {
+                    self.canvas.draw(out, region.x as i32, y, 1.0 - snap.fade_p);
+                }
+            }
+            self.canvas.draw(
+                era,
+                region.x as i32,
+                y,
+                if snap.fading { snap.fade_p } else { 1.0 },
+            );
+        }
+
+        // Índice de canciones.
+        if let Some(region) = self.rb_index_region {
+            let st = self.rockola.as_ref().expect("rockola adjunta");
+            if let Some(header) = &st.index_header {
+                self.canvas
+                    .draw(header, region.x as i32, region.y as i32, 1.0);
+            }
+            let n = snap.rows.len().max(1);
+            let (header_h, pitch, _ts, _as) = rb_index_layout(region, n);
+            for (i, row) in snap.rows.iter().enumerate() {
+                let y = region.y + header_h + i as f32 * pitch;
+                let is_current = snap.current == Some(i);
+                if is_current {
+                    self.canvas.fill_rect(
+                        region.x,
+                        y - 3.0,
+                        region.w,
+                        pitch - 4.0,
+                        [255, 255, 255, 46],
+                    );
+                    self.canvas
+                        .fill_rect(region.x, y - 3.0, 6.0, pitch - 4.0, LIME);
+                }
+                let tx = region.x + 52.0;
+                let title = if is_current {
+                    &row.title_on
+                } else {
+                    &row.title_off
+                };
+                let artist = if is_current {
+                    &row.artist_on
+                } else {
+                    &row.artist_off
+                };
+                if let Some(art) = title {
+                    self.canvas.draw(art, tx as i32, y as i32, 1.0);
+                }
+                if let Some(art) = artist {
+                    self.canvas
+                        .draw(art, tx as i32, (y + pitch * 0.52) as i32, 1.0);
+                }
+                if let Some(art) = &row.duration {
+                    self.canvas.draw(
+                        art,
+                        (region.x + region.w - 8.0 - art.width() as f32) as i32,
+                        (y + pitch * 0.12) as i32,
+                        1.0,
+                    );
+                }
+            }
+        }
+
+        // Mosaico de álbumes.
+        if let Some(region) = self.rb_mosaic_region {
+            let (cols, tile, label_h, header_h, active_album) = {
+                let st = self.rockola.as_ref().expect("rockola adjunta");
+                let hh = (region.h * 0.09).clamp(18.0, 32.0);
+                let active = snap
+                    .current
+                    .or(Some(snap.display))
+                    .and_then(|i| snap.seg_album.get(i).copied());
+                (
+                    st.grid_cols.max(1),
+                    st.grid_tile,
+                    st.grid_label_h,
+                    hh,
+                    active,
+                )
+            };
+            if let Some(st) = self.rockola.as_ref() {
+                if let Some(header) = &st.mosaic_header {
+                    self.canvas
+                        .draw(header, region.x as i32, region.y as i32, 1.0);
+                }
+            }
+            let gap = 12.0;
+            for (ai, album) in snap.albums.iter().enumerate() {
+                let col = (ai % cols) as f32;
+                let row = (ai / cols) as f32;
+                let x = region.x + col * (tile + gap);
+                let y = region.y + header_h + row * (tile + label_h + gap);
+                let is_active = active_album == Some(ai);
+                let art = if is_active { &album.color } else { &album.gray };
+                if let Some(art) = art {
+                    self.canvas.draw(art, x as i32, y as i32, 1.0);
+                } else {
+                    self.canvas.fill_rect(x, y, tile, tile, [70, 80, 92, 255]);
+                }
+                if is_active {
+                    self.canvas.fill_rect(x, y, tile, 4.0, LIME);
+                    self.canvas.fill_rect(x, y + tile - 4.0, tile, 4.0, LIME);
+                    self.canvas.fill_rect(x, y, 4.0, tile, LIME);
+                    self.canvas.fill_rect(x + tile - 4.0, y, 4.0, tile, LIME);
+                }
+                let label = if is_active {
+                    &album.title_on
+                } else {
+                    &album.title_off
+                };
+                if let Some(art) = label {
+                    self.canvas
+                        .draw(art, x as i32, (y + tile + 4.0) as i32, 1.0);
+                }
+                if let Some(art) = &album.year {
+                    let title_h = label
+                        .as_ref()
+                        .map(|a| a.height() as f32)
+                        .unwrap_or(label_h * 0.55);
+                    self.canvas
+                        .draw(art, x as i32, (y + tile + 6.0 + title_h) as i32, 1.0);
+                }
+            }
+        }
+
+        // Reproductor inferior: barra fija, progreso de la canción actual.
+        if let Some(region) = self.rb_player_region {
+            let static_art = self
+                .rockola
+                .as_ref()
+                .and_then(|st| st.player_static.clone());
+            if let Some(art) = &static_art {
+                self.canvas.draw(art, region.x as i32, region.y as i32, 1.0);
+            } else {
+                self.canvas
+                    .fill_rect(region.x, region.y, region.w, region.h, [8, 22, 30, 242]);
+            }
+            let seg_len = (snap.seg_end - snap.seg_start).max(1);
+            let elapsed = match snap.current {
+                Some(_) => (t_ms - snap.seg_start).clamp(0, seg_len),
+                None => {
+                    if t_ms < snap.seg_start {
+                        0
+                    } else {
+                        seg_len
+                    }
+                }
+            };
+            let progress = elapsed as f32 / seg_len as f32;
+            self.canvas
+                .fill_rect(region.x, region.y, region.w * progress, 4.0, LIME);
+            if snap.fading {
+                if let Some(out) = &snap.mini_out {
+                    self.canvas.draw(
+                        out,
+                        (region.x + 28.0) as i32,
+                        (region.y + (region.h - 64.0) / 2.0) as i32,
+                        1.0 - snap.fade_p,
+                    );
+                }
+            }
+            if let Some(mini) = &snap.mini {
+                self.canvas.draw(
+                    mini,
+                    (region.x + 28.0) as i32,
+                    (region.y + (region.h - 64.0) / 2.0) as i32,
+                    if snap.fading { snap.fade_p } else { 1.0 },
+                );
+            }
+            if snap.fading {
+                if let Some(art) = &snap.player_out_title {
+                    self.canvas.draw(
+                        art,
+                        (region.x + 112.0) as i32,
+                        (region.y + region.h * 0.18) as i32,
+                        1.0 - snap.fade_p,
+                    );
+                }
+                if let Some(art) = &snap.player_out_artist {
+                    self.canvas.draw(
+                        art,
+                        (region.x + 112.0) as i32,
+                        (region.y + region.h * 0.52) as i32,
+                        1.0 - snap.fade_p,
+                    );
+                }
+            }
+            if let Some(row) = snap.rows.get(snap.display) {
+                let opacity = if snap.fading { snap.fade_p } else { 1.0 };
+                if let Some(art) = &row.player_title {
+                    self.canvas.draw(
+                        art,
+                        (region.x + 112.0) as i32,
+                        (region.y + region.h * 0.18) as i32,
+                        opacity,
+                    );
+                }
+                if let Some(art) = &row.player_artist {
+                    self.canvas.draw(
+                        art,
+                        (region.x + 112.0) as i32,
+                        (region.y + region.h * 0.52) as i32,
+                        opacity,
+                    );
+                }
+            }
+            let times = format!("{}  {}", clock(elapsed), clock(seg_len));
+            if let Some(art) = self.small_text(&times) {
+                let x = region.x + region.w - 90.0 - art.width() as f32;
+                let y = region.y + (region.h - art.height() as f32) / 2.0;
+                self.canvas.draw(&art, x as i32, y as i32, 0.95);
+            }
+        }
+
+        &self.canvas
     }
 
     /// Fija el estilo, la paleta y el subrayado de la letra.
@@ -1461,6 +2349,9 @@ impl Renderer {
 
     /// Compone el fotograma del instante `t_ms` y lo deja en el lienzo.
     pub fn compose(&mut self, t_ms: i64) -> &Raster {
+        if self.layout == TemplateLayout::RockolaRb && self.rockola.is_some() {
+            return self.compose_rockola(t_ms);
+        }
         self.canvas.copy_from(&self.board);
         self.draw_media(t_ms);
 
@@ -3589,6 +4480,75 @@ fn clean(value: &Option<String>) -> Option<&str> {
     value.as_deref().map(str::trim).filter(|s| !s.is_empty())
 }
 
+/// Segmento que contiene `t` (sin huecos): el tema que suena ahora.
+fn rb_current_segment(segments: &[RockolaSegmentView], t_ms: i64) -> Option<usize> {
+    segments
+        .iter()
+        .position(|s| s.start_ms <= t_ms && t_ms < s.end_ms)
+}
+
+/// Segmento a exhibir en `t`: el actual o, en un hueco, el último que empezó.
+fn rb_display_segment(segments: &[RockolaSegmentView], t_ms: i64) -> usize {
+    if segments.is_empty() {
+        return 0;
+    }
+    rb_current_segment(segments, t_ms)
+        .or_else(|| segments.iter().rposition(|s| s.start_ms <= t_ms))
+        .unwrap_or(0)
+}
+
+/// Cue de foto en `t`: el que lo contiene o, en un hueco, el último que terminó.
+fn rb_cue_at(cues: &[RockolaCueView], t_ms: i64) -> Option<usize> {
+    cues.iter()
+        .position(|c| c.start_ms <= t_ms && t_ms < c.end_ms)
+        .or_else(|| cues.iter().rposition(|c| c.start_ms <= t_ms))
+}
+
+/// Clave de la fuente de foto vigente en `t`: cue (0) o segmento fallback (1).
+fn rb_source_key(
+    segments: &[RockolaSegmentView],
+    cues: &[RockolaCueView],
+    t_ms: i64,
+) -> (u8, usize) {
+    match rb_cue_at(cues, t_ms) {
+        Some(i) => (0, i),
+        None => (1, rb_display_segment(segments, t_ms)),
+    }
+}
+
+/// Reparto vertical del índice: (cabecera, paso de fila, tamaño título, tamaño artista).
+fn rb_index_layout(region: Pixels, n: usize) -> (f32, f32, f32, f32) {
+    let header_h = (region.h * 0.075).clamp(20.0, 36.0);
+    let pitch_avail = ((region.h - header_h) / n.max(1) as f32).max(8.0);
+    let title = (pitch_avail * 0.52).clamp(12.0, 27.0);
+    // Con pocos temas el paso no se estira: las filas quedan agrupadas arriba
+    // como en la referencia, no separadas por huecos vacíos.
+    let pitch = pitch_avail.min(title * 1.9).max(title * 1.2);
+    (header_h, pitch, title, title * 0.66)
+}
+
+/// Cuadrícula del mosaico: (columnas, lado del tile, alto de rótulos). El tile
+/// aprovecha el menor de ancho/alto disponible para que todos los álbumes
+/// únicos quepan sin scroll.
+fn rb_grid_layout(region: Pixels, n: usize) -> (usize, f32, f32) {
+    let n = n.max(1);
+    let cols = if n <= 3 {
+        n
+    } else if n <= 6 {
+        3
+    } else if n <= 12 {
+        4
+    } else {
+        5
+    };
+    let rows = n.div_ceil(cols);
+    let gap = 12.0;
+    let slot_h = ((region.h - (rows - 1) as f32 * gap) / rows as f32).max(24.0);
+    let tile_by_w = ((region.w - (cols - 1) as f32 * gap) / cols as f32).max(16.0);
+    let tile = tile_by_w.min(slot_h / 1.3).max(16.0);
+    (cols, tile, tile * 0.3)
+}
+
 /// Formatea milisegundos como `m:ss`.
 fn clock(ms: i64) -> String {
     let total = ms / 1000;
@@ -5001,6 +5961,90 @@ mod tests {
             }
             renderer.compose(1_000);
         }
+    }
+
+    #[test]
+    fn rb_cambia_de_foto_y_funde_en_el_borde() {
+        fn png_solid(r: u8, g: u8, b: u8) -> Vec<u8> {
+            let mut raster = Raster::new(64, 64);
+            raster.fill([r, g, b, 255]);
+            raster.pixmap.encode_png().expect("png de prueba")
+        }
+        fn pixel(data: &[u8], x: u32, y: u32) -> [u8; 4] {
+            let at = ((y * 320 + x) * 4) as usize;
+            [data[at], data[at + 1], data[at + 2], data[at + 3]]
+        }
+        let template = crate::embedded_template("RB").expect("plantilla RB");
+        let skin = Skin::embedded_for("RB");
+        let spec = RenderSpec {
+            width: 320,
+            height: 180,
+            fps: 30,
+            crf: 16,
+        };
+        let doc = LyricDoc::default();
+        let meta = Meta {
+            title: Some("Tema uno".into()),
+            artist: Some("Cantante".into()),
+            ..Meta::default()
+        };
+        let look = crate::manifest_look(&template);
+        let mut r = crate::renderer_from_look(
+            &skin,
+            &spec,
+            &template,
+            &doc,
+            20_000,
+            &meta,
+            None,
+            &look,
+            None,
+            None,
+            None,
+            &[],
+            20_000,
+        )
+        .expect("renderer RB");
+        let view = |start_ms, end_ms, title: &str, album: &str, year| RockolaSegmentView {
+            start_ms,
+            end_ms,
+            title: Some(title.into()),
+            artist: Some("Cantante".into()),
+            album: Some(album.into()),
+            year: Some(year),
+        };
+        r = r.with_rockola(
+            vec![
+                view(0, 10_000, "Tema uno", "Álbum A", 1975),
+                view(10_000, 20_000, "Tema dos", "Álbum B", 1982),
+            ],
+            vec![],
+            vec![Some(png_solid(200, 30, 30)), Some(png_solid(30, 30, 200))],
+            vec![None, None],
+            vec![],
+            600,
+        );
+
+        // El píxel cae bajo la veladura izquierda de la etapa: manda el canal
+        // dominante, no el valor absoluto.
+        let before = r.compose(500).data().to_vec();
+        let px = pixel(&before, 40, 30);
+        assert!(
+            px[0] > 90 && px[0] > px[2] * 2,
+            "antes del borde manda la foto A: {px:?}"
+        );
+        let mid = r.compose(10_000).data().to_vec();
+        let px = pixel(&mid, 40, 30);
+        assert!(
+            px[0] > 50 && px[2] > 50 && px[0].abs_diff(px[2]) < 25,
+            "en el borde se funden ambas: {px:?}"
+        );
+        let after = r.compose(19_500).data().to_vec();
+        let px = pixel(&after, 40, 30);
+        assert!(
+            px[2] > 90 && px[2] > px[0] * 2,
+            "después del borde manda la foto B: {px:?}"
+        );
     }
 
     #[test]

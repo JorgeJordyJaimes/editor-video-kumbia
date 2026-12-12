@@ -42,7 +42,7 @@ El criterio de cierre de la fase —**dos videos publicables, renderizados en EQ
 
 | Fase | Qué agrega | Qué no cambia |
 |---|---|---|
-| 2 | Rockola R-A/B/C, pasarela, arco, render múltiple para A/B | el motor: es otro plan ([34 · Rockola](../identidad/34-rockola.md)) |
+| 2 | Rockola: **R-B implementada por CLI** (modelo, renderer, plantilla y `render-rockola`; spike medido en [55](../historial/55-spike-rockola-0.md)). Pendiente: editor en la ventana, R-A/R-C, pasarela y arco | el motor: es otro plan ([34 · Rockola](../identidad/34-rockola.md)) |
 | 3 | Mix multicámara | aparece `video` como fuente, no como excepción |
 | 4 | Detección automática de letra | entra como otra fuente de `LyricDoc` |
 

@@ -35,6 +35,11 @@ COMANDOS:
         --fps <n>            Fotogramas por segundo (por defecto 30)
         --out <ruta>         Archivo de salida (por defecto out/render.mp4)
         --template <ruta>    Manifiesto de plantilla (por defecto templates/T1_POLAROID/manifest.json)
+    render-rockola <proyecto.kumbia-rockola.json> [opciones]
+                             Renderiza una rockola (plantilla RB, sin letra)
+        --from <seg>         Segundo del maestro donde empieza (por defecto 0)
+        --seconds <n>        Duración del extracto (por defecto el resto)
+        --out <ruta>         Archivo de salida (por defecto junto al proyecto)
     version                  Muestra versiones de esquema
     help                     Muestra esta ayuda
 ";
@@ -61,6 +66,7 @@ fn main() -> ExitCode {
         "lyrics" => cmd_lyrics(args.get(1).map(String::as_str)),
         "check" => cmd_check(args.get(1).map(String::as_str)),
         "render" => cmd_render(&args[1..]),
+        "render-rockola" => cmd_render_rockola(&args[1..]),
         "preview" => cmd_preview(&args[1..]),
         "lint" => cmd_lint(&args[1..]),
         other => {
@@ -539,6 +545,208 @@ fn existing(path: &str) -> Result<std::path::PathBuf, ExitCode> {
     eprintln!("pista: la ruta es relativa a la carpeta donde estás. Si el proyecto");
     eprintln!("       está en otro sitio, entra primero con: cd <carpeta del proyecto>");
     Err(ExitCode::FAILURE)
+}
+
+fn cmd_render_rockola(args: &[String]) -> ExitCode {
+    let Some(project_path) = args.first() else {
+        eprintln!("error: falta la ruta del proyecto rockola (.kumbia-rockola.json)");
+        return ExitCode::from(2);
+    };
+    if let Err(code) = existing(project_path) {
+        return code;
+    }
+    let mut from_s = 0.0f64;
+    let mut seconds: Option<f64> = None;
+    let mut out: Option<std::path::PathBuf> = None;
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--from" => {
+                from_s = exit_on_err!(parse_num("--from", args.get(i + 1)));
+                i += 2;
+            }
+            "--seconds" => {
+                seconds = Some(exit_on_err!(parse_num("--seconds", args.get(i + 1))));
+                i += 2;
+            }
+            "--out" => {
+                out = Some(std::path::PathBuf::from(exit_on_err!(parse_str(
+                    "--out",
+                    args.get(i + 1)
+                ))));
+                i += 2;
+            }
+            other => {
+                eprintln!("error: opción desconocida «{other}»");
+                return ExitCode::from(2);
+            }
+        }
+    }
+
+    let raw = match std::fs::read_to_string(project_path) {
+        Ok(raw) => raw,
+        Err(e) => {
+            eprintln!("error: no se pudo abrir el proyecto: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let project: kumbia_core::RockolaProject = match serde_json::from_str(&raw) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("error: el proyecto rockola no se pudo leer: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Err(e) = project.validate() {
+        eprintln!("error: proyecto inválido: {e}");
+        return ExitCode::FAILURE;
+    }
+
+    let base = std::path::Path::new(project_path)
+        .parent()
+        .unwrap_or(std::path::Path::new("."))
+        .to_path_buf();
+    let resolve = |rel: &str| {
+        let p = std::path::Path::new(rel);
+        if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            base.join(p)
+        }
+    };
+    let read_opt = |rel: &Option<String>| -> Option<Vec<u8>> {
+        rel.as_ref().and_then(|r| std::fs::read(resolve(r)).ok())
+    };
+
+    // Preflight: todo archivo referenciado tiene que estar antes de un
+    // render que puede durar media hora.
+    let mut missing: Vec<String> = Vec::new();
+    let audio_path = resolve(&project.audio.path);
+    if !audio_path.exists() {
+        missing.push(format!("audio maestro: {}", audio_path.display()));
+    }
+    for seg in &project.segments {
+        for rel in [&seg.artwork_path, &seg.artist_photo_path]
+            .into_iter()
+            .flatten()
+        {
+            if !resolve(rel).exists() {
+                missing.push(resolve(rel).display().to_string());
+            }
+        }
+    }
+    for cue in &project.photo_cues {
+        if !resolve(&cue.image_path).exists() {
+            missing.push(resolve(&cue.image_path).display().to_string());
+        }
+    }
+    if !missing.is_empty() {
+        for m in &missing {
+            eprintln!("error: falta el archivo {m}");
+        }
+        return ExitCode::FAILURE;
+    }
+
+    let mut template = match kumbia_render::embedded_template(&project.template.id) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    for (key, value) in &project.template.params {
+        if let Some(spec) = template.params.get_mut(key) {
+            spec.default = value.clone();
+        }
+    }
+    let skin = kumbia_render::Skin::embedded_for(&project.template.id);
+
+    let duration_ms = project.audio.duration_ms;
+    let from_ms = (from_s * 1000.0) as i64;
+    let to_ms = seconds
+        .map(|s| from_ms + (s * 1000.0) as i64)
+        .unwrap_or(duration_ms)
+        .min(duration_ms);
+    if from_ms < 0 || to_ms <= from_ms {
+        eprintln!("error: rango inválido (--from {from_s} s sobre {duration_ms} ms de audio)");
+        return ExitCode::FAILURE;
+    }
+    let out = out.unwrap_or_else(|| {
+        let name = std::path::Path::new(project_path)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("rockola.json")
+            .trim_end_matches(".kumbia-rockola.json")
+            .trim_end_matches(".json");
+        base.join(format!("{name}.mp4"))
+    });
+    if let Some(parent) = out.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+
+    let segment_artworks: Vec<Option<Vec<u8>>> = project
+        .segments
+        .iter()
+        .map(|s| read_opt(&s.artwork_path))
+        .collect();
+    let segment_photos: Vec<Option<Vec<u8>>> = project
+        .segments
+        .iter()
+        .map(|s| read_opt(&s.artist_photo_path))
+        .collect();
+    let cue_images: Vec<Vec<u8>> = project
+        .photo_cues
+        .iter()
+        .map(|c| std::fs::read(resolve(&c.image_path)).unwrap_or_default())
+        .collect();
+
+    println!(
+        "renderizando rockola: {} temas · {} épocas · {}..{} ms · plantilla {}",
+        project.segments.len(),
+        project.photo_cues.len(),
+        from_ms,
+        to_ms,
+        template.id
+    );
+    let job = kumbia_render::RockolaJob {
+        audio: &audio_path,
+        project: &project,
+        template: &template,
+        skin: &skin,
+        segment_artworks,
+        segment_photos,
+        cue_images,
+        from_ms,
+        to_ms,
+        cancel: None,
+        progress: None,
+        out: &out,
+    };
+    match kumbia_render::render_rockola(&job) {
+        Ok(stats) => {
+            for warning in &stats.warnings {
+                eprintln!("aviso: {warning}");
+            }
+            println!(
+                "listo: {} fotogramas en {:.1} s ({:.1} fps)",
+                stats.frames,
+                stats.elapsed_s,
+                stats.fps()
+            );
+            println!(
+                "compose {:.0} ms · pipe {:.0} ms · encode/espera {:.0} ms",
+                stats.compose_ms,
+                stats.write_ms,
+                (stats.elapsed_s * 1000.0 - stats.compose_ms - stats.write_ms).max(0.0)
+            );
+            println!("salida: {}", out.display());
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn cmd_render(args: &[String]) -> ExitCode {

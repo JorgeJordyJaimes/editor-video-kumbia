@@ -330,6 +330,26 @@ formato, y `logo_customized` dice si el usuario los tocó.
   usando el override global. El export de la ventana sí usa la posición por
   canción y formato. Es una diferencia conocida de la puerta CLI.
 
+## Proyecto rockola
+
+Archivo independiente del sidecar por canción, junto al audio maestro:
+`<maestro>.kumbia-rockola.json` (esquema propio, `ROCKOLA_SCHEMA` en `kumbia-core`). No referencia los
+sidecars individuales: cada segmento lleva sus datos de exhibición. Estructura:
+
+- `audio`: ruta del maestro ya pegado fuera de la app y su duración medida. La app nunca reescribe este archivo.
+- `template` / `render`: plantilla del proyecto (una para toda la rockola) y
+  formato de exportación (30 fps obligatorio).
+- `segments[]`: `start_ms`, `end_ms`, `meta` (la misma ficha del sidecar),
+  `artwork_path`, `artist_photo_path` y `lyric_lines` con tiempos **locales**.
+- `photo_cues[]`: foto de época con `start_ms`, `end_ms`, `image_path` y
+  `caption` opcional; independiente de los segmentos.
+
+Reglas: 1–15 segmentos ordenados y sin solapes dentro del audio; los cues de
+letra caen dentro de su segmento; los cues de foto no se solapan entre sí
+(huecos permitidos). Al construir el plan, la letra se fusiona con offset en
+un solo documento absoluto; lo guardado nunca se reescribe. Los sidecars por
+canción no cambian ni se migran.
+
 ## Lo que no se guarda
 
 - La letra **del tag** (vive en el audio; la manual sí se guarda en el sidecar).
