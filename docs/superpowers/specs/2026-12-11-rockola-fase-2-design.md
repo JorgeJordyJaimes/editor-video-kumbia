@@ -1,6 +1,6 @@
 # Rockola (fase 2) — diseño
 
-> **Estado:** aprobado por el propietario el 2026-12-11 (incluido el fundido de la decisión 12). La primera entrega implementa modelo + renderer + plantilla R-B por CLI; el editor en la ventana queda como etapa siguiente.
+> **Estado:** aprobado por el propietario el 2026-12-11 (incluido el fundido de la decisión 12). La primera entrega implementa modelo + renderer + plantilla R-B por CLI, y el editor en la ventana (pestaña «Rockola»: segmentos, épocas, letra por segmento, guardar y exportar) quedó implementado en su primera versión.
 > Las decisiones de las secciones 3 y 9 se tomaron en sesión con el propietario
 > el 2026-12-11. Los valores por defecto de la sección 10 quedan marcados para
 > revisión; no se implementa nada hasta aprobar este documento.

@@ -1,6 +1,6 @@
 # 34 · Rockola (fase 2)
 
-> **R-B implementada por CLI** (modelo rockola, renderer, plantilla `RB` y comando `render-rockola`); la edición en la ventana y R-A/R-C quedan pendientes. Diseño aprobado en [la spec de fase 2](../superpowers/specs/2026-12-11-rockola-fase-2-design.md); medición previa en [55 · Spike rockola 0](../historial/55-spike-rockola-0.md).
+> **R-B implementada** (modelo rockola, renderer, plantilla `RB`, comando `render-rockola` y editor en la ventana, pestaña «Rockola»); R-A/R-C quedan pendientes. Diseño aprobado en [la spec de fase 2](../superpowers/specs/2026-12-11-rockola-fase-2-design.md); medición previa en [55 · Spike rockola 0](../historial/55-spike-rockola-0.md).
 > Requisitos: RF-34 a RF-40 en [10](../especificacion/10-requerimientos-funcionales.md). La fase está en [04](../producto/04-fases-y-estado.md).
 
 ## Modelo
@@ -67,7 +67,7 @@ Fusión de las referencias de tornamesa y rejilla.
 ## Pendientes de diseño
 
 - **Ficha por tipo:** en R-C va arriba del listado; ¿en R-A va bajo el visual, junto al progreso? (En R-B no hay ficha de tema: manda el índice.)
-- **Editor en la ventana:** crear y editar el proyecto rockola desde la app (hoy se renderiza por CLI desde el JSON). Ver la spec §8.
+- **R-A y R-C:** la pasarela de R-A (con su prototipo en TV) y el arco de R-C siguen pendientes; el editor de la ventana ya permite crear/editar el proyecto rockola de R-B. Ver la spec §8 y §11.
 
 ## Relacionado
 

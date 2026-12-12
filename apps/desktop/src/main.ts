@@ -54,6 +54,11 @@ import type {
   Params,
   ProjectView,
   ResetResult,
+  RockolaCue,
+  RockolaLine,
+  RockolaProject,
+  RockolaSegment,
+  RockolaView,
   TagSaveResult,
   TemplateOption,
   TypeProfile,
@@ -62,15 +67,16 @@ import type {
 
 /* --- pestañas del inspector ----------------------------------------------- */
 
-type TabName = "cancion" | "diseno" | "letra" | "salida";
+type TabName = "cancion" | "diseno" | "letra" | "salida" | "rockola";
 
-const TAB_NAMES: readonly TabName[] = ["cancion", "diseno", "letra", "salida"];
+const TAB_NAMES: readonly TabName[] = ["cancion", "diseno", "letra", "salida", "rockola"];
 
 const tabButtons = {
   cancion: $<HTMLButtonElement>("tab-cancion"),
   diseno: $<HTMLButtonElement>("tab-diseno"),
   letra: $<HTMLButtonElement>("tab-letra"),
   salida: $<HTMLButtonElement>("tab-salida"),
+  rockola: $<HTMLButtonElement>("tab-rockola"),
 } as Record<TabName, HTMLButtonElement>;
 
 const tabPanels = {
@@ -78,6 +84,7 @@ const tabPanels = {
   diseno: $<HTMLElement>("panel-diseno"),
   letra: $<HTMLElement>("panel-letra"),
   salida: $<HTMLElement>("panel-salida"),
+  rockola: $<HTMLElement>("panel-rockola"),
 } as Record<TabName, HTMLElement>;
 
 /** Pestaña activa: se recuerda durante la sesión y no se persiste. */
@@ -1033,11 +1040,16 @@ async function requestFrame(t: number, force = false) {
   try {
     // Llegan bytes PNG crudos, no una URL base64: menos peso por fotograma.
     const endMs = clipEndMs();
-    const bytes = await invoke<ArrayBuffer>("preview_frame", {
-      tMs: Math.round(t),
-      width: previewWidth(),
-      endMs,
-    });
+    const bytes = rockola
+      ? await invoke<ArrayBuffer>("rockola_preview_frame", {
+          tMs: Math.round(t),
+          width: previewWidth(),
+        })
+      : await invoke<ArrayBuffer>("preview_frame", {
+          tMs: Math.round(t),
+          width: previewWidth(),
+          endMs,
+        });
     if (token === frameRequest) showPreviewBytes(bytes);
   } catch (e) {
     setStatus(`No se pudo previsualizar: ${e}`, "error");
@@ -1878,8 +1890,11 @@ function startPlayback() {
   // Si una escritura de tags dejó el elemento sin fuente, se recupera antes
   // de arrancar. Así el reloj de respaldo no tapa un audio roto.
   if (!audio.src || audio.error || audio.readyState === 0) {
-    audio.src = convertFileSrc(project.path);
-    audio.load();
+    const srcPath = rockola ? rockola.audio_path : project?.path;
+    if (srcPath) {
+      audio.src = convertFileSrc(srcPath);
+      audio.load();
+    }
   }
   try {
     audio.currentTime = clockBaseMs / 1000;
@@ -1955,6 +1970,347 @@ el.lyricsStop.addEventListener("click", stopAndRewind);
 
 audio.addEventListener("ended", () => stopPlayback());
 
+// --- rockola (video largo sin letra) --------------------------------------
+
+/** Proyecto rockola abierto en la ventana, o `null` si manda la canción. */
+let rockola: RockolaView | null = null;
+
+const escAttr = (s: string): string =>
+  s.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
+
+function rockolaLyricsText(lines: RockolaLine[]): string {
+  return lines
+    .map((l) =>
+      l.blank ? "" : l.start_ms != null ? `[${mmssPrecise(l.start_ms)}] ${l.text}` : l.text,
+    )
+    .join("\n");
+}
+
+function parseRockolaLyrics(text: string): RockolaLine[] {
+  return text.split(/\r?\n/).map((raw) => {
+    const line = raw.trimEnd();
+    if (line.trim() === "") {
+      return { text: "", start_ms: null, end_ms: null, blank: true };
+    }
+    const m = /^\[(\d+):(\d{1,2})(?:[.:](\d+))?\]\s*(.*)$/.exec(line.trim());
+    if (m) {
+      const frac = (m[3] ?? "0").padEnd(3, "0").slice(0, 3);
+      return {
+        text: m[4] ?? "",
+        start_ms: (Number(m[1]) * 60 + Number(m[2])) * 1000 + Number(frac),
+        end_ms: null,
+        blank: false,
+      };
+    }
+    return { text: line.trim(), start_ms: null, end_ms: null, blank: false };
+  });
+}
+
+function rockolaRelPath(abs: string): string {
+  if (!rockola) return abs;
+  const norm = (s: string) => s.replace(/\//g, "\\");
+  const base = norm(rockola.base_dir).replace(/\\+$/, "");
+  const path = norm(abs);
+  return path.toLowerCase().startsWith(`${base.toLowerCase()}\\`)
+    ? path.slice(base.length + 1)
+    : abs;
+}
+
+function renderRockolaEditor() {
+  if (!rockola) return;
+  const segHtml = rockola.project.segments
+    .map((seg, i) => {
+      const sec = (ms: number) => (ms / 1000).toFixed(1);
+      return `<div class="rockola-card" data-seg="${i}">
+        <div class="row">
+          <label>Inicio (s) <input type="number" step="1" min="0" data-f="start" value="${sec(seg.start_ms)}" /></label>
+          <label>Fin (s) <input type="number" step="1" min="0" data-f="end" value="${sec(seg.end_ms)}" /></label>
+          <button type="button" class="secondary" data-act="seek" title="Ir a este tema">▶</button>
+          <button type="button" class="secondary" data-act="del">Quitar</button>
+        </div>
+        <label>Título <input data-f="title" value="${escAttr(seg.meta.title ?? "")}" /></label>
+        <label>Artista <input data-f="artist" value="${escAttr(seg.meta.artist ?? "")}" /></label>
+        <div class="row">
+          <label>Álbum <input data-f="album" value="${escAttr(seg.meta.album ?? "")}" /></label>
+          <label>Año <input data-f="year" type="number" value="${seg.meta.year ?? ""}" /></label>
+        </div>
+        <label>Portada <input data-f="artwork" placeholder="ruta de la portada" value="${escAttr(seg.artwork_path ?? "")}" /></label>
+        <button type="button" class="secondary" data-act="pick-artwork">Elegir portada…</button>
+        <label>Foto del artista <input data-f="artist_photo" placeholder="ruta de la foto (opcional)" value="${escAttr(seg.artist_photo_path ?? "")}" /></label>
+        <button type="button" class="secondary" data-act="pick-photo">Elegir foto…</button>
+        <label>Letra (tiempos locales del tema) <textarea data-f="lyrics" rows="6">${escAttr(rockolaLyricsText(seg.lyric_lines))}</textarea></label>
+      </div>`;
+    })
+    .join("");
+  el.rockolaSegments.innerHTML =
+    segHtml || `<p class="note">Sin canciones. Agrega la primera.</p>`;
+  const cueHtml = rockola.project.photo_cues
+    .map((cue, i) => {
+      const sec = (ms: number) => (ms / 1000).toFixed(1);
+      return `<div class="rockola-card" data-cue="${i}">
+        <div class="row">
+          <label>Inicio (s) <input type="number" step="1" min="0" data-f="start" value="${sec(cue.start_ms)}" /></label>
+          <label>Fin (s) <input type="number" step="1" min="0" data-f="end" value="${sec(cue.end_ms)}" /></label>
+          <button type="button" class="secondary" data-act="seek" title="Ir a esta época">▶</button>
+          <button type="button" class="secondary" data-act="del">Quitar</button>
+        </div>
+        <label>Foto <input data-f="image" placeholder="ruta de la foto" value="${escAttr(cue.image_path)}" /></label>
+        <button type="button" class="secondary" data-act="pick-image">Elegir foto…</button>
+        <label>Texto de época <input data-f="caption" placeholder="1974-1979" value="${escAttr(cue.caption ?? "")}" /></label>
+      </div>`;
+    })
+    .join("");
+  el.rockolaCues.innerHTML =
+    cueHtml || `<p class="note">Sin épocas: se usa la foto de cada tema.</p>`;
+}
+
+function collectRockola(): RockolaProject | null {
+  if (!rockola) return null;
+  const project = structuredClone(rockola.project) as RockolaProject;
+  const field = (card: HTMLElement, name: string) =>
+    card.querySelector<HTMLInputElement>(`[data-f="${name}"]`)?.value ?? "";
+  const seconds = (card: HTMLElement, name: string) =>
+    Math.max(0, Math.round((Number(field(card, name)) || 0) * 1000));
+  project.segments = [...el.rockolaSegments.querySelectorAll<HTMLElement>("[data-seg]")].map(
+    (card, i) => {
+      const prev = project.segments[i];
+      const year = Number(field(card, "year"));
+      return {
+        start_ms: seconds(card, "start"),
+        end_ms: seconds(card, "end"),
+        meta: {
+          ...prev.meta,
+          title: field(card, "title").trim() || null,
+          artist: field(card, "artist").trim() || null,
+          album: field(card, "album").trim() || null,
+          year: Number.isFinite(year) && field(card, "year").trim() !== "" ? year : null,
+        },
+        artwork_path: field(card, "artwork").trim() || null,
+        artist_photo_path: field(card, "artist_photo").trim() || null,
+        lyric_lines: parseRockolaLyrics(
+          card.querySelector<HTMLTextAreaElement>('[data-f="lyrics"]')?.value ?? "",
+        ),
+      } satisfies RockolaSegment;
+    },
+  );
+  project.photo_cues = [...el.rockolaCues.querySelectorAll<HTMLElement>("[data-cue]")].map(
+    (card) =>
+      ({
+        start_ms: seconds(card, "start"),
+        end_ms: seconds(card, "end"),
+        image_path: field(card, "image").trim(),
+        caption: field(card, "caption").trim() || null,
+      }) satisfies RockolaCue,
+  );
+  rockola.project = project;
+  return project;
+}
+
+function enterRockola(view: RockolaView) {
+  rockola = view;
+  stopPlayback();
+  const name = view.path.split(/[\\/]/).pop() ?? view.audio_path.split(/[\\/]/).pop() ?? "rockola";
+  el.file.textContent = `${name} · Rockola`;
+  el.empty.classList.add("hidden");
+  audio.src = convertFileSrc(view.audio_path);
+  el.scrub.max = String(view.project.audio.duration_ms);
+  el.scrub.value = "0";
+  el.scrub.disabled = false;
+  el.total.textContent = mmss(view.project.audio.duration_ms);
+  el.play.disabled = false;
+  el.stop.disabled = false;
+  el.rockolaSave.disabled = false;
+  el.rockolaExport.disabled = false;
+  el.rockolaAddSegment.disabled = false;
+  el.rockolaAddCue.disabled = false;
+  renderRockolaEditor();
+  el.rockolaStatus.textContent =
+    view.missing.length > 0
+      ? `Faltan archivos: ${view.missing.join(", ")}`
+      : `${view.project.segments.length} canciones · ${view.project.photo_cues.length} épocas`;
+  showTab("rockola");
+  updateTime(0);
+  void requestFrame(0, true);
+}
+
+async function saveRockola(): Promise<boolean> {
+  if (!rockola) return false;
+  const project = collectRockola();
+  if (!project) return false;
+  let path = rockola.path;
+  if (!path) {
+    const stem =
+      rockola.audio_path
+        .split(/[\\/]/)
+        .pop()
+        ?.replace(/\.[^.]+$/, "") ?? "rockola";
+    const picked = await save({
+      defaultPath: `${rockola.base_dir}\\${stem}.kumbia-rockola.json`,
+      filters: [{ name: "Proyecto rockola", extensions: ["json"] }],
+    });
+    if (typeof picked !== "string") return false;
+    path = picked;
+  }
+  try {
+    const view = await invoke<RockolaView>("save_rockola_project", { path, project });
+    rockola = view;
+    renderRockolaEditor();
+    setStatus("Proyecto rockola guardado.", "ok");
+    return true;
+  } catch (e) {
+    setStatus(`No se pudo guardar la rockola: ${e}`, "error");
+    return false;
+  }
+}
+
+async function openRockolaFile() {
+  const path = await open({
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Proyecto rockola", extensions: ["json"] }],
+  });
+  if (typeof path !== "string") return;
+  try {
+    enterRockola(await invoke<RockolaView>("load_rockola_project", { path }));
+  } catch (e) {
+    setStatus(`No se pudo abrir la rockola: ${e}`, "error");
+  }
+}
+
+el.pickRockola.addEventListener("click", () => void openRockolaFile());
+el.rockolaOpen.addEventListener("click", () => void openRockolaFile());
+
+el.rockolaNew.addEventListener("click", async () => {
+  const path = await open({
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Audio maestro", extensions: ["mp3", "flac", "m4a", "wav", "ogg"] }],
+  });
+  if (typeof path !== "string") return;
+  try {
+    enterRockola(await invoke<RockolaView>("new_rockola_project", { audioPath: path }));
+  } catch (e) {
+    setStatus(`No se pudo crear la rockola: ${e}`, "error");
+  }
+});
+
+el.rockolaSave.addEventListener("click", () => void saveRockola());
+
+el.rockolaExport.addEventListener("click", async () => {
+  if (!rockola || !(await saveRockola())) return;
+  const stem =
+    rockola.audio_path
+      .split(/[\\/]/)
+      .pop()
+      ?.replace(/\.[^.]+$/, "") ?? "rockola";
+  const out = await save({
+    defaultPath: `${rockola.base_dir}\\${stem}.mp4`,
+    filters: [{ name: "Video MP4", extensions: ["mp4"] }],
+  });
+  if (typeof out !== "string") return;
+  el.rockolaExport.disabled = true;
+  setStatus("Exportando rockola… puede tardar.");
+  try {
+    const s = await invoke<ClipSummary>("export_rockola", { out, fromS: 0, seconds: null });
+    setStatus(
+      s.warnings.length > 0
+        ? `Rockola exportada con aviso: ${s.warnings[0]}`
+        : `Rockola exportada: ${s.frames} fotogramas en ${s.elapsed_s.toFixed(1)} s.`,
+      s.warnings.length > 0 ? "info" : "ok",
+    );
+  } catch (e) {
+    setStatus(`No se pudo exportar la rockola: ${e}`, "error");
+  } finally {
+    el.rockolaExport.disabled = !rockola;
+  }
+});
+
+el.rockolaAddSegment.addEventListener("click", () => {
+  const project = collectRockola();
+  if (!project) return;
+  const last = project.segments[project.segments.length - 1];
+  const start = last ? last.end_ms : 0;
+  const end = Math.min(project.audio.duration_ms, start + 180_000);
+  project.segments.push({
+    start_ms: start,
+    end_ms: Math.max(end, start + 1_000),
+    meta: {
+      title: null,
+      artist: null,
+      album: null,
+      year: null,
+      label: null,
+      catalog: null,
+      bpm: null,
+    },
+    artwork_path: null,
+    artist_photo_path: null,
+    lyric_lines: [],
+  });
+  renderRockolaEditor();
+});
+
+el.rockolaAddCue.addEventListener("click", () => {
+  const project = collectRockola();
+  if (!project) return;
+  const last = project.photo_cues[project.photo_cues.length - 1];
+  const start = last ? last.end_ms : 0;
+  project.photo_cues.push({
+    start_ms: start,
+    end_ms: Math.min(project.audio.duration_ms, start + 180_000),
+    image_path: "",
+    caption: null,
+  });
+  renderRockolaEditor();
+});
+
+async function rockolaCardClick(ev: MouseEvent, kind: "seg" | "cue") {
+  const btn = (ev.target as HTMLElement).closest<HTMLElement>("[data-act]");
+  if (!btn || !rockola) return;
+  const card = btn.closest<HTMLElement>(`[data-${kind}]`);
+  if (!card) return;
+  const idx = Number(card.dataset[kind] ?? -1);
+  const act = btn.dataset.act;
+  if (act === "seek") {
+    const project = collectRockola();
+    const item =
+      kind === "seg" ? project?.segments[idx] : project?.photo_cues[idx];
+    if (item) {
+      audio.currentTime = item.start_ms / 1000;
+      el.scrub.value = String(item.start_ms);
+      updateTime(item.start_ms);
+      void requestFrame(item.start_ms, true);
+    }
+    return;
+  }
+  if (act === "del") {
+    const project = collectRockola();
+    if (!project) return;
+    if (kind === "seg") project.segments.splice(idx, 1);
+    else project.photo_cues.splice(idx, 1);
+    renderRockolaEditor();
+    return;
+  }
+  if (act === "pick-artwork" || act === "pick-photo" || act === "pick-image") {
+    const path = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: "Imagen", extensions: ["png", "jpg", "jpeg", "webp"] }],
+    });
+    if (typeof path !== "string") return;
+    const fieldName =
+      act === "pick-artwork" ? "artwork" : act === "pick-photo" ? "artist_photo" : "image";
+    const input = card.querySelector<HTMLInputElement>(`[data-f="${fieldName}"]`);
+    if (input) input.value = rockolaRelPath(path);
+  }
+}
+
+el.rockolaSegments.addEventListener("click", (ev) => void rockolaCardClick(ev, "seg"));
+el.rockolaCues.addEventListener("click", (ev) => void rockolaCardClick(ev, "cue"));
+
 // --- eventos --------------------------------------------------------------
 
 el.pick.addEventListener("click", async () => {
@@ -1974,6 +2330,7 @@ el.pick.addEventListener("click", async () => {
 });
 
 async function openAudioFile(path: string) {
+  rockola = null;
   stopPlayback();
   el.file.textContent = path.split(/[\\/]/).pop() ?? path;
   el.empty.textContent = "Leyendo…";

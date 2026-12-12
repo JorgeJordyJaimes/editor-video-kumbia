@@ -425,6 +425,12 @@
 - Implementada la plantilla **RB** (sin letra) sobre la referencia del propietario: foto del artista por épocas con texto de etapa, índice con fila activa, mosaico de álbumes únicos (gris salvo el activo) y reproductor inferior con progreso por canción. Modelo `RockolaProject` en `kumbia-core`, programación por segmentos/cues en el renderer, `render_rockola` en el pipeline y comando `render-rockola` en la CLI. Verificado con fotogramas reales en los bordes de tema y de época.
 - Pendiente: editor del proyecto rockola en la ventana y las plantillas R-A/R-C.
 
+## 2026-12-11 — Editor de rockola en la ventana
+
+- Quinta pestaña «Rockola»: crear desde el audio maestro o abrir un `.kumbia-rockola.json`, editar segmentos (tiempos, ficha, portada, foto y letra local) y épocas (foto + texto), guardar con escritura atómica y exportar con el progreso y la cancelación existentes.
+- Comandos Tauri nuevos (`load_rockola_project`, `new_rockola_project`, `save_rockola_project`, `rockola_preview_frame`, `export_rockola`) sobre una sesión rockola separada de la de canción; la previsualización compone fotogramas RB reales al scrubear/reproducir el maestro.
+- Pendiente: R-A/R-C y la revisión visual en televisor.
+
 ## Relacionado
 
 - [41 · Rendimiento](../operacion/41-rendimiento.md) — las cifras con su equipo.

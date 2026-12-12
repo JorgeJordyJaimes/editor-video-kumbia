@@ -138,7 +138,10 @@ use std::sync::{Arc, Mutex};
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, State};
 
-use kumbia_core::{LyricDoc, Meta, RenderSpec, Template};
+use kumbia_core::{
+    AudioRef, LyricDoc, Meta, PieceKind, RenderSpec, RockolaProject, Template, TemplateRef,
+    ROCKOLA_SCHEMA,
+};
 use kumbia_render::overrides;
 use kumbia_render::{Renderer, Skin};
 use kumbia_tags::{AudioInfo, LyricsStore};
@@ -147,6 +150,8 @@ use kumbia_tags::{AudioInfo, LyricsStore};
 #[derive(Default)]
 struct AppState {
     session: Arc<Mutex<Option<Session>>>,
+    /// Proyecto rockola abierto en la ventana (aparte de la canción).
+    rockola: Arc<Mutex<Option<RockolaSession>>>,
     cancel: Arc<AtomicBool>,
     exporting: Arc<AtomicBool>,
     /// Hay una escritura de tags en curso (bajo el lock de sesión). El
@@ -192,9 +197,9 @@ impl Drop for FfmpegInstallGuard {
 /// devolvía `poisoned lock` hasta reiniciar. Con `into_inner` se recupera el
 /// dato, que es lo único que importa — el estado quedó consistente hasta el
 /// instante del pánico.
-fn lock_session(
-    session: &Arc<Mutex<Option<Session>>>,
-) -> Result<std::sync::MutexGuard<'_, Option<Session>>, String> {
+fn lock_session<T>(
+    session: &Arc<Mutex<Option<T>>>,
+) -> Result<std::sync::MutexGuard<'_, Option<T>>, String> {
     match session.lock() {
         Ok(guard) => Ok(guard),
         Err(poisoned) => Ok(poisoned.into_inner()),
@@ -885,6 +890,431 @@ fn raster_response(raster: &kumbia_render::Raster) -> tauri::ipc::Response {
     bytes.extend_from_slice(&raster.height().to_le_bytes());
     bytes.extend_from_slice(&rgba);
     tauri::ipc::Response::new(bytes)
+}
+
+/// Sesión de la rockola abierta: proyecto completo más su renderer de preview.
+struct RockolaSession {
+    project: RockolaProject,
+    base_dir: std::path::PathBuf,
+    preview: Renderer,
+    preview_width: u32,
+}
+
+/// Lo que la ventana necesita de la rockola abierta.
+#[derive(Serialize)]
+struct RockolaView {
+    project: RockolaProject,
+    path: String,
+    base_dir: String,
+    /// Ruta resuelta del audio maestro, para cargarla en el reproductor.
+    audio_path: String,
+    /// Archivos referenciados que no existen (audio o imágenes).
+    missing: Vec<String>,
+}
+
+fn rockola_resolve(base: &std::path::Path, rel: &str) -> std::path::PathBuf {
+    let p = std::path::Path::new(rel);
+    if p.is_absolute() {
+        p.to_path_buf()
+    } else {
+        base.join(p)
+    }
+}
+
+fn rockola_missing(project: &RockolaProject, base: &std::path::Path) -> Vec<String> {
+    let mut missing = Vec::new();
+    let audio = rockola_resolve(base, &project.audio.path);
+    if !audio.exists() {
+        missing.push(audio.display().to_string());
+    }
+    for seg in &project.segments {
+        for rel in [&seg.artwork_path, &seg.artist_photo_path]
+            .into_iter()
+            .flatten()
+        {
+            let p = rockola_resolve(base, rel);
+            if !p.exists() {
+                missing.push(p.display().to_string());
+            }
+        }
+    }
+    for cue in &project.photo_cues {
+        let p = rockola_resolve(base, &cue.image_path);
+        if !p.exists() {
+            missing.push(p.display().to_string());
+        }
+    }
+    missing
+}
+
+/// Imágenes del proyecto rockola ya leídas del disco, en el orden del proyecto.
+struct RockolaImages {
+    artworks: Vec<Option<Vec<u8>>>,
+    photos: Vec<Option<Vec<u8>>>,
+    cues: Vec<Vec<u8>>,
+}
+
+fn rockola_read_images(project: &RockolaProject, base: &std::path::Path) -> RockolaImages {
+    let read_opt = |rel: &Option<String>| -> Option<Vec<u8>> {
+        rel.as_ref()
+            .and_then(|r| std::fs::read(rockola_resolve(base, r)).ok())
+    };
+    RockolaImages {
+        artworks: project
+            .segments
+            .iter()
+            .map(|s| read_opt(&s.artwork_path))
+            .collect(),
+        photos: project
+            .segments
+            .iter()
+            .map(|s| read_opt(&s.artist_photo_path))
+            .collect(),
+        cues: project
+            .photo_cues
+            .iter()
+            .map(|c| std::fs::read(rockola_resolve(base, &c.image_path)).unwrap_or_default())
+            .collect(),
+    }
+}
+
+fn rockola_template(project: &RockolaProject) -> Result<Template, String> {
+    let mut template =
+        kumbia_render::embedded_template(&project.template.id).map_err(|e| e.to_string())?;
+    for (key, value) in &project.template.params {
+        if let Some(spec) = template.params.get_mut(key) {
+            spec.default = value.clone();
+        }
+    }
+    Ok(template)
+}
+
+fn rockola_views(
+    project: &RockolaProject,
+) -> (
+    Vec<kumbia_render::RockolaSegmentView>,
+    Vec<kumbia_render::RockolaCueView>,
+) {
+    (
+        project
+            .segments
+            .iter()
+            .map(|s| kumbia_render::RockolaSegmentView {
+                start_ms: s.start_ms,
+                end_ms: s.end_ms,
+                title: s.meta.title.clone(),
+                artist: s.meta.artist.clone(),
+                album: s.meta.album.clone(),
+                year: s.meta.year,
+            })
+            .collect(),
+        project
+            .photo_cues
+            .iter()
+            .map(|c| kumbia_render::RockolaCueView {
+                start_ms: c.start_ms,
+                end_ms: c.end_ms,
+                caption: c.caption.clone(),
+            })
+            .collect(),
+    )
+}
+
+fn build_rockola_preview(
+    project: &RockolaProject,
+    base: &std::path::Path,
+    width: u32,
+) -> Result<Renderer, String> {
+    let template = rockola_template(project)?;
+    let skin = Skin::embedded_for(&project.template.id);
+    let spec = RenderSpec {
+        width,
+        height: (width * 9 / 16).max(1),
+        fps: 30,
+        crf: kumbia_core::EXPORT_CRF,
+    };
+    let doc = project.merged_lyrics();
+    let meta = project
+        .segments
+        .first()
+        .map(|s| s.meta.clone())
+        .unwrap_or_default();
+    let look = kumbia_render::manifest_look(&template);
+    let (seg_views, cue_views) = rockola_views(project);
+    let images = rockola_read_images(project, base);
+    let (seg_art, seg_photos, cue_images) = (images.artworks, images.photos, images.cues);
+    let fade_ms = template
+        .param_default("rockola_fade_ms")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(600.0) as i64;
+    let renderer = kumbia_render::renderer_from_look(
+        &skin,
+        &spec,
+        &template,
+        &doc,
+        project.audio.duration_ms,
+        &meta,
+        None,
+        &look,
+        None,
+        None,
+        None,
+        &[],
+        project.audio.duration_ms,
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(renderer.with_rockola(
+        seg_views, cue_views, seg_art, seg_photos, cue_images, fade_ms,
+    ))
+}
+
+fn rockola_view(project: &RockolaProject, path: &str, base: &std::path::Path) -> RockolaView {
+    RockolaView {
+        project: project.clone(),
+        path: path.to_string(),
+        base_dir: base.display().to_string(),
+        audio_path: rockola_resolve(base, &project.audio.path)
+            .display()
+            .to_string(),
+        missing: rockola_missing(project, base),
+    }
+}
+
+/// Abre un proyecto rockola (`.kumbia-rockola.json`) y arma su preview.
+#[tauri::command]
+async fn load_rockola_project(
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<RockolaView, String> {
+    let rockola_lock = Arc::clone(&state.rockola);
+    tauri::async_runtime::spawn_blocking(move || -> Result<RockolaView, String> {
+        let raw = std::fs::read_to_string(&path)
+            .map_err(|e| format!("no se pudo abrir el proyecto rockola: {e}"))?;
+        let project: RockolaProject = serde_json::from_str(&raw)
+            .map_err(|e| format!("el proyecto rockola no se pudo leer: {e}"))?;
+        project.validate()?;
+        let base = std::path::Path::new(&path)
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| std::path::PathBuf::from("."));
+        let preview = build_rockola_preview(&project, &base, 960)?;
+        let view = rockola_view(&project, &path, &base);
+        let mut slot = lock_session(&rockola_lock)?;
+        *slot = Some(RockolaSession {
+            project,
+            base_dir: base,
+            preview,
+            preview_width: 960,
+        });
+        Ok(view)
+    })
+    .await
+    .map_err(|e| format!("no se pudo abrir la rockola: {e}"))?
+}
+
+/// Crea un proyecto rockola nuevo desde un audio maestro ya pegado fuera.
+#[tauri::command]
+async fn new_rockola_project(
+    audio_path: String,
+    state: State<'_, AppState>,
+) -> Result<RockolaView, String> {
+    let rockola_lock = Arc::clone(&state.rockola);
+    tauri::async_runtime::spawn_blocking(move || -> Result<RockolaView, String> {
+        let info = kumbia_tags::FileStore
+            .read(std::path::Path::new(&audio_path))
+            .map_err(|e| format!("no se pudo leer el audio maestro: {e}"))?;
+        if info.duration_ms <= 0 {
+            return Err("el audio maestro no tiene una duración válida".into());
+        }
+        let project = RockolaProject {
+            schema: ROCKOLA_SCHEMA,
+            kind: PieceKind::Rockola,
+            audio: AudioRef {
+                path: audio_path.clone(),
+                duration_ms: info.duration_ms,
+            },
+            template: TemplateRef {
+                id: "RB".into(),
+                params: Default::default(),
+            },
+            render: RenderSpec {
+                width: 1920,
+                height: 1080,
+                fps: 30,
+                crf: kumbia_core::EXPORT_CRF,
+            },
+            segments: vec![kumbia_core::RockolaSegment {
+                start_ms: 0,
+                end_ms: info.duration_ms,
+                meta: info.meta(),
+                artwork_path: None,
+                artist_photo_path: None,
+                lyric_lines: Vec::new(),
+            }],
+            photo_cues: Vec::new(),
+        };
+        project.validate()?;
+        let base = std::path::Path::new(&audio_path)
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| std::path::PathBuf::from("."));
+        let preview = build_rockola_preview(&project, &base, 960)?;
+        let view = rockola_view(&project, "", &base);
+        let mut slot = lock_session(&rockola_lock)?;
+        *slot = Some(RockolaSession {
+            project,
+            base_dir: base,
+            preview,
+            preview_width: 960,
+        });
+        Ok(view)
+    })
+    .await
+    .map_err(|e| format!("no se pudo crear la rockola: {e}"))?
+}
+
+/// Guarda el proyecto rockola (con escritura atómica) y rehace su preview.
+#[tauri::command]
+async fn save_rockola_project(
+    path: String,
+    project: RockolaProject,
+    state: State<'_, AppState>,
+) -> Result<RockolaView, String> {
+    let rockola_lock = Arc::clone(&state.rockola);
+    tauri::async_runtime::spawn_blocking(move || -> Result<RockolaView, String> {
+        project.validate()?;
+        let base = std::path::Path::new(&path)
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| std::path::PathBuf::from("."));
+        let json = serde_json::to_string_pretty(&project)
+            .map_err(|e| format!("no se pudo escribir el proyecto: {e}"))?;
+        let tmp = std::path::Path::new(&path).with_extension("tmp");
+        std::fs::write(&tmp, json).map_err(|e| format!("no se pudo escribir el proyecto: {e}"))?;
+        std::fs::rename(&tmp, &path).map_err(|e| format!("no se pudo guardar el proyecto: {e}"))?;
+        let preview = build_rockola_preview(&project, &base, 960)?;
+        let view = rockola_view(&project, &path, &base);
+        let mut slot = lock_session(&rockola_lock)?;
+        *slot = Some(RockolaSession {
+            project,
+            base_dir: base,
+            preview,
+            preview_width: 960,
+        });
+        Ok(view)
+    })
+    .await
+    .map_err(|e| format!("no se pudo guardar la rockola: {e}"))?
+}
+
+/// Fotograma de la rockola en el instante pedido (mismo formato que `preview_frame`).
+#[tauri::command]
+async fn rockola_preview_frame(
+    t_ms: i64,
+    width: Option<u32>,
+    state: State<'_, AppState>,
+) -> Result<tauri::ipc::Response, String> {
+    let rockola_lock = Arc::clone(&state.rockola);
+    tauri::async_runtime::spawn_blocking(move || -> Result<tauri::ipc::Response, String> {
+        let mut slot = lock_session(&rockola_lock)?;
+        let session = slot.as_mut().ok_or("no hay rockola abierta")?;
+        if let Some(requested) = width {
+            let requested = requested.clamp(320, 1920);
+            if (requested as i64 - session.preview_width as i64).abs() > 80 {
+                let fresh = build_rockola_preview(&session.project, &session.base_dir, requested)?;
+                session.preview = fresh;
+                session.preview_width = requested;
+            }
+        }
+        let raster = session.preview.compose(t_ms.max(0));
+        Ok(raster_response(raster))
+    })
+    .await
+    .map_err(|e| format!("no se pudo generar la vista previa: {e}"))?
+}
+
+/// Exporta la rockola abierta. Reusa el progreso y la cancelación existentes.
+#[tauri::command]
+async fn export_rockola(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    out: String,
+    from_s: f64,
+    seconds: Option<f64>,
+) -> Result<ClipSummary, String> {
+    if !from_s.is_finite() || from_s < 0.0 {
+        return Err("el inicio del clip no puede ser negativo".into());
+    }
+    if let Some(s) = seconds {
+        if !s.is_finite() || s <= 0.0 || s > 3600.0 {
+            return Err("la duración del clip debe estar entre 0 y 3600 segundos".into());
+        }
+    }
+    if state.exporting.swap(true, Ordering::AcqRel) {
+        return Err("ya hay una exportación en curso".into());
+    }
+    let _guard = ExportGuard(Arc::clone(&state.exporting));
+    let (project, base) = {
+        let slot = lock_session(&state.rockola)?;
+        let s = slot.as_ref().ok_or("no hay rockola abierta")?;
+        (s.project.clone(), s.base_dir.clone())
+    };
+    let audio_path = rockola_resolve(&base, &project.audio.path);
+    if !audio_path.exists() {
+        return Err(format!(
+            "no se encontró el audio maestro: {}",
+            audio_path.display()
+        ));
+    }
+    let from_ms = (from_s * 1000.0) as i64;
+    let to_ms = seconds
+        .map(|s| from_ms + (s * 1000.0) as i64)
+        .unwrap_or(project.audio.duration_ms)
+        .min(project.audio.duration_ms);
+    let frames_expected = ((to_ms - from_ms).max(0) as u128 * 30 / 1000) as u64;
+    let cancel = Arc::clone(&state.cancel);
+    cancel.store(false, Ordering::Relaxed);
+    let out_clone = out.clone();
+    let handle = tauri::async_runtime::spawn_blocking(move || -> Result<ClipSummary, String> {
+        let template = rockola_template(&project)?;
+        let skin = Skin::embedded_for(&template.id);
+        let images = rockola_read_images(&project, &base);
+        let (seg_art, seg_photos, cue_images) = (images.artworks, images.photos, images.cues);
+        let app_progress = app.clone();
+        let progress = move |done: u64, total: u64| {
+            let _ = app_progress.emit("export-progress", Progress { done, total });
+        };
+        let job = kumbia_render::RockolaJob {
+            audio: &audio_path,
+            project: &project,
+            template: &template,
+            skin: &skin,
+            segment_artworks: seg_art,
+            segment_photos: seg_photos,
+            cue_images,
+            from_ms,
+            to_ms,
+            cancel: Some(&cancel),
+            progress: Some(&progress),
+            out: std::path::Path::new(&out_clone),
+        };
+        let stats = kumbia_render::render_rockola(&job).map_err(|e| e.to_string())?;
+        let size_bytes = std::fs::metadata(&out_clone).map(|m| m.len()).unwrap_or(0);
+        Ok(ClipSummary {
+            out: out_clone,
+            frames: stats.frames,
+            frames_expected,
+            elapsed_s: stats.elapsed_s,
+            fps: stats.fps(),
+            compose_ms: stats.compose_ms,
+            write_ms: stats.write_ms,
+            size_bytes,
+            warnings: stats.warnings,
+        })
+    });
+    handle
+        .await
+        .map_err(|e| format!("el render se interrumpió: {e}"))?
 }
 
 /// Devuelve el fotograma del instante pedido como RGBA crudo (ver `raster_response`).
@@ -1914,6 +2344,11 @@ pub fn run() {
             reset_project,
             export_clip,
             cancel_export,
+            load_rockola_project,
+            new_rockola_project,
+            save_rockola_project,
+            rockola_preview_frame,
+            export_rockola,
             list_templates,
             list_families,
             end_screen_video,

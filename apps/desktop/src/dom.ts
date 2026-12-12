@@ -2,6 +2,16 @@ export const $ = <T extends HTMLElement>(id: string) => document.getElementById(
 
 export const el = {
   pick: $<HTMLButtonElement>("pick"),
+  pickRockola: $<HTMLButtonElement>("pick-rockola"),
+  rockolaStatus: $<HTMLParagraphElement>("rockola-status"),
+  rockolaNew: $<HTMLButtonElement>("rockola-new"),
+  rockolaOpen: $<HTMLButtonElement>("rockola-open"),
+  rockolaSave: $<HTMLButtonElement>("rockola-save"),
+  rockolaExport: $<HTMLButtonElement>("rockola-export"),
+  rockolaSegments: $<HTMLDivElement>("rockola-segments"),
+  rockolaCues: $<HTMLDivElement>("rockola-cues"),
+  rockolaAddSegment: $<HTMLButtonElement>("rockola-add-segment"),
+  rockolaAddCue: $<HTMLButtonElement>("rockola-add-cue"),
   reset: $<HTMLButtonElement>("reset-defaults"),
   themeToggle: $<HTMLButtonElement>("theme-toggle"),
   checkUpdates: $<HTMLButtonElement>("check-updates"),

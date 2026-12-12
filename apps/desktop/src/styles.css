@@ -747,6 +747,16 @@ input[type="range"]:disabled {
   flex-wrap: wrap;
 }
 
+/* Tarjetas del editor de rockola: mismo ritmo que el resto del panel. */
+.rockola-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
 .family-badge {
   padding: 3px 9px;
   border-radius: 999px;

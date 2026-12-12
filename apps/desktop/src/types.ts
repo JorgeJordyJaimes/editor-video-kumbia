@@ -259,6 +259,47 @@ export type ProjectView = {
   sidecar_warning: string | null;
 };
 
+export type RockolaLine = {
+  text: string;
+  start_ms: number | null;
+  end_ms: number | null;
+  blank: boolean;
+};
+
+export type RockolaSegment = {
+  start_ms: number;
+  end_ms: number;
+  meta: Meta;
+  artwork_path: string | null;
+  artist_photo_path: string | null;
+  lyric_lines: RockolaLine[];
+};
+
+export type RockolaCue = {
+  start_ms: number;
+  end_ms: number;
+  image_path: string;
+  caption: string | null;
+};
+
+export type RockolaProject = {
+  schema: number;
+  kind: string;
+  audio: { path: string; duration_ms: number };
+  template: { id: string; params: Record<string, unknown> };
+  render: { width: number; height: number; fps: number; crf: number };
+  segments: RockolaSegment[];
+  photo_cues: RockolaCue[];
+};
+
+export type RockolaView = {
+  project: RockolaProject;
+  path: string;
+  base_dir: string;
+  audio_path: string;
+  missing: string[];
+};
+
 export type ClipSummary = {
   out: string;
   frames: number;

@@ -46,6 +46,7 @@
         >
           Restablecer valores…
         </button>
+        <button id="pick-rockola" class="secondary" title="Abrir un proyecto rockola (.kumbia-rockola.json)">Rockola…</button>
         <button id="pick" class="primary">Elegir canción…</button>
       </div>
     </header>
@@ -86,6 +87,7 @@
           <button type="button" role="tab" class="tab" id="tab-diseno" aria-controls="panel-diseno" aria-selected="false" tabindex="-1">Diseño</button>
           <button type="button" role="tab" class="tab" id="tab-letra" aria-controls="panel-letra" aria-selected="false" tabindex="-1">Letra</button>
           <button type="button" role="tab" class="tab" id="tab-salida" aria-controls="panel-salida" aria-selected="false" tabindex="-1">Salida</button>
+          <button type="button" role="tab" class="tab" id="tab-rockola" aria-controls="panel-rockola" aria-selected="false" tabindex="-1">Rockola</button>
         </div>
         <div class="tabpanels">
         <div class="tabpanel" role="tabpanel" id="panel-cancion" aria-labelledby="tab-cancion" tabindex="0">
@@ -527,6 +529,39 @@
             <p class="note">
               Los cambios se guardan solos junto al audio, en un archivo
               <code>.kumbia.json</code>. El audio y sus etiquetas nunca se tocan.
+            </p>
+          </div>
+        </details>
+        </div>
+
+        <div class="tabpanel hidden" role="tabpanel" id="panel-rockola" aria-labelledby="tab-rockola" tabindex="0">
+        <details class="panel-section" open>
+          <summary>Rockola (video largo sin letra)</summary>
+          <div class="panel-body">
+            <p class="note">
+              El audio maestro se pega fuera de la app (p. ej. en Audition). Aquí
+              marcas los temas y las épocas de foto sobre ese audio; la app nunca
+              toca el archivo de música.
+            </p>
+            <p id="rockola-status" class="note">Sin proyecto rockola cargado.</p>
+            <div class="row">
+              <button id="rockola-new" class="secondary">Nueva desde audio…</button>
+              <button id="rockola-open" class="secondary">Abrir proyecto…</button>
+            </div>
+            <div class="row">
+              <button id="rockola-save" class="secondary" disabled>Guardar proyecto</button>
+              <button id="rockola-export" class="primary" disabled>Exportar rockola…</button>
+            </div>
+            <span class="field-label">Canciones</span>
+            <div id="rockola-segments"></div>
+            <button id="rockola-add-segment" class="secondary" disabled>Agregar canción</button>
+            <span class="field-label">Épocas (foto del cantante)</span>
+            <div id="rockola-cues"></div>
+            <button id="rockola-add-cue" class="secondary" disabled>Agregar época</button>
+            <p class="note">
+              Tiempos en segundos sobre el maestro. En la letra de cada canción,
+              una línea por verso con su marca <code>[mm:ss.cc]</code> (tiempo
+              local del tema); línea en blanco = estrofa nueva.
             </p>
           </div>
         </details>
